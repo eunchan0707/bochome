@@ -1,0 +1,961 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>운영자 보상 콘솔 — 박스집 탈출: 건물주 키우기</title>
+<style>
+  :root {
+    --bg: #0c1222;
+    --panel: #151f38;
+    --panel2: #1b2744;
+    --line: #33436d;
+    --text: #f3f6ff;
+    --muted: #9fb0d8;
+    --gold: #ffd44d;
+    --mint: #4de09d;
+    --coral: #ff6b6b;
+    --sky: #6cc4ff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif; }
+  body { padding-bottom: 60px; }
+  header {
+    padding: 22px 18px 16px;
+    background: linear-gradient(180deg, #172449 0%, #0c1222 100%);
+    border-bottom: 1px solid var(--line);
+  }
+  header h1 { margin: 0; font-size: 22px; letter-spacing: -0.3px; }
+  header p { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+  main { max-width: 980px; margin: 0 auto; padding: 16px 14px; display: grid; gap: 14px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px;
+  }
+  .card h2 { margin: 0 0 4px; font-size: 17px; }
+  .card .hint { margin: 0 0 12px; color: var(--muted); font-size: 12.5px; line-height: 1.55; }
+  .row { display: grid; gap: 10px; margin-bottom: 10px; }
+  .row.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .row.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 700px) { .row.cols-2, .row.cols-3 { grid-template-columns: 1fr; } }
+  label.f { display: grid; gap: 5px; font-size: 12.5px; color: var(--muted); }
+  input[type="text"], input[type="number"], input[type="datetime-local"], textarea {
+    width: 100%;
+    background: #0d1529;
+    color: var(--text);
+    border: 1.5px solid var(--line);
+    border-radius: 9px;
+    padding: 9px 10px;
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+  }
+  input:focus, textarea:focus { border-color: var(--gold); }
+  textarea { resize: vertical; min-height: 84px; line-height: 1.5; }
+  .checkline { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); padding-top: 20px; }
+  .checkline input { width: 17px; height: 17px; accent-color: var(--gold); }
+  button {
+    background: var(--panel2);
+    color: var(--text);
+    border: 1.5px solid var(--line);
+    border-radius: 9px;
+    padding: 9px 14px;
+    font-size: 13.5px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--gold); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  button.primary { background: linear-gradient(180deg, #ffd95e, #f0b72b); color: #2a1d00; border-color: #c99513; }
+  button.primary:hover { filter: brightness(1.05); }
+  button.danger { background: #3a1a20; border-color: #7a3340; color: #ffb3bf; }
+  button.small { padding: 5px 9px; font-size: 12px; border-radius: 7px; }
+  button.chip { padding: 5px 9px; font-size: 12px; border-radius: 99px; }
+  .btnrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .status { display: inline-flex; align-items: center; gap: 7px; padding: 7px 11px; border-radius: 99px;
+    background: #0d1529; border: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+  .status .dot { width: 9px; height: 9px; border-radius: 50%; background: #5b6a8f; }
+  .status.ok { color: #b9f7d9; border-color: #2a6b4d; }
+  .status.ok .dot { background: var(--mint); }
+  .status.err { color: #ffc2c9; border-color: #7a3340; }
+  .status.err .dot { background: var(--coral); }
+  .note {
+    background: rgba(255, 212, 77, 0.08);
+    border: 1px dashed rgba(255, 212, 77, 0.45);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    color: #ffe9a8;
+    line-height: 1.55;
+    margin-bottom: 12px;
+  }
+  .msg { font-size: 13px; margin-top: 8px; min-height: 18px; line-height: 1.5; white-space: pre-wrap; }
+  .msg.ok { color: var(--mint); }
+  .msg.err { color: #ff9aa6; }
+  .msg.info { color: var(--sky); }
+  .list { display: grid; gap: 8px; margin-top: 10px; }
+  .item {
+    background: #0f1830;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .item .grow { flex: 1; min-width: 180px; }
+  .item .big { font-size: 14.5px; font-weight: 800; }
+  .item .sub { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.45; word-break: break-all; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; margin-left: 4px; }
+  .badge.gold { background: rgba(255, 212, 77, 0.18); color: var(--gold); }
+  .badge.mint { background: rgba(77, 224, 157, 0.16); color: var(--mint); }
+  .badge.gray { background: rgba(159, 176, 216, 0.16); color: var(--muted); }
+  .badge.coral { background: rgba(255, 107, 107, 0.16); color: #ff9aa6; }
+  .empty { color: var(--muted); font-size: 12.5px; padding: 8px 0; }
+  .selected-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px;
+    background: rgba(77, 224, 157, 0.15); color: var(--mint); font-size: 12.5px; font-weight: 700; }
+  .muted { color: var(--muted); }
+  a { color: var(--sky); }
+  footer { max-width: 980px; margin: 0 auto; padding: 0 14px 30px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏢 운영자 보상 콘솔 <span class="muted" style="font-size:13px; font-weight:400;">· 박스집 탈출: 건물주 키우기</span></h1>
+  <p>PC 브라우저에서 여는 테스트용 도구예요. Firebase 설정을 붙여넣고 연결하면 <b>닉네임 지정 우편(돈·루비) 발송</b>, <b>원격 쿠폰 추가·삭제</b>, <b>실시간 리더보드 순위 미리보기</b>를 할 수 있어요.</p>
+</header>
+
+<main>
+  <!-- ① Firebase 연결 -->
+  <section class="card" id="secConn">
+    <h2>① Firebase 연결</h2>
+    <p class="hint">
+      Firebase 콘솔 → 프로젝트 설정(⚙️) → 일반 → 내 앱 → 웹 앱 → <b>SDK 설정 및 구성</b>의 스니펫을 통째로(또는 <code>www/firebase-config.js</code> 내용을) 아래에 붙여넣고 <b>[자동 인식]</b>을 누르세요.
+    </p>
+    <label class="f">
+      설정 붙여넣기
+      <textarea id="pasteBox" placeholder='예) apiKey: "AIzaSy...", authDomain: "box-to-billionaire.firebaseapp.com", projectId: "box-to-billionaire", storageBucket: "...", messagingSenderId: "123456789012", appId: "1:123456789012:web:abc..."'></textarea>
+    </label>
+    <div class="btnrow" style="margin-top:10px;">
+      <button type="button" id="parseBtn">📋 자동 인식</button>
+      <button type="button" class="primary" id="connectBtn">🔌 연결 저장</button>
+      <span class="status" id="connStatus"><span class="dot"></span><span id="connText">미연결</span></span>
+    </div>
+    <div class="row cols-2" style="margin-top:12px;">
+      <label class="f">apiKey <input type="text" id="cfg_apiKey" autocomplete="off" spellcheck="false"></label>
+      <label class="f">authDomain <input type="text" id="cfg_authDomain" autocomplete="off" spellcheck="false"></label>
+      <label class="f">projectId <input type="text" id="cfg_projectId" autocomplete="off" spellcheck="false"></label>
+      <label class="f">storageBucket <input type="text" id="cfg_storageBucket" autocomplete="off" spellcheck="false"></label>
+      <label class="f">messagingSenderId <input type="text" id="cfg_messagingSenderId" autocomplete="off" spellcheck="false"></label>
+      <label class="f">appId <input type="text" id="cfg_appId" autocomplete="off" spellcheck="false"></label>
+    </div>
+    <div class="msg" id="connMsg"></div>
+  </section>
+
+  <div id="adminArea" style="display:grid; gap:14px;">
+
+    <!-- ② 닉네임 검색 / 지정 -->
+    <section class="card">
+      <h2>② 닉네임 검색 / 지정</h2>
+      <p class="hint">앱에서 닉네임을 저장하면 <code>nicknames</code> 명부에 등록돼요. 이름 일부만 넣고 검색해도 돼요. (명부에 없는 닉네임도 ③에서 직접 입력해 보낼 수 있어요. 그 닉네임으로 앱에서 설정하면 우편이 도착해요.)</p>
+      <div class="btnrow">
+        <input type="text" id="nickSearch" placeholder="닉네임 검색 (예: 은찬 / box)" style="flex:1; min-width:180px; max-width:340px;">
+        <button type="button" id="searchBtn">🔍 검색</button>
+        <button type="button" id="reloadNicksBtn">🔄 새로고침</button>
+        <span class="selected-chip" id="selectedChip" style="display:none;"></span>
+      </div>
+      <div class="list" id="nickList"></div>
+      <div class="msg" id="nickMsg"></div>
+    </section>
+
+    <!-- ③ 우편 보내기 -->
+    <section class="card">
+      <h2>③ 💌 우편 보내기 (돈 · 루비 원격 지급)</h2>
+      <p class="hint">보낸 우편은 앱을 열거나 우편함(📬)을 열 때 자동으로 내려받아지고, 플레이어가 <b>[받기]</b>를 누르면 지급돼요. 받기 전에 우편함에서 삭제하면 지급되지 않아요.</p>
+      <div class="row cols-2">
+        <label class="f">받는 닉네임
+          <input type="text" id="mailNick" placeholder="예: 은찬" maxlength="12">
+        </label>
+        <label class="f">제목
+          <input type="text" id="mailTitle" placeholder="📬 운영자 선물" value="📬 운영자 선물">
+        </label>
+      </div>
+      <div class="row cols-2">
+        <label class="f">💰 돈 (원) — 숫자 또는 <code>1조</code>, <code>5억</code>, <code>300만</code>
+          <input type="text" id="mailAmount" placeholder="예: 1000000 또는 1조" inputmode="numeric" autocomplete="off">
+        </label>
+        <label class="f">💎 루비
+          <input type="number" id="mailRuby" placeholder="예: 1000" min="0" step="1">
+        </label>
+      </div>
+      <div class="btnrow" style="margin:-2px 0 10px;">
+        <span class="muted" style="font-size:12px;">빠른 입력(돈):</span>
+        <button type="button" class="chip" data-amount="1000">1,000원</button>
+        <button type="button" class="chip" data-amount="1000000">100만원</button>
+        <button type="button" class="chip" data-amount="1억">1억원</button>
+        <button type="button" class="chip" data-amount="1조">1조원</button>
+        <span class="muted" style="font-size:12px; margin-left:6px;">루비:</span>
+        <button type="button" class="chip" data-ruby="100">100</button>
+        <button type="button" class="chip" data-ruby="1000">1,000</button>
+        <button type="button" class="chip" data-ruby="10000">10,000</button>
+      </div>
+      <label class="f">메시지
+        <textarea id="mailMsg" placeholder="운영자 보상이 도착했어요!">운영자 보상이 도착했어요!</textarea>
+      </label>
+      <div class="btnrow" style="margin-top:10px;">
+        <button type="button" class="primary" id="sendMailBtn">📮 우편 발송</button>
+        <button type="button" id="openMailboxBtn">📬 이 닉네임 우편함 보기</button>
+      </div>
+      <div class="msg" id="mailSendMsg"></div>
+      <div class="list" id="mailboxList"></div>
+      <div class="msg" id="mailboxMsg"></div>
+    </section>
+
+    <!-- ④ 쿠폰 관리 -->
+    <section class="card">
+      <h2>④ 🎟️ 원격 쿠폰 관리</h2>
+      <p class="hint">
+        여기서 만든 쿠폰은 앱 업데이트 없이 바로 쓸 수 있어요. 앱 <b>설정(⚙️) → 쿠폰 코드 입력</b>에 코드를 넣으면 보상이 우편함으로 들어와요.<br>
+        · <b>1회 제한</b>(무제한 체크 해제): 같은 닉네임은 한 번만 사용 가능 · <b>무제한</b>: 여러 번 사용 가능(받을 때마다 우편 지급) · <b>만료일</b>을 비우면 만료 없음.<br>
+        · 앱에 박혀 있는 로컬 테스트 쿠폰(<code>은찬</code>·<code>1조</code>)과 겹치지 않는 코드를 쓰세요. (같은 코드면 앱의 로컬 쿠폰이 먼저 처리돼요.)
+      </p>
+      <div class="row cols-3">
+        <label class="f">쿠폰 코드 (띄어쓰기·<code>/</code> 없이)
+          <input type="text" id="cpCode" placeholder="예: WELCOME2027" autocomplete="off">
+        </label>
+        <label class="f">제목 (선택)
+          <input type="text" id="cpTitle" placeholder="🎟️ 쿠폰 보상" autocomplete="off">
+        </label>
+        <label class="f">만료일시 (선택 · 비우면 무기한)
+          <input type="datetime-local" id="cpExpires">
+        </label>
+      </div>
+      <div class="row cols-3">
+        <label class="f">💎 루비
+          <input type="number" id="cpRuby" placeholder="0" min="0" step="1">
+        </label>
+        <label class="f">💰 돈 (원) — 숫자 또는 <code>1조</code>, <code>5억</code>
+          <input type="text" id="cpAmount" placeholder="0 또는 1조" autocomplete="off">
+        </label>
+        <div class="checkline">
+          <label style="display:flex; gap:7px; align-items:center;"><input type="checkbox" id="cpRepeatable"> 무제한 사용</label>
+          <label style="display:flex; gap:7px; align-items:center;"><input type="checkbox" id="cpActive" checked> 활성</label>
+        </div>
+      </div>
+      <label class="f">메시지 (선택)
+        <textarea id="cpMsg" placeholder="쿠폰 보상이 도착했어요!" style="min-height:60px;"></textarea>
+      </label>
+      <div class="btnrow" style="margin-top:10px;">
+        <button type="button" class="primary" id="saveCouponBtn">💾 쿠폰 저장 / 수정</button>
+        <button type="button" id="newCouponBtn">🧹 새 쿠폰 입력칸 비우기</button>
+        <button type="button" id="reloadCouponsBtn">🔄 목록 새로고침</button>
+      </div>
+      <div class="msg" id="couponMsg"></div>
+      <div class="list" id="couponList"></div>
+    </section>
+
+    <!-- ⑤ 리더보드 미리보기 -->
+    <section class="card">
+      <h2>⑤ 🏆 리더보드 미리보기 (실시간 TOP 50)</h2>
+      <p class="hint">
+        앱에서 <b>닉네임을 등록한 플레이어</b>들이 자동으로 보내는 자산 순위예요. (<code>leaderboard</code> 컬렉션을 <code>totalMoney</code> 내림차순으로 조회)<br>
+        앱은 닉네임 저장 직후 · 30초마다 · 앱을 닫거나 돌아올 때 최신 점수(누적 자산 · 단계 · 환생)를 자동 저장하고, <code>BB_CLOUD.fetchLeaderboard(50)</code>로 읽어 갑니다.
+      </p>
+      <div class="btnrow">
+        <button type="button" id="reloadLbBtn">🔄 리더보드 새로고침</button>
+        <span class="muted" id="lbSummary" style="font-size:12px;"></span>
+      </div>
+      <div class="list" id="lbList"></div>
+      <div class="msg" id="lbMsg"></div>
+    </section>
+
+    <div class="note">
+      ⚠️ <b>보안 안내</b> — 지금 <code>firestore.rules</code>는 개발·테스트용이라 설정값을 아는 사람이면 누구나 우편·쿠폰을 쓰고 리더보드 점수를 올릴 수 있어요. 이 HTML 파일은 앱에 넣지 말고 PC에만 두세요. 스토어 출시 전에는 반드시 Firebase Auth(익명 로그인 + 운영자 권한) 기반 규칙으로 바꾸고, 테스트용 우편·쿠폰·리더보드 기록은 정리하세요.
+    </div>
+  </div>
+</main>
+
+<footer>
+  박스집 탈출: 건물주 키우기 · 운영자 보상 콘솔 (테스트용) · 데이터 구조: <code>nicknames/{닉네임키}</code> · <code>mails/{닉네임키}/items/{우편ID}</code> · <code>coupons/{코드}</code> · <code>coupons/{코드}/uses/{닉네임키}</code> · <code>leaderboard/{닉네임키}</code>
+</footer>
+
+<script src="https://www.gstatic.com/firebasejs/12.9.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore-compat.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var CFG_KEY = 'bb_admin_fb_cfg_v1';
+  var CFG_FIELDS = ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId'];
+
+  var db = null;
+  var app = null;
+  var connected = false;
+  var selectedNick = '';
+  var couponsCache = [];
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function setMsg(el, text, cls) {
+    if (!el) return;
+    el.textContent = text || '';
+    el.className = 'msg' + (cls ? ' ' + cls : '');
+  }
+  function fmtWon(n) {
+    n = Number(n) || 0;
+    return n.toLocaleString('ko-KR') + '원';
+  }
+  function fmtTs(ts) {
+    try {
+      if (ts && typeof ts.toDate === 'function') {
+        return ts.toDate().toLocaleString('ko-KR', { hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+      }
+    } catch (e) {}
+    return '-';
+  }
+
+  // ── 앱(www/firebase-bridge.js)과 똑같은 닉네임 키 규칙 ────────────────────
+  function normalizeNickname(nickname) {
+    var s = String(nickname == null ? '' : nickname).trim();
+    try { if (s.normalize) s = s.normalize('NFC'); } catch (e) {}
+    return s;
+  }
+  function nickKey(nickname) {
+    var norm = normalizeNickname(nickname).toLowerCase();
+    if (!norm) return '';
+    try { return 'n_' + encodeURIComponent(norm); } catch (e) { return 'n_' + norm; }
+  }
+
+  // ── 금액 파싱: "1000000", "1,000,000", "1조", "5억", "300만", "2천" 지원 ──
+  function parseAmountInput(raw) {
+    var s = String(raw == null ? '' : raw).replace(/[,\s원₩]/g, '');
+    if (!s) return 0;
+    var m = s.match(/^([0-9]+(?:\.[0-9]+)?)(조|억|만|천)?$/);
+    if (!m) return NaN;
+    var num = Number(m[1]);
+    if (!isFinite(num) || num < 0) return NaN;
+    var units = { '조': 1e12, '억': 1e8, '만': 1e4, '천': 1e3 };
+    var mult = m[2] ? units[m[2]] : 1;
+    return Math.floor(num * mult);
+  }
+
+  // ── Firebase 설정 읽기/저장/파싱 ─────────────────────────────────────────
+  function readCfgInputs() {
+    var cfg = {};
+    CFG_FIELDS.forEach(function (f) {
+      var el = $('cfg_' + f);
+      cfg[f] = el ? String(el.value || '').trim() : '';
+    });
+    return cfg;
+  }
+  function writeCfgInputs(cfg) {
+    CFG_FIELDS.forEach(function (f) {
+      var el = $('cfg_' + f);
+      if (el) el.value = (cfg && cfg[f]) ? cfg[f] : '';
+    });
+  }
+  function parseConfigText(text) {
+    var out = {};
+    CFG_FIELDS.forEach(function (f) {
+      var re = new RegExp(f + '\\s*["\']?\\s*[:=]\\s*["\']([^"\']+)["\']');
+      var m = String(text || '').match(re);
+      if (m) out[f] = m[1].trim();
+    });
+    return out;
+  }
+  function saveCfg(cfg) {
+    try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+  }
+  function loadSavedCfg() {
+    try {
+      var raw = localStorage.getItem(CFG_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return null;
+  }
+
+  function setConnStatus(kind, text) {
+    var s = $('connStatus');
+    if (!s) return;
+    s.className = 'status' + (kind ? ' ' + kind : '');
+    $('connText').textContent = text;
+  }
+
+  function explainError(e) {
+    var code = String((e && e.code) || '');
+    var msg = String((e && e.message) || e || '알 수 없는 오류');
+    if (code.indexOf('permission-denied') >= 0) {
+      return '권한 거부(permission-denied) — Firebase 콘솔 → Firestore Database → 규칙 탭에 firestore.rules 내용을 붙여넣고 [게시]했는지 확인하세요.';
+    }
+    if (code.indexOf('not-found') >= 0 || msg.indexOf('NOT_FOUND') >= 0 || code.indexOf('404') >= 0) {
+      return 'Firestore 데이터베이스를 찾을 수 없어요 — Firebase 콘솔 → Firestore Database → [데이터베이스 만들기]를 먼저 실행하세요.';
+    }
+    if (code.indexOf('unavailable') >= 0 || msg.indexOf('offline') >= 0) {
+      return '인터넷 연결에 문제가 있어요 — 연결을 확인하고 다시 시도하세요.';
+    }
+    if (code.indexOf('invalid-argument') >= 0) {
+      return '설정값이 올바르지 않아요 — apiKey·projectId·appId를 다시 확인하세요. (' + msg + ')';
+    }
+    if (code.indexOf('failed-precondition') >= 0) {
+      return '쿼리 인덱스가 필요해요 — 오류 메시지에 나오는 링크로 색인을 만들거나, Firestore 콘솔 > 색인 탭을 확인하세요. (' + msg + ')';
+    }
+    return msg + (code ? ' [' + code + ']' : '');
+  }
+
+  // ── 연결 ────────────────────────────────────────────────────────────────
+  async function connect() {
+    if (typeof firebase === 'undefined' || !firebase.initializeApp) {
+      setConnStatus('err', 'SDK 로드 실패');
+      setMsg($('connMsg'), '❌ Firebase SDK를 불러오지 못했어요. 인터넷 연결을 확인한 뒤 페이지를 새로고침(F5)해 주세요.', 'err');
+      return;
+    }
+    var cfg = readCfgInputs();
+    if (!cfg.apiKey || !cfg.projectId || !cfg.appId) {
+      setConnStatus('err', '설정 부족');
+      setMsg($('connMsg'), 'apiKey · projectId · appId 는 반드시 있어야 해요. [자동 인식]을 먼저 눌러 보세요.', 'err');
+      return;
+    }
+    saveCfg(cfg);
+    setConnStatus('', '연결 중…');
+    setMsg($('connMsg'), '', '');
+    try {
+      var existing = null;
+      try {
+        for (var i = 0; i < firebase.apps.length; i++) {
+          if (firebase.apps[i].name === 'bb-admin') existing = firebase.apps[i];
+        }
+      } catch (e) {}
+      if (existing) { try { await existing.delete(); } catch (e2) {} }
+      app = firebase.initializeApp(cfg, 'bb-admin');
+      db = firebase.firestore(app);
+      // 연결 + 규칙 확인용 읽기 1회
+      await db.collection('nicknames').limit(1).get();
+      connected = true;
+      setConnStatus('ok', '연결됨 · ' + cfg.projectId);
+      setMsg($('connMsg'), '✅ Firestore 연결 성공! 이제 아래에서 닉네임 검색·우편 발송·쿠폰 관리를 할 수 있어요.', 'ok');
+      $('adminArea').style.display = 'grid';
+      await Promise.all([loadNicknames(''), loadCoupons(), loadLeaderboard()]);
+    } catch (e) {
+      connected = false;
+      db = null;
+      setConnStatus('err', '연결 실패');
+      setMsg($('connMsg'), '❌ 연결 실패: ' + explainError(e), 'err');
+    }
+  }
+
+  // ── ② 닉네임 명부 ────────────────────────────────────────────────────────
+  async function loadNicknames(filterText) {
+    if (!connected || !db) return;
+    var filter = String(filterText || '').trim().toLowerCase();
+    var listEl = $('nickList');
+    listEl.innerHTML = '<div class="empty">불러오는 중…</div>';
+    setMsg($('nickMsg'), '', '');
+    try {
+      var snap = await db.collection('nicknames').limit(400).get();
+      var rows = [];
+      snap.forEach(function (d) {
+        var x = d.data() || {};
+        var name = String(x.nickname || '');
+        if (filter && name.toLowerCase().indexOf(filter) < 0 && d.id.toLowerCase().indexOf(filter) < 0) return;
+        rows.push({ id: d.id, nickname: name || '(이름 없음)', uid: String(x.uid || ''), createdAt: x.createdAt });
+      });
+      rows.sort(function (a, b) {
+        var am = a.createdAt && a.createdAt.toMillis ? a.createdAt.toMillis() : 0;
+        var bm = b.createdAt && b.createdAt.toMillis ? b.createdAt.toMillis() : 0;
+        return bm - am;
+      });
+      if (rows.length === 0) {
+        listEl.innerHTML = '<div class="empty">' +
+          (filter ? '검색 결과가 없어요. ③에서 닉네임을 직접 입력해 보낼 수도 있어요.' : '아직 등록된 닉네임이 없어요. 앱에서 닉네임을 저장하면 여기에 나타나요.') +
+          '</div>';
+        return;
+      }
+      listEl.innerHTML = rows.map(function (r) {
+        return '<div class="item">' +
+          '<div class="grow">' +
+            '<div class="big">' + esc(r.nickname) + ' <span class="badge gray">' + esc(r.id) + '</span></div>' +
+            '<div class="sub">기기 ID: ' + esc(r.uid || '-') + ' · 등록: ' + esc(fmtTs(r.createdAt)) + '</div>' +
+          '</div>' +
+          '<button type="button" class="small primary" data-act="pick" data-nick="' + esc(r.nickname) + '">선택</button>' +
+          '<button type="button" class="small danger" data-act="unlock" data-key="' + esc(r.id) + '" data-nick="' + esc(r.nickname) + '">명부에서 해제</button>' +
+        '</div>';
+      }).join('');
+    } catch (e) {
+      listEl.innerHTML = '';
+      setMsg($('nickMsg'), '❌ 닉네임 불러오기 실패: ' + explainError(e), 'err');
+    }
+  }
+
+  function pickNickname(nick) {
+    selectedNick = String(nick || '').trim();
+    $('mailNick').value = selectedNick;
+    var chip = $('selectedChip');
+    if (selectedNick) {
+      chip.style.display = 'inline-flex';
+      chip.textContent = '선택된 닉네임: ' + selectedNick + '  ✕';
+      chip.style.cursor = 'pointer';
+    } else {
+      chip.style.display = 'none';
+    }
+    loadMailbox();
+  }
+
+  async function unlockNickname(key, nick) {
+    if (!connected) return;
+    if (!window.confirm("'" + nick + "' 닉네임을 명부에서 해제할까요?\n\n해제하면 그 플레이어(또는 다른 사람)가 같은 닉네임을 다시 등록할 수 있어요. 우편함 내용은 그대로 남습니다.")) return;
+    try {
+      await db.collection('nicknames').doc(key).delete();
+      setMsg($('nickMsg'), "🔓 '" + nick + "' 닉네임을 명부에서 해제했어요.", 'ok');
+      await loadNicknames($('nickSearch').value);
+    } catch (e) {
+      setMsg($('nickMsg'), '❌ 해제 실패: ' + explainError(e), 'err');
+    }
+  }
+
+  // ── ③ 우편 보내기 / 우편함 보기 ───────────────────────────────────────────
+  function mailItemsRef(nick) {
+    return db.collection('mails').doc(nickKey(nick)).collection('items');
+  }
+
+  async function sendMail() {
+    if (!connected || !db) return;
+    var nick = normalizeNickname($('mailNick').value);
+    if (!nick) { setMsg($('mailSendMsg'), '받는 닉네임을 입력해 주세요.', 'err'); $('mailNick').focus(); return; }
+    if (nick.length > 12) { setMsg($('mailSendMsg'), '앱에서 닉네임은 최대 12자까지 저장돼요. 12자 이하로 입력해 주세요.', 'err'); return; }
+
+    var amountRaw = $('mailAmount').value;
+    var amount = parseAmountInput(amountRaw);
+    if (isNaN(amount)) { setMsg($('mailSendMsg'), '돈(원) 입력이 올바르지 않아요. 예: 1000000 또는 1조', 'err'); return; }
+    var rubyRaw = String($('mailRuby').value || '').trim();
+    var ruby = rubyRaw ? Number(rubyRaw) : 0;
+    if (!isFinite(ruby) || ruby < 0 || Math.floor(ruby) !== ruby) { setMsg($('mailSendMsg'), '루비는 0 이상의 정수로 입력해 주세요.', 'err'); return; }
+    if (amount <= 0 && ruby <= 0) { setMsg($('mailSendMsg'), '돈(원) 또는 루비 중 하나는 0보다 커야 해요.', 'err'); return; }
+
+    var title = String($('mailTitle').value || '').trim() || '📬 운영자 선물';
+    var msg = String($('mailMsg').value || '').trim();
+    var btn = $('sendMailBtn');
+    btn.disabled = true;
+    setMsg($('mailSendMsg'), '발송 중…', 'info');
+    try {
+      var payload = {
+        title: title,
+        msg: msg,
+        amount: amount,
+        ruby: Math.floor(ruby),
+        claimed: false,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+        sentBy: 'admin-console'
+      };
+      var ref = await mailItemsRef(nick).add(payload);
+      var parts = [];
+      if (amount > 0) parts.push(fmtWon(amount));
+      if (ruby > 0) parts.push('💎 ' + Math.floor(ruby).toLocaleString('ko-KR') + ' 루비');
+      setMsg($('mailSendMsg'),
+        "✅ '" + nick + "' 님에게 우편을 보냈어요!\n" +
+        '· 보상: ' + parts.join(' + ') + '\n' +
+        '· 우편 ID: ' + ref.id + ' · 저장 위치: mails/' + nickKey(nick) + '/items/' + ref.id + '\n' +
+        '→ 이제 앱에서 우편함(📬)을 열거나 앱을 다시 켜면 자동으로 내려받아져요.', 'ok');
+      pickNickname(nick);
+    } catch (e) {
+      setMsg($('mailSendMsg'), '❌ 발송 실패: ' + explainError(e), 'err');
+    }
+    btn.disabled = false;
+  }
+
+  async function loadMailbox() {
+    if (!connected || !db) return;
+    var nick = normalizeNickname(selectedNick || $('mailNick').value);
+    var listEl = $('mailboxList');
+    setMsg($('mailboxMsg'), '', '');
+    if (!nick) { listEl.innerHTML = ''; return; }
+    listEl.innerHTML = '<div class="empty">우편함 불러오는 중…</div>';
+    try {
+      var snap = await mailItemsRef(nick).limit(60).get();
+      var rows = [];
+      snap.forEach(function (d) {
+        var x = d.data() || {};
+        rows.push({
+          id: d.id, title: x.title || '', msg: x.msg || '',
+          amount: Number(x.amount) || 0, ruby: Number(x.ruby) || 0,
+          claimed: x.claimed === true, createdAt: x.createdAt
+        });
+      });
+      rows.sort(function (a, b) {
+        var am = a.createdAt && a.createdAt.toMillis ? a.createdAt.toMillis() : 0;
+        var bm = b.createdAt && b.createdAt.toMillis ? b.createdAt.toMillis() : 0;
+        return bm - am;
+      });
+      if (rows.length === 0) {
+        listEl.innerHTML = '<div class="empty">📭 \'' + esc(nick) + '\' 님의 우편함이 비어 있어요. (닉네임키: ' + esc(nickKey(nick)) + ')</div>';
+        return;
+      }
+      listEl.innerHTML = rows.map(function (r) {
+        var reward = [];
+        if (r.amount > 0) reward.push(fmtWon(r.amount));
+        if (r.ruby > 0) reward.push('💎 ' + r.ruby.toLocaleString('ko-KR') + ' 루비');
+        return '<div class="item">' +
+          '<div class="grow">' +
+            '<div class="big">' + esc(r.title) + ' ' +
+              (r.claimed ? '<span class="badge mint">수령 완료</span>' : '<span class="badge gold">미수령</span>') +
+            '</div>' +
+            '<div class="sub">' + esc(r.msg) + '</div>' +
+            '<div class="sub">보상: ' + esc(reward.join(' + ') || '없음') + ' · 보낸 시각: ' + esc(fmtTs(r.createdAt)) + ' · ID: ' + esc(r.id) + '</div>' +
+          '</div>' +
+          '<button type="button" class="small danger" data-mail-act="del" data-nick="' + esc(nick) + '" data-id="' + esc(r.id) + '">삭제</button>' +
+        '</div>';
+      }).join('');
+    } catch (e) {
+      listEl.innerHTML = '';
+      setMsg($('mailboxMsg'), '❌ 우편함 불러오기 실패: ' + explainError(e), 'err');
+    }
+  }
+
+  async function deleteMail(nick, id) {
+    if (!connected) return;
+    if (!window.confirm('이 우편을 삭제할까요? 플레이어가 아직 받지 않았다면 지급되지 않아요.')) return;
+    try {
+      await mailItemsRef(nick).doc(id).delete();
+      setMsg($('mailboxMsg'), '🗑️ 우편을 삭제했어요.', 'ok');
+      await loadMailbox();
+    } catch (e) {
+      setMsg($('mailboxMsg'), '❌ 삭제 실패: ' + explainError(e), 'err');
+    }
+  }
+
+  // ── ④ 쿠폰 관리 ──────────────────────────────────────────────────────────
+  function resetCouponForm() {
+    $('cpCode').value = '';
+    $('cpTitle').value = '';
+    $('cpMsg').value = '';
+    $('cpRuby').value = '';
+    $('cpAmount').value = '';
+    $('cpExpires').value = '';
+    $('cpRepeatable').checked = false;
+    $('cpActive').checked = true;
+    $('cpCode').disabled = false;
+  }
+
+  function fillCouponForm(c) {
+    $('cpCode').value = c.code || '';
+    $('cpTitle').value = c.title || '';
+    $('cpMsg').value = c.msg || '';
+    $('cpRuby').value = c.ruby ? String(c.ruby) : '';
+    $('cpAmount').value = c.amount ? String(c.amount) : '';
+    $('cpRepeatable').checked = c.repeatable === true;
+    $('cpActive').checked = c.active !== false;
+    try {
+      if (c.expiresAt && typeof c.expiresAt.toDate === 'function') {
+        var dt = c.expiresAt.toDate();
+        var pad = function (n) { return String(n).padStart(2, '0'); };
+        $('cpExpires').value = dt.getFullYear() + '-' + pad(dt.getMonth() + 1) + '-' + pad(dt.getDate()) + 'T' + pad(dt.getHours()) + ':' + pad(dt.getMinutes());
+      } else {
+        $('cpExpires').value = '';
+      }
+    } catch (e) { $('cpExpires').value = ''; }
+    $('cpCode').focus();
+  }
+
+  async function saveCoupon() {
+    if (!connected || !db) return;
+    var code = String($('cpCode').value || '').trim();
+    if (!code) { setMsg($('couponMsg'), '쿠폰 코드를 입력해 주세요.', 'err'); $('cpCode').focus(); return; }
+    if (code.indexOf('/') >= 0) { setMsg($('couponMsg'), "쿠폰 코드에는 '/'를 쓸 수 없어요.", 'err'); return; }
+    var rubyRaw = String($('cpRuby').value || '').trim();
+    var ruby = rubyRaw ? Number(rubyRaw) : 0;
+    if (!isFinite(ruby) || ruby < 0 || Math.floor(ruby) !== ruby) { setMsg($('couponMsg'), '루비는 0 이상의 정수로 입력해 주세요.', 'err'); return; }
+    var amount = parseAmountInput($('cpAmount').value);
+    if (isNaN(amount)) { setMsg($('couponMsg'), '돈(원) 입력이 올바르지 않아요. 예: 100000 또는 1조', 'err'); return; }
+    if (ruby <= 0 && amount <= 0) { setMsg($('couponMsg'), '루비 또는 돈(원) 중 하나는 0보다 커야 해요.', 'err'); return; }
+
+    var expiresVal = String($('cpExpires').value || '').trim();
+    var expiresTs = null;
+    if (expiresVal) {
+      var d = new Date(expiresVal);
+      if (isNaN(d.getTime())) { setMsg($('couponMsg'), '만료일시 형식이 올바르지 않아요.', 'err'); return; }
+      expiresTs = firebase.firestore.Timestamp.fromDate(d);
+    }
+
+    var btn = $('saveCouponBtn');
+    btn.disabled = true;
+    setMsg($('couponMsg'), '저장 중…', 'info');
+    try {
+      var ref = db.collection('coupons').doc(code);
+      var snap = await ref.get();
+      var payload = {
+        code: code,
+        title: String($('cpTitle').value || '').trim() || ('🎟️ 쿠폰 보상 (' + code + ')'),
+        msg: String($('cpMsg').value || '').trim() || '쿠폰 보상이 도착했어요!',
+        ruby: Math.floor(ruby),
+        amount: amount,
+        repeatable: $('cpRepeatable').checked === true,
+        active: $('cpActive').checked === true,
+        expiresAt: expiresTs,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      };
+      if (!snap.exists) {
+        payload.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+        payload.usedCount = 0;
+      }
+      await ref.set(payload, { merge: true });
+      var p = [];
+      if (ruby > 0) p.push('💎 ' + ruby.toLocaleString('ko-KR') + ' 루비');
+      if (amount > 0) p.push(fmtWon(amount));
+      setMsg($('couponMsg'),
+        (snap.exists ? '✅ 쿠폰을 수정했어요: ' : '✅ 새 쿠폰을 만들었어요: ') + "'" + code + "'\n" +
+        '· 보상: ' + p.join(' + ') + ' · ' + (payload.repeatable ? '무제한' : '1회 제한(닉네임당)') + ' · ' + (payload.active ? '활성' : '비활성') +
+        (expiresTs ? ' · 만료: ' + d.toLocaleString('ko-KR', { hour12: false }) : ' · 만료 없음') + '\n' +
+        '→ 앱 설정(⚙️) → 쿠폰 코드 입력에 "' + code + '" 를 넣어 테스트해 보세요!', 'ok');
+      await loadCoupons();
+    } catch (e) {
+      setMsg($('couponMsg'), '❌ 쿠폰 저장 실패: ' + explainError(e), 'err');
+    }
+    btn.disabled = false;
+  }
+
+  async function loadCoupons() {
+    if (!connected || !db) return;
+    var listEl = $('couponList');
+    listEl.innerHTML = '<div class="empty">쿠폰 불러오는 중…</div>';
+    try {
+      var snap = await db.collection('coupons').limit(200).get();
+      var rows = [];
+      snap.forEach(function (d) {
+        var x = d.data() || {};
+        rows.push({
+          code: d.id, title: x.title || '', msg: x.msg || '',
+          ruby: Number(x.ruby) || 0, amount: Number(x.amount) || 0,
+          repeatable: x.repeatable === true, active: x.active !== false,
+          expiresAt: x.expiresAt || null, usedCount: Number(x.usedCount) || 0,
+          createdAt: x.createdAt || null, updatedAt: x.updatedAt || null
+        });
+      });
+      rows.sort(function (a, b) {
+        var am = a.updatedAt && a.updatedAt.toMillis ? a.updatedAt.toMillis() : (a.createdAt && a.createdAt.toMillis ? a.createdAt.toMillis() : 0);
+        var bm = b.updatedAt && b.updatedAt.toMillis ? b.updatedAt.toMillis() : (b.createdAt && b.createdAt.toMillis ? b.createdAt.toMillis() : 0);
+        return bm - am;
+      });
+      couponsCache = rows;
+      if (rows.length === 0) {
+        listEl.innerHTML = '<div class="empty">아직 만든 쿠폰이 없어요. 위에서 첫 쿠폰을 만들어 보세요.</div>';
+        return;
+      }
+      listEl.innerHTML = rows.map(function (c) {
+        var rewards = [];
+        if (c.ruby > 0) rewards.push('💎 ' + c.ruby.toLocaleString('ko-KR') + ' 루비');
+        if (c.amount > 0) rewards.push(fmtWon(c.amount));
+        var expText = '만료 없음';
+        if (c.expiresAt) {
+          expText = '만료 ' + fmtTs(c.expiresAt);
+          if (c.expiresAt.toMillis && c.expiresAt.toMillis() < Date.now()) expText += ' (지남)';
+        }
+        return '<div class="item">' +
+          '<div class="grow">' +
+            '<div class="big">' + esc(c.code) + ' ' +
+              (c.active ? '<span class="badge mint">활성</span>' : '<span class="badge coral">비활성</span>') +
+              (c.repeatable ? '<span class="badge gold">무제한</span>' : '<span class="badge gray">1회 제한</span>') +
+            '</div>' +
+            '<div class="sub">' + esc(c.title) + ' · ' + esc(rewards.join(' + ') || '보상 없음') + '</div>' +
+            '<div class="sub">' + esc(expText) + ' · 사용 ' + c.usedCount.toLocaleString('ko-KR') + '회</div>' +
+          '</div>' +
+          '<button type="button" class="small" data-cp-act="edit" data-code="' + esc(c.code) + '">불러오기</button>' +
+          '<button type="button" class="small danger" data-cp-act="del" data-code="' + esc(c.code) + '">삭제</button>' +
+        '</div>';
+      }).join('');
+    } catch (e) {
+      listEl.innerHTML = '';
+      setMsg($('couponMsg'), '❌ 쿠폰 불러오기 실패: ' + explainError(e), 'err');
+    }
+  }
+
+  async function deleteCoupon(code) {
+    if (!connected || !db) return;
+    if (!window.confirm("'" + code + "' 쿠폰을 삭제할까요?\n\n사용 기록(쿠폰을 쓴 닉네임 목록)도 함께 지워져서, 같은 코드를 다시 만들면 다시 쓸 수 있게 됩니다.")) return;
+    try {
+      var couponRef = db.collection('coupons').doc(code);
+      // 1) 사용 기록(uses 하위 컬렉션) 정리
+      var useSnap = await couponRef.collection('uses').limit(500).get();
+      var docs = [];
+      useSnap.forEach(function (d) { docs.push(d.ref); });
+      for (var i = 0; i < docs.length; i += 400) {
+        var batch = db.batch();
+        for (var j = i; j < docs.length && j < i + 400; j++) batch.delete(docs[j]);
+        await batch.commit();
+      }
+      // 2) 쿠폰 문서 삭제
+      await couponRef.delete();
+      setMsg($('couponMsg'), "🗑️ '" + code + "' 쿠폰을 삭제했어요. (사용 기록 " + docs.length + "건 정리)", 'ok');
+      await loadCoupons();
+    } catch (e) {
+      setMsg($('couponMsg'), '❌ 쿠폰 삭제 실패: ' + explainError(e), 'err');
+    }
+  }
+
+  // ── ⑤ 리더보드 미리보기 ────────────────────────────────────────
+  function fmtShortWon(n) {
+    n = Number(n) || 0;
+    if (n >= 1e16) return (n / 1e16).toFixed(1) + '경';
+    if (n >= 1e12) return (n / 1e12).toFixed(2) + '조';
+    if (n >= 1e8) return (n / 1e8).toFixed(1) + '억';
+    if (n >= 1e4) return (n / 1e4).toFixed(1) + '만';
+    return '';
+  }
+
+  async function loadLeaderboard() {
+    if (!connected || !db) return;
+    var listEl = $('lbList');
+    listEl.innerHTML = '<div class="empty">리더보드 불러오는 중…</div>';
+    setMsg($('lbMsg'), '', '');
+    try {
+      var snap = await db.collection('leaderboard').orderBy('totalMoney', 'desc').limit(50).get();
+      var rows = [];
+      snap.forEach(function (d) {
+        var x = d.data() || {};
+        rows.push({
+          key: d.id,
+          nickname: String(x.nickname || ''),
+          totalMoney: Number(x.totalMoney) || 0,
+          tierIdx: Math.floor(Number(x.tierIdx) || 0),
+          rebirth: Math.floor(Number(x.rebirth) || 0),
+          updatedAt: x.updatedAt || null
+        });
+      });
+      $('lbSummary').textContent = rows.length > 0 ? ('총 ' + rows.length + '명 · totalMoney 내림차순') : '';
+      if (rows.length === 0) {
+        listEl.innerHTML = '<div class="empty">아직 리더보드 기록이 없어요. 앱에서 닉네임을 저장하고 조금 플레이하면 자동으로 올라와요.</div>';
+        return;
+      }
+      listEl.innerHTML = rows.map(function (r, i) {
+        var medal = i === 0 ? '🥇' : (i === 1 ? '🥈' : (i === 2 ? '🥉' : (i + 1) + '위'));
+        var short = fmtShortWon(r.totalMoney);
+        return '<div class="item">' +
+          '<div class="grow">' +
+            '<div class="big">' + medal + ' ' + esc(r.nickname || '(이름 없음)') + ' ' +
+              '<span class="badge gold">' + esc(fmtWon(r.totalMoney)) + (short ? ' · ' + esc(short) : '') + '</span>' +
+            '</div>' +
+            '<div class="sub">단계 ' + r.tierIdx + ' · 환생 ' + r.rebirth + ' · 업데이트: ' + esc(fmtTs(r.updatedAt)) + ' · 키: ' + esc(r.key) + '</div>' +
+          '</div>' +
+          '<button type="button" class="small danger" data-lb-act="del" data-key="' + esc(r.key) + '" data-nick="' + esc(r.nickname) + '">삭제</button>' +
+        '</div>';
+      }).join('');
+    } catch (e) {
+      listEl.innerHTML = '';
+      setMsg($('lbMsg'), '❌ 리더보드 불러오기 실패: ' + explainError(e), 'err');
+    }
+  }
+
+  async function deleteLeaderboardEntry(key, nick) {
+    if (!connected) return;
+    if (!window.confirm("'" + (nick || key) + "' 님의 리더보드 기록을 삭제할까요?")) return;
+    try {
+      await db.collection('leaderboard').doc(key).delete();
+      setMsg($('lbMsg'), "🗑️ '" + (nick || key) + "' 리더보드 기록을 삭제했어요. (앱에서 다음 점수 제출 때 다시 생길 수 있음)", 'ok');
+      await loadLeaderboard();
+    } catch (e) {
+      setMsg($('lbMsg'), '❌ 리더보드 삭제 실패: ' + explainError(e), 'err');
+    }
+  }
+
+  // ── 이벤트 연결 ──────────────────────────────────────────────────────────
+  $('parseBtn').addEventListener('click', function () {
+    var parsed = parseConfigText($('pasteBox').value);
+    var found = CFG_FIELDS.filter(function (f) { return !!parsed[f]; });
+    if (found.length === 0) {
+      setMsg($('connMsg'), '붙여넣은 내용에서 apiKey·projectId 같은 값을 찾지 못했어요. Firebase 콘솔의 "SDK 설정 및 구성" 스니펫을 통째로 붙여넣어 보세요.', 'err');
+      return;
+    }
+    writeCfgInputs(parsed);
+    setMsg($('connMsg'), '✅ ' + found.length + '개 값을 인식했어요: ' + found.join(', ') + ' → 이제 [연결 저장]을 누르세요.', 'ok');
+    if (found.length >= 3) setConnStatus('', '인식됨 · 연결 대기');
+  });
+
+  $('connectBtn').addEventListener('click', connect);
+
+  $('nickSearch').addEventListener('keydown', function (e) { if (e.key === 'Enter') loadNicknames($('nickSearch').value); });
+  $('searchBtn').addEventListener('click', function () { loadNicknames($('nickSearch').value); });
+  $('reloadNicksBtn').addEventListener('click', function () { loadNicknames($('nickSearch').value); });
+
+  $('nickList').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    var act = btn.getAttribute('data-act');
+    if (act === 'pick') pickNickname(btn.getAttribute('data-nick'));
+    else if (act === 'unlock') unlockNickname(btn.getAttribute('data-key'), btn.getAttribute('data-nick'));
+  });
+
+  $('selectedChip').addEventListener('click', function () { pickNickname(''); });
+
+  document.querySelectorAll('button[data-amount]').forEach(function (b) {
+    b.addEventListener('click', function () { $('mailAmount').value = b.getAttribute('data-amount'); });
+  });
+  document.querySelectorAll('button[data-ruby]').forEach(function (b) {
+    b.addEventListener('click', function () { $('mailRuby').value = b.getAttribute('data-ruby'); });
+  });
+
+  $('sendMailBtn').addEventListener('click', sendMail);
+  $('openMailboxBtn').addEventListener('click', function () {
+    selectedNick = normalizeNickname($('mailNick').value);
+    loadMailbox();
+  });
+  $('mailboxList').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-mail-act="del"]');
+    if (!btn) return;
+    deleteMail(btn.getAttribute('data-nick'), btn.getAttribute('data-id'));
+  });
+  $('mailNick').addEventListener('change', function () {
+    var v = normalizeNickname($('mailNick').value);
+    selectedNick = v;
+    if (v) loadMailbox();
+  });
+
+  $('saveCouponBtn').addEventListener('click', saveCoupon);
+  $('newCouponBtn').addEventListener('click', function () { resetCouponForm(); setMsg($('couponMsg'), '입력칸을 비웠어요.', 'info'); });
+  $('reloadCouponsBtn').addEventListener('click', loadCoupons);
+
+  $('couponList').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-cp-act]');
+    if (!btn) return;
+    var act = btn.getAttribute('data-cp-act');
+    var code = btn.getAttribute('data-code');
+    if (act === 'del') { deleteCoupon(code); return; }
+    if (act === 'edit') {
+      for (var i = 0; i < couponsCache.length; i++) {
+        if (couponsCache[i].code === code) {
+          fillCouponForm(couponsCache[i]);
+          setMsg($('couponMsg'), "'" + code + "' 쿠폰을 입력칸에 불러왔어요. 값을 고치고 [쿠폰 저장 / 수정]을 누르세요.", 'info');
+          $('cpCode').scrollIntoView({ behavior: 'smooth', block: 'center' });
+          break;
+        }
+      }
+    }
+  });
+
+  $('reloadLbBtn').addEventListener('click', loadLeaderboard);
+  $('lbList').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-lb-act="del"]');
+    if (!btn) return;
+    deleteLeaderboardEntry(btn.getAttribute('data-key'), btn.getAttribute('data-nick'));
+  });
+
+  // ── 시작: 저장된 설정이 있으면 자동 연결 ─────────────────────────────────
+  (function boot() {
+    var saved = loadSavedCfg();
+    if (saved) {
+      writeCfgInputs(saved);
+      connect();
+    } else {
+      setConnStatus('', '미연결');
+    }
+  })();
+})();
+</script>
+</body>
+</html>

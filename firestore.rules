@@ -1,0 +1,180 @@
+rules_version = '2';
+
+// ============================================================================
+//  박스집 탈출: 건물주 키우기 — Firestore 보안 규칙 (개발·테스트용 예시)
+// ----------------------------------------------------------------------------
+//  사용 방법
+//    1) Firebase 콘솔(https://console.firebase.google.com) → 프로젝트 선택
+//    2) 왼쪽 메뉴 [빌드] > [Firestore Database] → 상단 [규칙] 탭
+//    3) 이 파일 내용 전체를 붙여넣고 [게시] 클릭 (보통 1분 안에 적용)
+// ----------------------------------------------------------------------------
+//  ⚠️ 지금 설정은 "개발·테스트용"입니다.
+//     · 우편(mails)·쿠폰(coupons)은 누구나 만들고 지울 수 있어요.
+//       → 앱의 firebase-config.js(공개 정보)만 알면 누구나 우편을 보낼 수 있음.
+//     · 닉네임(nicknames)은 "처음 등록한 기기(uid)"의 문서를 다른 기기가 덮어쓰지 못하게만 막아 둠.
+//     · 리더보드(leaderboard)는 누구나 읽고, 형식이 맞으면 점수 저장 가능(처음 등록한 기기 uid 보호).
+//       → 앱이 보내는 점수는 클라이언트 값이라 100% 조작 방지는 불가(가벼운 친구 랭킹용).
+//  🚀 출시 전에는 맨 아래 "출시 전(Auth 전환) 예시"로 반드시 바꾸세요.
+//     (Firebase Auth 익명 로그인/계정 + 운영자 커스텀 클레임, 또는 Admin SDK 전용 쓰기)
+// ============================================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── 1) 닉네임 명부 ──────────────────────────────────────────────────────
+    //  문서 ID = 'n_' + encodeURIComponent(닉네임.trim().normalize('NFC').toLowerCase())
+    //  { nickname: "은찬", key: "n_...", uid: "u_기기ID", createdAt: timestamp }
+    match /nicknames/{nickKey} {
+      allow read: if true;
+
+      // 처음 등록: 1~12자 닉네임 + 기기 uid 문자열
+      allow create: if request.resource.data.nickname is string
+                    && request.resource.data.nickname.size() >= 1
+                    && request.resource.data.nickname.size() <= 12
+                    && request.resource.data.uid is string;
+
+      // 이미 있는 문서는 "같은 기기(uid)"만 갱신 가능
+      // (앱은 트랜잭션에서 기존 문서가 있으면 '중복'으로 중단하므로 보통 갱신되지 않음)
+      allow update: if request.resource.data.uid == resource.data.uid;
+
+      // 운영자 콘솔(admin/send-reward.html)의 "명부에서 해제" 용도 (테스트용)
+      allow delete: if true;
+    }
+
+    // ── 2) 닉네임별 우편함 ──────────────────────────────────────────────────
+    //  mails/{닉네임키}/items/{우편ID}
+    //  { title, msg, amount(원), ruby, claimed(bool), claimedAt, createdAt, sentBy }
+    match /mails/{nickKey}/items/{mailId} {
+      allow read, write: if true;   // 테스트용: 발송·조회·수령완료·삭제 모두 허용
+    }
+
+    // ── 3) 원격 쿠폰 ────────────────────────────────────────────────────────
+    //  coupons/{쿠폰코드}
+    //  { code, title, msg, amount, ruby, repeatable(bool), active(bool),
+    //    expiresAt(timestamp|null), usedCount, createdAt, updatedAt }
+    match /coupons/{code} {
+      allow read, write: if true;   // 테스트용
+
+      // 1회 제한 쿠폰의 "닉네임별 사용 기록"
+      //  coupons/{쿠폰코드}/uses/{닉네임키}  { nickname, key, usedAt }
+      match /uses/{nickKey} {
+        allow read, write: if true; // 테스트용
+      }
+    }
+
+    // ── 4) 실시간 리더보드 ──────────────────────────────────────────
+    //  leaderboard/{닉네임키}
+    //  { nickname, key, totalMoney, tierIdx, rebirth, uid, updatedAt }
+    //  · 읽기: 누구나 허용 (랭킹 조회)
+    //  · 쓰기(테스트): 형식이 올바르면 허용하되, 기기 uid 가 이미 있는 문서는
+    //    "같은 기기(uid)"만 갱신할 수 있게 막아 둔다. (uid 가 비어 있는 기존 문서는 처음 1회 주인 등록 허용)
+    match /leaderboard/{nickKey} {
+      allow read: if true;
+
+      allow create: if request.resource.data.nickname is string
+                    && request.resource.data.nickname.size() >= 1
+                    && request.resource.data.nickname.size() <= 12
+                    && request.resource.data.totalMoney is number
+                    && request.resource.data.totalMoney >= 0
+                    && request.resource.data.tierIdx is number
+                    && request.resource.data.tierIdx >= 0
+                    && request.resource.data.rebirth is number
+                    && request.resource.data.rebirth >= 0
+                    && request.resource.data.uid is string;
+
+      allow update: if request.resource.data.nickname is string
+                    && request.resource.data.nickname.size() >= 1
+                    && request.resource.data.nickname.size() <= 12
+                    && request.resource.data.totalMoney is number
+                    && request.resource.data.totalMoney >= 0
+                    && request.resource.data.tierIdx is number
+                    && request.resource.data.tierIdx >= 0
+                    && request.resource.data.rebirth is number
+                    && request.resource.data.rebirth >= 0
+                    && request.resource.data.uid is string
+                    && (request.resource.data.uid == resource.data.uid
+                        || (resource.data.uid == '' && request.resource.data.uid != ''));
+
+      // 운영자 콘솔/콘솔 정리용 (테스트)
+      allow delete: if true;
+    }
+
+    // 기본: 그 밖의 모든 경로는 차단
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+
+/* ============================================================================
+ *  🚀 출시 전(Auth 전환) 예시 — 개발·테스트가 끝나면 위 규칙을 지우고 아래를 참고해 교체하세요.
+ * ----------------------------------------------------------------------------
+ *  핵심 아이디어 (자세한 내용은 README.md / FIREBASE_SETUP_KR.md)
+ *   1) 앱에서 Firebase Auth 익명 로그인(signInAnonymously)을 켜고,
+ *      rules 에서 request.auth.uid 를 확인한다.
+ *   2) 닉네임 문서에 ownerUid(= request.auth.uid)를 저장하고,
+ *      "같은 계정만 자기 닉네임/우편함을 읽고 수령 표시" 할 수 있게 한다.
+ *      (계정(uid) ↔ 닉네임키 연결은 accounts/{uid} = { nickKey } 문서로 관리)
+ *   3) 우편 발송·쿠폰 생성/수정/삭제는 "운영자"만:
+ *        · Firebase Admin SDK(서버/Cloud Functions) 또는
+ *        · 커스텀 클레임 admin:true 를 가진 계정만 허용.
+ *      운영자 콘솔(admin/send-reward.html)도 Firebase Auth 로그인 후 쓰도록 바꾸세요.
+ *
+ *  service cloud.firestore {
+ *    match /databases/{database}/documents {
+ *      function signedIn() { return request.auth != null; }
+ *      function isAdmin()  { return signedIn() && request.auth.token.admin == true; }
+ *
+ *      match /nicknames/{nickKey} {
+ *        allow read: if true;                       // 닉네임 중복 확인은 누구나 가능해야 함
+ *        allow create: if signedIn()
+ *                      && request.resource.data.ownerUid == request.auth.uid
+ *                      && request.resource.data.nickname.size() >= 1
+ *                      && request.resource.data.nickname.size() <= 12;
+ *        allow update, delete: if isAdmin();
+ *      }
+ *
+ *      // 계정(uid) → 닉네임키 연결: 본인만 읽고/쓰기
+ *      match /accounts/{uid} {
+ *        allow read, write: if signedIn() && request.auth.uid == uid;
+ *      }
+ *
+ *      function myNickKey() {
+ *        return get(/databases/$(database)/documents/accounts/$(request.auth.uid)).data.nickKey;
+ *      }
+ *
+ *      match /mails/{nickKey}/items/{mailId} {
+ *        allow read: if isAdmin() || (signedIn() && myNickKey() == nickKey);
+ *        allow update: if signedIn() && myNickKey() == nickKey
+ *                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimed', 'claimedAt'])
+ *                      && request.resource.data.claimed == true;
+ *        allow create, delete: if isAdmin();
+ *      }
+ *
+ *      match /coupons/{code} {
+ *        allow read: if signedIn();                 // 쿠폰 코드 검증(조회)은 로그인 사용자만
+ *        allow create, update, delete: if isAdmin();
+ *        match /uses/{nickKey} {
+ *          allow read, write: if isAdmin();
+ *        }
+ *      }
+ *
+ *      // 리더보드: 누구나 읽기, 쓰기는 로그인한 본인 계정만 (닉네임키가 내 계정의 nickKey 와 같아야 함)
+ *      match /leaderboard/{nickKey} {
+ *        allow read: if true;
+ *        allow create, update: if signedIn() && myNickKey() == nickKey
+ *                              && request.resource.data.ownerUid == request.auth.uid
+ *                              && request.resource.data.totalMoney is number
+ *                              && request.resource.data.totalMoney >= 0;
+ *        allow delete: if isAdmin();
+ *      }
+ *    }
+ *  }
+ *
+ *  ⚠️ 리더보드 점수는 어차피 클라이언트가 보내는 값이라 100% 조작 불가능하게 막을 수는 없습니다.
+ *     순위가 중요한 게임이라면 Cloud Functions 등 서버에서 점수를 검증하거나,
+ *     "친구끼리 가끔 보는 가벼운 랭킹" 정도로만 쓰는 것을 추천합니다.
+ *
+ *  ⚠️ 참고: 쿠폰 사용(coupons/{code}/uses/{닉네임키} 생성 + usedCount 증가)처럼
+ *     클라이언트가 쓰는 부분이 필요하면 Cloud Functions(callable)로 옮겨서
+ *     서버(Admin SDK)에서 트랜잭션을 처리하는 방식이 가장 안전합니다.
+ * ========================================================================== */

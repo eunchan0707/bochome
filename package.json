@@ -1,0 +1,17 @@
+{
+  "name": "box-to-billionaire-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "박스집 탈출: 건물주 키우기 - Capacitor 9 Android + Firebase Firestore 연동 빌드 패키지",
+  "scripts": {
+    "add:android": "cap add android",
+    "sync": "cap sync android",
+    "open:android": "cap open android",
+    "build:android": "cap sync android && node scripts/build-android.mjs"
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "appId": "com.myammi.boxtobillionaire",
+  "appName": "박스집 탈출: 건물주 키우기",
+  "webDir": "www",
+  "backgroundColor": "#0f1629",
+  "zoomEnabled": false,
+  "android": {
+    "backgroundColor": "#0f1629",
+    "zoomEnabled": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}
