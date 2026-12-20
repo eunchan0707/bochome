@@ -410,6 +410,8 @@
     if (tierIdx < 0) tierIdx = 0;
     var rebirth = Math.floor(Number(score.rebirth) || 0);
     if (rebirth < 0) rebirth = 0;
+    var bestTierIdx = Math.floor(Number(score.bestTierIdx));
+    if (!isFinite(bestTierIdx) || bestTierIdx < tierIdx) bestTierIdx = tierIdx;
     var uid = String(score.uid == null ? '' : score.uid).trim();
 
     try {
@@ -419,11 +421,12 @@
         key: key,
         totalMoney: totalMoney,
         tierIdx: tierIdx,
+        bestTierIdx: bestTierIdx,
         rebirth: rebirth,
         uid: uid,
         updatedAt: fb.firestore.FieldValue.serverTimestamp()
       }, { merge: true });
-      return { ok: true, key: key, nickname: clean, totalMoney: totalMoney, tierIdx: tierIdx, rebirth: rebirth };
+      return { ok: true, key: key, nickname: clean, totalMoney: totalMoney, tierIdx: tierIdx, bestTierIdx: bestTierIdx, rebirth: rebirth };
     } catch (e) {
       return { ok: false, reason: 'error', error: cloudError(e), key: key };
     }
@@ -480,6 +483,7 @@
           nickname: d.nickname || '',
           totalMoney: Number(d.totalMoney) || 0,
           tierIdx: Number(d.tierIdx) || 0,
+          bestTierIdx: Math.max(Number(d.tierIdx) || 0, Number(d.bestTierIdx) || 0),
           rebirth: Number(d.rebirth) || 0,
           updatedAtMs: updatedMs
         });
