@@ -2999,7 +2999,7 @@ html, body {
       {
         id: 'boost_10m', name: '🔥 10분 수익 2배 부스터',
         desc: boostSec > 0 ? `적용 중! 남은 시간 ${fmtMmSs(boostSec)} (누적 가능)` : '모든 탭·초당 수익 x2 (누적 가능)',
-        cost: 50, owned: false,
+        cost: 100, owned: false,
         buy: () => { boostSec += 600; showToast('수익 2배 부스터 +10분!'); }
       },
       {
@@ -5489,7 +5489,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261221-0052';
+  var APP_VERSION = '20261221-0055';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
