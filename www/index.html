@@ -229,14 +229,12 @@ html, body {
   left: 50% !important;
   top: calc(166px + 186px - 96px + env(safe-area-inset-top)) !important;
   bottom: auto !important;
-  z-index: 6 !important;
-  transform: translateX(-50%) !important;
+  z-index: 9 !important;
+  transform: translate(-50%, -20%) scale(0.62);
+  transform-origin: bottom center !important;
   pointer-events: none !important;
   filter: drop-shadow(0 6px 8px rgba(15,23,42,0.34)) !important;
-}
-  transform: translate(-50%, -20%) scale(0.62) !important;
-  z-index: 9 !important;
-  transform-origin: bottom center !important;
+  will-change: transform;
 }
 .city-strip {
   position: fixed !important;
@@ -380,9 +378,6 @@ html, body {
 .city-strip {
   bottom: calc(108px + env(safe-area-inset-bottom)) !important;
   height: 146px !important;
-}
-.hero-wrap {
-  bottom: calc(250px + env(safe-area-inset-bottom)) !important;
 }
 .tabs {
   position: fixed !important;
@@ -611,9 +606,9 @@ html, body {
   animation: heroHop 0.22s ease-out;
 }
 @keyframes heroHop {
-  0% { transform: translateY(0) scale(1); }
-  45% { transform: translateY(-14px) scale(1.06); }
-  100% { transform: translateY(0) scale(1); }
+  0% { transform: translate(-50%, -20%) scale(0.62); }
+  45% { transform: translate(-50%, -30%) scale(0.65); }
+  100% { transform: translate(-50%, -20%) scale(0.62); }
 }
 
 .ruby-btn {
