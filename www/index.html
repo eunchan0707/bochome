@@ -3180,50 +3180,10 @@ html, body {
   });
   $attDot.style.display = canClaimAttend() ? 'inline-flex' : 'none';
 
-  // ====== 🎟️ 쿠폰 시스템 ======
-  const COUPONS = {
-    '애리': { title: '🎟️ 쿠폰 보상 (애리)', msg: '애리 특별 선물 100억원이 도착했어요!', amount: 10000000000, label: '100억원', maxUses: 3 }
-  };
-  $couponBtn.addEventListener('click', () => {
-    const code = ($couponInput.value || '').trim();
-    const reward = Object.prototype.hasOwnProperty.call(COUPONS, code) ? COUPONS[code] : null;
-    if (!reward) {
-      // ☁️ 로컬 쿠폰 목록에 없으면 Firebase 원격 쿠폰(coupons/{code}) 확인
-      if (code && cloudReady()) {
-        const nick = getNickname();
-        if (!nick) { playPop(240); showToast('먼저 닉네임을 설정해 주세요!'); return; }
-        $couponBtn.disabled = true;
-        window.BB_CLOUD.redeemRemoteCoupon(code, nick).then((res) => {
-          $couponBtn.disabled = false;
-          if (res && res.ok) {
-            const list = getCustomMails();
-            const mailItem = { id: `cpn_${code}_${Date.now()}`, title: res.title || `🎟️ 쿠폰 보상 (${code})`, msg: res.msg || '쿠폰 보상이 도착했어요!' };
-            if (res.ruby) mailItem.ruby = Number(res.ruby) || 0;
-            if (res.amount) mailItem.amount = Number(res.amount) || 0;
-            list.unshift(mailItem);
-            saveCustomMails(list);
-            $couponInput.value = '';
-            playPop(820);
-            showToast(`쿠폰 완료! ${res.label || '보상'} 우편함으로 보냈어요!`);
-            updateMailBadge();
-            renderMailModal();
-          } else {
-            playPop(240);
-            const why = res && res.reason;
-            const msgs = { not_found: '없는 쿠폰 코드예요.', expired: '기간이 지난 쿠폰이에요.', used: '이미 사용한 쿠폰이에요.', no_nickname: '먼저 닉네임을 설정해 주세요.' };
-            showToast(msgs[why] || '쿠폰을 사용할 수 없어요. 인터넷 연결을 확인해 주세요.');
-          }
-        }).catch(() => {
-          $couponBtn.disabled = false;
-          playPop(240);
-          showToast('쿠폰 확인 실패 — 인터넷 연결을 확인해 주세요.');
-        });
-        return;
-      }
-      playPop(240);
-      showToast('없는 쿠폰 코드예요.');
-      return;
-    }
+  // ====== 🎟️ 쿠폰 시스템 (실시간 GitHub coupons.json + Firebase 원격 쿠폰 지원!) ======
+  const COUPONS = {};
+  const REMOTE_COUPONS_URL = 'https://eunchan0707.github.io/bochome/coupons.json';
+  function applyLocalCouponReward(code, reward) {
     const usedKey = `bb_cpn_${code}`;
     let remText = '';
     if (reward.maxUses && reward.maxUses > 0) {
@@ -3249,16 +3209,67 @@ html, body {
       writeKey(usedKey, '1');
     }
     const list = getCustomMails();
-    const mailItem = { id: `cpn_${code}_${Date.now()}`, title: reward.title, msg: reward.msg };
-    if (reward.ruby) mailItem.ruby = reward.ruby;
-    if (reward.amount) mailItem.amount = reward.amount;
+    const mailItem = { id: `cpn_${code}_${Date.now()}`, title: reward.title || `🎟️ 쿠폰 보상 (${code})`, msg: reward.msg || '쿠폰 보상이 도착했어요!' };
+    if (reward.ruby) mailItem.ruby = Number(reward.ruby) || 0;
+    if (reward.amount) mailItem.amount = Number(reward.amount) || 0;
     list.unshift(mailItem);
     saveCustomMails(list);
     $couponInput.value = '';
     playPop(820);
-    showToast(`쿠폰 완료! ${reward.label} 우편함으로 보냈어요!${remText}`);
+    showToast(`쿠폰 완료! ${reward.label || '보상'} 우편함으로 보냈어요!${remText}`);
     updateMailBadge();
     renderMailModal();
+  }
+  $couponBtn.addEventListener('click', () => {
+    const code = ($couponInput.value || '').trim();
+    if (!code) { playPop(240); showToast('쿠폰 코드를 입력해 주세요.'); return; }
+    const localReward = Object.prototype.hasOwnProperty.call(COUPONS, code) ? COUPONS[code] : null;
+    if (localReward) { applyLocalCouponReward(code, localReward); return; }
+
+    $couponBtn.disabled = true;
+    fetch(`${REMOTE_COUPONS_URL}?t=${Date.now()}`, { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (data && typeof data === 'object' && Object.prototype.hasOwnProperty.call(data, code) && data[code]) {
+          $couponBtn.disabled = false;
+          applyLocalCouponReward(code, data[code]);
+          return;
+        }
+        // GitHub coupons.json에 없으면 Firebase 원격 쿠폰(coupons/{code}) 확인
+        if (cloudReady()) {
+          const nick = getNickname();
+          if (!nick) { $couponBtn.disabled = false; playPop(240); showToast('먼저 닉네임을 설정해 주세요!'); return; }
+          return window.BB_CLOUD.redeemRemoteCoupon(code, nick).then((res) => {
+            $couponBtn.disabled = false;
+            if (res && res.ok) {
+              const list = getCustomMails();
+              const mailItem = { id: `cpn_${code}_${Date.now()}`, title: res.title || `🎟️ 쿠폰 보상 (${code})`, msg: res.msg || '쿠폰 보상이 도착했어요!' };
+              if (res.ruby) mailItem.ruby = Number(res.ruby) || 0;
+              if (res.amount) mailItem.amount = Number(res.amount) || 0;
+              list.unshift(mailItem);
+              saveCustomMails(list);
+              $couponInput.value = '';
+              playPop(820);
+              showToast(`쿠폰 완료! ${res.label || '보상'} 우편함으로 보냈어요!`);
+              updateMailBadge();
+              renderMailModal();
+            } else {
+              playPop(240);
+              const why = res && res.reason;
+              const msgs = { not_found: '없는 쿠폰 코드예요.', expired: '기간이 지난 쿠폰이에요.', used: '이미 사용한 쿠폰이에요.', no_nickname: '먼저 닉네임을 설정해 주세요.' };
+              showToast(msgs[why] || '쿠폰을 사용할 수 없어요. 인터넷 연결을 확인해 주세요.');
+            }
+          });
+        }
+        $couponBtn.disabled = false;
+        playPop(240);
+        showToast('없는 쿠폰 코드예요.');
+      })
+      .catch(() => {
+        $couponBtn.disabled = false;
+        playPop(240);
+        showToast('쿠폰 확인 실패 — 인터넷 연결을 확인해 주세요.');
+      });
   });
 
   const $stageHouseWrap = document.getElementById('stageHouseWrap');
