@@ -1541,6 +1541,83 @@ html, body {
 #earthIntroOverlay .ei-btn:active { transform: translateY(3px) scale(0.98); }
 #earthIntroOverlay .ei-skip-hint { font-size: 10.5px; color: rgba(226,232,240,0.55); }
 #earthIntroOverlay.ready .ei-skip-hint { display: none; }
+
+/* 🌍 나라 이동 지구본 전환 연출 (안내 컷 → 지구본 줌아웃 → 황금 경로선 → 도착 대륙 줌인) */
+#journeyOverlay {
+  position: fixed; inset: 0; z-index: 10002;
+  display: none; overflow: hidden; color: #fff; text-align: center;
+  background: radial-gradient(circle at 50% 48%, #0c2144 0%, #060f24 52%, #02050e 100%);
+  touch-action: manipulation; -webkit-user-select: none; user-select: none;
+  opacity: 0; transition: opacity 0.32s ease;
+}
+#journeyOverlay.show { display: block; }
+#journeyOverlay.on { opacity: 1; }
+#journeyOverlay.jr-out { opacity: 0; }
+#journeyOverlay .jr-stars {
+  position: absolute; inset: -12%; pointer-events: none; opacity: 0.8;
+  background-image: radial-gradient(1.6px 1.6px at 20px 30px, #ffffff, transparent), radial-gradient(1.2px 1.2px at 140px 100px, #cfe4ff, transparent), radial-gradient(1.8px 1.8px at 260px 46px, #ffffff, transparent), radial-gradient(1.1px 1.1px at 330px 170px, #ffe9a8, transparent), radial-gradient(1.4px 1.4px at 72px 210px, #ffffff, transparent);
+  background-size: 360px 240px; animation: jrStarsDrift 22s linear infinite;
+}
+@keyframes jrStarsDrift { from { transform: translateY(0); } to { transform: translateY(-120px); } }
+#journeyOverlay .jr-intro {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  padding: 24px 22px calc(24px + env(safe-area-inset-bottom));
+  opacity: 0; transform: scale(0.94); transition: opacity 0.4s ease, transform 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.08);
+  pointer-events: none;
+}
+#journeyOverlay.jr-intro-on .jr-intro { opacity: 1; transform: scale(1); }
+#journeyOverlay .jr-intro-kicker { font-size: 10.5px; letter-spacing: 0.32em; font-weight: 800; color: #7dd3fc; text-shadow: 0 0 12px rgba(56, 189, 248, 0.7); }
+#journeyOverlay .jr-intro-title { font-family: 'Jua', 'Pretendard', sans-serif; font-size: clamp(28px, 8.6vw, 40px); line-height: 1.15; color: #ffe066; text-shadow: 0 2px 0 #7a4a00, 0 0 26px rgba(255, 200, 50, 0.68); word-break: keep-all; }
+#journeyOverlay .jr-intro-route { font-family: 'Jua', 'Pretendard', sans-serif; font-size: 19px; color: #f8fafc; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); }
+#journeyOverlay .jr-intro-sub { font-size: 12.5px; font-weight: 700; color: #94a3b8; }
+#journeyOverlay .jr-globe {
+  position: absolute; inset: 0; opacity: 0; transition: opacity 0.55s ease; pointer-events: none; overflow: hidden;
+}
+#journeyOverlay.jr-globe-on .jr-globe { opacity: 1; }
+#journeyOverlay .jr-world {
+  position: absolute; left: 50%; top: 50%;
+  width: min(100vw, 56.25vh); aspect-ratio: 756 / 1344;
+  transform: translate(-50%, -50%) scale(1.02);
+  transform-origin: center center;
+  transition: transform 1.25s cubic-bezier(0.22, 0.68, 0.2, 1);
+  will-change: transform;
+}
+#journeyOverlay .jr-world.jr-zoomin { transition-duration: 1.1s; transition-timing-function: cubic-bezier(0.3, 0.05, 0.2, 1); }
+#journeyOverlay .jr-earth {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover;
+  -webkit-mask-image: radial-gradient(ellipse 52% 30% at 50% 50.5%, #000 88%, transparent 100%);
+  mask-image: radial-gradient(ellipse 52% 30% at 50% 50.5%, #000 88%, transparent 100%);
+  pointer-events: none;
+}
+#journeyOverlay .jr-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+#journeyOverlay .jr-svg #jrArc { transition: stroke-dashoffset 1.05s cubic-bezier(0.35, 0.1, 0.35, 1); }
+#journeyOverlay .jr-globe-shade { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 46%, rgba(2, 6, 23, 0) 42%, rgba(2, 6, 23, 0.55) 100%); pointer-events: none; }
+#journeyOverlay .jr-caption { position: absolute; left: 0; right: 0; bottom: calc(58px + env(safe-area-inset-bottom)); padding: 0 18px; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+#journeyOverlay .jr-kicker { font-size: 10px; letter-spacing: 0.3em; font-weight: 800; color: #fde68a; opacity: 0.92; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8); }
+#journeyOverlay .jr-title { font-family: 'Jua', 'Pretendard', sans-serif; font-size: clamp(23px, 6.8vw, 30px); line-height: 1.16; color: #ffe066; text-shadow: 0 2px 0 #7a4a00, 0 0 20px rgba(255, 200, 50, 0.7); }
+#journeyOverlay .jr-sub { font-size: 13.5px; font-weight: 700; color: #e2e8f0; text-shadow: 0 1px 5px rgba(0, 0, 0, 0.8); }
+#journeyOverlay .jr-skip-hint { position: absolute; left: 0; right: 0; bottom: calc(16px + env(safe-area-inset-bottom)); font-size: 10.5px; color: rgba(226, 232, 240, 0.55); pointer-events: none; }
+
+/* 🌍 도착한 권역 빈 광장 도착 컷 */
+#arrivalOverlay.arrival-overlay {
+  position: fixed; inset: 0; z-index: 10003;
+  display: none; flex-direction: column; align-items: center; justify-content: flex-end;
+  background: #0b1b3a center center / cover no-repeat;
+  color: #fff; text-align: center; overflow: hidden;
+  padding: 0 18px calc(34px + env(safe-area-inset-bottom));
+  touch-action: manipulation; -webkit-user-select: none; user-select: none;
+}
+#arrivalOverlay.arrival-overlay.show { display: flex; animation: tripOverlayIn 0.3s ease-out both; }
+#arrivalOverlay::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(6, 16, 38, 0.10) 0%, rgba(6, 16, 38, 0.04) 34%, rgba(4, 10, 26, 0.55) 58%, rgba(3, 8, 22, 0.94) 100%);
+}
+#arrivalOverlay .arrival-content { position: relative; z-index: 1; width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-bottom: 6px; animation: tripRise 0.45s cubic-bezier(.2, .9, .3, 1.12) both; }
+#arrivalOverlay .arrival-kicker { font-size: 10.5px; letter-spacing: 0.28em; color: #ffe88a; font-weight: 800; opacity: 0.92; }
+#arrivalOverlay .arrival-title { font-family: 'Jua', 'Pretendard', sans-serif; font-size: 27px; line-height: 1.15; color: #ffe066; text-shadow: 0 2px 0 #7a4a00, 0 0 18px rgba(255, 200, 50, 0.78); }
+#arrivalOverlay .arrival-sub { font-size: 13.5px; font-weight: 700; color: #f1f5ff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.72); }
+#arrivalOverlay .arrival-go-btn { margin-top: 12px; min-width: 190px; min-height: 56px; padding: 0 34px; border-radius: 999px; border: 2.5px solid #fff7c2; background: linear-gradient(180deg, #fff199 0%, #ffd43b 42%, #f59e0b 100%); color: #3b2200; font-family: 'Jua', 'Pretendard', sans-serif; font-size: 24px; font-weight: 900; letter-spacing: 0.03em; box-shadow: 0 0 0 4px rgba(255, 212, 77, 0.22), 0 0 30px rgba(255, 196, 40, 0.85), 0 6px 0 #b45309; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75); cursor: pointer; animation: tripBtnPulse 1.15s ease-in-out infinite; }
+#arrivalOverlay .arrival-go-btn:active { transform: translateY(3px) scale(0.97); box-shadow: 0 0 0 4px rgba(255, 212, 77, 0.22), 0 0 24px rgba(255, 196, 40, 0.9), 0 2px 0 #b45309; }
 </style>
 </head>
 <body>
@@ -1848,6 +1925,40 @@ html, body {
     <div class="trip-title" id="tripTitle">✈️ 해외 출장!</div>
     <div class="trip-sub" id="tripSub">다음 무대로 출발!</div>
     <button class="trip-go-btn" id="tripGoBtn" type="button">출발!</button>
+  </div>
+</div>
+
+<!-- 🌍 나라 이동 지구본 전환 연출 (다음 목적지 안내 컷 → 지구본 → 황금 경로선 → 도착 대륙 줌인) -->
+<div id="journeyOverlay" role="dialog" aria-modal="true" aria-hidden="true">
+  <div class="jr-stars" aria-hidden="true"></div>
+  <div class="jr-intro">
+    <div class="jr-intro-kicker">NEXT DESTINATION</div>
+    <div class="jr-intro-title" id="jrIntroTitle">다음 목적지, 🇯🇵 일본</div>
+    <div class="jr-intro-route" id="jrIntroRoute">🇰🇷 한국 → 🇯🇵 일본</div>
+    <div class="jr-intro-sub">돈·루비·업그레이드 100% 유지</div>
+  </div>
+  <div class="jr-globe" id="jrGlobe">
+    <div class="jr-world" id="jrWorld">
+      <img class="jr-earth" src="globe-earth.jpg" alt="지구본" draggable="false">
+      <svg class="jr-svg" id="jrSvg" viewBox="0 0 756 1344" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+    <div class="jr-globe-shade" aria-hidden="true"></div>
+    <div class="jr-caption">
+      <div class="jr-kicker">GLOBAL TRANSFER</div>
+      <div class="jr-title" id="jrCaptionTitle">🇰🇷 한국 → 🇯🇵 일본</div>
+      <div class="jr-sub" id="jrCaptionSub">지구본을 가로질러 이동 중…</div>
+    </div>
+    <div class="jr-skip-hint">화면을 탭하면 건너뛸 수 있어요</div>
+  </div>
+</div>
+
+<!-- 🌍 도착한 권역 빈 광장 도착 컷 -->
+<div id="arrivalOverlay" class="arrival-overlay" role="dialog" aria-modal="true" aria-hidden="true">
+  <div class="arrival-content">
+    <div class="arrival-kicker">ARRIVED</div>
+    <div class="arrival-title" id="arrivalTitle">🇯🇵 일본 도착!</div>
+    <div class="arrival-sub" id="arrivalSub">빈 광장에 도착했어요 · 이제 첫 명소를 사 모으자!</div>
+    <button class="arrival-go-btn" id="arrivalGoBtn" type="button">출발!</button>
   </div>
 </div>
 
@@ -2296,11 +2407,20 @@ html, body {
   });
   function showTripOverlay(curReg, nextReg) {
     if (!$tripOverlay || !nextReg) return;
+    // 🌍 해외 권역으로의 실제 이동: 다음 목적지 안내 컷 → 지구본 전환 → 비행기 컷 → 도착 빈 광장 컷
+    if (nextReg.id !== 'earth' && curReg && GLOBE_POINTS[curReg.id] && GLOBE_POINTS[nextReg.id] && document.getElementById('journeyOverlay')) {
+      if (startJourney({ fromId: curReg.id, toId: nextReg.id, nextReg, replay: false })) return;
+    }
+    showTripOverlayPlain(curReg, nextReg);
+  }
+  function showTripOverlayPlain(curReg, nextReg) {
+    if (!$tripOverlay || !nextReg) return;
     markSceneSeen('trip-jet');
     if ($tripTitle) $tripTitle.textContent = nextReg.id === 'earth' ? '🛰️ 지구 통합으로 출발!' : `✈️ ${nextReg.label} 해외 출장!`;
     if ($tripSub) $tripSub.textContent = nextReg.id === 'earth'
       ? `${curReg ? curReg.label + ' 인수 완료' : '출발'} · 드디어 인류 공동 기구와 지구 궤도로!`
       : `${curReg ? curReg.label : ''} 인수 완료 · 다음 무대로 출발!`;
+    if ($tripGoBtn) $tripGoBtn.textContent = '출발!';
     $tripOverlay.classList.add('show');
     $tripOverlay.setAttribute('aria-hidden', 'false');
     playPop(880);
@@ -2320,7 +2440,15 @@ html, body {
     renderPanel();
     if ($panelBody) $panelBody.scrollTop = 0;
   }
-  if ($tripGoBtn) $tripGoBtn.addEventListener('click', closeTripOverlay);
+  if ($tripGoBtn) $tripGoBtn.addEventListener('click', (e) => {
+    if (e && e.stopPropagation) e.stopPropagation();
+    if (journeyState) {
+      if (journeyState.phase === 'plane') enterPlazaPhase();
+      else if (journeyState.phase === 'plaza') finishJourney();
+      return;
+    }
+    closeTripOverlay();
+  });
   function showBuildingComic(u, idx) {
     const quote = BLDG_COMICS[u.id] || `일단 ${u.name}(으)로 먼저 돈을 벌어보자!`;
     if ($comicHeroBub) $comicHeroBub.textContent = quote;
@@ -2668,6 +2796,32 @@ html, body {
     { id: 'la', label: '🌎 중남미', start: 59, end: 64 },
     { id: 'earth', label: '🛰️ 지구 통합', start: 65, end: 70 }
   ];
+  // 🌍 나라 이동 지구본 전환 연출: globe-earth.jpg(756×1344) 위 권역 좌표(%)
+  // 생성한 지구본 이미지를 실제로 렌더해 보고 대륙 위치를 눈으로 확인해 보정한 값
+  const GLOBE_POINTS = {
+    kr: { x: 83.3, y: 43.5 },
+    jp: { x: 85.7, y: 44.5 },
+    cn: { x: 80.5, y: 45.5 },
+    sea: { x: 82.8, y: 50.5 },
+    ru: { x: 73.0, y: 41.0 },
+    me: { x: 58.8, y: 51.5 },
+    au: { x: 86.5, y: 60.0 },
+    eu: { x: 51.2, y: 43.8 },
+    us: { x: 16.5, y: 43.5 },
+    la: { x: 18.5, y: 57.5 }
+  };
+  // 권역 인수(출발) → 다음 권역(도착) 이동 경로 9종 (중남미 → 지구 통합은 기존 전용 연출)
+  const GLOBE_ROUTES = [
+    { from: 'kr', to: 'jp' }, { from: 'jp', to: 'cn' }, { from: 'cn', to: 'sea' },
+    { from: 'sea', to: 'ru' }, { from: 'ru', to: 'me' }, { from: 'me', to: 'au' },
+    { from: 'au', to: 'eu' }, { from: 'eu', to: 'us' }, { from: 'us', to: 'la' }
+  ];
+  function getGlobeRouteFrom(fromId) {
+    return GLOBE_ROUTES.find(r => r.from === fromId) || null;
+  }
+  function globeRouteKey(fromId, toId) {
+    return `globe:${fromId}:${toId}`;
+  }
   let viewRegionIdx = -1; // -1 = 자동(현재 진행 중인 권역)
   function getMaxUnlockedRegionIdx() {
     const tIdx = getTierIdx();
@@ -2758,13 +2912,21 @@ html, body {
     }
     earthItems.push({ id: 'earth:ending', img: 'ending-earth-iss.jpg', label: '엔딩 · 이 세상의 주인', kind: 'ending', tier: 70 });
     groups.push({ id: 'earth', label: '🛰️ 지구 통합', items: earthItems });
-    // ✨ 특별 연출
-    groups.push({
-      id: 'special', label: '✨ 특별 연출', items: [
-        { id: 'trip-jet', img: 'trip-jet.jpg', label: '해외 출장 전환', kind: 'trip', tier: 10 },
-        { id: 'city-seoul-lot', img: 'city-seoul-lot.jpg', label: '서울 공터 (기본 배경)', kind: 'plain', tier: 0 }
-      ]
+    // ✨ 특별 연출: 🌍 지구본 이동 연출 9종 + 해외 출장 전환 + 서울 공터
+    const specialItems = [];
+    GLOBE_ROUTES.forEach((r) => {
+      const rf = REGION_RANGES.find(x => x.id === r.from);
+      const rt = REGION_RANGES.find(x => x.id === r.to);
+      if (!rf || !rt) return;
+      specialItems.push({
+        id: `globe:${r.from}:${r.to}`, img: 'globe-earth.jpg', kind: 'globe',
+        label: `지구본 · ${stripEmoji(rf.label)}→${stripEmoji(rt.label)}`,
+        globeFrom: r.from, globeTo: r.to, tier: 9999
+      });
     });
+    specialItems.push({ id: 'trip-jet', img: 'trip-jet.jpg', label: '해외 출장 전환', kind: 'trip', tier: 10 });
+    specialItems.push({ id: 'city-seoul-lot', img: 'city-seoul-lot.jpg', label: '서울 공터 (기본 배경)', kind: 'plain', tier: 0 });
+    groups.push({ id: 'special', label: '✨ 특별 연출', items: specialItems });
     return groups;
   })();
   const GALLERY_ITEM_MAP = (() => {
@@ -2773,6 +2935,13 @@ html, body {
     return map;
   })();
   const GALLERY_TOTAL = GALLERY_GROUPS.reduce((a, g) => a + g.items.length, 0);
+  // 갤러리 해금 판정: 해당 권역 인수(cap:{id})를 본 적 있으면 그 뒤에 이어지는 지구본 이동 연출도 함께 열린다
+  function isSceneUnlocked(it, seen) {
+    if (!it) return false;
+    if (seen.has(it.id)) return true;
+    if (it.kind === 'globe' && it.globeFrom) return seen.has(`cap:${it.globeFrom}`);
+    return false;
+  }
 
   // 실제로 화면에 뜨(본) 일러스트만 열어 주기 위한 Set (localStorage: bb_seen_scene)
   const SEEN_SCENE_KEY = 'bb_seen_scene';
@@ -2782,6 +2951,7 @@ html, body {
   let seenSceneSet = null;
   let pendingEarthIntro = false;   // 중남미 인수 만화가 닫힌 직후 띄울 지구 통합 전환 연출
   let pendingReplayViewer = null;  // 갤러리에서 만화 다시 보기 → 만화를 닫으면 이어서 열 뷰어 콜백
+  let pendingCapReplayFrom = null; // 갤러리 권역 인수 이미지 뷰어를 닫으면 이어서 재생할 이동 연출 출발 권역
   let earthIntroReplay = false;
   let earthIntroReadyTimer = null;
   function loadSeenScenes() {
@@ -2821,6 +2991,7 @@ html, body {
       const everIdx = getEverUnlockedIdx();
       const s = loadSeenScenes();
       GALLERY_GROUPS.forEach(g => g.items.forEach(it => {
+        if (it.kind === 'globe') return; // 🌍 지구본 이동 연출은 실제 재생 기록(globe:from:to)으로만 해금
         if (everIdx >= it.tier) {
           s.add(it.id);
           if (it.id === 'earth:intro') localStorage.setItem(EARTH_INTRO_SEEN_KEY, '1');
@@ -2844,12 +3015,23 @@ html, body {
   const $illustViewerClose = document.getElementById('illustViewerClose');
   const $earthIntroOverlay = document.getElementById('earthIntroOverlay');
   const $earthIntroGoBtn = document.getElementById('earthIntroGoBtn');
+  const $journeyOverlay = document.getElementById('journeyOverlay');
+  const $jrIntroTitle = document.getElementById('jrIntroTitle');
+  const $jrIntroRoute = document.getElementById('jrIntroRoute');
+  const $jrWorld = document.getElementById('jrWorld');
+  const $jrSvg = document.getElementById('jrSvg');
+  const $jrCaptionTitle = document.getElementById('jrCaptionTitle');
+  const $jrCaptionSub = document.getElementById('jrCaptionSub');
+  const $arrivalOverlay = document.getElementById('arrivalOverlay');
+  const $arrivalTitle = document.getElementById('arrivalTitle');
+  const $arrivalSub = document.getElementById('arrivalSub');
+  const $arrivalGoBtn = document.getElementById('arrivalGoBtn');
 
   function updateGalleryDesc() {
     if (!$galleryDesc) return;
     const seen = loadSeenScenes();
     let n = 0;
-    GALLERY_GROUPS.forEach(g => g.items.forEach(it => { if (seen.has(it.id)) n++; }));
+    GALLERY_GROUPS.forEach(g => g.items.forEach(it => { if (isSceneUnlocked(it, seen)) n++; }));
     $galleryDesc.textContent = `${GALLERY_TOTAL}장 중 ${n}장 해금 · 지금까지 본 풍경을 다시 볼 수 있어요`;
   }
   function openGalleryModal() {
@@ -2860,6 +3042,7 @@ html, body {
   }
   function closeGalleryModal() {
     if ($galleryModal) $galleryModal.classList.remove('open');
+    pendingCapReplayFrom = null;
   }
   function renderGallery() {
     if (!$galleryBody) return;
@@ -2867,13 +3050,13 @@ html, body {
     let total = 0, unlocked = 0;
     let html = '';
     GALLERY_GROUPS.forEach(grp => {
-      const gOpen = grp.items.filter(it => seen.has(it.id)).length;
+      const gOpen = grp.items.filter(it => isSceneUnlocked(it, seen)).length;
       total += grp.items.length; unlocked += gOpen;
       html += `<div class="gallery-group">`;
       html += `<div class="gallery-group-head"><span class="gallery-group-title">${grp.label}</span><span class="gallery-group-count">${gOpen}/${grp.items.length} 해금</span></div>`;
       html += `<div class="gallery-grid">`;
       grp.items.forEach(it => {
-        const open = seen.has(it.id);
+        const open = isSceneUnlocked(it, seen);
         const imgCls = it.kind === 'cap' ? ' class="g-contain"' : '';
         html += `<button type="button" class="gallery-tile${open ? '' : ' locked'}" data-gid="${it.id}" aria-label="${open ? it.label + ' 다시 보기' : '잠긴 일러스트'}">`
           + `<span class="gallery-thumb">`
@@ -2900,9 +3083,275 @@ html, body {
   }
   function closeIllustViewer() {
     if (!$illustViewer) return;
+    const wasShown = $illustViewer.classList.contains('show');
     $illustViewer.classList.remove('show');
     $illustViewer.setAttribute('aria-hidden', 'true');
+    // 🌍 갤러리에서 권역 인수 이미지(cap-*.webp)를 다 봤으면 → 다음 권역 이동 연출을 이어서 재생 (보기 전용)
+    if (wasShown && pendingCapReplayFrom) {
+      const fromId = pendingCapReplayFrom;
+      pendingCapReplayFrom = null;
+      const route = getGlobeRouteFrom(fromId);
+      if (route) {
+        setTimeout(() => startJourney({ fromId: route.from, toId: route.to, replay: true }), 160);
+      } else if (fromId === 'la') {
+        // 🌎 중남미 → 🛰️ 지구 통합은 기존 전용 전환 연출로 이어짐 (빈 광장 마무리 없음)
+        setTimeout(() => showEarthIntroOverlay(true), 160);
+      }
+    }
   }
+
+  // ====== 🌍 나라 이동 지구본 전환 연출 엔진 ======
+  // 단계: intro(다음 목적지 안내 컷) → globe(줌아웃 → 황금 경로선 → 도착 대륙 줌인) → plane(trip-jet) → plaza(도착 권역 빈 광장)
+  let journeyState = null;
+  let journeyTimers = [];
+  let journeyRaf = 0;
+  function jrLater(fn, ms) {
+    const id = setTimeout(() => {
+      journeyTimers = journeyTimers.filter(x => x !== id);
+      if (journeyState) fn();
+    }, ms || 0);
+    journeyTimers.push(id);
+    return id;
+  }
+  function jrClearTimers() {
+    journeyTimers.forEach(id => { try { clearTimeout(id); } catch {} });
+    journeyTimers = [];
+    if (journeyRaf) { try { cancelAnimationFrame(journeyRaf); } catch {} journeyRaf = 0; }
+  }
+  function jrPrefersReduced() {
+    try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch { return false; }
+  }
+  function jrWorldSize() {
+    const vw = Math.max(Number(window.innerWidth) || 390, 1);
+    const vh = Math.max(Number(window.innerHeight) || 844, 1);
+    const w = Math.max(Math.min(vw, vh * 756 / 1344), 1);
+    return { w, h: w * 1344 / 756 };
+  }
+  // 지구본 위 권역 좌표로 카메라(줌·팬)를 맞추는 transform 문자열
+  function jrFocusTransform(pt, scale) {
+    const sz = jrWorldSize();
+    const dx = (pt.x / 100 - 0.5) * sz.w;
+    const dy = (pt.y / 100 - 0.5) * sz.h;
+    const tx = -scale * dx, ty = -scale * dy;
+    return `translate(-50%, -50%) translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${scale})`;
+  }
+  function jrGlobeSvgPoint(id) {
+    const p = GLOBE_POINTS[id] || GLOBE_POINTS.kr;
+    return { x: p.x / 100 * 756, y: p.y / 100 * 1344 };
+  }
+  function buildJourneyGlobeSvg(fromId, toId) {
+    if (!$jrSvg) return null;
+    const A = jrGlobeSvgPoint(fromId), B = jrGlobeSvgPoint(toId);
+    const dx = B.x - A.x, dy = B.y - A.y;
+    const d = Math.sqrt(dx * dx + dy * dy) || 1;
+    let nx = -dy / d, ny = dx / d;
+    // 호가 위쪽으로 볼록해지도록 법선 방향 선택 (위쪽 성분이 거의 없으면 오른쪽/안쪽)
+    if (ny > 0.15 || (Math.abs(ny) <= 0.15 && nx < 0)) { nx = -nx; ny = -ny; }
+    const off = Math.max(120, Math.min(230, d * 0.55));
+    let cx = (A.x + B.x) / 2 + nx * off;
+    let cy = (A.y + B.y) / 2 + ny * off;
+    // 제어점이 지구본 원 밖으로 튀면(한국→일본 같은 근거리·가장자리 권역) 반대쪽으로 볼록하게 그려 지구본 안에 유지
+    if (Math.sqrt((cx - 374) * (cx - 374) + (cy - 684) * (cy - 684)) > 328 * 0.95) {
+      nx = -nx; ny = -ny;
+      cx = (A.x + B.x) / 2 + nx * off;
+      cy = (A.y + B.y) / 2 + ny * off;
+    }
+    $jrSvg.innerHTML = '<defs>'
+      + '<filter id="jrGlow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
+      + '<radialGradient id="jrDotG" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fffbe6"/><stop offset="45%" stop-color="#ffd54a"/><stop offset="100%" stop-color="#ffb300" stop-opacity="0"/></radialGradient>'
+      + '</defs>'
+      + `<circle id="jrPulse" cx="${A.x.toFixed(1)}" cy="${A.y.toFixed(1)}" r="28" fill="rgba(255,214,74,0.20)" stroke="#ffe066" stroke-width="2.4" vector-effect="non-scaling-stroke"/>`
+      + `<circle id="jrFromDot" cx="${A.x.toFixed(1)}" cy="${A.y.toFixed(1)}" r="7.5" fill="#ffe066" stroke="#fff7cc" stroke-width="2"/>`
+      + `<path id="jrArc" class="jr-arc" d="M ${A.x.toFixed(1)} ${A.y.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${B.x.toFixed(1)} ${B.y.toFixed(1)}" fill="none" stroke="#ffd54a" stroke-width="4.5" stroke-linecap="round" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="1" vector-effect="non-scaling-stroke" filter="url(#jrGlow)"/>`
+      + `<circle id="jrToRing" cx="${B.x.toFixed(1)}" cy="${B.y.toFixed(1)}" r="20" fill="none" stroke="#ffe066" stroke-width="2.5" vector-effect="non-scaling-stroke" opacity="0"/>`
+      + `<circle id="jrToDot" cx="${B.x.toFixed(1)}" cy="${B.y.toFixed(1)}" r="7.5" fill="#ffe066" stroke="#fff7cc" stroke-width="2" opacity="0"/>`
+      + `<circle id="jrGlowDot" cx="${A.x.toFixed(1)}" cy="${A.y.toFixed(1)}" r="22" fill="url(#jrDotG)" opacity="0"/>`
+      + `<circle id="jrDot" cx="${A.x.toFixed(1)}" cy="${A.y.toFixed(1)}" r="6.5" fill="#fff9d6" opacity="0"/>`;
+    return { ax: A.x, ay: A.y, bx: B.x, by: B.y, cx, cy };
+  }
+  function jrAnimateDot(geo) {
+    const dot = document.getElementById('jrDot');
+    const glow = document.getElementById('jrGlowDot');
+    if (!dot || !glow || !geo) return;
+    try { dot.setAttribute('opacity', '1'); glow.setAttribute('opacity', '1'); } catch {}
+    const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    const dur = 1050;
+    const step = (now) => {
+      if (!journeyState || journeyState.phase !== 'globe') return;
+      const nowMs = (typeof now === 'number') ? now : ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now());
+      const t = Math.min(1, Math.max(0, (nowMs - t0) / dur));
+      const e = t * t * (3 - 2 * t); // smoothstep
+      const inv = 1 - e;
+      const x = inv * inv * geo.ax + 2 * inv * e * geo.cx + e * e * geo.bx;
+      const y = inv * inv * geo.ay + 2 * inv * e * geo.cy + e * e * geo.by;
+      try {
+        dot.setAttribute('cx', x.toFixed(1)); dot.setAttribute('cy', y.toFixed(1));
+        glow.setAttribute('cx', x.toFixed(1)); glow.setAttribute('cy', y.toFixed(1));
+      } catch {}
+      if (t < 1) journeyRaf = requestAnimationFrame(step);
+      else { journeyRaf = 0; try { dot.setAttribute('opacity', '0'); glow.setAttribute('opacity', '0'); } catch {} }
+    };
+    try { journeyRaf = requestAnimationFrame(step); } catch {}
+  }
+  function startJourney(opts) {
+    if (!opts || !$journeyOverlay) return false;
+    const fromReg = getRegionById(opts.fromId);
+    const toReg = getRegionById(opts.toId) || opts.nextReg;
+    if (!fromReg || !toReg || !GLOBE_POINTS[opts.fromId] || !GLOBE_POINTS[opts.toId]) return false;
+    jrClearTimers();
+    const replay = !!opts.replay;
+    const key = globeRouteKey(opts.fromId, opts.toId);
+    const reduce = jrPrefersReduced();
+    const already = !replay && loadSeenScenes().has(key);
+    if (!replay) markSceneSeen(key); // 실제 재생 시 해금 기록 (갤러리 재생은 저장키 무변경)
+    journeyState = {
+      fromId: opts.fromId, toId: opts.toId, fromReg, toReg, replay,
+      reduce, quick: already, phase: 'intro', arcGeo: null, phaseAt: Date.now()
+    };
+    if ($jrIntroTitle) $jrIntroTitle.textContent = `다음 목적지, ${toReg.label}`;
+    if ($jrIntroRoute) $jrIntroRoute.textContent = `${fromReg.label} → ${toReg.label}`;
+    if ($jrCaptionTitle) $jrCaptionTitle.textContent = `${fromReg.label} → ${toReg.label}`;
+    if ($jrCaptionSub) $jrCaptionSub.textContent = '지구본을 가로질러 이동 중…';
+    $journeyOverlay.classList.remove('jr-out', 'jr-globe-on', 'jr-intro-on', 'on');
+    $journeyOverlay.classList.add('show');
+    $journeyOverlay.setAttribute('aria-hidden', 'false');
+    void $journeyOverlay.offsetWidth;
+    $journeyOverlay.classList.add('on', 'jr-intro-on');
+    playPop(660);
+    if (already) {
+      // 이미 본 이동 연출 → 안내 컷만 짧게(0.42초) 보고 바로 비행기 컷
+      jrLater(() => enterPlanePhase(), 420);
+    } else {
+      jrLater(() => enterGlobePhase(), reduce ? 480 : 1250);
+    }
+    return true;
+  }
+  function enterGlobePhase() {
+    const st = journeyState; if (!st) return;
+    st.phase = 'globe'; st.phaseAt = Date.now();
+    $journeyOverlay.classList.remove('jr-intro-on');
+    const geo = buildJourneyGlobeSvg(st.fromId, st.toId);
+    st.arcGeo = geo;
+    const fromPt = GLOBE_POINTS[st.fromId], toPt = GLOBE_POINTS[st.toId];
+    if ($jrWorld) {
+      $jrWorld.classList.remove('jr-zoomin');
+      $jrWorld.style.transition = 'none';
+      $jrWorld.style.transform = jrFocusTransform(fromPt, 3.15);
+      void $jrWorld.offsetWidth;
+      $jrWorld.style.transition = '';
+      $jrWorld.style.transform = 'translate(-50%, -50%) scale(1.02)';
+    }
+    $journeyOverlay.classList.add('jr-globe-on');
+    if (st.reduce) {
+      // prefers-reduced-motion: 움직임 없이 완성된 경로선만 짧게 보여 주고 넘어감
+      const arc = document.getElementById('jrArc');
+      if (arc) { try { arc.style.strokeDashoffset = '0'; } catch {} }
+      const ring = document.getElementById('jrToRing'), toDot = document.getElementById('jrToDot');
+      try { if (ring) ring.setAttribute('opacity', '0.9'); if (toDot) toDot.setAttribute('opacity', '1'); } catch {}
+      if ($jrCaptionTitle) $jrCaptionTitle.textContent = `${st.toReg.label} 도착!`;
+      if ($jrCaptionSub) $jrCaptionSub.textContent = '도착! 여기서도 한 채씩 사 모으자';
+      jrLater(() => jrFadeThenPlane(), 850);
+      return;
+    }
+    // ① 지구로 줌아웃(1.25초) → ② 황금 경로선 + 빛 점 이동(1.05초) → ③ 도착 대륙 줌인(1.1초) → 페이드 → 비행기 컷
+    jrLater(() => {
+      const s = journeyState; if (!s || s.phase !== 'globe') return;
+      const arc = document.getElementById('jrArc');
+      if (arc) { try { arc.style.strokeDashoffset = '0'; } catch {} }
+      jrAnimateDot(s.arcGeo);
+      if ($jrCaptionSub) $jrCaptionSub.textContent = `${s.toReg.label}로 향하는 중…`;
+      jrLater(() => {
+        const s2 = journeyState; if (!s2 || s2.phase !== 'globe') return;
+        if ($jrWorld) { $jrWorld.classList.add('jr-zoomin'); $jrWorld.style.transform = jrFocusTransform(toPt, 2.95); }
+        if ($jrCaptionTitle) $jrCaptionTitle.textContent = `${s2.toReg.label} 도착!`;
+        if ($jrCaptionSub) $jrCaptionSub.textContent = '도착! 여기서도 한 채씩 사 모으자';
+        const ring = document.getElementById('jrToRing'), toDot = document.getElementById('jrToDot');
+        try { if (ring) ring.setAttribute('opacity', '0.9'); if (toDot) toDot.setAttribute('opacity', '1'); } catch {}
+        jrLater(() => jrFadeThenPlane(), 1100);
+      }, 1050);
+    }, 1250);
+  }
+  function jrFadeThenPlane() {
+    if (!journeyState) return;
+    if ($journeyOverlay) $journeyOverlay.classList.add('jr-out');
+    jrLater(() => enterPlanePhase(), 300);
+  }
+  function enterPlanePhase() {
+    const st = journeyState; if (!st) return;
+    st.phase = 'plane'; st.phaseAt = Date.now();
+    jrClearTimers();
+    if ($journeyOverlay) {
+      $journeyOverlay.classList.remove('show', 'on', 'jr-intro-on', 'jr-globe-on', 'jr-out');
+      $journeyOverlay.setAttribute('aria-hidden', 'true');
+      if ($jrWorld) { $jrWorld.classList.remove('jr-zoomin'); $jrWorld.style.transition = ''; }
+    }
+    if (!st.replay) markSceneSeen('trip-jet');
+    if ($tripTitle) $tripTitle.textContent = `✈️ ${st.toReg.label} 해외 출장!`;
+    if ($tripSub) $tripSub.textContent = '도착! 여기서도 한 채씩 사 모으자';
+    if ($tripGoBtn) $tripGoBtn.textContent = '도착!';
+    if ($tripOverlay) {
+      $tripOverlay.classList.add('show');
+      $tripOverlay.setAttribute('aria-hidden', 'false');
+    }
+    playPop(880);
+    jrLater(() => playPop(1180), 120);
+    jrLater(() => enterPlazaPhase(), st.quick ? 900 : 2100);
+  }
+  function enterPlazaPhase() {
+    const st = journeyState; if (!st) return;
+    if (st.phase === 'plaza') return;
+    st.phase = 'plaza'; st.phaseAt = Date.now();
+    jrClearTimers();
+    if ($tripOverlay) {
+      $tripOverlay.classList.remove('show');
+      $tripOverlay.setAttribute('aria-hidden', 'true');
+    }
+    if ($arrivalOverlay) {
+      try { $arrivalOverlay.style.backgroundImage = `url('scene-${st.toId}-0.jpg')`; } catch {}
+      $arrivalOverlay.classList.add('show');
+      $arrivalOverlay.setAttribute('aria-hidden', 'false');
+    }
+    if ($arrivalTitle) $arrivalTitle.textContent = `${st.toReg.label} 도착!`;
+    if ($arrivalSub) $arrivalSub.textContent = '빈 광장에 도착했어요 · 이제 첫 명소를 사 모으자!';
+    playPop(900);
+    if (st.replay) jrLater(() => finishJourney(), 1800); // 갤러리 재생은 잠시 보여 주고 자동으로 갤러리 복귀
+  }
+  function skipJourneyToPlane() {
+    const st = journeyState; if (!st) return;
+    if (st.phase === 'plane') { enterPlazaPhase(); return; }
+    if (st.phase === 'plaza') { finishJourney(); return; }
+    enterPlanePhase();
+  }
+  function finishJourney() {
+    const st = journeyState; if (!st) return;
+    journeyState = null;
+    jrClearTimers();
+    if ($journeyOverlay) { $journeyOverlay.classList.remove('show', 'on', 'jr-intro-on', 'jr-globe-on', 'jr-out'); $journeyOverlay.setAttribute('aria-hidden', 'true'); }
+    if ($tripOverlay) { $tripOverlay.classList.remove('show'); $tripOverlay.setAttribute('aria-hidden', 'true'); }
+    if ($arrivalOverlay) { $arrivalOverlay.classList.remove('show'); $arrivalOverlay.setAttribute('aria-hidden', 'true'); }
+    if (st.replay) { playPop(820); return; } // 갤러리 재생: 보기 전용, 진행/저장 키 무변경
+    try { localStorage.removeItem('bb_pending_trip'); } catch {}
+    pendingTrip = null;
+    viewRegionIdx = -1; // 새 권역 빈 광장(scene-{id}-0.jpg) 배경이 바로 보이도록 자동 모드로 복귀
+    lastHouseKey = '';
+    lastImgShown = '';
+    playPop(1040);
+    renderHeader();
+    renderPanel();
+    if ($panelBody) $panelBody.scrollTop = 0;
+  }
+  if ($journeyOverlay) $journeyOverlay.addEventListener('click', () => { if (journeyState) skipJourneyToPlane(); });
+  if ($tripOverlay) $tripOverlay.addEventListener('click', () => {
+    if (journeyState && journeyState.phase === 'plane' && Date.now() - (journeyState.phaseAt || 0) > 180) enterPlazaPhase();
+  });
+  if ($arrivalGoBtn) $arrivalGoBtn.addEventListener('click', (e) => {
+    if (e && e.stopPropagation) e.stopPropagation();
+    if (journeyState && journeyState.phase === 'plaza') finishJourney();
+  });
+  if ($arrivalOverlay) $arrivalOverlay.addEventListener('click', () => {
+    if (journeyState && journeyState.phase === 'plaza' && Date.now() - (journeyState.phaseAt || 0) > 120) finishJourney();
+  });
+
   // 갤러리 전용 만화 다시 보기 (실제 진행 상태·저장키는 건드리지 않음)
   function showReplayComic(stageIdx, afterClose) {
     const stage = COUNTRIES[0].stages[stageIdx];
@@ -2932,9 +3381,19 @@ html, body {
   }
   function playGalleryItem(item) {
     if (!item) return;
+    pendingCapReplayFrom = null;
     if (item.id === 'earth:ending') { showEndingOverlay(); return; }
     if (item.id === 'earth:intro') { showEarthIntroOverlay(true); return; }
-    const openViewer = () => openIllustViewer(`${item.emoji ? item.emoji + ' ' : ''}${item.label}`, item.img);
+    if (item.kind === 'globe' && item.globeFrom && item.globeTo) {
+      // 🌍 지구본 이동 연출 단독 다시 보기 (보기 전용)
+      startJourney({ fromId: item.globeFrom, toId: item.globeTo, replay: true });
+      return;
+    }
+    const openViewer = () => {
+      openIllustViewer(`${item.emoji ? item.emoji + ' ' : ''}${item.label}`, item.img);
+      // 🖼 권역 인수 항목이면 cap 이미지 뷰어를 닫을 때 다음 권역 이동 연출로 이어짐
+      if (item.kind === 'cap') pendingCapReplayFrom = item.id.slice(4);
+    };
     if (item.comicStage !== null && item.comicStage !== undefined) {
       showReplayComic(item.comicStage, openViewer);
     } else {
@@ -2946,7 +3405,7 @@ html, body {
     if (!$earthIntroOverlay) return;
     earthIntroReplay = !!isReplay;
     if (earthIntroReadyTimer) { clearTimeout(earthIntroReadyTimer); earthIntroReadyTimer = null; }
-    markEarthIntroSeen();
+    if (!isReplay) markEarthIntroSeen(); // 갤러리 재생은 저장키 무변경
     if (!isReplay) { try { localStorage.removeItem(EARTH_INTRO_PENDING_KEY); } catch {} }
     $earthIntroOverlay.classList.remove('ready', 'skip', 'play');
     $earthIntroOverlay.classList.add('show');
@@ -2994,7 +3453,7 @@ html, body {
     if (!tile) return;
     const item = GALLERY_ITEM_MAP[tile.dataset ? tile.dataset.gid : ''];
     if (!item) return;
-    if (!loadSeenScenes().has(item.id)) {
+    if (!isSceneUnlocked(item, loadSeenScenes())) {
       playPop(240);
       showToast('🔒 아직 보지 못한 일러스트예요!');
       return;
@@ -6248,7 +6707,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261221-0615';
+  var APP_VERSION = '20261221-0630';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
