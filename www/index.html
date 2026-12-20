@@ -5018,10 +5018,15 @@ html, body {
   $cancelResetBtn.addEventListener('click', () => $resetModal.classList.remove('open'));
   $resetModal.addEventListener('click', (e) => { if (e.target === $resetModal) $resetModal.classList.remove('open'); });
   $confirmResetBtn.addEventListener('click', () => {
+    const __oldNick = getNickname();
+    const __keepUid = getDeviceUid(); // ☁️ Firebase 닉네임 소유자(기기) ID는 초기화해도 유지
     state.money = 0; state.total = 0; state.clicks = 0; state.ruby = 0; state.rebirth = 0;
     autoTapPerm = false; autoTapOn = true; autoTapSec = 0; boostSec = 0;
     curCountryIdx = 0; curTierIdx = 0;
-    const __keepUid = getDeviceUid(); // ☁️ Firebase 닉네임 소유자(기기) ID는 초기화해도 유지
+    leaderboardLastSig = '';
+    if (__oldNick && cloudReady() && typeof window.BB_CLOUD.deleteOldNicknameRecords === 'function') {
+      window.BB_CLOUD.deleteOldNicknameRecords(__oldNick, __keepUid);
+    }
     try { localStorage.clear(); } catch {}
     try { localStorage.setItem('bb_uid', __keepUid); } catch {}
     COUNTRIES.forEach(c => {
@@ -5202,7 +5207,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261220-2308';
+  var APP_VERSION = '20261220-2311';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
@@ -5820,11 +5825,13 @@ html, body {
     var doneKey = 'bb_reset_done_' + rid;
     try { if (localStorage.getItem(doneKey) === '1') return; } catch (e) {}
     var msg = (info && info.msg) ? String(info.msg) : '운영자 요청으로 계정 데이터가 초기화되었습니다.';
+    var __resetUid = '';
+    try { __resetUid = localStorage.getItem('bb_uid') || ''; } catch (e) {}
     try {
       var saved = {};
       for (var i = 0; i < localStorage.length; i++) {
         var key = localStorage.key(i);
-        if (key === 'bb_perm_2x' || (key && key.indexOf('bb_reset_done_') === 0)) {
+        if (key === 'bb_perm_2x' || key === 'bb_uid' || (key && key.indexOf('bb_reset_done_') === 0)) {
           saved[key] = localStorage.getItem(key);
         }
       }
@@ -5836,13 +5843,17 @@ html, body {
       if (info && Number(info.potions) > 0) localStorage.setItem('bb_str_potions', String(Math.floor(Number(info.potions))));
       localStorage.setItem(doneKey, '1');
     } catch (e) {}
-    try {
-      if (window.BB_CLOUD && typeof window.BB_CLOUD.submitLeaderboardScore === 'function') {
-        window.BB_CLOUD.submitLeaderboardScore({ nickname: nick, totalMoney: 0, tierIdx: 0, rebirth: 0 });
-      }
-    } catch (e) {}
     try { alert(msg); } catch (e) {}
-    location.reload();
+    var doneReload = false;
+    var doReload = function () { if (!doneReload) { doneReload = true; location.reload(); } };
+    if (nick && window.BB_CLOUD && typeof window.BB_CLOUD.deleteOldNicknameRecords === 'function') {
+      setTimeout(doReload, 2500);
+      try {
+        window.BB_CLOUD.deleteOldNicknameRecords(nick, __resetUid).then(doReload, doReload);
+      } catch (e) { doReload(); }
+    } else {
+      doReload();
+    }
   }
   function checkModeration() {
     var nick = getRawNick();
