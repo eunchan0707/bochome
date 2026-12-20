@@ -4348,10 +4348,15 @@ html, body {
     const activeReg = (typeof REGION_RANGES !== 'undefined' && typeof getActiveRegionIdx === 'function')
       ? (REGION_RANGES[getActiveRegionIdx()] || { id: 'kr', start: 0 })
       : { id: 'kr', start: 0 };
+    // 해외 9개 권역도 건물이 하나씩 늘어나는 단계별 누적 풍경(scene-{id}-0~4.jpg → 완성 scene-{id}.jpg) 사용!
+    // rel = 이번 권역에서 보유한 건물 수 + 1 (0 이하면 아직 0채 → 빈 광장, 5 이상이면 완성 풍경)
+    const tierNow = getTierIdx();
+    const relInReg = tierNow - activeReg.start + 1;
+    const overseasStep = Math.min(5, Math.max(0, relInReg));
     const fullSceneImg = !state.viewingImg
       ? (activeReg.id === 'kr'
-          ? `kr-scene-${Math.min(9, Math.max(0, getTierIdx()))}.jpg`
-          : (getTierIdx() < activeReg.start ? 'city-seoul-lot.jpg' : `scene-${activeReg.id}.jpg`))
+          ? `kr-scene-${Math.min(9, Math.max(0, tierNow))}.jpg`
+          : (overseasStep >= 5 ? `scene-${activeReg.id}.jpg` : `scene-${activeReg.id}-${overseasStep}.jpg`))
       : '';
     if ($stageHouseWrap) $stageHouseWrap.style.display = fullSceneImg ? 'none' : 'flex';
     const targetImg = state.viewingImg || fullSceneImg || COUNTRY_BG[country.id] || tier.img;
@@ -5487,7 +5492,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261221-0058';
+  var APP_VERSION = '20261221-0115';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
