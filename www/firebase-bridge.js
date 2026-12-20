@@ -429,6 +429,35 @@
     }
   }
 
+  // ── 6-1) 닉네임 변경 시 예전 랭킹·예약 문서 안전 삭제 ─────────────────
+  async function deleteOldNicknameRecords(oldNickname, uid) {
+    var oldKey = nickKey(oldNickname);
+    if (!oldKey || !isCloudReady()) return { ok: false, reason: 'skip' };
+    var deviceUid = String(uid == null ? '' : uid).trim();
+    var db = _state.db;
+    try {
+      var nickRef = db.collection('nicknames').doc(oldKey);
+      var nickSnap = await nickRef.get();
+      if (nickSnap.exists) {
+        var nd = nickSnap.data() || {};
+        if (!nd.uid || !deviceUid || nd.uid === deviceUid) {
+          await nickRef.delete();
+        }
+      }
+      var lbRef = db.collection('leaderboard').doc(oldKey);
+      var lbSnap = await lbRef.get();
+      if (lbSnap.exists) {
+        var ld = lbSnap.data() || {};
+        if (!ld.uid || !deviceUid || ld.uid === deviceUid) {
+          await lbRef.delete();
+        }
+      }
+      return { ok: true, oldKey: oldKey };
+    } catch (e) {
+      return { ok: false, reason: 'error', error: cloudError(e) };
+    }
+  }
+
   // ── 6) 실시간 리더보드: TOP N 조회 ─────────────────────────────
   //  totalMoney 내림차순(단일 필드 자동 인덱스)으로 최대 limit명을 돌려줍니다.
   //  반환: { ok:true, entries:[{ rank, key, nickname, totalMoney, tierIdx, rebirth, updatedAtMs }] }
@@ -483,6 +512,7 @@
     markRemoteMailClaimed: markRemoteMailClaimed,
     redeemRemoteCoupon: redeemRemoteCoupon,
     submitLeaderboardScore: submitLeaderboardScore,
+    deleteOldNicknameRecords: deleteOldNicknameRecords,
     fetchLeaderboard: fetchLeaderboard
   };
 

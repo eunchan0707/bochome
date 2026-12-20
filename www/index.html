@@ -4724,14 +4724,22 @@ html, body {
   if ($saveNickBtn) $saveNickBtn.addEventListener('click', () => {
     const val = ($nickInput.value || '').trim().slice(0, 12);
     if (!val) { showToast('닉네임을 한 글자 이상 입력해 주세요!'); return; }
+    const prevNick = getNickname();
     const finishNickSave = () => {
+      const uid = getDeviceUid();
+      const changed = prevNick && prevNick !== val;
       writeKey('bb_nickname', val);
+      leaderboardLastSig = '';
       refreshNickUI();
       $nickModal.classList.remove('open');
       playPop(760);
       showToast(`환영해요, ${val} 님!`);
       pullRemoteMails();
-      syncLeaderboard();
+      if (changed && cloudReady() && typeof window.BB_CLOUD.deleteOldNicknameRecords === 'function') {
+        window.BB_CLOUD.deleteOldNicknameRecords(prevNick, uid).finally(() => { syncLeaderboard(); });
+      } else {
+        syncLeaderboard();
+      }
     };
     // ☁️ 클라우드 모드: Firestore 트랜잭션으로 닉네임 중복 확인 후 유일 등록
     if (cloudReady()) {
@@ -5194,7 +5202,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261220-2240';
+  var APP_VERSION = '20261220-2308';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
