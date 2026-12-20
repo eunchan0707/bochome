@@ -155,7 +155,8 @@ html, body {
 .house-stage.bg-us { background: linear-gradient(180deg, #d7e0eb 0%, #d7e0eb 22%, #b9c7d8 22%, #b9c7d8 22.5%, #f0f3f7 22.5%, #e2e7ee 100%) !important; }
 .house-stage.bg-ae { background: linear-gradient(180deg, #f2dfc0 0%, #f2dfc0 22%, #dec295 22%, #dec295 22.5%, #f9f5ee 22.5%, #efe7d8 100%) !important; }
 .road-stripes { display: none !important; }
-.scene-img, .scene-vignette { display: none !important; }
+.scene-vignette { display: none !important; }
+.scene-img { display: block !important; position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; object-fit: cover !important; object-position: center bottom !important; z-index: 0 !important; pointer-events: none !important; }
 
 .board {
   position: fixed !important;
@@ -1275,7 +1276,7 @@ html, body {
 
     <!-- 실사 집 / 세계 랜드마크 무대 -->
     <div class="house-stage" id="houseStage" role="button" tabindex="0" aria-label="건물 안에서 일하기">
-      <img class="scene-img" id="sceneImg" src="tier-0.jpg" alt="현재 건물 배경">
+      <img class="scene-img" id="sceneImg" src="city-seoul-lot.jpg" alt="현재 건물 배경">
       <div class="scene-vignette"></div>
       <div class="road-stripes" aria-hidden="true"></div>
       <div id="stageHouseWrap" aria-hidden="true" style="position:fixed; left:6px; right:6px; top:calc(168px + env(safe-area-inset-top)); height:210px; z-index:4; pointer-events:none; display:flex; flex-wrap:wrap-reverse; align-items:flex-end; align-content:flex-start; justify-content:center; gap:4px; overflow:hidden; filter:drop-shadow(0 8px 6px rgba(15,23,42,0.34));"></div>
@@ -5184,7 +5185,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261220-2159';
+  var APP_VERSION = '20261220-2202';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
