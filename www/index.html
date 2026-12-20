@@ -2008,6 +2008,10 @@ html, body {
         ? `${eok.toLocaleString('ko-KR')}억 ${cheonman.toLocaleString('ko-KR')}만원`
         : `${eok.toLocaleString('ko-KR')}억원`;
     }
+    if (val >= 1e15 && val < 1e16) {
+      const gyeong = (val / 1e16).toFixed(2).replace(/\.?0+$/, '');
+      return `${gyeong}경원`;
+    }
     const units = [
       { v: 1e20, u: '해' },
       { v: 1e16, u: '경' },
@@ -2040,7 +2044,7 @@ html, body {
   }
   function getPerm2x() { try { return localStorage.getItem('bb_perm_2x') === '1'; } catch { return false; } }
   function getPermMult() { return Math.pow(2, state.rebirth) * getBuildingBonusMult() * (getBoost50Rem() > 0 ? 1.5 : 1) * (getPerm2x() ? 2 : 1); }
-  function getCountryCostScale() { return 1; }
+  function getCountryCostScale() { return 10; }
 
   function getUpgradeTotalBase(u, lv, isClick) {
     if (lv <= 0) return 0;
@@ -4375,15 +4379,15 @@ html, body {
     card.className = 'rebirth-card';
     card.innerHTML = `
       <h3>인생 역전 환생 (${state.rebirth}회차)</h3>
-      <p>누적 <b>${fmtKRW(req)}</b> 달성 시 처음 <b>한국 Lv.1 박스집</b>으로 돌아가는 대신,<br>모든 수익이 <b>영구 2배</b>로 폭증해요! (해외 랜드마크 기록 유지)</p>
+      <p>누적 <b>${fmtKRW(req)}</b> 달성 시 처음 <b>한국 Lv.1 박스집</b>으로 돌아가는 대신,<br>모든 수익이 <b>영구 2배</b>로 폭증하고 <b>지원금 1,000만원</b>을 지급해요! (해외 랜드마크 기록 유지)</p>
       <p style="font-size:11.5px; color:#a6b4d9;">현재 누적: ${fmtKRW(state.total)}<br>현재 총 영구 배수: x${getPermMult().toFixed(1)}</p>
-      <button class="rebirth-btn" id="rebirthBtn" type="button" ${canRebirth ? '' : 'disabled'}>${canRebirth ? '환생하고 영구 2배 받기!' : '목표 달성 시 가능'}</button>
+      <button class="rebirth-btn" id="rebirthBtn" type="button" ${canRebirth ? '' : 'disabled'}>${canRebirth ? '환생하고 영구 2배 + 1,000만원 받기!' : '목표 달성 시 가능'}</button>
     `;
     $panelBody.appendChild(card);
     card.querySelector('#rebirthBtn').addEventListener('click', () => {
       if (state.total < req) return;
       state.rebirth += 1;
-      state.money = 0; state.total = 0;
+      state.money = 10000000; state.total = 0;
       curCountryIdx = 0; curTierIdx = 0;
       writeKey('bb_country_idx', 0); writeKey('bb_tier_idx', 0);
       COUNTRIES.forEach(c => {
@@ -5049,7 +5053,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261220-1205';
+  var APP_VERSION = '20261220-1210';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
