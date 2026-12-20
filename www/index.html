@@ -5000,5 +5000,34 @@ html, body {
   });
 })();
 </script>
+<script>
+(function () {
+  var APP_VERSION = '20261220-1155';
+  var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
+  var checking = false;
+  function checkUpdate() {
+    if (checking) return;
+    checking = true;
+    fetch(VERSION_URL + '?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || !d.v || d.v === APP_VERSION) return;
+        try {
+          if (sessionStorage.getItem('bb_reloaded_v') === d.v) return;
+          sessionStorage.setItem('bb_reloaded_v', d.v);
+        } catch (e) {}
+        var u = new URL(location.href);
+        u.searchParams.set('v', d.v);
+        location.replace(u.toString());
+      })
+      .catch(function () {})
+      .finally(function () { checking = false; });
+  }
+  checkUpdate();
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) checkUpdate();
+  });
+})();
+</script>
 </body>
 </html>
