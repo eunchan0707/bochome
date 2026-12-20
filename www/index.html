@@ -2381,7 +2381,10 @@ html, body {
     if (canUnlockNextStage()) unlockNextStage();
     else if (canFlyNextCountry()) launchFlightNext();
   });
-  function rebirthReq() { return 1e10 * Math.pow(10, state.rebirth); }
+  function rebirthReq() {
+    if (state.rebirth === 1) return 5e11;
+    return 1e10 * Math.pow(10, state.rebirth);
+  }
 
   function saveAll() {
     writeKey('bb_money', Math.floor(state.money));
@@ -5181,7 +5184,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261220-2137';
+  var APP_VERSION = '20261220-2140';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
