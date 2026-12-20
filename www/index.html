@@ -729,6 +729,102 @@ html, body {
 .flight-title { font-family: 'Jua', 'Pretendard', sans-serif; font-size: 24px; color: var(--gold); }
 .flight-sub { font-size: 13.5px; color: #dbe9ff; }
 
+/* ✈️ 해외 출장 전환 일러스트 오버레이 */
+#tripOverlay.trip-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10001;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  background: #0b1b3a url('trip-jet.jpg') center center / cover no-repeat;
+  color: #fff;
+  text-align: center;
+  overflow: hidden;
+  padding: 0 18px calc(34px + env(safe-area-inset-bottom));
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+#tripOverlay.trip-overlay.show {
+  display: flex;
+  animation: tripOverlayIn 0.28s ease-out both;
+}
+@keyframes tripOverlayIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+#tripOverlay::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(6,16,38,0.10) 0%, rgba(6,16,38,0.05) 36%, rgba(4,10,26,0.60) 60%, rgba(3,8,22,0.95) 100%);
+  pointer-events: none;
+}
+#tripOverlay .trip-content {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 6px;
+  animation: tripRise 0.45s cubic-bezier(.2,.9,.3,1.12) both;
+}
+@keyframes tripRise {
+  from { opacity: 0; transform: translateY(26px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+#tripOverlay .trip-kicker {
+  font-size: 10.5px;
+  letter-spacing: 0.28em;
+  color: #ffe88a;
+  font-weight: 800;
+  opacity: 0.92;
+}
+#tripOverlay .trip-title {
+  font-family: 'Jua', 'Pretendard', sans-serif;
+  font-size: 27px;
+  line-height: 1.15;
+  color: #ffe066;
+  text-shadow: 0 2px 0 #7a4a00, 0 0 18px rgba(255, 200, 50, 0.78);
+}
+#tripOverlay .trip-sub {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #f1f5ff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.72);
+}
+#tripOverlay .trip-go-btn {
+  margin-top: 12px;
+  min-width: 190px;
+  min-height: 56px;
+  padding: 0 34px;
+  border-radius: 999px;
+  border: 2.5px solid #fff7c2;
+  background: linear-gradient(180deg, #fff199 0%, #ffd43b 42%, #f59e0b 100%);
+  color: #3b2200;
+  font-family: 'Jua', 'Pretendard', sans-serif;
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  box-shadow: 0 0 0 4px rgba(255,212,77,0.22), 0 0 30px rgba(255,196,40,0.85), 0 6px 0 #b45309;
+  text-shadow: 0 1px 0 rgba(255,255,255,0.75);
+  cursor: pointer;
+  animation: tripBtnPulse 1.15s ease-in-out infinite;
+}
+#tripOverlay .trip-go-btn:active {
+  transform: translateY(3px) scale(0.97);
+  box-shadow: 0 0 0 4px rgba(255,212,77,0.22), 0 0 24px rgba(255,196,40,0.9), 0 2px 0 #b45309;
+}
+@keyframes tripBtnPulse {
+  0%, 100% { box-shadow: 0 0 0 4px rgba(255,212,77,0.22), 0 0 24px rgba(255,196,40,0.75), 0 6px 0 #b45309; }
+  50% { box-shadow: 0 0 0 7px rgba(255,212,77,0.32), 0 0 42px rgba(255,216,80,1), 0 6px 0 #b45309; }
+}
+
 .depart-banner {
   display: none;
   align-items: center;
@@ -1541,6 +1637,16 @@ html, body {
   <div class="flight-sub" id="flightSub">새로운 나라의 랜드마크를 인수하러 갑니다!</div>
 </div>
 
+<!-- ✈️ 해외 출장 전환 일러스트 오버레이 -->
+<div class="trip-overlay" id="tripOverlay" role="dialog" aria-modal="true" aria-hidden="true">
+  <div class="trip-content">
+    <div class="trip-kicker">OVERSEAS BUSINESS TRIP</div>
+    <div class="trip-title" id="tripTitle">✈️ 해외 출장!</div>
+    <div class="trip-sub" id="tripSub">다음 무대로 출발!</div>
+    <button class="trip-go-btn" id="tripGoBtn" type="button">출발!</button>
+  </div>
+</div>
+
 <!-- 초기화 확인 모달 -->
 <div class="modal-backdrop" id="resetModal" role="dialog" aria-modal="true">
   <div class="modal">
@@ -1574,48 +1680,48 @@ html, body {
         { name: '여의도 초고층 빌딩', min: 2e11, action: '증권가 임대료 수금', img: 'tier-6.jpg', cls: 'tier-legend', svgId: 'kr_6' },
         { name: '서울 랜드마크 타워', min: 1e12, action: '그룹 결재 도장 쾅!', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'kr_7' },
         { name: '🇰🇷 한국 인수', min: 1.5e12, action: '대한민국 건물주!', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'cap_kr', isRegionCap: true, regionId: 'kr', regionTitle: '🇰🇷 한국 건물주', rubyReward: 100 },
-        // 2. 🌎 중남미 (5개 + 인수)
-        { name: '🇲🇽 치첸이트사', min: 2e12, action: '마야 유적 투어 수금', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'eg_pyramid' },
-        { name: '🇧🇷 이과수 전망대', min: 3e12, action: '폭포 전망 입장료', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'kr_6' },
-        { name: '🇵🇪 마추픽추', min: 4.5e12, action: '잉카 관광 수익', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'la_machu' },
-        { name: '🇲🇽 멕시코시티 대성당', min: 6.5e12, action: '대성당 광장 상권', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'eu_sagrada' },
-        { name: '🇧🇷 예수상(코르코바두)', min: 9e12, action: '리우 전망대 수금', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'la_christ' },
-        { name: '🌎 중남미 인수', min: 1.2e13, action: '중남미 대부호!', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'cap_la', isRegionCap: true, regionId: 'la', regionTitle: '🌎 중남미 대부호', rubyReward: 200 },
-        // 3. 🇯🇵 일본 (5개 + 인수)
-        { name: '🇯🇵 후시미 이나리 신사', min: 1.6e13, action: '교토 관광 상권 수금', img: 'jp-1.jpg', cls: 'tier-legend', svgId: 'cn_gz' },
-        { name: '🇯🇵 오사카성', min: 2.2e13, action: '오사카성 입장료 수금', img: 'jp-2.jpg', cls: 'tier-legend', svgId: 'jp_osaka' },
-        { name: '🇯🇵 도쿄 스카이트리', min: 3e13, action: '스카이트리 전망 수금', img: 'jp-3.jpg', cls: 'tier-legend', svgId: 'jp_skytree' },
-        { name: '🇯🇵 후지산 전망 타워', min: 4e13, action: '후지산 투어 수익', img: 'jp-3.jpg', cls: 'tier-legend', svgId: 'jp_shinjuku' },
-        { name: '🇯🇵 도쿄타워', min: 5.5e13, action: '도쿄타워 전망대 수금', img: 'world-jp.jpg', cls: 'tier-legend', svgId: 'jp_tokyo_tower' },
-        { name: '🇯🇵 일본 인수', min: 7.5e13, action: '열도 부동산 왕!', img: 'world-jp.jpg', cls: 'tier-legend', svgId: 'cap_jp', isRegionCap: true, regionId: 'jp', regionTitle: '🇯🇵 열도 부동산 왕', rubyReward: 300 },
-        // 4. 🇷🇺 러시아 (5개 + 인수)
-        { name: '🇷🇺 모스크바 지하철역 궁전', min: 9.5e13, action: '상가 임대 수익', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'cn_bund' },
-        { name: '🇷🇺 겨울 궁전', min: 1.2e14, action: '박물관 입장료 수금', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'cn_bund' },
-        { name: '🇷🇺 볼쇼이 극장', min: 1.5e14, action: '공연장 티켓 배당', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'ru_kremlin' },
-        { name: '🇷🇺 크렘린 궁전', min: 1.9e14, action: '크렘린 투어 수금', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'ru_kremlin' },
-        { name: '🇷🇺 성 바실리 대성당', min: 2.4e14, action: '붉은 광장 관광 수익', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'ru_basil' },
-        { name: '🇷🇺 러시아 인수', min: 3e14, action: '북방 대제국 오너!', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'cap_ru', isRegionCap: true, regionId: 'ru', regionTitle: '🇷🇺 북방 대제국 오너', rubyReward: 400 },
-        // 5. 🇦🇺 오세아니아 (5개 + 인수)
-        { name: '🇳🇿 스카이타워', min: 3.6e14, action: '오클랜드 전망 수금', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'jp_skytree' },
-        { name: '🇦🇺 멜버른 플린더스역', min: 4.3e14, action: '역세권 임대 수익', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'cn_bund' },
-        { name: '🇦🇺 골드코스트 타워', min: 5.1e14, action: '리조트 분양 수익', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'kr_7' },
-        { name: '🇦🇺 하버 브리지', min: 6e14, action: '시드니 관광 수익', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'au_bridge' },
-        { name: '🇦🇺 시드니 오페라하우스', min: 7.2e14, action: '오페라하우스 배당', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'au_opera' },
-        { name: '🇦🇺 오세아니아 인수', min: 8.5e14, action: '남반구 부동산 제왕!', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'cap_au', isRegionCap: true, regionId: 'au', regionTitle: '🇦🇺 남반구 제왕', rubyReward: 500 },
-        // 6. 🇨🇳 중국 (5개 + 인수)
-        { name: '🇨🇳 자금성', min: 1e15, action: '자금성 입장료 수금', img: 'cn-1.jpg', cls: 'tier-legend', svgId: 'cn_gz' },
-        { name: '🇨🇳 상하이 와이탄', min: 1.2e15, action: '와이탄 금융 임대', img: 'cn-2.jpg', cls: 'tier-legend', svgId: 'cn_bund' },
-        { name: '🇨🇳 동방명주 타워', min: 1.45e15, action: '동방명주 전망 수금', img: 'cn-3.jpg', cls: 'tier-legend', svgId: 'cn_pearl' },
-        { name: '🇨🇳 천단공원', min: 1.7e15, action: '베이징 관광 수익', img: 'cn-3.jpg', cls: 'tier-legend', svgId: 'cn_gz' },
-        { name: '🇨🇳 만리장성', min: 2e15, action: '만리장성 입장료 수금', img: 'world-cn.jpg', cls: 'tier-legend', svgId: 'cn_wall' },
-        { name: '🇨🇳 중국 인수', min: 2.3e15, action: '대륙 부동산 패왕!', img: 'world-cn.jpg', cls: 'tier-legend', svgId: 'cap_cn', isRegionCap: true, regionId: 'cn', regionTitle: '🇨🇳 대륙 패왕', rubyReward: 600 },
-        // 7. 🇺🇸 미국 (5개 + 인수)
-        { name: '🇺🇸 금문교', min: 2.6e15, action: '샌프란시스코 통행 수익', img: 'us-1.jpg', cls: 'tier-legend', svgId: 'us_ggb' },
-        { name: '🇺🇸 자유의 여신상', min: 2.9e15, action: '뉴욕 관광 입장료', img: 'us-1.jpg', cls: 'tier-legend', svgId: 'us_liberty' },
-        { name: '🇺🇸 타임스퀘어 빌딩', min: 3.2e15, action: '전광판 광고비 수금', img: 'us-2.jpg', cls: 'tier-legend', svgId: 'us_times' },
-        { name: '🇺🇸 백악관', min: 3.55e15, action: '워싱턴 자산 운용', img: 'us-2.jpg', cls: 'tier-legend', svgId: 'cn_bund' },
-        { name: '🇺🇸 엠파이어 스테이트', min: 3.9e15, action: '전망대·임대 수금', img: 'world-us.jpg', cls: 'tier-legend', svgId: 'us_empire' },
-        { name: '🇺🇸 미국 인수', min: 4.3e15, action: '월스트리트 지배자!', img: 'world-us.jpg', cls: 'tier-legend', svgId: 'cap_us', isRegionCap: true, regionId: 'us', regionTitle: '🇺🇸 월스트리트 지배자', rubyReward: 700 },
+        // 2. 🇯🇵 일본 (5개 + 인수)
+        { name: '🇯🇵 후시미 이나리 신사', min: 2e12, action: '교토 관광 상권 수금', img: 'jp-1.jpg', cls: 'tier-legend', svgId: 'cn_gz' },
+        { name: '🇯🇵 오사카성', min: 3e12, action: '오사카성 입장료 수금', img: 'jp-2.jpg', cls: 'tier-legend', svgId: 'jp_osaka' },
+        { name: '🇯🇵 도쿄 스카이트리', min: 4.5e12, action: '스카이트리 전망 수금', img: 'jp-3.jpg', cls: 'tier-legend', svgId: 'jp_skytree' },
+        { name: '🇯🇵 후지산 전망 타워', min: 6.5e12, action: '후지산 투어 수익', img: 'jp-3.jpg', cls: 'tier-legend', svgId: 'jp_shinjuku' },
+        { name: '🇯🇵 도쿄타워', min: 9e12, action: '도쿄타워 전망대 수금', img: 'world-jp.jpg', cls: 'tier-legend', svgId: 'jp_tokyo_tower' },
+        { name: '🇯🇵 일본 인수', min: 1.2e13, action: '열도 부동산 왕!', img: 'world-jp.jpg', cls: 'tier-legend', svgId: 'cap_jp', isRegionCap: true, regionId: 'jp', regionTitle: '🇯🇵 열도 부동산 왕', rubyReward: 200 },
+        // 3. 🇨🇳 중국 (5개 + 인수)
+        { name: '🇨🇳 자금성', min: 1.6e13, action: '자금성 입장료 수금', img: 'cn-1.jpg', cls: 'tier-legend', svgId: 'cn_gz' },
+        { name: '🇨🇳 상하이 와이탄', min: 2.2e13, action: '와이탄 금융 임대', img: 'cn-2.jpg', cls: 'tier-legend', svgId: 'cn_bund' },
+        { name: '🇨🇳 동방명주 타워', min: 3e13, action: '동방명주 전망 수금', img: 'cn-3.jpg', cls: 'tier-legend', svgId: 'cn_pearl' },
+        { name: '🇨🇳 천단공원', min: 4e13, action: '베이징 관광 수익', img: 'cn-3.jpg', cls: 'tier-legend', svgId: 'cn_gz' },
+        { name: '🇨🇳 만리장성', min: 5.5e13, action: '만리장성 입장료 수금', img: 'world-cn.jpg', cls: 'tier-legend', svgId: 'cn_wall' },
+        { name: '🇨🇳 중국 인수', min: 7.5e13, action: '대륙 부동산 패왕!', img: 'world-cn.jpg', cls: 'tier-legend', svgId: 'cap_cn', isRegionCap: true, regionId: 'cn', regionTitle: '🇨🇳 대륙 패왕', rubyReward: 300 },
+        // 4. 🌴 동남아 (5개 + 인수)
+        { name: '🇹🇭 왓 아룬', min: 9.5e13, action: '방콕 관광 수익', img: 'sg-1.jpg', cls: 'tier-legend', svgId: 'eu_sagrada' },
+        { name: '🇻🇳 하롱베이 리조트', min: 1.2e14, action: '리조트 객실 배당', img: 'sg-1.jpg', cls: 'tier-legend', svgId: 'sg_orchard' },
+        { name: '🇰🇭 앙코르와트', min: 1.5e14, action: '유적 관광 수금', img: 'sg-2.jpg', cls: 'tier-legend', svgId: 'eg_pyramid' },
+        { name: '🇲🇾 페트로나스 트윈타워', min: 1.9e14, action: '쿠알라룸푸르 임대', img: 'sg-2.jpg', cls: 'tier-legend', svgId: 'jp_shinjuku' },
+        { name: '🇸🇬 마리나 베이 샌즈', min: 2.4e14, action: '호텔·카지노 배당', img: 'world-sg.jpg', cls: 'tier-legend', svgId: 'sg_mbs' },
+        { name: '🌴 동남아 인수', min: 3e14, action: '아시아 리조트 제왕!', img: 'world-sg.jpg', cls: 'tier-legend', svgId: 'cap_sea', isRegionCap: true, regionId: 'sea', regionTitle: '🌴 아시아 리조트 제왕', rubyReward: 400 },
+        // 5. 🇷🇺 러시아 (5개 + 인수)
+        { name: '🇷🇺 모스크바 지하철역 궁전', min: 3.6e14, action: '상가 임대 수익', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'cn_bund' },
+        { name: '🇷🇺 겨울 궁전', min: 4.3e14, action: '박물관 입장료 수금', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'cn_bund' },
+        { name: '🇷🇺 볼쇼이 극장', min: 5.1e14, action: '공연장 티켓 배당', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'ru_kremlin' },
+        { name: '🇷🇺 크렘린 궁전', min: 6e14, action: '크렘린 투어 수금', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'ru_kremlin' },
+        { name: '🇷🇺 성 바실리 대성당', min: 7.2e14, action: '붉은 광장 관광 수익', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'ru_basil' },
+        { name: '🇷🇺 러시아 인수', min: 8.5e14, action: '북방 대제국 오너!', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'cap_ru', isRegionCap: true, regionId: 'ru', regionTitle: '🇷🇺 북방 대제국 오너', rubyReward: 500 },
+        // 6. 🌍 중동 (5개 + 인수)
+        { name: '🇯🇴 페트라', min: 1e15, action: '고대 도시 관광 수금', img: 'ae-1.jpg', cls: 'tier-legend', svgId: 'la_machu' },
+        { name: '🇦🇪 두바이 프레임', min: 1.2e15, action: '프레임 전망대 수금', img: 'ae-1.jpg', cls: 'tier-legend', svgId: 'ae_frame' },
+        { name: '🇪🇬 기자 피라미드', min: 1.45e15, action: '피라미드 투어 수금', img: 'ae-2.jpg', cls: 'tier-legend', svgId: 'eg_pyramid' },
+        { name: '🇦🇪 셰이크 자이드 모스크', min: 1.7e15, action: '아부다비 관광 수익', img: 'ae-2.jpg', cls: 'tier-legend', svgId: 'ru_basil' },
+        { name: '🇦🇪 부르즈 할리파', min: 2e15, action: '세계 최고층 수금!', img: 'world-ae.jpg', cls: 'tier-legend', svgId: 'ae_burj' },
+        { name: '🌍 중동 인수', min: 2.3e15, action: '지구 부동산 황제!!', img: 'world-ae.jpg', cls: 'tier-legend', svgId: 'cap_me', isRegionCap: true, regionId: 'me', regionTitle: '🌍 지구 부동산 황제', rubyReward: 600 },
+        // 7. 🇦🇺 오세아니아 (5개 + 인수)
+        { name: '🇳🇿 스카이타워', min: 2.6e15, action: '오클랜드 전망 수금', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'jp_skytree' },
+        { name: '🇦🇺 멜버른 플린더스역', min: 2.9e15, action: '역세권 임대 수익', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'cn_bund' },
+        { name: '🇦🇺 골드코스트 타워', min: 3.2e15, action: '리조트 분양 수익', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'kr_7' },
+        { name: '🇦🇺 하버 브리지', min: 3.55e15, action: '시드니 관광 수익', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'au_bridge' },
+        { name: '🇦🇺 시드니 오페라하우스', min: 3.9e15, action: '오페라하우스 배당', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'au_opera' },
+        { name: '🇦🇺 오세아니아 인수', min: 4.3e15, action: '남반구 부동산 제왕!', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'cap_au', isRegionCap: true, regionId: 'au', regionTitle: '🇦🇺 남반구 제왕', rubyReward: 700 },
         // 8. 🇪🇺 유럽 (5개 + 인수)
         { name: '🇬🇧 빅벤', min: 4.6e15, action: '런던 관광 수익', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'eu_bigben' },
         { name: '🇮🇹 콜로세움', min: 4.9e15, action: '로마 투어 입장료', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'eu_colosseum' },
@@ -1623,20 +1729,20 @@ html, body {
         { name: '🇫🇷 개선문', min: 5.5e15, action: '샹젤리제 상권 수금', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'eu_arc' },
         { name: '🇫🇷 에펠탑', min: 5.8e15, action: '파리 전망대 수금', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'eu_eiffel' },
         { name: '🇪🇺 유럽 인수', min: 6.1e15, action: '유럽 대귀족!', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'cap_eu', isRegionCap: true, regionId: 'eu', regionTitle: '🇪🇺 유럽 대귀족', rubyReward: 800 },
-        // 9. 🌴 동남아 (5개 + 인수)
-        { name: '🇹🇭 왓 아룬', min: 6.35e15, action: '방콕 관광 수익', img: 'sg-1.jpg', cls: 'tier-legend', svgId: 'eu_sagrada' },
-        { name: '🇻🇳 하롱베이 리조트', min: 6.6e15, action: '리조트 객실 배당', img: 'sg-1.jpg', cls: 'tier-legend', svgId: 'sg_orchard' },
-        { name: '🇰🇭 앙코르와트', min: 6.85e15, action: '유적 관광 수금', img: 'sg-2.jpg', cls: 'tier-legend', svgId: 'eg_pyramid' },
-        { name: '🇲🇾 페트로나스 트윈타워', min: 7.1e15, action: '쿠알라룸푸르 임대', img: 'sg-2.jpg', cls: 'tier-legend', svgId: 'jp_shinjuku' },
-        { name: '🇸🇬 마리나 베이 샌즈', min: 7.35e15, action: '호텔·카지노 배당', img: 'world-sg.jpg', cls: 'tier-legend', svgId: 'sg_mbs' },
-        { name: '🌴 동남아 인수', min: 7.6e15, action: '아시아 리조트 제왕!', img: 'world-sg.jpg', cls: 'tier-legend', svgId: 'cap_sea', isRegionCap: true, regionId: 'sea', regionTitle: '🌴 아시아 리조트 제왕', rubyReward: 900 },
-        // 10. 🌍 중동 (5개 + 인수)
-        { name: '🇯🇴 페트라', min: 7.7e15, action: '고대 도시 관광 수금', img: 'ae-1.jpg', cls: 'tier-legend', svgId: 'la_machu' },
-        { name: '🇦🇪 두바이 프레임', min: 7.78e15, action: '프레임 전망대 수금', img: 'ae-1.jpg', cls: 'tier-legend', svgId: 'ae_frame' },
-        { name: '🇪🇬 기자 피라미드', min: 7.85e15, action: '피라미드 투어 수금', img: 'ae-2.jpg', cls: 'tier-legend', svgId: 'eg_pyramid' },
-        { name: '🇦🇪 셰이크 자이드 모스크', min: 7.92e15, action: '아부다비 관광 수익', img: 'ae-2.jpg', cls: 'tier-legend', svgId: 'ru_basil' },
-        { name: '🇦🇪 부르즈 할리파', min: 7.98e15, action: '세계 최고층 수금!', img: 'world-ae.jpg', cls: 'tier-legend', svgId: 'ae_burj' },
-        { name: '🌍 중동 인수', min: 8e15, action: '지구 부동산 황제!!', img: 'world-ae.jpg', cls: 'tier-legend', svgId: 'cap_me', isRegionCap: true, regionId: 'me', regionTitle: '🌍 지구 부동산 황제', rubyReward: 1000 }
+        // 9. 🇺🇸 미국 (5개 + 인수)
+        { name: '🇺🇸 금문교', min: 6.35e15, action: '샌프란시스코 통행 수익', img: 'us-1.jpg', cls: 'tier-legend', svgId: 'us_ggb' },
+        { name: '🇺🇸 자유의 여신상', min: 6.6e15, action: '뉴욕 관광 입장료', img: 'us-1.jpg', cls: 'tier-legend', svgId: 'us_liberty' },
+        { name: '🇺🇸 타임스퀘어 빌딩', min: 6.85e15, action: '전광판 광고비 수금', img: 'us-2.jpg', cls: 'tier-legend', svgId: 'us_times' },
+        { name: '🇺🇸 백악관', min: 7.1e15, action: '워싱턴 자산 운용', img: 'us-2.jpg', cls: 'tier-legend', svgId: 'cn_bund' },
+        { name: '🇺🇸 엠파이어 스테이트', min: 7.35e15, action: '전망대·임대 수금', img: 'world-us.jpg', cls: 'tier-legend', svgId: 'us_empire' },
+        { name: '🇺🇸 미국 인수', min: 7.6e15, action: '월스트리트 지배자!', img: 'world-us.jpg', cls: 'tier-legend', svgId: 'cap_us', isRegionCap: true, regionId: 'us', regionTitle: '🇺🇸 월스트리트 지배자', rubyReward: 900 },
+        // 10. 🌎 중남미 (5개 + 인수)
+        { name: '🇲🇽 치첸이트사', min: 7.7e15, action: '마야 유적 투어 수금', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'eg_pyramid' },
+        { name: '🇧🇷 이과수 전망대', min: 7.78e15, action: '폭포 전망 입장료', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'kr_6' },
+        { name: '🇵🇪 마추픽추', min: 7.85e15, action: '잉카 관광 수익', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'la_machu' },
+        { name: '🇲🇽 멕시코시티 대성당', min: 7.92e15, action: '대성당 광장 상권', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'eu_sagrada' },
+        { name: '🇧🇷 예수상(코르코바두)', min: 7.98e15, action: '리우 전망대 수금', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'la_christ' },
+        { name: '🌎 중남미 인수', min: 8e15, action: '중남미 대부호!', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'cap_la', isRegionCap: true, regionId: 'la', regionTitle: '🌎 중남미 대부호', rubyReward: 1000 },
       ],
       clicks: [
         { id: 'bottle', name: '빈 병 줍기', desc: '탭당 +10원', baseCost: 100, growth: 1.4, add: 10 },
@@ -1847,6 +1953,10 @@ html, body {
   const $comicAssetScene = document.getElementById('comicAssetScene');
   const $comicCaptionTitle = document.getElementById('comicCaptionTitle');
   const $closeComicBtn = document.getElementById('closeComicBtn');
+  const $tripOverlay = document.getElementById('tripOverlay');
+  const $tripTitle = document.getElementById('tripTitle');
+  const $tripSub = document.getElementById('tripSub');
+  const $tripGoBtn = document.getElementById('tripGoBtn');
 
   // 6개 나라 32개 모든 자산·건물 첫 구매 전용 대사!
   const BLDG_COMICS = {
@@ -1907,6 +2017,31 @@ html, body {
   }
 
   let comicCanCloseAt = 0;
+  let pendingTrip = null; // 권역 인수 만화가 닫힌 직후 띄울 해외 출장 전환 오버레이 정보
+  function showTripOverlay(curReg, nextReg) {
+    if (!$tripOverlay || !nextReg) return;
+    if ($tripTitle) $tripTitle.textContent = `✈️ ${nextReg.label} 해외 출장!`;
+    if ($tripSub) $tripSub.textContent = `${curReg ? curReg.label : ''} 인수 완료 · 다음 무대로 출발!`;
+    $tripOverlay.classList.add('show');
+    $tripOverlay.setAttribute('aria-hidden', 'false');
+    playPop(880);
+    setTimeout(() => playPop(1180), 120);
+  }
+  function closeTripOverlay() {
+    if (!$tripOverlay) return;
+    $tripOverlay.classList.remove('show');
+    $tripOverlay.setAttribute('aria-hidden', 'true');
+    try { localStorage.removeItem('bb_pending_trip'); } catch {}
+    pendingTrip = null;
+    viewRegionIdx = -1; // 새 권역 완전체 배경(scene-{id}.jpg)이 바로 보이도록 자동 모드로 복귀
+    lastHouseKey = '';
+    lastImgShown = '';
+    playPop(1040);
+    renderHeader();
+    renderPanel();
+    if ($panelBody) $panelBody.scrollTop = 0;
+  }
+  if ($tripGoBtn) $tripGoBtn.addEventListener('click', closeTripOverlay);
   function showBuildingComic(u, idx) {
     const quote = BLDG_COMICS[u.id] || `일단 ${u.name}(으)로 먼저 돈을 벌어보자!`;
     if ($comicHeroBub) $comicHeroBub.textContent = quote;
@@ -1926,6 +2061,11 @@ html, body {
     if (Date.now() < comicCanCloseAt) return;
     try { localStorage.removeItem('bb_pending_comic'); } catch {}
     $comicModal.classList.remove('open');
+    if (pendingTrip) {
+      const t = pendingTrip;
+      pendingTrip = null;
+      setTimeout(() => showTripOverlay(t.curReg, t.nextReg), 160);
+    }
   });
   // 혹시 공유 중 상대방 저장으로 화면이 새로고침돼도 안 닫히게 복구!
   setTimeout(() => {
@@ -1934,7 +2074,22 @@ html, body {
       if (pid) {
         const autos = getCurAutos();
         const foundIdx = autos.findIndex(x => x.id === pid);
-        if (foundIdx !== -1) showBuildingComic(autos[foundIdx], foundIdx);
+        if (foundIdx !== -1) { showBuildingComic(autos[foundIdx], foundIdx); return; }
+        if (pid.startsWith('stage_')) {
+          const sIdx = Math.floor(Number(pid.slice(6)));
+          const stages = getCurStages();
+          if (Number.isFinite(sIdx) && sIdx >= 0 && sIdx < stages.length && sIdx === getTierIdx()) {
+            showStageUnlockComic(stages[sIdx], sIdx); // 권역 인수 만화 복구 → 닫으면 해외 출장 오버레이로 이어짐
+            return;
+          }
+          localStorage.removeItem('bb_pending_comic');
+        }
+      }
+      const tripNextId = localStorage.getItem('bb_pending_trip');
+      if (tripNextId) {
+        const ni = REGION_RANGES.findIndex(r => r.id === tripNextId);
+        if (ni > 0) showTripOverlay(REGION_RANGES[ni - 1], REGION_RANGES[ni]);
+        else localStorage.removeItem('bb_pending_trip');
       }
     } catch {}
   }, 120);
@@ -2152,6 +2307,9 @@ html, body {
     if (idx >= 0 && idx + 1 < REGION_RANGES.length) return REGION_RANGES[idx + 1];
     return null;
   }
+  function getRegionById(id) {
+    return REGION_RANGES.find(r => r.id === id) || null;
+  }
   function getStageComicQuote(stage, tIdx) {
     if (!stage) return '드디어 새 건물 입주!! 너무 벅차다!!';
     if (stage.isRegionCap) {
@@ -2175,24 +2333,23 @@ html, body {
     if (fixed[tIdx]) return fixed[tIdx];
     return `가슴이 웅장해진다… 드디어 [${stage.name}] 인수 완료!! (영구 수익 +10%!)`;
   }
+  // 🇰🇷 한국에서 가까운 거리순 10개 권역 (0..64, 65단계 · 11 + 6×9)
   const REGION_RANGES = [
     { id: 'kr', label: '🇰🇷 한국', start: 0, end: 10 },
-    { id: 'la', label: '🌎 중남미', start: 11, end: 16 },
-    { id: 'jp', label: '🇯🇵 일본', start: 17, end: 22 },
-    { id: 'ru', label: '🇷🇺 러시아', start: 23, end: 28 },
-    { id: 'au', label: '🇦🇺 오세아니아', start: 29, end: 34 },
-    { id: 'cn', label: '🇨🇳 중국', start: 35, end: 40 },
-    { id: 'us', label: '🇺🇸 미국', start: 41, end: 46 },
+    { id: 'jp', label: '🇯🇵 일본', start: 11, end: 16 },
+    { id: 'cn', label: '🇨🇳 중국', start: 17, end: 22 },
+    { id: 'sea', label: '🌴 동남아', start: 23, end: 28 },
+    { id: 'ru', label: '🇷🇺 러시아', start: 29, end: 34 },
+    { id: 'me', label: '🌍 중동', start: 35, end: 40 },
+    { id: 'au', label: '🇦🇺 오세아니아', start: 41, end: 46 },
     { id: 'eu', label: '🇪🇺 유럽', start: 47, end: 52 },
-    { id: 'sea', label: '🌴 동남아', start: 53, end: 58 },
-    { id: 'me', label: '🌍 중동', start: 59, end: 64 }
+    { id: 'us', label: '🇺🇸 미국', start: 53, end: 58 },
+    { id: 'la', label: '🌎 중남미', start: 59, end: 64 }
   ];
   let viewRegionIdx = -1; // -1 = 자동(현재 진행 중인 권역)
   function getActiveRegionIdx() {
+    if (viewRegionIdx >= 0 && viewRegionIdx < REGION_RANGES.length) return viewRegionIdx;
     const tIdx = getTierIdx();
-    if (viewRegionIdx >= 0 && viewRegionIdx < REGION_RANGES.length && tIdx >= REGION_RANGES[viewRegionIdx].start) {
-      return viewRegionIdx;
-    }
     let idx = 0;
     for (let i = 0; i < REGION_RANGES.length; i++) {
       if (tIdx >= REGION_RANGES[i].start) idx = i;
@@ -2203,14 +2360,14 @@ html, body {
   // 전 권역 80/80 반실사 투명 누끼 WebP 매핑 (건물 55 + 대륙 10 + 알바 7 + 자산 8 = 80장)
   const STAGE_VISUAL_SRC = (() => {
     const map = {
-      // 10개 권역 인수 단계 — 실제 지구 대륙/국토 반실사 누끼 일러스트
-      10: 'cap-kr.webp', 16: 'cap-la.webp', 22: 'cap-jp.webp', 28: 'cap-ru.webp', 34: 'cap-au.webp',
-      40: 'cap-cn.webp', 46: 'cap-us.webp', 52: 'cap-eu.webp', 58: 'cap-sea.webp', 64: 'cap-me.webp'
+      // 10개 권역 인수 단계 — 실제 지구 대륙/국토 반실사 누끼 일러스트 (거리순 재배치 반영)
+      10: 'cap-kr.webp', 16: 'cap-jp.webp', 22: 'cap-cn.webp', 28: 'cap-sea.webp', 34: 'cap-ru.webp',
+      40: 'cap-me.webp', 46: 'cap-au.webp', 52: 'cap-eu.webp', 58: 'cap-us.webp', 64: 'cap-la.webp'
     };
     for (let i = 0; i <= 9; i++) map[i] = `kr-${i}.webp`;
     [
-      [11, 'la', 5], [17, 'jp-lm', 5], [23, 'ru', 5], [29, 'au', 5], [35, 'cn-lm', 5],
-      [41, 'us-lm', 5], [47, 'eu', 5], [53, 'sea', 5], [59, 'me', 5]
+      [11, 'jp-lm', 5], [17, 'cn-lm', 5], [23, 'sea', 5], [29, 'ru', 5], [35, 'me', 5],
+      [41, 'au', 5], [47, 'eu', 5], [53, 'us-lm', 5], [59, 'la', 5]
     ].forEach(([start, prefix, n]) => { for (let k = 0; k < n; k++) map[start + k] = `${prefix}-${k}.webp`; });
     return map;
   })();
@@ -2250,6 +2407,16 @@ html, body {
         $comicCaptionTitle.textContent = `🎉 ${stage.name} 인수 완료!`;
       }
     }
+    if (stage.isRegionCap) {
+      const nextReg = getNextRegionAfterCap(stage);
+      if (nextReg) {
+        pendingTrip = { curReg: getRegionById(stage.regionId), nextReg };
+        try { localStorage.setItem('bb_pending_trip', nextReg.id); } catch {}
+      } else {
+        pendingTrip = null;
+        try { localStorage.removeItem('bb_pending_trip'); } catch {}
+      }
+    }
     comicCanCloseAt = Date.now() + 500;
     try { localStorage.setItem('bb_pending_comic', `stage_${tIdx}`); } catch {}
     $comicModal.classList.add('open');
@@ -2264,6 +2431,10 @@ html, body {
     state.money -= cost;
     const isFirstUnlock = nxtIdx > getEverUnlockedIdx();
     curTierIdx = nxtIdx;
+    if (viewRegionIdx >= 0) {
+      const vr = REGION_RANGES[viewRegionIdx];
+      if (!vr || nxtIdx < vr.start || nxtIdx > vr.end) viewRegionIdx = -1;
+    }
     writeKey('bb_tier_idx', curTierIdx);
     if (isFirstUnlock) setEverUnlockedIdx(curTierIdx);
     lastHeroTier = -1; lastImgShown = '';
@@ -2960,15 +3131,15 @@ html, body {
   const ACHIEVEMENTS = [
     // 10개 권역 인수 업적 (100 → 1,000 루비!)
     { id: 'reg_kr', title: '🇰🇷 한국 인수 완료', desc: '한국 10단계 + 한국 인수 달성', ruby: 100, check: () => getTierIdx() >= 10 },
-    { id: 'reg_la', title: '🌎 중남미 인수 완료', desc: '중남미 명소 5개 + 권역 인수', ruby: 200, check: () => getTierIdx() >= 16 },
-    { id: 'reg_jp', title: '🇯🇵 일본 인수 완료', desc: '일본 명소 5개 + 권역 인수', ruby: 300, check: () => getTierIdx() >= 22 },
-    { id: 'reg_ru', title: '🇷🇺 러시아 인수 완료', desc: '러시아 명소 5개 + 권역 인수', ruby: 400, check: () => getTierIdx() >= 28 },
-    { id: 'reg_au', title: '🇦🇺 오세아니아 인수 완료', desc: '오세아니아 명소 5개 + 권역 인수', ruby: 500, check: () => getTierIdx() >= 34 },
-    { id: 'reg_cn', title: '🇨🇳 중국 인수 완료', desc: '중국 명소 5개 + 권역 인수', ruby: 600, check: () => getTierIdx() >= 40 },
-    { id: 'reg_us', title: '🇺🇸 미국 인수 완료', desc: '미국 명소 5개 + 권역 인수', ruby: 700, check: () => getTierIdx() >= 46 },
+    { id: 'reg_jp', title: '🇯🇵 일본 인수 완료', desc: '일본 명소 5개 + 권역 인수', ruby: 200, check: () => getTierIdx() >= 16 },
+    { id: 'reg_cn', title: '🇨🇳 중국 인수 완료', desc: '중국 명소 5개 + 권역 인수', ruby: 300, check: () => getTierIdx() >= 22 },
+    { id: 'reg_sea', title: '🌴 동남아 인수 완료', desc: '동남아 명소 5개 + 권역 인수', ruby: 400, check: () => getTierIdx() >= 28 },
+    { id: 'reg_ru', title: '🇷🇺 러시아 인수 완료', desc: '러시아 명소 5개 + 권역 인수', ruby: 500, check: () => getTierIdx() >= 34 },
+    { id: 'reg_me', title: '🌍 중동 인수 완료', desc: '중동 명소 5개 + 권역 인수', ruby: 600, check: () => getTierIdx() >= 40 },
+    { id: 'reg_au', title: '🇦🇺 오세아니아 인수 완료', desc: '오세아니아 명소 5개 + 권역 인수', ruby: 700, check: () => getTierIdx() >= 46 },
     { id: 'reg_eu', title: '🇪🇺 유럽 인수 완료', desc: '유럽 명소 5개 + 권역 인수', ruby: 800, check: () => getTierIdx() >= 52 },
-    { id: 'reg_sea', title: '🌴 동남아 인수 완료', desc: '동남아 명소 5개 + 권역 인수', ruby: 900, check: () => getTierIdx() >= 58 },
-    { id: 'reg_me', title: '🌍 중동 인수 완료', desc: '전 세계 10개 권역 완전 정복!', ruby: 1000, check: () => getTierIdx() >= 64 },
+    { id: 'reg_us', title: '🇺🇸 미국 인수 완료', desc: '미국 명소 5개 + 권역 인수', ruby: 900, check: () => getTierIdx() >= 58 },
+    { id: 'reg_la', title: '🌎 중남미 인수 완료', desc: '전 세계 10개 권역 완전 정복!', ruby: 1000, check: () => getTierIdx() >= 64 },
     // 터치 업적
     { id: 'tap_100', title: '👆 손풀기 100터치', desc: '누적 100회 터치 달성', ruby: 10, check: () => state.clicks >= 100 },
     { id: 'tap_1000', title: '⚡ 열정의 1,000터치', desc: '누적 1,000회 터치 달성', ruby: 25, check: () => state.clicks >= 1000 },
@@ -4105,7 +4276,7 @@ html, body {
     const tier = stages[tIdx];
     const next = stages[tIdx + 1];
     $tierChip.textContent = `${country.name} · Lv.${tIdx + 1} ${tier.name}`;
-    $nextTierChip.textContent = next ? `다음: ${next.name} (${fmtKRW(getNextStageCost())})` : '🏆 세계 26대 건물 완전 정복!';
+    $nextTierChip.textContent = next ? `다음: ${next.name} (${fmtKRW(getNextStageCost())})` : '🏆 세계 65단계 지구 정복 완료!';
     $houseStage.className = 'house-stage bg-' + country.id + ' ' + tier.cls;
     $stageTapHint.textContent = `건물 탭: ${tier.action}`;
 
@@ -4238,16 +4409,21 @@ html, body {
       const curT = getTierIdx();
       const cc = getCurCountry();
       // 권역 선택 바 (인수 완료한 권역 배경 언제든 다시 구경 가능!)
+      // 10개 권역을 한 줄에 숨기지 않고 전부 표시(2~3줄 자동 줄바꿈 · 스크롤 없이 누구나 보이고 클릭 가능!)
       const regNav = document.createElement('div');
       regNav.className = 'reg-nav';
-      regNav.style.cssText = 'display:flex; align-items:center; gap:5px; overflow-x:auto; flex-shrink:0; min-height:36px; padding:4px 2px 8px; margin-bottom:6px; position:sticky; top:0; z-index:5; background:transparent; scrollbar-width:none;';
+      regNav.style.cssText = 'display:flex; flex-wrap:wrap; align-items:center; gap:4px; flex-shrink:0; padding:4px 2px 8px; margin-bottom:6px; position:sticky; top:0; z-index:5; background:rgba(248,250,252,0.97); overflow:visible; -webkit-overflow-scrolling:touch; border-bottom:1px solid rgba(148,163,184,0.35);';
       const activeRegIdx = getActiveRegionIdx();
       REGION_RANGES.forEach((rg, rIdx) => {
-        if (curT < rg.start && rIdx !== 0) return;
+        const reached = curT >= rg.start || (rIdx > 0 && curT === rg.start - 1); // 직전 권역 인수 완료 직후엔 다음 권역이 입장 가능
+        const cleared = curT >= rg.end;
+        const isActive = rIdx === activeRegIdx;
         const pBtn = document.createElement('button');
         pBtn.type = 'button';
-        pBtn.textContent = rg.label;
-        pBtn.style.cssText = `flex:0 0 auto; padding:5px 10px; border-radius:999px; font-size:11.5px; font-weight:800; line-height:1.2; white-space:nowrap; border:1.5px solid ${rIdx === activeRegIdx ? '#facc15' : '#94a3b8'}; background:${rIdx === activeRegIdx ? '#0f172a' : '#f1f5f9'}; color:${rIdx === activeRegIdx ? '#fef08a' : '#334155'}; cursor:pointer;`;
+        pBtn.dataset.regionId = rg.id;
+        if (isActive) pBtn.dataset.active = '1';
+        pBtn.textContent = `${cleared ? '✅ ' : (reached ? '' : '🔒 ')}${rg.label}`;
+        pBtn.style.cssText = `flex:0 0 auto; padding:5px 9px; border-radius:999px; font-size:11px; font-weight:800; line-height:1.2; white-space:nowrap; border:1.5px solid ${isActive ? '#facc15' : (reached ? '#94a3b8' : '#cbd5e1')}; background:${isActive ? '#0f172a' : (reached ? '#f1f5f9' : '#e2e8f0')}; color:${isActive ? '#fef08a' : (reached ? '#334155' : '#64748b')}; opacity:${reached || isActive ? '1' : '0.72'}; cursor:pointer;`;
         pBtn.addEventListener('click', () => {
           viewRegionIdx = rIdx;
           lastHouseKey = '';
@@ -4296,7 +4472,7 @@ html, body {
         const doneBox = document.createElement('div');
         doneBox.className = 'rebirth-box';
         doneBox.style.marginTop = '10px';
-        doneBox.innerHTML = `<h4>🌍 세계 10개 권역(65단계) 완전 정복!</h4><p>박스집에서 중동 부르즈 할리파까지 지구 정복을 끝냈어요! 🏆 업적에서 마지막 💎1,000 루비를 받으세요!</p>`;
+        doneBox.innerHTML = `<h4>🌍 세계 10개 권역(65단계) 완전 정복!</h4><p>박스집에서 한국·일본·중국·동남아·러시아·중동·오세아니아·유럽·미국을 거쳐 중남미까지 지구 한 바퀴 정복을 끝냈어요! 🏆 업적에서 마지막 💎1,000 루비를 받으세요!</p>`;
         $panelBody.appendChild(doneBox);
       }
       return;
@@ -5211,7 +5387,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261220-2318';
+  var APP_VERSION = '20261220-2336';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
