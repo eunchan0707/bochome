@@ -4346,12 +4346,12 @@ html, body {
     renderCityStrip();
 
     const activeReg = (typeof REGION_RANGES !== 'undefined' && typeof getActiveRegionIdx === 'function')
-      ? (REGION_RANGES[getActiveRegionIdx()] || { id: 'kr' })
-      : { id: 'kr' };
+      ? (REGION_RANGES[getActiveRegionIdx()] || { id: 'kr', start: 0 })
+      : { id: 'kr', start: 0 };
     const fullSceneImg = !state.viewingImg
       ? (activeReg.id === 'kr'
           ? `kr-scene-${Math.min(9, Math.max(0, getTierIdx()))}.jpg`
-          : `scene-${activeReg.id}.jpg`)
+          : (getTierIdx() < activeReg.start ? 'city-seoul-lot.jpg' : `scene-${activeReg.id}.jpg`))
       : '';
     if ($stageHouseWrap) $stageHouseWrap.style.display = fullSceneImg ? 'none' : 'flex';
     const targetImg = state.viewingImg || fullSceneImg || COUNTRY_BG[country.id] || tier.img;
@@ -4488,9 +4488,7 @@ html, body {
         const bulkBtn = document.createElement('button');
         bulkBtn.type = 'button';
         if (buyCount > 0) {
-          bulkBtn.textContent = hitsCap
-            ? `⚡ ${showReg.label} 끝까지 일괄 해금 (${buyCount}단계 · ${fmtKRW(totalCost)})`
-            : `⚡ ${showReg.label} 일괄 해금 (${buyCount}단계 · ${fmtKRW(totalCost)})`;
+          bulkBtn.textContent = `⚡ ${showReg.label} 가능한 만큼 일괄 해금 (${buyCount}단계 · ${fmtKRW(totalCost)})`;
           bulkBtn.style.cssText = 'width:100%; padding:10px 12px; border-radius:12px; font-weight:900; font-size:13px; border:2px solid #b45309; background:linear-gradient(135deg,#fde047,#f59e0b); color:#0f172a; box-shadow:0 3px 0 #92400e; cursor:pointer;';
           bulkBtn.classList.add('tab-glow');
           bulkBtn.addEventListener('click', () => {
@@ -5489,7 +5487,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261221-0055';
+  var APP_VERSION = '20261221-0058';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
