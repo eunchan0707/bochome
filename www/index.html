@@ -1285,9 +1285,11 @@ html, body {
       <div class="scene-action-layer" id="sceneActionLayer"></div>
       <div class="tier-chip" id="tierChip">Lv.1 박스집</div>
       <div class="next-tier-chip" id="nextTierChip">다음: 고시원 (1,000원)</div>
-      <div class="tier-chip" id="boostBadge" style="display:none; position:fixed; right:8px; top:calc(102px + env(safe-area-inset-top)); z-index:19; background:#b45309 !important; border-color:#fef08a !important; color:#fff8dc !important;">🔥 2배 00:00</div>
-      <div class="tier-chip" id="boost50Badge" style="display:none; position:fixed; right:8px; top:calc(128px + env(safe-area-inset-top)); z-index:19; background:#6d28d9 !important; border-color:#e9d5ff !important; color:#f5f3ff !important;">👑 +50% 00:00</div>
-      <div class="tier-chip" id="autoTapStatusBadge" style="display:none; position:fixed; left:8px; top:calc(134px + env(safe-area-inset-top)); z-index:19; background:#0369a1 !important; border-color:#bae6fd !important; color:#f0f9ff !important;">⚡ 자동 00:00</div>
+      <div id="buffStackWrap" style="position:fixed; left:8px; right:8px; top:calc(138px + env(safe-area-inset-top)); z-index:19; pointer-events:none; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px;">
+        <div class="tier-chip" id="autoTapStatusBadge" style="display:none; position:static !important; font-size:10.5px; padding:3px 7px; background:#0369a1 !important; border-color:#bae6fd !important; color:#f0f9ff !important;">⚡ 자동 00:00</div>
+        <div class="tier-chip" id="boostBadge" style="display:none; position:static !important; font-size:10.5px; padding:3px 7px; background:#b45309 !important; border-color:#fef08a !important; color:#fff8dc !important;">🔥 2배 00:00</div>
+        <div class="tier-chip" id="boost50Badge" style="display:none; position:static !important; font-size:10.5px; padding:3px 7px; background:#6d28d9 !important; border-color:#e9d5ff !important; color:#f5f3ff !important;">👑 +50% 00:00</div>
+      </div>
       <div class="fever-row" id="feverTopRow">
         <span class="fever-text" id="feverLabel">대박 게이지 0%</span>
         <div class="fever-bar"><div class="fever-fill" id="feverFill"></div></div>
@@ -5179,7 +5181,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261220-2122';
+  var APP_VERSION = '20261220-2137';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
