@@ -1353,6 +1353,118 @@ html, body {
   z-index: 50; white-space: nowrap;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* 🛰️ 지구 통합 엔딩 오버레이 */
+#earthEndingOverlay.earth-ending-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10002;
+  display: none;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  background: #020617;
+  color: #fff;
+  overflow: hidden;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+#earthEndingOverlay.earth-ending-overlay.show {
+  display: flex;
+  animation: earthEndingIn 0.45s ease-out both;
+}
+@keyframes earthEndingIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+#earthEndingOverlay .ending-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+  pointer-events: none;
+}
+#earthEndingOverlay .ending-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(2,6,23,0) 36%, rgba(2,6,23,0.5) 58%, rgba(2,6,23,0.93) 81%, rgba(2,6,23,0.99) 100%);
+  pointer-events: none;
+}
+#earthEndingOverlay .ending-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 520px;
+  padding: 54px 20px calc(22px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(2,6,23,0) 0%, rgba(4,10,26,0.72) 24%, rgba(2,6,23,0.96) 100%);
+  animation: endingCardRise 0.55s cubic-bezier(.2,.9,.3,1.08) both;
+}
+@keyframes endingCardRise {
+  from { opacity: 0; transform: translateY(26px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+#earthEndingOverlay .ending-kicker {
+  font-size: 10px;
+  letter-spacing: 0.32em;
+  font-weight: 800;
+  color: #fde68a;
+  opacity: 0.9;
+}
+#earthEndingOverlay .ending-title {
+  font-family: 'Jua', 'Pretendard', sans-serif;
+  font-size: clamp(21px, 6.2vw, 27px);
+  line-height: 1.2;
+  color: #ffe066;
+  text-shadow: 0 2px 0 #7a4a00, 0 0 20px rgba(255, 200, 50, 0.7);
+}
+#earthEndingOverlay .ending-sub {
+  font-size: 13.5px;
+  line-height: 1.55;
+  font-weight: 700;
+  color: #e2e8f0;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+  word-break: keep-all;
+}
+#earthEndingOverlay .ending-main-btn {
+  margin-top: 10px;
+  width: 100%;
+  min-height: 54px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 2.5px solid #fff7c2;
+  background: linear-gradient(180deg, #fff199 0%, #ffd43b 42%, #f59e0b 100%);
+  color: #3b2200;
+  font-family: 'Jua', 'Pretendard', sans-serif;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  box-shadow: 0 0 0 4px rgba(255,212,77,0.2), 0 0 28px rgba(255,196,40,0.7), 0 5px 0 #b45309;
+  cursor: pointer;
+}
+#earthEndingOverlay .ending-main-btn:active {
+  transform: translateY(3px) scale(0.98);
+  box-shadow: 0 0 0 4px rgba(255,212,77,0.2), 0 0 22px rgba(255,196,40,0.8), 0 2px 0 #b45309;
+}
+#earthEndingOverlay .ending-sub-btn {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255,255,255,0.45);
+  background: rgba(15,23,42,0.55);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
 </style>
 </head>
 <body>
@@ -1647,6 +1759,19 @@ html, body {
   </div>
 </div>
 
+<!-- 🛰️ 지구 통합 엔딩 오버레이 (70단계 국제우주정거장 인수 완료 시) -->
+<div class="earth-ending-overlay" id="earthEndingOverlay" role="dialog" aria-modal="true" aria-hidden="true">
+  <img class="ending-bg" src="ending-earth-iss.jpg" alt="지구 궤도 전망대">
+  <div class="ending-shade" aria-hidden="true"></div>
+  <div class="ending-card">
+    <div class="ending-kicker">ENDING · 지구 통합</div>
+    <div class="ending-title">🛰️ 드디어 이 세상의 주인이 되었다!</div>
+    <div class="ending-sub">지구를 사는 동안 인류의 기술이 폭발적으로 발전했다. 이제 다른 행성 테라포밍을 시작할 시간이다.</div>
+    <button class="ending-main-btn" id="earthEndingNextBtn" type="button">🚀 화성 테라포밍 떠나기 (2부 예고)</button>
+    <button class="ending-sub-btn" id="earthEndingCloseBtn" type="button">계속 플레이하기</button>
+  </div>
+</div>
+
 <!-- 초기화 확인 모달 -->
 <div class="modal-backdrop" id="resetModal" role="dialog" aria-modal="true">
   <div class="modal">
@@ -1743,6 +1868,13 @@ html, body {
         { name: '🇲🇽 멕시코시티 대성당', min: 7.92e15, action: '대성당 광장 상권', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'eu_sagrada' },
         { name: '🇧🇷 예수상(코르코바두)', min: 7.98e15, action: '리우 전망대 수금', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'la_christ' },
         { name: '🌎 중남미 인수', min: 8e15, action: '중남미 대부호!', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'cap_la', isRegionCap: true, regionId: 'la', regionTitle: '🌎 중남미 대부호', rubyReward: 1000 },
+        // 11. 🛰️ 지구 통합 (6단계 + 최종 인수 · 실제 기관/로고 미사용 오리지널)
+        { name: '🌐 국제 해저케이블·위성망', min: 1e16, action: '전 세계 통신망 독점', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_cable' },
+        { name: '✈️ 글로벌 궤도 항만', min: 1.5e16, action: '하늘길·발사대 통합', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_port' },
+        { name: '🏦 세계중앙은행', min: 2.2e16, action: '지구 결제망 장악', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_bank' },
+        { name: '🛡️ 글로벌 방위동맹', min: 3.2e16, action: '전 세계 안보 통합', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_def' },
+        { name: '🏛️ 세계연합의회', min: 4.5e16, action: '인류 법률·정치 통합', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_council' },
+        { name: '🛰️ 국제우주정거장', min: 6e16, action: '지구 궤도 본부 완성!', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_iss', isRegionCap: true, regionId: 'earth', regionTitle: '🛰️ 지구의 주인', rubyReward: 1500 },
       ],
       clicks: [
         { id: 'bottle', name: '빈 병 줍기', desc: '탭당 +10원', baseCost: 100, growth: 1.4, add: 10 },
@@ -1957,6 +2089,9 @@ html, body {
   const $tripTitle = document.getElementById('tripTitle');
   const $tripSub = document.getElementById('tripSub');
   const $tripGoBtn = document.getElementById('tripGoBtn');
+  const $earthEndingOverlay = document.getElementById('earthEndingOverlay');
+  const $earthEndingNextBtn = document.getElementById('earthEndingNextBtn');
+  const $earthEndingCloseBtn = document.getElementById('earthEndingCloseBtn');
 
   // 6개 나라 32개 모든 자산·건물 첫 구매 전용 대사!
   const BLDG_COMICS = {
@@ -2018,10 +2153,34 @@ html, body {
 
   let comicCanCloseAt = 0;
   let pendingTrip = null; // 권역 인수 만화가 닫힌 직후 띄울 해외 출장 전환 오버레이 정보
+  let pendingEnding = false; // 최종 단계(70 국제우주정거장) 만화가 닫힌 직후 띄울 지구 통합 엔딩
+  function showEndingOverlay() {
+    if (!$earthEndingOverlay) return;
+    $earthEndingOverlay.classList.add('show');
+    $earthEndingOverlay.setAttribute('aria-hidden', 'false');
+    playPop(900);
+    setTimeout(() => playPop(1240), 130);
+  }
+  function hideEndingOverlay() {
+    if (!$earthEndingOverlay) return;
+    $earthEndingOverlay.classList.remove('show');
+    $earthEndingOverlay.setAttribute('aria-hidden', 'true');
+  }
+  if ($earthEndingNextBtn) $earthEndingNextBtn.addEventListener('click', () => {
+    hideEndingOverlay();
+    playPop(520);
+    showToast(`🚀 2부 '화성 테라포밍' 업데이트 준비 중이에요!`);
+  });
+  if ($earthEndingCloseBtn) $earthEndingCloseBtn.addEventListener('click', () => {
+    hideEndingOverlay();
+    playPop(420);
+  });
   function showTripOverlay(curReg, nextReg) {
     if (!$tripOverlay || !nextReg) return;
-    if ($tripTitle) $tripTitle.textContent = `✈️ ${nextReg.label} 해외 출장!`;
-    if ($tripSub) $tripSub.textContent = `${curReg ? curReg.label : ''} 인수 완료 · 다음 무대로 출발!`;
+    if ($tripTitle) $tripTitle.textContent = nextReg.id === 'earth' ? '🛰️ 지구 통합으로 출발!' : `✈️ ${nextReg.label} 해외 출장!`;
+    if ($tripSub) $tripSub.textContent = nextReg.id === 'earth'
+      ? `${curReg ? curReg.label + ' 인수 완료' : '출발'} · 드디어 인류 공동 기구와 지구 궤도로!`
+      : `${curReg ? curReg.label : ''} 인수 완료 · 다음 무대로 출발!`;
     $tripOverlay.classList.add('show');
     $tripOverlay.setAttribute('aria-hidden', 'false');
     playPop(880);
@@ -2065,6 +2224,10 @@ html, body {
       const t = pendingTrip;
       pendingTrip = null;
       setTimeout(() => showTripOverlay(t.curReg, t.nextReg), 160);
+    }
+    if (pendingEnding) {
+      pendingEnding = false;
+      setTimeout(() => showEndingOverlay(), 180);
     }
   });
   // 혹시 공유 중 상대방 저장으로 화면이 새로고침돼도 안 닫히게 복구!
@@ -2202,30 +2365,26 @@ html, body {
       localStorage.setItem('bb_ever_unlocked_idx', String(next));
     } catch {}
   }
-  function getBuildingBonusMult() {
-    const stages = getCurStages();
-    const tIdx = getEverUnlockedIdx();
-    let regCount = 0;
-    for (let i = 1; i <= tIdx && i < stages.length; i++) {
-      if (stages[i].isRegionCap) regCount++;
-    }
-    return 1 + regCount * 0.03;
-  }
+  // 권역 인수 영구 +3% 보너스는 장기 밸런스(1/25) 개편으로 종료 — 항상 1배
+  function getBuildingBonusMult() { return 1; }
   function getPerm2x() { try { return localStorage.getItem('bb_perm_2x') === '1'; } catch { return false; } }
   function getRebirthMult(r) { const n = Math.max(0, Math.floor(r)); return n <= 0 ? 1 : 2 + (n - 1) * 0.5; }
   function getPermMult() { return getRebirthMult(state.rebirth) * getBuildingBonusMult() * (getBoost50Rem() > 0 ? 1.5 : 1) * (getPerm2x() ? 2 : 1); }
   function getCountryCostScale() { return 10; }
 
+  // 1/25 장기 밸런스: 복리 제거 → 순수 단리(레벨 비례) · 기본 단가 기존 대비 1/25 (최소 1원)
   function getUpgradeTotalBase(u, lv, isClick) {
     if (lv <= 0) return 0;
-    const baseUnit = isClick ? Math.max(1, Math.round(u.add / 10)) : Math.max(1, Math.round(u.add / 5));
-    return Math.max(lv * baseUnit, Math.round(baseUnit * lv * Math.pow(1.03, Math.max(0, lv - 1))));
+    const rawUnit = isClick ? Math.max(1, Math.round(u.add / 10)) : Math.max(1, Math.round(u.add / 5));
+    const scaledUnit = Math.max(1, rawUnit / 25);
+    return Math.max(1, Math.round(scaledUnit * lv));
   }
   function getUpgradeDescText(u, lv, isClick) {
     const mult = getPermMult();
     const curVal = getUpgradeTotalBase(u, lv, isClick) * mult;
     const nextVal = getUpgradeTotalBase(u, lv + 1, isClick) * mult;
     const unit = isClick ? '탭' : '초';
+    if (lv <= 0) return `다음 레벨부터 ${unit}당 +${fmtKRW(nextVal)}`;
     return `${unit}당 ${fmtKRW(curVal)} → ${fmtKRW(nextVal)} (+${fmtKRW(Math.max(1, nextVal - curVal))})`;
   }
   function getBaseCpc() {
@@ -2315,9 +2474,12 @@ html, body {
     if (stage.isRegionCap) {
       const nextReg = getNextRegionAfterCap(stage);
       if (nextReg) {
-        return `✈️ 와아!! [${stage.name}] 완료!! 영구 ×1.5배 + 🏆 업적 💎${stage.rubyReward}개 획득! 이제 [${nextReg.label}] 예쁜 명소 사 모으러 여행 출발~!! (돈·루비·업그레이드 100% 유지)`;
+        if (nextReg.id === 'earth') {
+          return `🌎 와아!! [${stage.name}] 완료!! 🏆 업적 💎${stage.rubyReward}개 획득! 드디어 세계 각 랜드마크와 나라를 모두 샀다… 이제 남은 건 인류 공동 기구와 지구 궤도다!`;
+        }
+        return `✈️ 와아!! [${stage.name}] 완료!! 🏆 업적 💎${stage.rubyReward}개 획득! 이제 [${nextReg.label}] 예쁜 명소 사 모으러 여행 출발~!! (돈·루비·업그레이드 100% 유지)`;
       }
-      return `🏆 와아아!! 드디어 [${stage.name}] 완료!! 지구의 모든 명소를 사 모았다!! 영구 ×1.5배 + 🏆 업적 💎${stage.rubyReward}개 획득!!`;
+      return `🛰️ 와아아!! 드디어 [${stage.name}] 완료!! 지구 통합 완성… 이제 이 세상의 주인이다!! 🏆 업적 💎${stage.rubyReward}개 획득!!`;
     }
     const fixed = {
       1: '박스집 탈출!! 드디어 문 잠기는 내 방이 생겼다!! 행복해!!',
@@ -2331,9 +2493,9 @@ html, body {
       9: '서울 랜드마크 타워 정복!! 이제 전 세계 명소를 다 사버리자!!'
     };
     if (fixed[tIdx]) return fixed[tIdx];
-    return `가슴이 웅장해진다… 드디어 [${stage.name}] 인수 완료!! (영구 수익 +10%!)`;
+    return `가슴이 웅장해진다… 드디어 [${stage.name}] 인수 완료!!`;
   }
-  // 🇰🇷 한국에서 가까운 거리순 10개 권역 (0..64, 65단계 · 11 + 6×9)
+  // 🇰🇷 한국에서 가까운 거리순 11개 권역 (0..70, 71단계 · 11 + 6×9 + 6)
   const REGION_RANGES = [
     { id: 'kr', label: '🇰🇷 한국', start: 0, end: 10 },
     { id: 'jp', label: '🇯🇵 일본', start: 11, end: 16 },
@@ -2344,7 +2506,8 @@ html, body {
     { id: 'au', label: '🇦🇺 오세아니아', start: 41, end: 46 },
     { id: 'eu', label: '🇪🇺 유럽', start: 47, end: 52 },
     { id: 'us', label: '🇺🇸 미국', start: 53, end: 58 },
-    { id: 'la', label: '🌎 중남미', start: 59, end: 64 }
+    { id: 'la', label: '🌎 중남미', start: 59, end: 64 },
+    { id: 'earth', label: '🛰️ 지구 통합', start: 65, end: 70 }
   ];
   let viewRegionIdx = -1; // -1 = 자동(현재 진행 중인 권역)
   function getMaxUnlockedRegionIdx() {
@@ -2405,7 +2568,9 @@ html, body {
       if (stage.isRegionCap) {
         const nextReg = getNextRegionAfterCap(stage);
         $comicCaptionTitle.style.fontSize = '15px';
-        $comicCaptionTitle.textContent = nextReg ? `✈️ ${nextReg.label} 여행 출발! (돈·루비·업그레이드 100% 유지)` : `🌍 지구 명소 완전 정복!!`;
+        $comicCaptionTitle.textContent = nextReg
+          ? (nextReg.id === 'earth' ? `🛰️ 지구 통합 출발! (돈·루비·업그레이드 100% 유지)` : `✈️ ${nextReg.label} 여행 출발! (돈·루비·업그레이드 100% 유지)`)
+          : `🛰️ 지구 통합 완성!! 이 세상의 주인!`;
       } else {
         $comicCaptionTitle.style.fontSize = '';
         $comicCaptionTitle.textContent = `🎉 ${stage.name} 인수 완료!`;
@@ -2421,6 +2586,8 @@ html, body {
         try { localStorage.removeItem('bb_pending_trip'); } catch {}
       }
     }
+    // 최종 단계(70 국제우주정거장) 완료 → 만화를 닫으면 풀스크린 지구 통합 엔딩 오버레이
+    pendingEnding = !!stage.isRegionCap && tIdx === getCurStages().length - 1;
     comicCanCloseAt = Date.now() + 500;
     try { localStorage.setItem('bb_pending_comic', `stage_${tIdx}`); } catch {}
     $comicModal.classList.add('open');
@@ -2447,7 +2614,7 @@ html, body {
     if (unlockedStage.isRegionCap) {
       const nextReg = getNextRegionAfterCap(unlockedStage);
       if (isFirstUnlock) {
-        showToast(nextReg ? `✈️ [${nextReg.label}] 최초 인수 완료! 영구 +3% 적용!` : `🏆 [${unlockedStage.name}] 완료! 지구 명소 완전 정복!`);
+        showToast(nextReg ? `✈️ [${nextReg.label}] 최초 인수 완료! 🏆 업적 💎${unlockedStage.rubyReward}개 확인!` : `🏆 [${unlockedStage.name}] 완료! 🛰️ 지구 통합 달성!`);
       } else {
         showToast(nextReg ? `✈️ [${nextReg.label}] 재인수 완료! (보상은 최초 1회만 지급)` : `🏆 [${unlockedStage.name}] 재인수 완료!`);
       }
@@ -3144,6 +3311,7 @@ html, body {
     { id: 'reg_eu', title: '🇪🇺 유럽 인수 완료', desc: '유럽 명소 5개 + 권역 인수', ruby: 800, check: () => getTierIdx() >= 52 },
     { id: 'reg_us', title: '🇺🇸 미국 인수 완료', desc: '미국 명소 5개 + 권역 인수', ruby: 900, check: () => getTierIdx() >= 58 },
     { id: 'reg_la', title: '🌎 중남미 인수 완료', desc: '전 세계 10개 권역 완전 정복!', ruby: 1000, check: () => getTierIdx() >= 64 },
+    { id: 'reg_earth', title: '🛰️ 국제우주정거장 인수 완료', desc: '지구 통합 6단계 완성 · 이 세상의 주인!', ruby: 1500, check: () => getTierIdx() >= 70 },
     // 터치 업적
     { id: 'tap_100', title: '👆 손풀기 100터치', desc: '누적 100회 터치 달성', ruby: 10, check: () => state.clicks >= 100 },
     { id: 'tap_1000', title: '⚡ 열정의 1,000터치', desc: '누적 1,000회 터치 달성', ruby: 25, check: () => state.clicks >= 1000 },
@@ -3682,6 +3850,76 @@ html, body {
         <g fill="#facc15" stroke="#78350f" stroke-width="2.6" stroke-linejoin="round">${pathSvg}</g>
         <rect x="44" y="96" width="92" height="22" rx="11" fill="#0f172a" stroke="#facc15" stroke-width="2"/>
         <text x="90" y="111" text-anchor="middle" font-size="11" font-weight="900" fill="#fef08a">${capLabels[sid] || '권역 인수'}</text>
+      </svg>`;
+    }
+    // 🛰️ 지구 통합(65~70) 전용 오리지널 아이콘 — 실제 기관·조직 로고/약칭 미사용
+    if (sid && sid.startsWith('earth_')) {
+      if (sid === 'earth_cable') return `<svg viewBox="0 0 180 130" width="180" height="130">
+        <path d="M6 118 Q90 76 174 118 Z" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="1.4"/>
+        <path d="M28 116 Q90 90 152 116" fill="none" stroke="#7dd3fc" stroke-width="1.3" opacity="0.85"/>
+        <g transform="translate(90 46) rotate(-18)">
+          <rect x="-14" y="-10" width="28" height="20" rx="4" fill="#e2e8f0" stroke="#334155" stroke-width="1.4"/>
+          <rect x="-52" y="-8" width="34" height="16" fill="#38bdf8" stroke="#1e3a8a" stroke-width="1.2"/>
+          <rect x="18" y="-8" width="34" height="16" fill="#38bdf8" stroke="#1e3a8a" stroke-width="1.2"/>
+        </g>
+        <g fill="none" stroke="#fde047" stroke-width="2" stroke-linecap="round">
+          <path d="M68 76 Q90 90 112 76"/>
+          <path d="M56 84 Q90 106 124 84" opacity="0.6"/>
+        </g>
+        <circle cx="90" cy="18" r="3" fill="#fef08a"/>
+      </svg>`;
+      if (sid === 'earth_port') return `<svg viewBox="0 0 180 130" width="180" height="130">
+        <ellipse cx="90" cy="118" rx="62" ry="6" fill="rgba(15,23,42,0.24)"/>
+        <ellipse cx="90" cy="106" rx="56" ry="8" fill="none" stroke="#facc15" stroke-width="1.6" opacity="0.65"/>
+        <rect x="52" y="90" width="76" height="26" rx="4" fill="#334155" stroke="#0f172a" stroke-width="1.3"/>
+        <rect x="62" y="97" width="56" height="9" fill="#38bdf8" opacity="0.75"/>
+        <rect x="84" y="48" width="12" height="44" rx="6" fill="#f8fafc" stroke="#334155" stroke-width="1.3"/>
+        <path d="M84 50 Q90 16 96 50 Z" fill="#ef4444" stroke="#7f1d1d" stroke-width="1.2"/>
+        <path d="M84 76 L70 90 L84 86 Z M96 76 L110 90 L96 86 Z" fill="#f97316" stroke="#9a3412" stroke-width="1"/>
+        <path d="M86 90 Q90 110 94 90 Z" fill="#fbbf24"/>
+      </svg>`;
+      if (sid === 'earth_bank') return `<svg viewBox="0 0 180 130" width="180" height="130">
+        <ellipse cx="90" cy="118" rx="66" ry="6" fill="rgba(15,23,42,0.24)"/>
+        <rect x="34" y="102" width="112" height="14" rx="2" fill="#cbd5e1" stroke="#334155" stroke-width="1.3"/>
+        <polygon points="30,68 90,44 150,68" fill="#f8fafc" stroke="#334155" stroke-width="1.4"/>
+        <g fill="#e2e8f0" stroke="#334155" stroke-width="1.2">
+          <rect x="44" y="68" width="12" height="34"/><rect x="68" y="68" width="12" height="34"/>
+          <rect x="92" y="68" width="12" height="34"/><rect x="116" y="68" width="12" height="34"/>
+        </g>
+        <circle cx="90" cy="26" r="14" fill="#38bdf8" stroke="#1e3a8a" stroke-width="1.4"/>
+        <path d="M76 26 H104 M90 12 V40 M80 17 Q90 26 80 35 M100 17 Q90 26 100 35" fill="none" stroke="#e0f2fe" stroke-width="1.2"/>
+      </svg>`;
+      if (sid === 'earth_def') return `<svg viewBox="0 0 180 130" width="180" height="130">
+        <ellipse cx="90" cy="118" rx="54" ry="6" fill="rgba(15,23,42,0.24)"/>
+        <path d="M90 10 L140 26 V64 Q140 96 90 116 Q40 96 40 64 V26 Z" fill="#1d4ed8" stroke="#0f172a" stroke-width="1.6"/>
+        <path d="M90 20 L130 33 V64 Q130 89 90 105 Q50 89 50 64 V33 Z" fill="none" stroke="#93c5fd" stroke-width="1.4" opacity="0.8"/>
+        <circle cx="90" cy="62" r="18" fill="none" stroke="#fde047" stroke-width="2"/>
+        <circle cx="90" cy="62" r="8" fill="#fde047"/>
+        <line x1="90" y1="38" x2="90" y2="86" stroke="#fde047" stroke-width="1.2" opacity="0.7"/>
+        <line x1="66" y1="62" x2="114" y2="62" stroke="#fde047" stroke-width="1.2" opacity="0.7"/>
+      </svg>`;
+      if (sid === 'earth_council') return `<svg viewBox="0 0 180 130" width="180" height="130">
+        <ellipse cx="90" cy="118" rx="66" ry="6" fill="rgba(15,23,42,0.24)"/>
+        <rect x="28" y="94" width="124" height="20" rx="3" fill="#e2e8f0" stroke="#334155" stroke-width="1.3"/>
+        <path d="M46 94 Q90 28 134 94 Z" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+        <path d="M58 94 Q90 52 122 94" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
+        <g stroke="#64748b" stroke-width="1"><line x1="74" y1="94" x2="90" y2="54"/><line x1="106" y1="94" x2="90" y2="54"/></g>
+        <line x1="90" y1="30" x2="90" y2="52" stroke="#334155" stroke-width="2"/>
+        <circle cx="90" cy="30" r="5" fill="#facc15" stroke="#92400e" stroke-width="1.2"/>
+        <g><rect x="18" y="76" width="4" height="38" fill="#64748b"/><path d="M22 78 L40 83 L22 88 Z" fill="#22c55e" stroke="#14532d" stroke-width="0.8"/></g>
+        <g><rect x="158" y="76" width="4" height="38" fill="#64748b"/><path d="M158 78 L140 83 L158 88 Z" fill="#fbbf24" stroke="#92400e" stroke-width="0.8"/></g>
+      </svg>`;
+      if (sid === 'earth_iss') return `<svg viewBox="0 0 180 130" width="180" height="130">
+        <ellipse cx="90" cy="120" rx="58" ry="5" fill="rgba(15,23,42,0.24)"/>
+        <circle cx="90" cy="88" r="32" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="1.5"/>
+        <path d="M62 80 Q80 72 98 80 Q116 88 120 96" fill="none" stroke="#4ade80" stroke-width="6" opacity="0.6" stroke-linecap="round"/>
+        <g transform="translate(90 38) rotate(-22)">
+          <rect x="-16" y="-8" width="32" height="16" rx="3" fill="#e2e8f0" stroke="#334155" stroke-width="1.4"/>
+          <rect x="-58" y="-11" width="40" height="22" fill="#2563eb" stroke="#1e3a8a" stroke-width="1.3"/>
+          <rect x="18" y="-11" width="40" height="22" fill="#2563eb" stroke="#1e3a8a" stroke-width="1.3"/>
+          <g stroke="#93c5fd" stroke-width="0.9"><line x1="-48" y1="-11" x2="-48" y2="11"/><line x1="-38" y1="-11" x2="-38" y2="11"/><line x1="-28" y1="-11" x2="-28" y2="11"/><line x1="28" y1="-11" x2="28" y2="11"/><line x1="38" y1="-11" x2="38" y2="11"/><line x1="48" y1="-11" x2="48" y2="11"/></g>
+        </g>
+        <circle cx="146" cy="20" r="4" fill="#f97316"/>
       </svg>`;
     }
     // 신규 전용 세계 명소 SVG들
@@ -4295,7 +4533,7 @@ html, body {
     const tier = stages[tIdx];
     const next = stages[tIdx + 1];
     $tierChip.textContent = `${country.name} · Lv.${tIdx + 1} ${tier.name}`;
-    $nextTierChip.textContent = next ? `다음: ${next.name} (${fmtKRW(getNextStageCost())})` : '🏆 세계 65단계 지구 정복 완료!';
+    $nextTierChip.textContent = next ? `다음: ${next.name} (${fmtKRW(getNextStageCost())})` : '🛰️ 지구 통합 완료! 이 세상의 주인!';
     $houseStage.className = 'house-stage bg-' + country.id + ' ' + tier.cls;
     $stageTapHint.textContent = `건물 탭: ${tier.action}`;
 
@@ -4356,7 +4594,9 @@ html, body {
     const fullSceneImg = !state.viewingImg
       ? (activeReg.id === 'kr'
           ? `kr-scene-${Math.min(9, Math.max(0, tierNow))}.jpg`
-          : (overseasStep >= 5 ? `scene-${activeReg.id}.jpg` : `scene-${activeReg.id}-${overseasStep}.jpg`))
+          : (activeReg.id === 'earth'
+              ? 'ending-earth-iss.jpg'
+              : (overseasStep >= 5 ? `scene-${activeReg.id}.jpg` : `scene-${activeReg.id}-${overseasStep}.jpg`)))
       : '';
     if ($stageHouseWrap) $stageHouseWrap.style.display = fullSceneImg ? 'none' : 'flex';
     const targetImg = state.viewingImg || fullSceneImg || COUNTRY_BG[country.id] || tier.img;
@@ -4521,7 +4761,7 @@ html, body {
             const lastStage = stages[curTierIdx];
             if (capReached) {
               const nextReg = getNextRegionAfterCap(lastStage);
-              showToast(`⚡ ${showReg.label} ${cnt}단계 일괄 해금!${rubyAdd > 0 ? ` 💎 +${rubyAdd}` : ''}${nextReg ? ` · 다음: ${nextReg.label}` : ' · 지구 정복!'}`);
+              showToast(`⚡ ${showReg.label} ${cnt}단계 일괄 해금!${rubyAdd > 0 ? ` 💎 +${rubyAdd}` : ''}${nextReg ? ` · 다음: ${nextReg.label}` : ' · 🛰️ 지구 통합 완성!'}`);
             } else {
               showToast(`⚡ ${showReg.label} ${cnt}단계 일괄 해금! (${fmtKRW(paid)})${rubyAdd > 0 ? ` · 💎 +${rubyAdd}` : ''}`);
             }
@@ -4553,7 +4793,7 @@ html, body {
         card.innerHTML = `<div style="flex:0 0 60px; height:50px; display:flex; align-items:center; justify-content:center; background:linear-gradient(180deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04)); border-radius:8px; overflow:hidden;">${makeStageVisualHTML(i, 60, 50, cc.id)}</div>
           <div style="flex:1; min-width:0;">
             <div class="shop-name">${st.isRegionCap ? '🏆 ' : `Lv.${i + 1} `}${st.name}</div>
-            <div class="shop-desc">${owned ? '보유 완료 ✅' : (i === 0 ? '무료' : fmtKRW(cost))}${st.isRegionCap ? ` · 영구 +3% + 업적 💎${st.rubyReward}` : (i > 0 ? ' · 보상 💎100' : '')}</div>
+            <div class="shop-desc">${owned ? '보유 완료 ✅' : (i === 0 ? '무료' : fmtKRW(cost))}${st.isRegionCap ? ` · 업적 💎${st.rubyReward}` : (i > 0 ? ' · 보상 💎100' : '')}</div>
           </div>`;
         const b = document.createElement('button');
         b.type = 'button';
@@ -4574,11 +4814,17 @@ html, body {
         $panelBody.appendChild(card);
       }
       if (curT >= stages.length - 1) {
-        const doneBox = document.createElement('div');
-        doneBox.className = 'rebirth-box';
-        doneBox.style.marginTop = '10px';
-        doneBox.innerHTML = `<h4>🌍 세계 10개 권역(65단계) 완전 정복!</h4><p>박스집에서 한국·일본·중국·동남아·러시아·중동·오세아니아·유럽·미국을 거쳐 중남미까지 지구 한 바퀴 정복을 끝냈어요! 🏆 업적에서 마지막 💎1,000 루비를 받으세요!</p>`;
-        $panelBody.appendChild(doneBox);
+        // 지구 통합 완료 후: 건물 탭 맨 아래에 엔딩 다시 보기 버튼만 작게 둔다
+        const replayWrap = document.createElement('div');
+        replayWrap.style.cssText = 'margin-top:10px; text-align:center;';
+        const replayBtn = document.createElement('button');
+        replayBtn.type = 'button';
+        replayBtn.id = 'earthEndingReplayBtn';
+        replayBtn.textContent = '🛰️ 엔딩 다시 보기';
+        replayBtn.style.cssText = 'padding:8px 16px; border-radius:999px; border:1.5px solid #6366f1; background:#eef2ff; color:#3730a3; font-weight:800; font-size:12px; cursor:pointer;';
+        replayBtn.addEventListener('click', () => { playPop(700); showEndingOverlay(); });
+        replayWrap.appendChild(replayBtn);
+        $panelBody.appendChild(replayWrap);
       }
       return;
     }
@@ -5173,16 +5419,7 @@ html, body {
   const $multDetailBody = document.getElementById('multDetailBody');
   const $closeMultBtn = document.getElementById('closeMultBtn');
   function renderMultModal() {
-    const stages = getCurStages();
-    const tIdx = getEverUnlockedIdx();
-    let lmCount = 0;
-    let regCount = 0;
-    for (let i = 1; i <= tIdx && i < stages.length; i++) {
-      if (stages[i].isRegionCap) regCount++;
-      else lmCount++;
-    }
     const rebirthMult = getRebirthMult(state.rebirth);
-    const regMult = 1 + regCount * 0.03;
     const b50Rem = Math.max(0, Math.floor(getBoost50Rem()));
     const totalPerm = getPermMult();
     const b2Rem = Math.max(0, Math.floor(typeof boostSec === 'number' ? boostSec : 0));
@@ -5192,7 +5429,7 @@ html, body {
     let html = '';
     const perm2xOn = getPerm2x();
     html += row(`♻️ 환생 보너스 (${state.rebirth}회)`, `×${rebirthMult.toLocaleString('ko-KR')}`);
-    html += row(`🌏 권역 인수 (${regCount}곳 · 곳당 +3%)`, `×${regMult.toFixed(2)}`);
+    html += row(`🌏 권역 인수 보너스 (장기 밸런스 개편으로 종료)`, '×1.00', '#94a3b8');
     html += row(`👑 황금 명함 (+50%)`, b50Rem > 0 ? `×1.5 (${fmtMmSs(b50Rem)})` : '꺼짐 (×1.0)', b50Rem > 0 ? '#e9d5ff' : '#94a3b8');
     html += row(`✨ 영구 수익 2배`, perm2xOn ? '×2.0 (보유중)' : '미보유 (×1.0)', perm2xOn ? '#fde68a' : '#94a3b8');
     html += `<div style="display:flex; justify-content:space-between; gap:8px; padding:8px 0 2px; font-size:14.5px; color:#4de09d;"><strong>총 영구 배수</strong><strong>×${totalPerm.toFixed(2)}</strong></div>`;
@@ -5492,7 +5729,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261221-0115';
+  var APP_VERSION = '20261221-0545';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
