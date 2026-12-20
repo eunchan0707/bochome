@@ -2031,9 +2031,22 @@ html, body {
   }
 
   function getWorldMult() { return 1; }
+  function getEverUnlockedIdx() {
+    try {
+      const raw = localStorage.getItem('bb_ever_unlocked_idx');
+      if (raw !== null) return Math.max(getTierIdx(), Math.floor(Number(raw) || 0));
+    } catch {}
+    return getTierIdx();
+  }
+  function setEverUnlockedIdx(n) {
+    try {
+      const next = Math.max(getEverUnlockedIdx(), Math.floor(Number(n) || 0));
+      localStorage.setItem('bb_ever_unlocked_idx', String(next));
+    } catch {}
+  }
   function getBuildingBonusMult() {
     const stages = getCurStages();
-    const tIdx = getTierIdx();
+    const tIdx = getEverUnlockedIdx();
     let regCount = 0;
     for (let i = 1; i <= tIdx && i < stages.length; i++) {
       if (stages[i].isRegionCap) regCount++;
@@ -2246,19 +2259,27 @@ html, body {
     const cost = getNextStageCost();
     if (state.money < cost) return;
     state.money -= cost;
+    const isFirstUnlock = nxtIdx > getEverUnlockedIdx();
     curTierIdx = nxtIdx;
     writeKey('bb_tier_idx', curTierIdx);
+    if (isFirstUnlock) setEverUnlockedIdx(curTierIdx);
     lastHeroTier = -1; lastImgShown = '';
-    saveAll();
     playPop(780);
     const unlockedStage = stages[curTierIdx];
     if (unlockedStage.isRegionCap) {
       const nextReg = getNextRegionAfterCap(unlockedStage);
-      showToast(nextReg ? `✈️ [${nextReg.label}] 여행 출발! (돈·루비·업그레이드 100% 유지)` : `🏆 [${unlockedStage.name}] 완료! 지구 명소 완전 정복!`);
-    } else {
+      if (isFirstUnlock) {
+        showToast(nextReg ? `✈️ [${nextReg.label}] 최초 인수 완료! 영구 +3% 적용!` : `🏆 [${unlockedStage.name}] 완료! 지구 명소 완전 정복!`);
+      } else {
+        showToast(nextReg ? `✈️ [${nextReg.label}] 재인수 완료! (보상은 최초 1회만 지급)` : `🏆 [${unlockedStage.name}] 재인수 완료!`);
+      }
+    } else if (isFirstUnlock) {
       state.ruby += 100;
-      showToast(`🎉 [${unlockedStage.name}] 해금 완료! 💎 +100 루비 지급!`);
+      showToast(`🎉 [${unlockedStage.name}] 최초 해금! 💎 +100 루비 지급!`);
+    } else {
+      showToast(`🏠 [${unlockedStage.name}] 재해금 완료! (루비 보상은 최초 1회만 지급)`);
     }
+    saveAll();
     renderHeader();
     refreshAffordability();
     showStageUnlockComic(unlockedStage, curTierIdx);
@@ -4845,7 +4866,7 @@ html, body {
   const $closeMultBtn = document.getElementById('closeMultBtn');
   function renderMultModal() {
     const stages = getCurStages();
-    const tIdx = getTierIdx();
+    const tIdx = getEverUnlockedIdx();
     let lmCount = 0;
     let regCount = 0;
     for (let i = 1; i <= tIdx && i < stages.length; i++) {
@@ -5158,7 +5179,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261220-2056';
+  var APP_VERSION = '20261220-2116';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
