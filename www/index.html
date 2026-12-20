@@ -1958,7 +1958,7 @@ html, body {
     <div class="arrival-kicker">ARRIVED</div>
     <div class="arrival-title" id="arrivalTitle">🇯🇵 일본 도착!</div>
     <div class="arrival-sub" id="arrivalSub">빈 광장에 도착했어요 · 이제 첫 명소를 사 모으자!</div>
-    <button class="arrival-go-btn" id="arrivalGoBtn" type="button">출발!</button>
+    <button class="arrival-go-btn" id="arrivalGoBtn" type="button">시작하기!</button>
   </div>
 </div>
 
@@ -3287,8 +3287,8 @@ html, body {
     }
     if (!st.replay) markSceneSeen('trip-jet');
     if ($tripTitle) $tripTitle.textContent = `✈️ ${st.toReg.label} 해외 출장!`;
-    if ($tripSub) $tripSub.textContent = '도착! 여기서도 한 채씩 사 모으자';
-    if ($tripGoBtn) $tripGoBtn.textContent = '도착!';
+    if ($tripSub) $tripSub.textContent = `${st.toReg.label}(으)로 이동 중이에요!`;
+    if ($tripGoBtn) $tripGoBtn.textContent = '건너뛰기';
     if ($tripOverlay) {
       $tripOverlay.classList.add('show');
       $tripOverlay.setAttribute('aria-hidden', 'false');
@@ -6707,7 +6707,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261221-0630';
+  var APP_VERSION = '20261221-0820';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
