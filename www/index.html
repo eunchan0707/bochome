@@ -1262,15 +1262,15 @@ html, body {
 <div class="app">
   <section class="stage">
     <div class="topbar" style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-      <div style="display:flex; align-items:center; gap:4px; flex-wrap:nowrap;">
-        <button class="icon-btn mail-btn" id="attendBtn" type="button" style="min-height:34px; padding:0 6px; font-size:11.5px;">📅 출석<span class="mail-dot" id="attDot" style="display:none;">!</span></button>
-        <button class="icon-btn mail-btn" id="achBtn" type="button" style="min-height:34px; padding:0 6px; font-size:11.5px;">🏆 업적<span class="mail-dot" id="achDot" style="display:none;">0</span></button>
-        <button class="icon-btn mail-btn" id="rankBtn" type="button" style="min-height:34px; padding:0 6px; font-size:11.5px;">🥇 랭킹</button>
-        <button class="icon-btn mail-btn" id="chatBtn" type="button" style="min-height:34px; padding:0 6px; font-size:11.5px;">💬 채팅</button>
-        <button class="icon-btn mail-btn" id="mailBtn" type="button" style="min-height:34px; padding:0 6px; font-size:11.5px;">📬 우편<span class="mail-dot" id="mailDot" style="display:none;">0</span></button>
-        <button class="icon-btn mail-btn" id="strPotionBtn" type="button" title="힘의 포션 사용" style="min-height:34px; padding:0 7px; font-size:12px;">🧪<span class="mail-dot" id="strPotionDot" style="display:none; background:#f59e0b; color:#0f172a;">0</span></button>
+      <div style="display:flex; align-items:center; gap:3px; flex-wrap:wrap; min-width:0; flex:1;">
+        <button class="icon-btn mail-btn" id="attendBtn" type="button" style="min-height:32px; padding:0 5px; font-size:11px; white-space:nowrap;">📅 출석<span class="mail-dot" id="attDot" style="display:none;">!</span></button>
+        <button class="icon-btn mail-btn" id="achBtn" type="button" style="min-height:32px; padding:0 5px; font-size:11px; white-space:nowrap;">🏆 업적<span class="mail-dot" id="achDot" style="display:none;">0</span></button>
+        <button class="icon-btn mail-btn" id="rankBtn" type="button" style="min-height:32px; padding:0 5px; font-size:11px; white-space:nowrap;">🥇 랭킹</button>
+        <button class="icon-btn mail-btn" id="chatBtn" type="button" style="min-height:32px; padding:0 5px; font-size:11px; white-space:nowrap;">💬 채팅</button>
+        <button class="icon-btn mail-btn" id="mailBtn" type="button" style="min-height:32px; padding:0 5px; font-size:11px; white-space:nowrap;">📬 우편<span class="mail-dot" id="mailDot" style="display:none;">0</span></button>
+        <button class="icon-btn mail-btn" id="strPotionBtn" type="button" title="힘의 포션 사용" style="min-height:32px; padding:0 6px; font-size:11.5px; white-space:nowrap;">🧪<span class="mail-dot" id="strPotionDot" style="display:none; background:#f59e0b; color:#0f172a;">0</span></button>
       </div>
-      <button class="icon-btn" id="settingsBtn" type="button" style="min-height:36px; min-width:36px; padding:0 9px;">⚙️ 설정</button>
+      <button class="icon-btn" id="settingsBtn" type="button" style="min-height:32px; padding:0 7px; font-size:11px; white-space:nowrap; flex-shrink:0;">⚙️ 설정</button>
     </div>
 
     <!-- 실사 집 / 세계 랜드마크 무대 -->
@@ -5179,7 +5179,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261220-2116';
+  var APP_VERSION = '20261220-2122';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
