@@ -2717,9 +2717,14 @@ html, body {
     }
   }
 
-  // 하단 [상점] 탭 렌더링 (영구 자동터치 9,900원 + 루비 상품)
+  // 하단 [상점] 탭 렌더링 (프리미엄·재화 / 별도 버프창)
   function renderShopTabInto($container) {
-    const items = [
+    const offExtra = getOffExtraHours();
+    const offHours = 8 + offExtra;
+    const offMaxed = offHours >= 24;
+    const offCost = (offExtra + 1) * 100;
+
+    const mainItems = [
       {
         id: 'perm_auto', name: '👑 영구 자동터치 (초당 10회)', desc: 'ON/OFF 가능 · 평생 보유 (인앱 결제)',
         cost: 0, moneyLabel: '9,900원', isIAP: true, owned: autoTapPerm,
@@ -2732,33 +2737,13 @@ html, body {
         customClick: () => showToast('스토어 출시 후 3,300원 인앱 결제로 열려요!')
       },
       {
-        id: 'boost_10m', name: '🔥 10분 수익 2배 부스터',
-        desc: boostSec > 0 ? `적용 중! 남은 시간 ${fmtMmSs(boostSec)} (누적 가능)` : '모든 탭·초당 수익 x2 (누적 가능)',
-        cost: 50, owned: false,
-        buy: () => { boostSec += 600; showToast('수익 2배 부스터 +10분!'); }
-      },
-      {
-        id: 'str_potion_1m', name: '💪 힘의 포션 (1분)',
-        desc: strPotionSec > 0 ? `적용 중! 남은 시간 ${fmtMmSs(strPotionSec)} · 1탭당 기본×15 추가 (배수 제외)` : '1분간 1탭 시 기본 탭 수익 ×15회 추가 (배수 제외 · 누적 가능)',
-        cost: 100, owned: false,
-        buy: () => { strPotionSec += 60; showToast('💪 힘의 포션 +1분 발동!'); }
-      },
-      {
-        id: 'boost_50_1h', name: '👑 1시간 수익 +50% 황금 명함',
-        desc: getBoost50Rem() > 0 ? `적용 중! 남은 시간 ${fmtMmSs(getBoost50Rem())} (누적 가능)` : '1시간 동안 모든 수익 x1.5 (중첩 누적)',
-        cost: 30, owned: false,
-        buy: () => {
-          const base = Math.max(Date.now(), getBoost50End());
-          writeKey('bb_boost50_end', base + 3600 * 1000);
-          showToast('황금 명함 +1시간! (수익 x1.5)');
-        }
-      },
-      {
         id: 'off_plus_1h', name: '⏱️ 오프라인 최대시간 +1시간',
-        desc: `현재 최대 ${8 + getOffExtraHours()}시간 누적 · 구매마다 +1시간`,
-        cost: 30, owned: false,
+        desc: offMaxed ? '현재 최대 24시간 (MAX 도달!)' : `현재 최대 ${offHours}시간 / 24시간 MAX · 구매마다 +100💎`,
+        cost: offCost, owned: offMaxed,
         buy: () => {
-          const next = getOffExtraHours() + 1;
+          const cur = getOffExtraHours();
+          if (8 + cur >= 24) return;
+          const next = cur + 1;
           writeKey('bb_off_extra_h', next);
           showToast(`오프라인 최대시간 ${8 + next}시간으로 확장!`);
         }
@@ -2778,6 +2763,74 @@ html, body {
         }
       }
     ];
+
+    const buffItems = [
+      {
+        id: 'boost_10m', name: '🔥 10분 수익 2배 부스터',
+        desc: boostSec > 0 ? `적용 중! 남은 시간 ${fmtMmSs(boostSec)} (누적 가능)` : '모든 탭·초당 수익 x2 (누적 가능)',
+        cost: 50, owned: false,
+        buy: () => { boostSec += 600; showToast('수익 2배 부스터 +10분!'); }
+      },
+      {
+        id: 'str_potion_1m', name: '💪 힘의 포션 (1분)',
+        desc: strPotionSec > 0 ? `적용 중! 남은 시간 ${fmtMmSs(strPotionSec)} · 1탭당 기본×15 추가 (배수 제외)` : '1분간 1탭 시 기본 탭 수익 ×15회 추가 (배수 제외 · 누적 가능)',
+        cost: 100, owned: false,
+        buy: () => { strPotionSec += 60; showToast('💪 힘의 포션 +1분 발동!'); }
+      },
+      {
+        id: 'boost_50_1h', name: '👑 1시간 수익 +50% 황금 명함',
+        desc: getBoost50Rem() > 0 ? `적용 중! 남은 시간 ${fmtMmSs(getBoost50Rem())} (누적 가능)` : '1시간 동안 모든 수익 x1.5 (중첩 누적)',
+        cost: 500, owned: false,
+        buy: () => {
+          const base = Math.max(Date.now(), getBoost50End());
+          writeKey('bb_boost50_end', base + 3600 * 1000);
+          showToast('황금 명함 +1시간! (수익 x1.5)');
+        }
+      }
+    ];
+
+    function appendShopGroup(titleText, list) {
+      const hdr = document.createElement('div');
+      hdr.style.cssText = 'font-size:12px; font-weight:900; color:#fde68a; margin:10px 2px 6px; padding-left:6px; border-left:3px solid #f59e0b; letter-spacing:0.01em;';
+      hdr.textContent = titleText;
+      $container.appendChild(hdr);
+      for (const it of list) {
+        const row = document.createElement('div');
+        row.className = 'shop-item';
+        row.innerHTML = `<div style="min-width:0; flex:1;"><div class="shop-name">${it.name}</div><div class="shop-desc">${it.desc}</div></div>`;
+        const btn = document.createElement('button');
+        btn.className = 'shop-buy';
+        btn.type = 'button';
+        if (it.owned) {
+          btn.textContent = it.id === 'off_plus_1h' ? 'MAX' : '보유 중';
+          btn.disabled = true;
+        } else if (it.isIAP) {
+          btn.textContent = it.moneyLabel || '구매';
+          btn.addEventListener('click', () => {
+            if (it.customClick) it.customClick();
+            else showToast('스토어 출시 후 인앱 결제로 열려요!');
+          });
+        } else {
+          btn.textContent = `💎 ${it.cost.toLocaleString('ko-KR')}`;
+          btn.disabled = state.ruby < it.cost;
+          btn.addEventListener('click', () => {
+            if (state.ruby < it.cost) { showToast('루비가 부족해요!'); return; }
+            state.ruby -= it.cost;
+            it.buy();
+            saveAll();
+            renderHeader();
+            renderPanel();
+          });
+        }
+        row.appendChild(btn);
+        $container.appendChild(row);
+      }
+    }
+
+    appendShopGroup('✨ 버프창 (실시간 효과)', buffItems);
+    appendShopGroup('💎 프리미엄 · 편의 · 재화', mainItems);
+    return;
+    const items = [];
     for (const it of items) {
       const row = document.createElement('div');
       row.className = 'shop-item';
@@ -5070,7 +5123,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261220-2024';
+  var APP_VERSION = '20261220-2026';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
