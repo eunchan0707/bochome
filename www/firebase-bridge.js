@@ -438,17 +438,15 @@
     if (!isCloudReady()) return notReadyResult({ entries: [] });
 
     try {
-      var snap = await _state.db.collection('leaderboard').orderBy('totalMoney', 'desc').limit(n).get();
+      var snap = await _state.db.collection('leaderboard').orderBy('rebirth', 'desc').limit(Math.max(200, n)).get();
       var entries = [];
-      var rank = 0;
       snap.forEach(function (docSnap) {
         var d = docSnap.data() || {};
-        rank += 1;
         var updatedMs = 0;
         if (d.updatedAt && typeof d.updatedAt.toMillis === 'function') updatedMs = d.updatedAt.toMillis();
         else if (typeof d.updatedAt === 'number') updatedMs = d.updatedAt;
         entries.push({
-          rank: rank,
+          rank: 0,
           key: docSnap.id,
           nickname: d.nickname || '',
           totalMoney: Number(d.totalMoney) || 0,
@@ -457,6 +455,12 @@
           updatedAtMs: updatedMs
         });
       });
+      entries.sort(function (a, b) {
+        if (b.rebirth !== a.rebirth) return b.rebirth - a.rebirth;
+        return b.totalMoney - a.totalMoney;
+      });
+      entries = entries.slice(0, n);
+      entries.forEach(function (item, idx) { item.rank = idx + 1; });
       return { ok: true, entries: entries };
     } catch (e) {
       return { ok: false, reason: 'error', error: cloudError(e), entries: [] };
