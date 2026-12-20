@@ -1574,23 +1574,32 @@ html, body {
   position: absolute; inset: 0; opacity: 0; transition: opacity 0.55s ease; pointer-events: none; overflow: hidden;
 }
 #journeyOverlay.jr-globe-on .jr-globe { opacity: 1; }
-#journeyOverlay .jr-world {
-  position: absolute; left: 50%; top: 50%;
-  width: min(100vw, 56.25vh); aspect-ratio: 756 / 1344;
-  transform: translate(-50%, -50%) scale(1.02);
-  transform-origin: center center;
-  transition: transform 1.25s cubic-bezier(0.22, 0.68, 0.2, 1);
-  will-change: transform;
+/* 🌍 3D 회전 지구본 엔진(globe3d.js): 720 논리 좌표 월드 + 클로즈업 타일 2장 + 벡터 오버레이 + 핀 라벨 */
+#journeyOverlay .g3d-stage { position: absolute; inset: 0; overflow: hidden; }
+#journeyOverlay .g3d-world {
+  position: absolute; left: 50%; top: 46.5%; width: 720px; height: 720px;
+  margin-left: -360px; margin-top: -360px;
+  transform-origin: 50% 50%; will-change: transform;
 }
-#journeyOverlay .jr-world.jr-zoomin { transition-duration: 1.1s; transition-timing-function: cubic-bezier(0.3, 0.05, 0.2, 1); }
-#journeyOverlay .jr-earth {
-  position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover;
-  -webkit-mask-image: radial-gradient(ellipse 52% 30% at 50% 50.5%, #000 88%, transparent 100%);
-  mask-image: radial-gradient(ellipse 52% 30% at 50% 50.5%, #000 88%, transparent 100%);
-  pointer-events: none;
+#journeyOverlay .g3d-glow {
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle closest-side at 50% 50%, rgba(60, 140, 255, 0) 91.5%, rgba(96, 176, 255, 0.42) 95.2%, rgba(58, 140, 255, 0.22) 97.6%, rgba(30, 90, 220, 0.08) 99.2%, rgba(10, 40, 120, 0) 100%);
 }
-#journeyOverlay .jr-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-#journeyOverlay .jr-svg #jrArc { transition: stroke-dashoffset 1.05s cubic-bezier(0.35, 0.1, 0.35, 1); }
+#journeyOverlay .g3d-globe { position: absolute; left: 0; top: 0; width: 720px; height: 720px; display: block; pointer-events: none; }
+#journeyOverlay .g3d-tile { position: absolute; left: 0; top: 0; display: none; pointer-events: none; }
+#journeyOverlay .g3d-vec { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+#journeyOverlay .g3d-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, rgba(2, 6, 23, 0) 42%, rgba(2, 6, 23, 0.55) 100%); }
+#journeyOverlay .g3d-bottom-shade { position: absolute; left: 0; right: 0; bottom: 0; height: 34%; pointer-events: none; background: linear-gradient(to top, rgba(2, 6, 23, 0.88) 0%, rgba(2, 6, 23, 0.62) 38%, rgba(2, 6, 23, 0.22) 72%, rgba(2, 6, 23, 0) 100%); }
+#journeyOverlay .g3d-label {
+  position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); transform-origin: 50% 100%;
+  padding: 4px 10px 5px; border-radius: 999px; white-space: nowrap;
+  font-size: 12.5px; font-weight: 800; letter-spacing: 0.01em; color: #fff;
+  background: rgba(3, 10, 26, 0.78); border: 1.5px solid rgba(255, 224, 102, 0.62);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55), 0 0 14px rgba(255, 200, 60, 0.28);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85); pointer-events: none; opacity: 0; will-change: left, top, opacity;
+}
+#journeyOverlay .g3d-label.dep { border-color: rgba(150, 225, 255, 0.72); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55), 0 0 14px rgba(90, 190, 255, 0.32); }
+#journeyOverlay .g3d-label.arr { transform-origin: 50% 0%; }
 #journeyOverlay .jr-globe-shade { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 46%, rgba(2, 6, 23, 0) 42%, rgba(2, 6, 23, 0.55) 100%); pointer-events: none; }
 #journeyOverlay .jr-caption { position: absolute; left: 0; right: 0; bottom: calc(58px + env(safe-area-inset-bottom)); padding: 0 18px; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
 #journeyOverlay .jr-kicker { font-size: 10px; letter-spacing: 0.3em; font-weight: 800; color: #fde68a; opacity: 0.92; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8); }
@@ -1938,15 +1947,24 @@ html, body {
     <div class="jr-intro-sub">돈·루비·업그레이드 100% 유지</div>
   </div>
   <div class="jr-globe" id="jrGlobe">
-    <div class="jr-world" id="jrWorld">
-      <img class="jr-earth" src="globe-earth.jpg" alt="지구본" draggable="false">
-      <svg class="jr-svg" id="jrSvg" viewBox="0 0 756 1344" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="g3d-stage" id="g3dStage">
+      <div class="g3d-world" id="g3dWorld">
+        <div class="g3d-glow"></div>
+        <canvas id="g3dGlobe" class="g3d-globe" width="720" height="720"></canvas>
+      </div>
+      <canvas id="g3dTileA" class="g3d-tile"></canvas>
+      <canvas id="g3dTileB" class="g3d-tile"></canvas>
+      <canvas id="g3dVec" class="g3d-vec"></canvas>
+      <div class="g3d-vignette" aria-hidden="true"></div>
+      <div class="g3d-bottom-shade" aria-hidden="true"></div>
+      <div class="g3d-label dep" id="g3dLblDep"></div>
+      <div class="g3d-label arr" id="g3dLblArr"></div>
     </div>
     <div class="jr-globe-shade" aria-hidden="true"></div>
     <div class="jr-caption">
       <div class="jr-kicker">GLOBAL TRANSFER</div>
       <div class="jr-title" id="jrCaptionTitle">🇰🇷 한국 → 🇯🇵 일본</div>
-      <div class="jr-sub" id="jrCaptionSub">지구본을 가로질러 이동 중…</div>
+      <div class="jr-sub" id="jrCaptionSub">인천에서 출발…</div>
     </div>
     <div class="jr-skip-hint">화면을 탭하면 건너뛸 수 있어요</div>
   </div>
@@ -2014,6 +2032,8 @@ html, body {
 
 <div class="toast" id="toast"></div>
 
+<!-- 🌍 3D 회전 지구본 이동 연출 엔진 (외부 에셋: globe-map.jpg · coast-data.b64 · plane-sprite.webp, ?v= 캐시 무효화) -->
+<script src="globe3d.js?v=20261221-0835" data-v="20261221-0835"></script>
 <script>
 (() => {
   // 국가별 전체 데이터 (한국 완성 → 비행기 타고 이동 → 현지 거지부터 다시 시작 + 영구 배수 x2!)
@@ -3018,8 +3038,6 @@ html, body {
   const $journeyOverlay = document.getElementById('journeyOverlay');
   const $jrIntroTitle = document.getElementById('jrIntroTitle');
   const $jrIntroRoute = document.getElementById('jrIntroRoute');
-  const $jrWorld = document.getElementById('jrWorld');
-  const $jrSvg = document.getElementById('jrSvg');
   const $jrCaptionTitle = document.getElementById('jrCaptionTitle');
   const $jrCaptionSub = document.getElementById('jrCaptionSub');
   const $arrivalOverlay = document.getElementById('arrivalOverlay');
@@ -3121,77 +3139,8 @@ html, body {
   function jrPrefersReduced() {
     try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch { return false; }
   }
-  function jrWorldSize() {
-    const vw = Math.max(Number(window.innerWidth) || 390, 1);
-    const vh = Math.max(Number(window.innerHeight) || 844, 1);
-    const w = Math.max(Math.min(vw, vh * 756 / 1344), 1);
-    return { w, h: w * 1344 / 756 };
-  }
-  // 지구본 위 권역 좌표로 카메라(줌·팬)를 맞추는 transform 문자열
-  function jrFocusTransform(pt, scale) {
-    const sz = jrWorldSize();
-    const dx = (pt.x / 100 - 0.5) * sz.w;
-    const dy = (pt.y / 100 - 0.5) * sz.h;
-    const tx = -scale * dx, ty = -scale * dy;
-    return `translate(-50%, -50%) translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${scale})`;
-  }
-  function jrGlobeSvgPoint(id) {
-    const p = GLOBE_POINTS[id] || GLOBE_POINTS.kr;
-    return { x: p.x / 100 * 756, y: p.y / 100 * 1344 };
-  }
-  function buildJourneyGlobeSvg(fromId, toId) {
-    if (!$jrSvg) return null;
-    const A = jrGlobeSvgPoint(fromId), B = jrGlobeSvgPoint(toId);
-    const dx = B.x - A.x, dy = B.y - A.y;
-    const d = Math.sqrt(dx * dx + dy * dy) || 1;
-    let nx = -dy / d, ny = dx / d;
-    // 호가 위쪽으로 볼록해지도록 법선 방향 선택 (위쪽 성분이 거의 없으면 오른쪽/안쪽)
-    if (ny > 0.15 || (Math.abs(ny) <= 0.15 && nx < 0)) { nx = -nx; ny = -ny; }
-    const off = Math.max(120, Math.min(230, d * 0.55));
-    let cx = (A.x + B.x) / 2 + nx * off;
-    let cy = (A.y + B.y) / 2 + ny * off;
-    // 제어점이 지구본 원 밖으로 튀면(한국→일본 같은 근거리·가장자리 권역) 반대쪽으로 볼록하게 그려 지구본 안에 유지
-    if (Math.sqrt((cx - 374) * (cx - 374) + (cy - 684) * (cy - 684)) > 328 * 0.95) {
-      nx = -nx; ny = -ny;
-      cx = (A.x + B.x) / 2 + nx * off;
-      cy = (A.y + B.y) / 2 + ny * off;
-    }
-    $jrSvg.innerHTML = '<defs>'
-      + '<filter id="jrGlow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
-      + '<radialGradient id="jrDotG" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fffbe6"/><stop offset="45%" stop-color="#ffd54a"/><stop offset="100%" stop-color="#ffb300" stop-opacity="0"/></radialGradient>'
-      + '</defs>'
-      + `<circle id="jrPulse" cx="${A.x.toFixed(1)}" cy="${A.y.toFixed(1)}" r="28" fill="rgba(255,214,74,0.20)" stroke="#ffe066" stroke-width="2.4" vector-effect="non-scaling-stroke"/>`
-      + `<circle id="jrFromDot" cx="${A.x.toFixed(1)}" cy="${A.y.toFixed(1)}" r="7.5" fill="#ffe066" stroke="#fff7cc" stroke-width="2"/>`
-      + `<path id="jrArc" class="jr-arc" d="M ${A.x.toFixed(1)} ${A.y.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${B.x.toFixed(1)} ${B.y.toFixed(1)}" fill="none" stroke="#ffd54a" stroke-width="4.5" stroke-linecap="round" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="1" vector-effect="non-scaling-stroke" filter="url(#jrGlow)"/>`
-      + `<circle id="jrToRing" cx="${B.x.toFixed(1)}" cy="${B.y.toFixed(1)}" r="20" fill="none" stroke="#ffe066" stroke-width="2.5" vector-effect="non-scaling-stroke" opacity="0"/>`
-      + `<circle id="jrToDot" cx="${B.x.toFixed(1)}" cy="${B.y.toFixed(1)}" r="7.5" fill="#ffe066" stroke="#fff7cc" stroke-width="2" opacity="0"/>`
-      + `<circle id="jrGlowDot" cx="${A.x.toFixed(1)}" cy="${A.y.toFixed(1)}" r="22" fill="url(#jrDotG)" opacity="0"/>`
-      + `<circle id="jrDot" cx="${A.x.toFixed(1)}" cy="${A.y.toFixed(1)}" r="6.5" fill="#fff9d6" opacity="0"/>`;
-    return { ax: A.x, ay: A.y, bx: B.x, by: B.y, cx, cy };
-  }
-  function jrAnimateDot(geo) {
-    const dot = document.getElementById('jrDot');
-    const glow = document.getElementById('jrGlowDot');
-    if (!dot || !glow || !geo) return;
-    try { dot.setAttribute('opacity', '1'); glow.setAttribute('opacity', '1'); } catch {}
-    const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-    const dur = 1050;
-    const step = (now) => {
-      if (!journeyState || journeyState.phase !== 'globe') return;
-      const nowMs = (typeof now === 'number') ? now : ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now());
-      const t = Math.min(1, Math.max(0, (nowMs - t0) / dur));
-      const e = t * t * (3 - 2 * t); // smoothstep
-      const inv = 1 - e;
-      const x = inv * inv * geo.ax + 2 * inv * e * geo.cx + e * e * geo.bx;
-      const y = inv * inv * geo.ay + 2 * inv * e * geo.cy + e * e * geo.by;
-      try {
-        dot.setAttribute('cx', x.toFixed(1)); dot.setAttribute('cy', y.toFixed(1));
-        glow.setAttribute('cx', x.toFixed(1)); glow.setAttribute('cy', y.toFixed(1));
-      } catch {}
-      if (t < 1) journeyRaf = requestAnimationFrame(step);
-      else { journeyRaf = 0; try { dot.setAttribute('opacity', '0'); glow.setAttribute('opacity', '0'); } catch {} }
-    };
-    try { journeyRaf = requestAnimationFrame(step); } catch {}
+  function jrGlobeStop() {
+    try { if (window.Globe3D && typeof window.Globe3D.stop === 'function') window.Globe3D.stop(); } catch {}
   }
   function startJourney(opts) {
     if (!opts || !$journeyOverlay) return false;
@@ -3199,6 +3148,7 @@ html, body {
     const toReg = getRegionById(opts.toId) || opts.nextReg;
     if (!fromReg || !toReg || !GLOBE_POINTS[opts.fromId] || !GLOBE_POINTS[opts.toId]) return false;
     jrClearTimers();
+    jrGlobeStop();
     const replay = !!opts.replay;
     const key = globeRouteKey(opts.fromId, opts.toId);
     const reduce = jrPrefersReduced();
@@ -3206,7 +3156,7 @@ html, body {
     if (!replay) markSceneSeen(key); // 실제 재생 시 해금 기록 (갤러리 재생은 저장키 무변경)
     journeyState = {
       fromId: opts.fromId, toId: opts.toId, fromReg, toReg, replay,
-      reduce, quick: already, phase: 'intro', arcGeo: null, phaseAt: Date.now()
+      reduce, quick: already, phase: 'intro', phaseAt: Date.now()
     };
     if ($jrIntroTitle) $jrIntroTitle.textContent = `다음 목적지, ${toReg.label}`;
     if ($jrIntroRoute) $jrIntroRoute.textContent = `${fromReg.label} → ${toReg.label}`;
@@ -3222,6 +3172,12 @@ html, body {
       // 이미 본 이동 연출 → 안내 컷만 짧게(0.42초) 보고 바로 비행기 컷
       jrLater(() => enterPlanePhase(), 420);
     } else {
+      // 안내 컷(1.25초) 동안 3D 지구본 엔진이 텍스처·클로즈업 타일을 미리 준비한다
+      try {
+        if (window.Globe3D && typeof window.Globe3D.prepare === 'function') {
+          window.Globe3D.prepare(opts.fromId, opts.toId, { fromLabel: fromReg.label, toLabel: toReg.label, reduce });
+        }
+      } catch {}
       jrLater(() => enterGlobePhase(), reduce ? 480 : 1250);
     }
     return true;
@@ -3230,49 +3186,30 @@ html, body {
     const st = journeyState; if (!st) return;
     st.phase = 'globe'; st.phaseAt = Date.now();
     $journeyOverlay.classList.remove('jr-intro-on');
-    const geo = buildJourneyGlobeSvg(st.fromId, st.toId);
-    st.arcGeo = geo;
-    const fromPt = GLOBE_POINTS[st.fromId], toPt = GLOBE_POINTS[st.toId];
-    if ($jrWorld) {
-      $jrWorld.classList.remove('jr-zoomin');
-      $jrWorld.style.transition = 'none';
-      $jrWorld.style.transform = jrFocusTransform(fromPt, 3.15);
-      void $jrWorld.offsetWidth;
-      $jrWorld.style.transition = '';
-      $jrWorld.style.transform = 'translate(-50%, -50%) scale(1.02)';
-    }
     $journeyOverlay.classList.add('jr-globe-on');
-    if (st.reduce) {
-      // prefers-reduced-motion: 움직임 없이 완성된 경로선만 짧게 보여 주고 넘어감
-      const arc = document.getElementById('jrArc');
-      if (arc) { try { arc.style.strokeDashoffset = '0'; } catch {} }
-      const ring = document.getElementById('jrToRing'), toDot = document.getElementById('jrToDot');
-      try { if (ring) ring.setAttribute('opacity', '0.9'); if (toDot) toDot.setAttribute('opacity', '1'); } catch {}
-      if ($jrCaptionTitle) $jrCaptionTitle.textContent = `${st.toReg.label} 도착!`;
-      if ($jrCaptionSub) $jrCaptionSub.textContent = '도착! 여기서도 한 채씩 사 모으자';
-      jrLater(() => jrFadeThenPlane(), 850);
-      return;
+    const G = window.Globe3D;
+    let started = false;
+    if (G && typeof G.start === 'function') {
+      try {
+        started = G.start(st.fromId, st.toId, {
+          reduce: st.reduce,
+          fromLabel: st.fromReg.label,
+          toLabel: st.toReg.label,
+          onDone: () => {
+            if (journeyState && journeyState.phase === 'globe') jrFadeThenPlane();
+          }
+        });
+      } catch (e) { started = false; }
     }
-    // ① 지구로 줌아웃(1.25초) → ② 황금 경로선 + 빛 점 이동(1.05초) → ③ 도착 대륙 줌인(1.1초) → 페이드 → 비행기 컷
+    if (!started) { jrFadeThenPlane(); return; } // 엔진을 못 쓰면 안내 컷 → 비행기 컷으로 안전하게
+    // 안전망: 어떤 이유로든 지구본 엔진이 끝나지 않으면 비행기 컷으로 넘어간다
     jrLater(() => {
-      const s = journeyState; if (!s || s.phase !== 'globe') return;
-      const arc = document.getElementById('jrArc');
-      if (arc) { try { arc.style.strokeDashoffset = '0'; } catch {} }
-      jrAnimateDot(s.arcGeo);
-      if ($jrCaptionSub) $jrCaptionSub.textContent = `${s.toReg.label}로 향하는 중…`;
-      jrLater(() => {
-        const s2 = journeyState; if (!s2 || s2.phase !== 'globe') return;
-        if ($jrWorld) { $jrWorld.classList.add('jr-zoomin'); $jrWorld.style.transform = jrFocusTransform(toPt, 2.95); }
-        if ($jrCaptionTitle) $jrCaptionTitle.textContent = `${s2.toReg.label} 도착!`;
-        if ($jrCaptionSub) $jrCaptionSub.textContent = '도착! 여기서도 한 채씩 사 모으자';
-        const ring = document.getElementById('jrToRing'), toDot = document.getElementById('jrToDot');
-        try { if (ring) ring.setAttribute('opacity', '0.9'); if (toDot) toDot.setAttribute('opacity', '1'); } catch {}
-        jrLater(() => jrFadeThenPlane(), 1100);
-      }, 1050);
-    }, 1250);
+      if (journeyState && journeyState.phase === 'globe') { jrGlobeStop(); jrFadeThenPlane(); }
+    }, st.reduce ? 6000 : 9000);
   }
   function jrFadeThenPlane() {
-    if (!journeyState) return;
+    const st = journeyState; if (!st || st.phase !== 'globe') return;
+    st.phase = 'fade'; st.phaseAt = Date.now();
     if ($journeyOverlay) $journeyOverlay.classList.add('jr-out');
     jrLater(() => enterPlanePhase(), 300);
   }
@@ -3280,10 +3217,10 @@ html, body {
     const st = journeyState; if (!st) return;
     st.phase = 'plane'; st.phaseAt = Date.now();
     jrClearTimers();
+    jrGlobeStop(); // 지구본 rAF·타이머·타일 작업 정리
     if ($journeyOverlay) {
       $journeyOverlay.classList.remove('show', 'on', 'jr-intro-on', 'jr-globe-on', 'jr-out');
       $journeyOverlay.setAttribute('aria-hidden', 'true');
-      if ($jrWorld) { $jrWorld.classList.remove('jr-zoomin'); $jrWorld.style.transition = ''; }
     }
     if (!st.replay) markSceneSeen('trip-jet');
     if ($tripTitle) $tripTitle.textContent = `✈️ ${st.toReg.label} 해외 출장!`;
@@ -3302,6 +3239,7 @@ html, body {
     if (st.phase === 'plaza') return;
     st.phase = 'plaza'; st.phaseAt = Date.now();
     jrClearTimers();
+    jrGlobeStop();
     if ($tripOverlay) {
       $tripOverlay.classList.remove('show');
       $tripOverlay.setAttribute('aria-hidden', 'true');
@@ -3318,6 +3256,7 @@ html, body {
   }
   function skipJourneyToPlane() {
     const st = journeyState; if (!st) return;
+    jrGlobeStop();
     if (st.phase === 'plane') { enterPlazaPhase(); return; }
     if (st.phase === 'plaza') { finishJourney(); return; }
     enterPlanePhase();
@@ -3326,6 +3265,7 @@ html, body {
     const st = journeyState; if (!st) return;
     journeyState = null;
     jrClearTimers();
+    jrGlobeStop();
     if ($journeyOverlay) { $journeyOverlay.classList.remove('show', 'on', 'jr-intro-on', 'jr-globe-on', 'jr-out'); $journeyOverlay.setAttribute('aria-hidden', 'true'); }
     if ($tripOverlay) { $tripOverlay.classList.remove('show'); $tripOverlay.setAttribute('aria-hidden', 'true'); }
     if ($arrivalOverlay) { $arrivalOverlay.classList.remove('show'); $arrivalOverlay.setAttribute('aria-hidden', 'true'); }
@@ -6707,7 +6647,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261221-0820';
+  var APP_VERSION = '20261221-0835';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
