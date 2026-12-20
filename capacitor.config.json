@@ -13,5 +13,9 @@
       "insetsHandling": "native",
       "initialViewportFitValueHint": "cover"
     }
+  },
+  "server": {
+    "url": "https://eunchan0707.github.io/bochome/",
+    "cleartext": false
   }
 }
