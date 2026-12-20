@@ -2902,7 +2902,7 @@ html, body {
 
   // ====== 우편함 (원화 + 루비 보상 수령!) ======
   const BUILTIN_MAIL = [
-    { id: 'welcome_ruby_300', title: '🎉 오픈 기념 루비 선물', msg: '박스집 탈출을 응원합니다! 영구 자동터치로 시작해 보세요.', ruby: 300 }
+    { id: 'welcome_ruby_300', title: '🎉 오픈 기념 루비 선물', msg: '박스집 탈출을 응원합니다! 즐거운 플레이 되세요!', ruby: 300 }
   ];
   function getCustomMails() {
     try {
@@ -5154,7 +5154,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261220-2029';
+  var APP_VERSION = '20261220-2035';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
@@ -5699,12 +5699,15 @@ html, body {
     try { return (localStorage.getItem('bb_nickname') || '').trim(); } catch (e) { return ''; }
   }
   function lookupEntry(map, rawNick) {
-    if (!map || typeof map !== 'object' || !rawNick) return null;
-    if (Object.prototype.hasOwnProperty.call(map, rawNick)) return map[rawNick];
-    var target = normNick(rawNick);
-    for (var k in map) {
-      if (Object.prototype.hasOwnProperty.call(map, k) && normNick(k) === target) return map[k];
+    if (!map || typeof map !== 'object') return null;
+    if (rawNick && Object.prototype.hasOwnProperty.call(map, rawNick)) return map[rawNick];
+    if (rawNick) {
+      var target = normNick(rawNick);
+      for (var k in map) {
+        if (k !== '*' && Object.prototype.hasOwnProperty.call(map, k) && normNick(k) === target) return map[k];
+      }
     }
+    if (Object.prototype.hasOwnProperty.call(map, '*')) return map['*'];
     return null;
   }
   function showBan(nick, info) {
@@ -5730,7 +5733,7 @@ html, body {
       var saved = {};
       for (var i = 0; i < localStorage.length; i++) {
         var key = localStorage.key(i);
-        if (key === 'bb_nickname' || (key && key.indexOf('bb_reset_done_') === 0)) {
+        if (key === 'bb_nickname' || key === 'bb_perm_2x' || (key && key.indexOf('bb_reset_done_') === 0)) {
           saved[key] = localStorage.getItem(key);
         }
       }
@@ -5738,6 +5741,8 @@ html, body {
       for (var sk in saved) {
         if (Object.prototype.hasOwnProperty.call(saved, sk)) localStorage.setItem(sk, saved[sk]);
       }
+      if (info && Number(info.ruby) > 0) localStorage.setItem('bb_ruby', String(Math.floor(Number(info.ruby))));
+      if (info && Number(info.potions) > 0) localStorage.setItem('bb_str_potions', String(Math.floor(Number(info.potions))));
       localStorage.setItem(doneKey, '1');
     } catch (e) {}
     try {
@@ -5750,16 +5755,17 @@ html, body {
   }
   function checkModeration() {
     var nick = getRawNick();
-    if (!nick) return;
     var q = '?t=' + Date.now();
-    fetch(BASE + 'bans.json' + q, { cache: 'no-store' })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (data) {
-        var hit = lookupEntry(data, nick);
-        if (hit) showBan(nick, hit);
-        else hideBan();
-      })
-      .catch(function () {});
+    if (nick) {
+      fetch(BASE + 'bans.json' + q, { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          var hit = lookupEntry(data, nick);
+          if (hit) showBan(nick, hit);
+          else hideBan();
+        })
+        .catch(function () {});
+    }
     fetch(BASE + 'resets.json' + q, { cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
