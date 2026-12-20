@@ -2032,13 +2032,11 @@ html, body {
   function getBuildingBonusMult() {
     const stages = getCurStages();
     const tIdx = getTierIdx();
-    let lmCount = 0;
     let regCount = 0;
     for (let i = 1; i <= tIdx && i < stages.length; i++) {
       if (stages[i].isRegionCap) regCount++;
-      else lmCount++;
     }
-    return (1 + lmCount * 0.10) * Math.pow(1.5, regCount);
+    return 1 + regCount * 0.03;
   }
   function getPerm2x() { try { return localStorage.getItem('bb_perm_2x') === '1'; } catch { return false; } }
   function getPermMult() { return Math.pow(2, state.rebirth) * getBuildingBonusMult() * (getBoost50Rem() > 0 ? 1.5 : 1) * (getPerm2x() ? 2 : 1); }
@@ -2255,7 +2253,8 @@ html, body {
       const nextReg = getNextRegionAfterCap(unlockedStage);
       showToast(nextReg ? `✈️ [${nextReg.label}] 여행 출발! (돈·루비·업그레이드 100% 유지)` : `🏆 [${unlockedStage.name}] 완료! 지구 명소 완전 정복!`);
     } else {
-      showToast(`🎉 [${unlockedStage.name}] 해금 완료!`);
+      state.ruby += 100;
+      showToast(`🎉 [${unlockedStage.name}] 해금 완료! 💎 +100 루비 지급!`);
     }
     renderHeader();
     refreshAffordability();
@@ -2860,18 +2859,60 @@ html, body {
     { id: 'earn_1000t', title: '🌐 1,000조원 황제', desc: '누적 수익 1,000조원 달성', ruby: 120, check: () => state.total >= 1e15 }
   ];
 
+  function getTapClaimedK() {
+    try { return Math.max(0, Math.floor(Number(localStorage.getItem('bb_tap_claimed_k')) || 0)); } catch { return 0; }
+  }
+  function getTapPendingK() {
+    const totalK = Math.floor(Math.max(0, state.clicks) / 1000);
+    return Math.max(0, totalK - getTapClaimedK());
+  }
   function isAchClaimed(id) {
     try { return localStorage.getItem(`bb_ach_${id}`) === '1'; } catch { return false; }
   }
   function updateAchBadge() {
     if (!$achDot) return;
-    const ready = ACHIEVEMENTS.filter(a => !isAchClaimed(a.id) && a.check()).length;
+    const ready = ACHIEVEMENTS.filter(a => !isAchClaimed(a.id) && a.check()).length + (getTapPendingK() > 0 ? 1 : 0);
     $achDot.textContent = String(ready);
     $achDot.style.display = ready > 0 ? 'inline-flex' : 'none';
   }
   function renderAchModal() {
     if (!$achList) return;
     $achList.innerHTML = '';
+    // 👆 누적 터치 반복 업적 (1,000번마다 💎 5 루비 영구 누적 + 일괄 수령)
+    {
+      const totalClicks = Math.floor(Math.max(0, state.clicks));
+      const claimedK = getTapClaimedK();
+      const totalK = Math.floor(totalClicks / 1000);
+      const pendingK = Math.max(0, totalK - claimedK);
+      const pendingRuby = pendingK * 5;
+      const curProgress = totalClicks % 1000;
+      const row = document.createElement('div');
+      row.className = 'mail-item';
+      row.style.borderColor = pendingK > 0 ? '#fde047' : 'rgba(255,255,255,0.18)';
+      row.innerHTML = `<div style="min-width:0; flex:1;"><div class="mail-title">👆 누적 터치 보상 (반복)</div><div class="mail-sub">1,000번마다 💎 5 루비 · 누적 ${totalClicks.toLocaleString('ko-KR')}번 (${curProgress.toLocaleString('ko-KR')} / 1,000)</div><div class="mail-amt">${pendingK > 0 ? `수령 가능: 💎 +${pendingRuby.toLocaleString('ko-KR')} 루비 (${pendingK.toLocaleString('ko-KR')}회분)` : '다음 1,000번 달성 시 💎 +5 루비'}</div></div>`;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mail-claim';
+      btn.disabled = pendingK <= 0;
+      btn.textContent = pendingK > 0 ? `받기 (${pendingRuby.toLocaleString('ko-KR')})` : '진행중';
+      if (pendingK > 0) btn.style.background = '#16a34a';
+      btn.addEventListener('click', () => {
+        const nowK = Math.floor(Math.max(0, state.clicks) / 1000);
+        const claimNow = Math.max(0, nowK - getTapClaimedK());
+        if (claimNow <= 0) return;
+        const gain = claimNow * 5;
+        writeKey('bb_tap_claimed_k', String(nowK));
+        state.ruby += gain;
+        saveAll();
+        playPop(840);
+        showToast(`👆 누적 터치 보상 💎 +${gain.toLocaleString('ko-KR')} 루비 (${claimNow.toLocaleString('ko-KR')}회분) 일괄 수령!`);
+        renderHeader();
+        renderAchModal();
+        updateAchBadge();
+      });
+      row.appendChild(btn);
+      $achList.appendChild(row);
+    }
     for (const a of ACHIEVEMENTS) {
       const done = a.check();
       const claimed = isAchClaimed(a.id);
@@ -4089,7 +4130,7 @@ html, body {
         card.innerHTML = `<div style="flex:0 0 60px; height:50px; display:flex; align-items:center; justify-content:center; background:linear-gradient(180deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04)); border-radius:8px; overflow:hidden;">${makeStageVisualHTML(i, 60, 50, cc.id)}</div>
           <div style="flex:1; min-width:0;">
             <div class="shop-name">${st.isRegionCap ? '🏆 ' : `Lv.${i + 1} `}${st.name}</div>
-            <div class="shop-desc">${owned ? '보유 완료 ✅' : (i === 0 ? '무료' : fmtKRW(cost))}${st.isRegionCap ? ` · 영구 ×1.5배 + 업적 💎${st.rubyReward}` : (i > 0 ? ' · 영구 +10%' : '')}</div>
+            <div class="shop-desc">${owned ? '보유 완료 ✅' : (i === 0 ? '무료' : fmtKRW(cost))}${st.isRegionCap ? ` · 영구 +3% + 업적 💎${st.rubyReward}` : (i > 0 ? ' · 보상 💎100' : '')}</div>
           </div>`;
         const b = document.createElement('button');
         b.type = 'button';
@@ -4705,10 +4746,8 @@ html, body {
       else lmCount++;
     }
     const rebirthMult = Math.pow(2, state.rebirth);
-    const lmMult = 1 + lmCount * 0.10;
-    const regMult = Math.pow(1.5, regCount);
+    const regMult = 1 + regCount * 0.03;
     const b50Rem = Math.max(0, Math.floor(getBoost50Rem()));
-    const b50Mult = b50Rem > 0 ? 1.5 : 1;
     const totalPerm = getPermMult();
     const b2Rem = Math.max(0, Math.floor(typeof boostSec === 'number' ? boostSec : 0));
     const feverOn = feverTimer > 0;
@@ -4717,8 +4756,7 @@ html, body {
     let html = '';
     const perm2xOn = getPerm2x();
     html += row(`♻️ 환생 보너스 (${state.rebirth}회)`, `×${rebirthMult.toLocaleString('ko-KR')}`);
-    html += row(`🏛️ 명소 구매 (${lmCount}개 · 개당 +10%)`, `×${lmMult.toFixed(2)}`);
-    html += row(`🌏 권역 인수 (${regCount}곳 · 곳당 ×1.5)`, `×${regMult.toFixed(2)}`);
+    html += row(`🌏 권역 인수 (${regCount}곳 · 곳당 +3%)`, `×${regMult.toFixed(2)}`);
     html += row(`👑 황금 명함 (+50%)`, b50Rem > 0 ? `×1.5 (${fmtMmSs(b50Rem)})` : '꺼짐 (×1.0)', b50Rem > 0 ? '#e9d5ff' : '#94a3b8');
     html += row(`✨ 영구 수익 2배`, perm2xOn ? '×2.0 (보유중)' : '미보유 (×1.0)', perm2xOn ? '#fde68a' : '#94a3b8');
     html += `<div style="display:flex; justify-content:space-between; gap:8px; padding:8px 0 2px; font-size:14.5px; color:#4de09d;"><strong>총 영구 배수</strong><strong>×${totalPerm.toFixed(2)}</strong></div>`;
@@ -5011,7 +5049,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261220-1200';
+  var APP_VERSION = '20261220-1205';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
