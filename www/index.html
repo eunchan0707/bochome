@@ -4460,6 +4460,84 @@ html, body {
       $panelBody.appendChild(regNav);
 
       const showReg = REGION_RANGES[activeRegIdx];
+      // ⚡ 지역별 일괄 해금 버튼 (현재 지역에 남은 미해금 단계가 있을 때 표시)
+      if (curT < showReg.end && curT + 1 >= showReg.start) {
+        let simMoney = state.money;
+        let buyCount = 0;
+        let totalCost = 0;
+        let firstCount = 0;
+        let firstRuby = 0;
+        let hitsCap = false;
+        const everIdx = getEverUnlockedIdx();
+        const scale = getCountryCostScale();
+        for (let bi = curT + 1; bi <= showReg.end && bi < stages.length; bi++) {
+          const bc = Math.floor(stages[bi].min * scale);
+          if (simMoney < bc) break;
+          simMoney -= bc;
+          totalCost += bc;
+          buyCount++;
+          if (bi > everIdx) {
+            firstCount++;
+            if (!stages[bi].isRegionCap) firstRuby += 100;
+          }
+          if (stages[bi].isRegionCap) hitsCap = true;
+        }
+        const nextStageCost = curT + 1 < stages.length ? Math.floor(stages[curT + 1].min * scale) : 0;
+        const bulkWrap = document.createElement('div');
+        bulkWrap.style.cssText = 'margin-bottom:8px;';
+        const bulkBtn = document.createElement('button');
+        bulkBtn.type = 'button';
+        if (buyCount > 0) {
+          bulkBtn.textContent = hitsCap
+            ? `⚡ ${showReg.label} 끝까지 일괄 해금 (${buyCount}단계 · ${fmtKRW(totalCost)})`
+            : `⚡ ${showReg.label} 일괄 해금 (${buyCount}단계 · ${fmtKRW(totalCost)})`;
+          bulkBtn.style.cssText = 'width:100%; padding:10px 12px; border-radius:12px; font-weight:900; font-size:13px; border:2px solid #b45309; background:linear-gradient(135deg,#fde047,#f59e0b); color:#0f172a; box-shadow:0 3px 0 #92400e; cursor:pointer;';
+          bulkBtn.classList.add('tab-glow');
+          bulkBtn.addEventListener('click', () => {
+            let paid = 0, cnt = 0, rubyAdd = 0, lastUnlocked = curTierIdx, capReached = false;
+            const prevEver = getEverUnlockedIdx();
+            const curScale = getCountryCostScale();
+            for (let bi = getTierIdx() + 1; bi <= showReg.end && bi < stages.length; bi++) {
+              const bc = Math.floor(stages[bi].min * curScale);
+              if (state.money < bc) break;
+              state.money -= bc;
+              paid += bc;
+              cnt++;
+              lastUnlocked = bi;
+              if (bi > prevEver && !stages[bi].isRegionCap) rubyAdd += 100;
+              if (stages[bi].isRegionCap) capReached = true;
+            }
+            if (cnt <= 0) return;
+            curTierIdx = lastUnlocked;
+            writeKey('bb_tier_idx', curTierIdx);
+            if (curTierIdx > prevEver) setEverUnlockedIdx(curTierIdx);
+            if (rubyAdd > 0) state.ruby += rubyAdd;
+            lastHeroTier = -1; lastImgShown = '';
+            viewRegionIdx = -1;
+            playPop(920);
+            const lastStage = stages[curTierIdx];
+            if (capReached) {
+              const nextReg = getNextRegionAfterCap(lastStage);
+              showToast(`⚡ ${showReg.label} ${cnt}단계 일괄 해금!${rubyAdd > 0 ? ` 💎 +${rubyAdd}` : ''}${nextReg ? ` · 다음: ${nextReg.label}` : ' · 지구 정복!'}`);
+            } else {
+              showToast(`⚡ ${showReg.label} ${cnt}단계 일괄 해금! (${fmtKRW(paid)})${rubyAdd > 0 ? ` · 💎 +${rubyAdd}` : ''}`);
+            }
+            saveAll();
+            renderHeader();
+            renderPanel();
+            refreshAffordability();
+            if (capReached) showStageUnlockComic(lastStage, curTierIdx);
+          });
+        } else {
+          const short = Math.max(0, nextStageCost - state.money);
+          bulkBtn.disabled = true;
+          bulkBtn.textContent = `🔒 일괄 해금 · 다음 단계까지 ${fmtKRW(short)} 부족`;
+          bulkBtn.style.cssText = 'width:100%; padding:9px 12px; border-radius:12px; font-weight:800; font-size:12px; border:1.5px solid #cbd5e1; background:#e2e8f0; color:#64748b; cursor:not-allowed;';
+        }
+        bulkWrap.appendChild(bulkBtn);
+        $panelBody.appendChild(bulkWrap);
+      }
+
       for (let i = showReg.start; i <= showReg.end && i < stages.length; i++) {
         const st = stages[i];
         const owned = i <= curT;
@@ -5411,7 +5489,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261221-0046';
+  var APP_VERSION = '20261221-0052';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
