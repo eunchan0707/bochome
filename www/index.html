@@ -3180,11 +3180,8 @@ html, body {
   });
   $attDot.style.display = canClaimAttend() ? 'inline-flex' : 'none';
 
-  // ====== 🎟️ 쿠폰 시스템 (모든 보상은 우편함으로 발송! 테스트용: 출시 전 전체 삭제 예정) ======
-  const COUPONS = {
-    '은찬': { title: '🎟️ 쿠폰 보상 (은찬)', msg: '특별 쿠폰 감사 선물이에요!', ruby: 1000, label: '💎 1,000 루비', repeatable: true },
-    '1조': { title: '🎟️ 쿠폰 보상 (1조)', msg: '테스트 지원금 1조원이 도착했어요!', amount: 1000000000000, label: '1,000,000,000,000원(1조)', repeatable: true }
-  };
+  // ====== 🎟️ 쿠폰 시스템 (테스트 쿠폰 삭제 완료 · 원격 Firebase 쿠폰만 사용) ======
+  const COUPONS = {};
   $couponBtn.addEventListener('click', () => {
     const code = ($couponInput.value || '').trim();
     const reward = Object.prototype.hasOwnProperty.call(COUPONS, code) ? COUPONS[code] : null;
