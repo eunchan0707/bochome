@@ -2763,7 +2763,7 @@ html, body {
       },
       {
         id: 'cash_pack', name: '💵 긴급 사업자금', desc: '초당 수익의 1,800배(30분치) 즉시 지급',
-        cost: 300, owned: false,
+        cost: 100, owned: false,
         buy: () => {
           const amt = Math.max(50000, Math.floor(getBaseCps() * 1800 * getPermMult()));
           state.money += amt; state.total += amt;
@@ -5057,7 +5057,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261220-1812';
+  var APP_VERSION = '20261220-1918';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
