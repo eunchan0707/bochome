@@ -1268,6 +1268,7 @@ html, body {
         <button class="icon-btn mail-btn" id="rankBtn" type="button" style="min-height:34px; padding:0 6px; font-size:11.5px;">🥇 랭킹</button>
         <button class="icon-btn mail-btn" id="chatBtn" type="button" style="min-height:34px; padding:0 6px; font-size:11.5px;">💬 채팅</button>
         <button class="icon-btn mail-btn" id="mailBtn" type="button" style="min-height:34px; padding:0 6px; font-size:11.5px;">📬 우편<span class="mail-dot" id="mailDot" style="display:none;">0</span></button>
+        <button class="icon-btn mail-btn" id="strPotionBtn" type="button" title="힘의 포션 사용" style="min-height:34px; padding:0 7px; font-size:12px;">🧪<span class="mail-dot" id="strPotionDot" style="display:none; background:#f59e0b; color:#0f172a;">0</span></button>
       </div>
       <button class="icon-btn" id="settingsBtn" type="button" style="min-height:36px; min-width:36px; padding:0 9px;">⚙️ 설정</button>
     </div>
@@ -2689,6 +2690,31 @@ html, body {
   // ====== 💎 루비 상점 (영구 자동터치 300 루비, 수익 2배 부스터 등) ======
   let boostSec = 0;
   let strPotionSec = 0;
+  function getStrPotionCount() { try { return Math.max(0, Math.floor(Number(localStorage.getItem('bb_str_potions')) || 0)); } catch { return 0; } }
+  function setStrPotionCount(n) { try { localStorage.setItem('bb_str_potions', String(Math.max(0, Math.floor(n)))); } catch {} }
+  function updateStrPotionBtnUI() {
+    const btn = document.getElementById('strPotionBtn');
+    const dot = document.getElementById('strPotionDot');
+    if (!btn || !dot) return;
+    const cnt = getStrPotionCount();
+    dot.textContent = String(cnt);
+    dot.style.display = cnt > 0 ? 'inline-flex' : 'none';
+    btn.style.opacity = cnt > 0 ? '1' : '0.45';
+    btn.style.borderColor = cnt > 0 ? '#f59e0b' : '';
+  }
+  const _strBtnEl = document.getElementById('strPotionBtn');
+  if (_strBtnEl) {
+    _strBtnEl.addEventListener('click', () => {
+      const cnt = getStrPotionCount();
+      if (cnt <= 0) { showToast('보유한 힘의 포션이 없어요! 상점에서 구매해 주세요.'); return; }
+      setStrPotionCount(cnt - 1);
+      strPotionSec += 60;
+      updateStrPotionBtnUI();
+      renderHeader();
+      showToast(`💪 힘의 포션 사용! +1분 발동 (남은 ${cnt - 1}개)`);
+    });
+  }
+  updateStrPotionBtnUI();
   function getMult() { return getPermMult() * (feverTimer > 0 ? 3 : 1) * (boostSec > 0 ? 2 : 1); }
 
   // 💎 루비 충전 모달 (인앱 구매 패키지 — 현재 연동 대기)
@@ -2773,9 +2799,14 @@ html, body {
       },
       {
         id: 'str_potion_1m', name: '💪 힘의 포션 (1분)',
-        desc: strPotionSec > 0 ? `적용 중! 남은 시간 ${fmtMmSs(strPotionSec)} · 1탭당 기본×15 추가 (배수 제외)` : '1분간 1탭 시 기본 탭 수익 ×15회 추가 (배수 제외 · 누적 가능)',
+        desc: `보유 ${getStrPotionCount()}개 · 구매 시 우편 옆 물약에 보관 · 사용 시 1분간 기본×15 추가 (배수 제외)`,
         cost: 100, owned: false,
-        buy: () => { strPotionSec += 60; showToast('💪 힘의 포션 +1분 발동!'); }
+        buy: () => {
+          const next = getStrPotionCount() + 1;
+          setStrPotionCount(next);
+          updateStrPotionBtnUI();
+          showToast(`🧪 힘의 포션 +1개 획득! (보유 ${next}개 · 우편 옆에서 사용)`);
+        }
       },
       {
         id: 'boost_50_1h', name: '👑 1시간 수익 +50% 황금 명함',
@@ -5123,7 +5154,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261220-2026';
+  var APP_VERSION = '20261220-2029';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
