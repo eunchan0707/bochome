@@ -3180,8 +3180,10 @@ html, body {
   });
   $attDot.style.display = canClaimAttend() ? 'inline-flex' : 'none';
 
-  // ====== 🎟️ 쿠폰 시스템 (테스트 쿠폰 삭제 완료 · 원격 Firebase 쿠폰만 사용) ======
-  const COUPONS = {};
+  // ====== 🎟️ 쿠폰 시스템 ======
+  const COUPONS = {
+    '애리': { title: '🎟️ 쿠폰 보상 (애리)', msg: '애리 특별 선물 100억원이 도착했어요!', amount: 10000000000, label: '100억원', maxUses: 3 }
+  };
   $couponBtn.addEventListener('click', () => {
     const code = ($couponInput.value || '').trim();
     const reward = Object.prototype.hasOwnProperty.call(COUPONS, code) ? COUPONS[code] : null;
@@ -3223,7 +3225,20 @@ html, body {
       return;
     }
     const usedKey = `bb_cpn_${code}`;
-    if (!reward.repeatable) {
+    let remText = '';
+    if (reward.maxUses && reward.maxUses > 0) {
+      const cntKey = `bb_cpn_cnt_${code}`;
+      let usedCnt = 0;
+      try { usedCnt = Number(localStorage.getItem(cntKey)) || 0; } catch {}
+      if (usedCnt >= reward.maxUses) {
+        playPop(240);
+        showToast(`최대 ${reward.maxUses}회까지 사용할 수 있는 쿠폰이에요!`);
+        return;
+      }
+      usedCnt += 1;
+      writeKey(cntKey, String(usedCnt));
+      remText = ` (남은 횟수 ${reward.maxUses - usedCnt}회)`;
+    } else if (!reward.repeatable) {
       let used = false;
       try { used = localStorage.getItem(usedKey) === '1'; } catch {}
       if (used) {
@@ -3241,7 +3256,7 @@ html, body {
     saveCustomMails(list);
     $couponInput.value = '';
     playPop(820);
-    showToast(`쿠폰 완료! ${reward.label} 우편함으로 보냈어요!`);
+    showToast(`쿠폰 완료! ${reward.label} 우편함으로 보냈어요!${remText}`);
     updateMailBadge();
     renderMailModal();
   });
