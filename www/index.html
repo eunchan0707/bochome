@@ -2040,7 +2040,8 @@ html, body {
     }
     return (1 + lmCount * 0.10) * Math.pow(1.5, regCount);
   }
-  function getPermMult() { return Math.pow(2, state.rebirth) * getBuildingBonusMult() * (getBoost50Rem() > 0 ? 1.5 : 1); }
+  function getPerm2x() { try { return localStorage.getItem('bb_perm_2x') === '1'; } catch { return false; } }
+  function getPermMult() { return Math.pow(2, state.rebirth) * getBuildingBonusMult() * (getBoost50Rem() > 0 ? 1.5 : 1) * (getPerm2x() ? 2 : 1); }
   function getCountryCostScale() { return 1; }
 
   function getUpgradeTotalBase(u, lv, isClick) {
@@ -2722,6 +2723,12 @@ html, body {
         id: 'perm_auto', name: '👑 영구 자동터치 (초당 10회)', desc: 'ON/OFF 가능 · 평생 보유 (인앱 결제)',
         cost: 0, moneyLabel: '9,900원', isIAP: true, owned: autoTapPerm,
         buy: () => {}
+      },
+      {
+        id: 'perm_2x', name: '✨ 영구 수익 2배', desc: '모든 탭·초당 수익 영구 x2 (환생 후 유지 · 인앱 결제)',
+        cost: 0, moneyLabel: '3,300원', isIAP: true, owned: getPerm2x(),
+        buy: () => {},
+        customClick: () => showToast('스토어 출시 후 3,300원 인앱 결제로 열려요!')
       },
       {
         id: 'boost_10m', name: '🔥 10분 수익 2배 부스터',
@@ -4708,10 +4715,12 @@ html, body {
     const row = (label, val, color = '#e2e8f0') =>
       `<div style="display:flex; justify-content:space-between; gap:8px; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.08);"><span>${label}</span><strong style="color:${color}; white-space:nowrap;">${val}</strong></div>`;
     let html = '';
+    const perm2xOn = getPerm2x();
     html += row(`♻️ 환생 보너스 (${state.rebirth}회)`, `×${rebirthMult.toLocaleString('ko-KR')}`);
     html += row(`🏛️ 명소 구매 (${lmCount}개 · 개당 +10%)`, `×${lmMult.toFixed(2)}`);
     html += row(`🌏 권역 인수 (${regCount}곳 · 곳당 ×1.5)`, `×${regMult.toFixed(2)}`);
     html += row(`👑 황금 명함 (+50%)`, b50Rem > 0 ? `×1.5 (${fmtMmSs(b50Rem)})` : '꺼짐 (×1.0)', b50Rem > 0 ? '#e9d5ff' : '#94a3b8');
+    html += row(`✨ 영구 수익 2배`, perm2xOn ? '×2.0 (보유중)' : '미보유 (×1.0)', perm2xOn ? '#fde68a' : '#94a3b8');
     html += `<div style="display:flex; justify-content:space-between; gap:8px; padding:8px 0 2px; font-size:14.5px; color:#4de09d;"><strong>총 영구 배수</strong><strong>×${totalPerm.toFixed(2)}</strong></div>`;
     if (b2Rem > 0 || feverOn) {
       html += `<div style="margin-top:8px; padding-top:6px; border-top:1px dashed rgba(255,255,255,0.2); font-size:12px; color:#fde68a;">`;
@@ -5002,7 +5011,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261220-1155';
+  var APP_VERSION = '20261220-1200';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
