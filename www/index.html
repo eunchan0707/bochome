@@ -5158,7 +5158,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261220-2054';
+  var APP_VERSION = '20261220-2056';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
@@ -5737,7 +5737,7 @@ html, body {
       var saved = {};
       for (var i = 0; i < localStorage.length; i++) {
         var key = localStorage.key(i);
-        if (key === 'bb_nickname' || key === 'bb_perm_2x' || (key && key.indexOf('bb_reset_done_') === 0)) {
+        if (key === 'bb_perm_2x' || (key && key.indexOf('bb_reset_done_') === 0)) {
           saved[key] = localStorage.getItem(key);
         }
       }
