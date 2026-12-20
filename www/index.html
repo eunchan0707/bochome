@@ -1585,7 +1585,7 @@ html, body {
   position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(circle closest-side at 50% 50%, rgba(60, 140, 255, 0) 91.5%, rgba(96, 176, 255, 0.42) 95.2%, rgba(58, 140, 255, 0.22) 97.6%, rgba(30, 90, 220, 0.08) 99.2%, rgba(10, 40, 120, 0) 100%);
 }
-#journeyOverlay .g3d-globe { position: absolute; left: 0; top: 0; width: 720px; height: 720px; display: block; pointer-events: none; }
+#journeyOverlay .g3d-globe { position: absolute; left: 0; top: 0; width: 720px; height: 720px; display: block; pointer-events: none; background: radial-gradient(circle closest-side at 50% 50%, #3a6ea5 0%, #1b3d6e 55%, #0c2144 93%, rgba(12, 33, 68, 0) 94.5%); }
 #journeyOverlay .g3d-tile { position: absolute; left: 0; top: 0; display: none; pointer-events: none; }
 #journeyOverlay .g3d-vec { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 #journeyOverlay .g3d-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, rgba(2, 6, 23, 0) 42%, rgba(2, 6, 23, 0.55) 100%); }
@@ -2033,7 +2033,7 @@ html, body {
 <div class="toast" id="toast"></div>
 
 <!-- 🌍 3D 회전 지구본 이동 연출 엔진 (외부 에셋: globe-map.jpg · coast-data.b64 · plane-sprite.webp, ?v= 캐시 무효화) -->
-<script src="globe3d.js?v=20261221-0840" data-v="20261221-0840"></script>
+<script src="globe3d.js?v=20261221-0845" data-v="20261221-0845"></script>
 <script>
 (() => {
   // 국가별 전체 데이터 (한국 완성 → 비행기 타고 이동 → 현지 거지부터 다시 시작 + 영구 배수 x2!)
@@ -3205,7 +3205,7 @@ html, body {
     // 안전망: 어떤 이유로든 지구본 엔진이 끝나지 않으면 비행기 컷으로 넘어간다
     jrLater(() => {
       if (journeyState && journeyState.phase === 'globe') { jrGlobeStop(); jrFadeThenPlane(); }
-    }, st.reduce ? 6000 : 9000);
+    }, st.reduce ? 10000 : 20000);
   }
   function jrFadeThenPlane() {
     const st = journeyState; if (!st || st.phase !== 'globe') return;
@@ -6659,7 +6659,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261221-0840';
+  var APP_VERSION = '20261221-0845';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {

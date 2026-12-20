@@ -1074,6 +1074,17 @@
     return true;
   }
 
+  // 텍스처 로딩 중 빈 화면 대신 개요 위치에 자리 표시용 지구본 원반을 보여 준다 (CSS 원반 + 캔버스 배경)
+  function showPlaceholder() {
+    if (!HAS_DOM) return;
+    const idx = Math.min(perfCeil, TIERS.length - 1);
+    setTier(idx);
+    $world.style.display = 'block';
+    $world.style.transform = `translate(0px, 0px) scale(${sOv.toFixed(4)})`;
+    $tileA.style.display = 'none'; $tileB.style.display = 'none';
+    if (vctx) { vctx.setTransform(VQ, 0, 0, VQ, 0, 0); vctx.clearRect(0, 0, vw, vh); }
+  }
+
   function start(fromId, toId, opts) {
     if (!HAS_DOM || !REGIONS[fromId] || !REGIONS[toId]) return false;
     opts = opts || {};
@@ -1105,8 +1116,9 @@
     if (texReady) {
       beginClock();
     } else {
-      // 텍스처 로딩 실패/지연 폴백: 5초 안에 오지 않으면 비행기 컷으로 넘어간다
-      const waitId = setTimeout(() => { if (active && !doneCalled && !clockOn) failToPlane(); }, 5000);
+      // 텍스처 로딩 중 자리 표시용 원반을 보여 주고, 느린 네트워크는 최대 12초까지 기다린다
+      showPlaceholder();
+      const waitId = setTimeout(() => { if (active && !doneCalled && !clockOn) failToPlane(); }, 12000);
       loadTexture().then(() => {
         clearTimeout(waitId);
         if (active && !doneCalled) beginClock();
@@ -1116,7 +1128,7 @@
       });
     }
     // 최후 안전망: 어떤 이유로든 타임라인이 끝나지 않으면 비행기 컷으로
-    watchdogId = setTimeout(() => { if (active && !doneCalled) failToPlane(); }, reduceMode ? 9000 : 14000);
+    watchdogId = setTimeout(() => { if (active && !doneCalled) failToPlane(); }, reduceMode ? 14000 : 20000);
     rafId = requestAnimationFrame(frame);
     return true;
   }
@@ -1169,7 +1181,7 @@
     initResOptions();
     resize();
     // 유휴 시간에 미리 로드(첫 이동 연출이 바로 시작되도록). 페이지 로드가 끝난 뒤 조용히.
-    const kick = () => setTimeout(() => { try { preload(); } catch (e) {} }, 1500);
+    const kick = () => setTimeout(() => { try { preload(); } catch (e) {} }, 400);
     if (document.readyState === 'complete') kick();
     else window.addEventListener('load', kick, { once: true });
   }
