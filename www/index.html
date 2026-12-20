@@ -1276,7 +1276,7 @@ html, body {
 
     <!-- 실사 집 / 세계 랜드마크 무대 -->
     <div class="house-stage" id="houseStage" role="button" tabindex="0" aria-label="건물 안에서 일하기">
-      <img class="scene-img" id="sceneImg" src="city-seoul-lot.jpg" alt="현재 건물 배경">
+      <img class="scene-img" id="sceneImg" src="kr-scene-0.jpg" alt="현재 건물 배경">
       <div class="scene-vignette"></div>
       <div class="road-stripes" aria-hidden="true"></div>
       <div id="stageHouseWrap" aria-hidden="true" style="position:fixed; left:4px; right:4px; top:auto !important; bottom:24.5vh !important; height:36vh !important; z-index:4; pointer-events:none; display:flex; flex-wrap:nowrap; align-items:flex-end; justify-content:center; gap:0; overflow:hidden; filter:drop-shadow(0 6px 4px rgba(15,23,42,0.34));"></div>
@@ -4151,7 +4151,9 @@ html, body {
     }
     renderCityStrip();
 
-    const targetImg = state.viewingImg || COUNTRY_BG[country.id] || tier.img;
+    const krSceneActive = country.id === 'kr' && !state.viewingImg;
+    if ($stageHouseWrap) $stageHouseWrap.style.display = krSceneActive ? 'none' : 'flex';
+    const targetImg = state.viewingImg || (krSceneActive ? `kr-scene-${Math.min(9, Math.max(0, getTierIdx()))}.jpg` : (COUNTRY_BG[country.id] || tier.img));
     if (targetImg !== lastImgShown) {
       lastImgShown = targetImg;
       $sceneImg.src = targetImg;
@@ -5185,7 +5187,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261220-2216';
+  var APP_VERSION = '20261220-2225';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
