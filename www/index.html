@@ -1869,12 +1869,13 @@ html, body {
         { name: '🇧🇷 예수상(코르코바두)', min: 7.98e15, action: '리우 전망대 수금', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'la_christ' },
         { name: '🌎 중남미 인수', min: 8e15, action: '중남미 대부호!', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'cap_la', isRegionCap: true, regionId: 'la', regionTitle: '🌎 중남미 대부호', rubyReward: 1000 },
         // 11. 🛰️ 지구 통합 (6단계 + 최종 인수 · 실제 기관/로고 미사용 오리지널)
-        { name: '🌐 국제 해저케이블·위성망', min: 1e16, action: '전 세계 통신망 독점', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_cable' },
-        { name: '✈️ 글로벌 궤도 항만', min: 1.5e16, action: '하늘길·발사대 통합', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_port' },
-        { name: '🏦 세계중앙은행', min: 2.2e16, action: '지구 결제망 장악', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_bank' },
-        { name: '🛡️ 글로벌 방위동맹', min: 3.2e16, action: '전 세계 안보 통합', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_def' },
-        { name: '🏛️ 세계연합의회', min: 4.5e16, action: '인류 법률·정치 통합', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_council' },
-        { name: '🛰️ 국제우주정거장', min: 6e16, action: '지구 궤도 본부 완성!', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_iss', isRegionCap: true, regionId: 'earth', regionTitle: '🛰️ 지구의 주인', rubyReward: 1500 },
+        // 기구별 초당 수익 cps = 실제 구매가(min×10) ÷ 259,200초(약 3일 본전, 억 단위 반올림)
+        { name: '🌐 국제 해저케이블·위성망', min: 1e16, action: '전 세계 통신망 독점', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_cable', cps: 385800000000 },
+        { name: '✈️ 글로벌 궤도 항만', min: 1.5e16, action: '하늘길·발사대 통합', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_port', cps: 578700000000 },
+        { name: '🏦 세계중앙은행', min: 2.2e16, action: '지구 결제망 장악', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_bank', cps: 848800000000 },
+        { name: '🛡️ 글로벌 방위동맹', min: 3.2e16, action: '전 세계 안보 통합', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_def', cps: 1234600000000 },
+        { name: '🏛️ 세계연합의회', min: 4.5e16, action: '인류 법률·정치 통합', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_council', cps: 1736100000000 },
+        { name: '🛰️ 국제우주정거장', min: 6e16, action: '지구 궤도 본부 완성!', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_iss', cps: 2314800000000, isRegionCap: true, regionId: 'earth', regionTitle: '🛰️ 지구의 주인', rubyReward: 1500 },
       ],
       clicks: [
         { id: 'bottle', name: '빈 병 줍기', desc: '탭당 +10원', baseCost: 100, growth: 1.4, add: 10 },
@@ -2392,12 +2393,34 @@ html, body {
     getCurClicks().forEach(u => v += getUpgradeTotalBase(u, state.cUps[u.id] || 0, true));
     return v;
   }
+  // 🛰️ 지구 통합 기구(65~70)는 해금된 단계까지 각자 초당 수익(cps)을 더한다. 0~64단계는 cps가 없어 기존 밸런스 변화 0
+  function getStageCpsBonus() {
+    const stages = getCurStages();
+    const tIdx = getTierIdx();
+    let v = 0;
+    for (let i = 0; i <= tIdx && i < stages.length; i++) v += stages[i].cps || 0;
+    return v;
+  }
   function getBaseCps() {
     let v = 0;
     getCurAutos().forEach(u => v += getUpgradeTotalBase(u, state.aUps[u.id] || 0, false));
-    return v;
+    return v + getStageCpsBonus();
   }
-  function getCost(u, lv) { return Math.floor(u.baseCost * Math.pow(u.growth, lv)); }
+  // 🏷️ 강화 비용 할인 (상점 영구 아이템 · 최대 10단계 · 단계당 3% · 곱 적용 0.97^lv · 환생 후 유지)
+  const COST_DISC_KEY = 'bb_cost_disc';
+  const COST_DISC_MAX_LV = 10;
+  const COST_DISC_FACTOR = 0.97;
+  const COST_DISC_PRICES = [300, 500, 700, 900, 1100, 1400, 1700, 2100, 2500, 3500];
+  function getCostDiscLv() { return Math.max(0, Math.min(COST_DISC_MAX_LV, Math.floor(readNum(COST_DISC_KEY, 0)))); }
+  function setCostDiscLv(lv) { writeKey(COST_DISC_KEY, Math.max(0, Math.min(COST_DISC_MAX_LV, Math.floor(Number(lv) || 0)))); }
+  function getCostDiscRate(lv) { const l = Math.max(0, Math.min(COST_DISC_MAX_LV, Math.floor(Number(lv) || 0))); return 1 - Math.pow(COST_DISC_FACTOR, l); }
+  // 알바·자산 업그레이드(강화) 비용에만 적용. 단계(건물/기구) 구매가는 이 함수를 쓰지 않으므로 영향 없음
+  function getCost(u, lv) {
+    const base = Math.floor(u.baseCost * Math.pow(u.growth, lv));
+    const dlv = getCostDiscLv();
+    if (dlv <= 0) return base;
+    return Math.max(1, Math.floor(base * Math.pow(COST_DISC_FACTOR, dlv)));
+  }
 
   // 현재 국가의 직접 해금된 단계 인덱스 (자동 승급 X -> 버튼 눌러서 직접 해금!)
   let curTierIdx = (() => {
@@ -2556,7 +2579,8 @@ html, body {
   }
 
   function showStageUnlockComic(stage, tIdx) {
-    const quote = getStageComicQuote(stage, tIdx);
+    let quote = getStageComicQuote(stage, tIdx);
+    if (stage && stage.cps) quote += ` 🌐 이 기구가 초당 +${fmtKRW(stage.cps)}씩 벌어다 준다!!`;
     const frame = $comicModal ? $comicModal.querySelector('.comic-card-frame') : null;
     if (frame) frame.classList.toggle('epic-cap', !!stage.isRegionCap);
     if ($comicHeroBub) $comicHeroBub.textContent = quote;
@@ -2620,9 +2644,9 @@ html, body {
       }
     } else if (isFirstUnlock) {
       state.ruby += 100;
-      showToast(`🎉 [${unlockedStage.name}] 최초 해금! 💎 +100 루비 지급!`);
+      showToast(`🎉 [${unlockedStage.name}] 최초 해금! 💎 +100 루비 지급!${unlockedStage.cps ? ` · 초당 +${fmtKRW(unlockedStage.cps)}` : ''}`);
     } else {
-      showToast(`🏠 [${unlockedStage.name}] 재해금 완료! (루비 보상은 최초 1회만 지급)`);
+      showToast(`🏠 [${unlockedStage.name}] 재해금 완료! (루비 보상은 최초 1회만 지급)${unlockedStage.cps ? ` · 초당 +${fmtKRW(unlockedStage.cps)}` : ''}`);
     }
     saveAll();
     renderHeader();
@@ -3135,6 +3159,26 @@ html, body {
         customClick: () => showToast('스토어 출시 후 3,300원 인앱 결제로 열려요!')
       },
       {
+        id: 'cost_disc', name: '🏷️ 강화 비용 할인',
+        desc: (() => {
+          const dlv = getCostDiscLv();
+          const dRate = dlv <= 0 ? '0' : (getCostDiscRate(dlv) * 100).toFixed(1);
+          if (dlv >= COST_DISC_MAX_LV) return `Lv.${COST_DISC_MAX_LV}/${COST_DISC_MAX_LV} · 최대 할인 달성! 현재 강화 비용 -${dRate}% · 곱 적용 · 환생 유지`;
+          const nextRate = (getCostDiscRate(dlv + 1) * 100).toFixed(1);
+          return `Lv.${dlv}/${COST_DISC_MAX_LV} · 현재 할인 ${dlv <= 0 ? '0' : '-' + dRate}% · 다음 단계 -${nextRate}% (💎${COST_DISC_PRICES[dlv].toLocaleString('ko-KR')}) · 알바·자산 강화 비용만 적용(건물·기구 구매 제외) · 환생 유지`;
+        })(),
+        cost: getCostDiscLv() >= COST_DISC_MAX_LV ? 0 : COST_DISC_PRICES[getCostDiscLv()],
+        owned: getCostDiscLv() >= COST_DISC_MAX_LV,
+        maxLabel: '최대 할인 달성',
+        buy: () => {
+          const cur = getCostDiscLv();
+          if (cur >= COST_DISC_MAX_LV) return;
+          setCostDiscLv(cur + 1);
+          const nr = (getCostDiscRate(cur + 1) * 100).toFixed(1);
+          showToast(`🏷️ 강화 비용 할인 Lv.${cur + 1}! 알바·자산 강화 비용 -${nr}% (곱 적용 · 환생 유지)`);
+        }
+      },
+      {
         id: 'off_plus_1h', name: '⏱️ 오프라인 최대시간 +1시간',
         desc: offMaxed ? '현재 최대 24시간 (MAX 도달!)' : `현재 최대 ${offHours}시간 / 24시간 MAX · 구매마다 +100💎`,
         cost: offCost, owned: offMaxed,
@@ -3205,7 +3249,8 @@ html, body {
         btn.className = 'shop-buy';
         btn.type = 'button';
         if (it.owned) {
-          btn.textContent = it.id === 'off_plus_1h' ? 'MAX' : '보유 중';
+          btn.textContent = it.id === 'off_plus_1h' ? 'MAX' : (it.maxLabel || '보유 중');
+          if (it.maxLabel) btn.style.fontSize = '11px';
           btn.disabled = true;
         } else if (it.isIAP) {
           btn.textContent = it.moneyLabel || '구매';
@@ -4738,7 +4783,7 @@ html, body {
           bulkBtn.style.cssText = 'width:100%; padding:10px 12px; border-radius:12px; font-weight:900; font-size:13px; border:2px solid #b45309; background:linear-gradient(135deg,#fde047,#f59e0b); color:#0f172a; box-shadow:0 3px 0 #92400e; cursor:pointer;';
           bulkBtn.classList.add('tab-glow');
           bulkBtn.addEventListener('click', () => {
-            let paid = 0, cnt = 0, rubyAdd = 0, lastUnlocked = curTierIdx, capReached = false;
+            let paid = 0, cnt = 0, rubyAdd = 0, lastUnlocked = curTierIdx, capReached = false, cpsAdd = 0;
             const prevEver = getEverUnlockedIdx();
             const curScale = getCountryCostScale();
             for (let bi = getTierIdx() + 1; bi <= showReg.end && bi < stages.length; bi++) {
@@ -4747,6 +4792,7 @@ html, body {
               state.money -= bc;
               paid += bc;
               cnt++;
+              cpsAdd += stages[bi].cps || 0;
               lastUnlocked = bi;
               if (bi > prevEver && !stages[bi].isRegionCap) rubyAdd += 100;
               if (stages[bi].isRegionCap) capReached = true;
@@ -4762,9 +4808,9 @@ html, body {
             const lastStage = stages[curTierIdx];
             if (capReached) {
               const nextReg = getNextRegionAfterCap(lastStage);
-              showToast(`⚡ ${showReg.label} ${cnt}단계 일괄 해금!${rubyAdd > 0 ? ` 💎 +${rubyAdd}` : ''}${nextReg ? ` · 다음: ${nextReg.label}` : ' · 🛰️ 지구 통합 완성!'}`);
+              showToast(`⚡ ${showReg.label} ${cnt}단계 일괄 해금!${rubyAdd > 0 ? ` 💎 +${rubyAdd}` : ''}${cpsAdd > 0 ? ` · 초당 +${fmtKRW(cpsAdd)}` : ''}${nextReg ? ` · 다음: ${nextReg.label}` : ' · 🛰️ 지구 통합 완성!'}`);
             } else {
-              showToast(`⚡ ${showReg.label} ${cnt}단계 일괄 해금! (${fmtKRW(paid)})${rubyAdd > 0 ? ` · 💎 +${rubyAdd}` : ''}`);
+              showToast(`⚡ ${showReg.label} ${cnt}단계 일괄 해금! (${fmtKRW(paid)})${rubyAdd > 0 ? ` · 💎 +${rubyAdd}` : ''}${cpsAdd > 0 ? ` · 초당 +${fmtKRW(cpsAdd)}` : ''}`);
             }
             saveAll();
             renderHeader();
@@ -4794,7 +4840,7 @@ html, body {
         card.innerHTML = `<div style="flex:0 0 60px; height:50px; display:flex; align-items:center; justify-content:center; background:linear-gradient(180deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04)); border-radius:8px; overflow:hidden;">${makeStageVisualHTML(i, 60, 50, cc.id)}</div>
           <div style="flex:1; min-width:0;">
             <div class="shop-name">${st.isRegionCap ? '🏆 ' : `Lv.${i + 1} `}${st.name}</div>
-            <div class="shop-desc">${owned ? '보유 완료 ✅' : (i === 0 ? '무료' : fmtKRW(cost))}${st.isRegionCap ? ` · 업적 💎${st.rubyReward}` : (i > 0 ? ' · 보상 💎100' : '')}</div>
+            <div class="shop-desc">${owned ? '보유 완료 ✅' : (i === 0 ? '무료' : fmtKRW(cost))}${st.cps ? ` · 초당 +${fmtKRW(st.cps)}` : ''}${st.isRegionCap ? ` · 업적 💎${st.rubyReward}` : (i > 0 ? ' · 보상 💎100' : '')}</div>
           </div>`;
         const b = document.createElement('button');
         b.type = 'button';
@@ -5730,7 +5776,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261221-0545';
+  var APP_VERSION = '20261221-0600';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
@@ -6354,7 +6400,7 @@ html, body {
       var saved = {};
       for (var i = 0; i < localStorage.length; i++) {
         var key = localStorage.key(i);
-        if (key === 'bb_perm_2x' || key === 'bb_uid' || (key && key.indexOf('bb_reset_done_') === 0)) {
+        if (key === 'bb_perm_2x' || key === 'bb_cost_disc' || key === 'bb_uid' || (key && key.indexOf('bb_reset_done_') === 0)) {
           saved[key] = localStorage.getItem(key);
         }
       }
