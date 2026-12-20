@@ -1269,7 +1269,7 @@ html, body {
         <button class="icon-btn mail-btn" id="rankBtn" type="button" style="min-height:32px; padding:0 5px; font-size:11px; white-space:nowrap;">🥇 랭킹</button>
         <button class="icon-btn mail-btn" id="chatBtn" type="button" style="min-height:32px; padding:0 5px; font-size:11px; white-space:nowrap;">💬 채팅<span class="mail-dot" id="chatDot" style="display:none;">N</span></button>
         <button class="icon-btn mail-btn" id="mailBtn" type="button" style="min-height:32px; padding:0 5px; font-size:11px; white-space:nowrap;">📬 우편<span class="mail-dot" id="mailDot" style="display:none;">0</span></button>
-        <button class="icon-btn mail-btn" id="strPotionBtn" type="button" title="힘의 포션 사용" style="min-height:32px; padding:0 6px; font-size:11.5px; white-space:nowrap;">🧪<span class="mail-dot" id="strPotionDot" style="display:none; background:#f59e0b; color:#0f172a;">0</span></button>
+        <button class="icon-btn mail-btn" id="strPotionBtn" type="button" title="힘의 포션 사용" style="min-height:32px; padding:0 8px; font-size:11.5px; white-space:nowrap; overflow:visible;">🧪<span class="mail-dot" id="strPotionDot" style="display:none; top:-7px; right:-5px; background:#f59e0b; color:#0f172a; font-size:9.5px; min-width:16px; height:16px;">0</span></button>
       </div>
       <button class="icon-btn" id="settingsBtn" type="button" style="min-height:32px; padding:0 7px; font-size:11px; white-space:nowrap; flex-shrink:0;">⚙️ 설정</button>
     </div>
@@ -1279,7 +1279,7 @@ html, body {
       <img class="scene-img" id="sceneImg" src="city-seoul-lot.jpg" alt="현재 건물 배경">
       <div class="scene-vignette"></div>
       <div class="road-stripes" aria-hidden="true"></div>
-      <div id="stageHouseWrap" aria-hidden="true" style="position:fixed; left:4px; right:4px; top:auto !important; bottom:24.5vh !important; height:36vh !important; z-index:4; pointer-events:none; display:flex; flex-wrap:nowrap; align-items:flex-end; justify-content:center; gap:2px; overflow:hidden; filter:drop-shadow(0 6px 4px rgba(15,23,42,0.34));"></div>
+      <div id="stageHouseWrap" aria-hidden="true" style="position:fixed; left:4px; right:4px; top:auto !important; bottom:24.5vh !important; height:36vh !important; z-index:4; pointer-events:none; display:flex; flex-wrap:nowrap; align-items:flex-end; justify-content:center; gap:0; overflow:hidden; filter:drop-shadow(0 6px 4px rgba(15,23,42,0.34));"></div>
       <div class="hero-wrap" id="heroWrap" aria-hidden="true"></div>
       <div class="partner-wrap" id="partnerWrap" aria-hidden="true" style="display:none;"></div>
       <div class="city-strip" id="cityStrip" aria-label="내가 세운 건물 부지"></div>
@@ -4145,7 +4145,7 @@ html, body {
       h = Math.max(54, Math.min(108, h));
       let row = '';
       for (let i = visStart; i <= visEnd; i++) {
-        row += `<div style="flex:0 0 auto; width:${w}px; height:${h}px; display:flex; align-items:flex-end; justify-content:center;">${makeStageVisualHTML(i, w, h, country.id)}</div>`;
+        row += `<div style="flex:0 0 auto; width:${w}px; height:${h}px; margin:0 -8px; display:flex; align-items:flex-end; justify-content:center;">${makeStageVisualHTML(i, w, h, country.id)}</div>`;
       }
       $stageHouseWrap.innerHTML = row;
     }
@@ -5185,7 +5185,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261220-2214';
+  var APP_VERSION = '20261220-2216';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
