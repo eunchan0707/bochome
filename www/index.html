@@ -2801,7 +2801,7 @@ html, body {
       },
       {
         id: 'str_potion_1m', name: '💪 힘의 포션 (1분)',
-        desc: `보유 ${getStrPotionCount()}개 · 구매 시 우편 옆 물약에 보관 · 사용 시 1분간 기본×15 추가 (배수 제외)`,
+        desc: `보유 ${getStrPotionCount()}개 · 구매 시 우편 옆 물약에 보관 · 1분간 총 15회 터치 (1회 배수 + 14회 기본)`,
         cost: 100, owned: false,
         buy: () => {
           const next = getStrPotionCount() + 1;
@@ -4545,7 +4545,7 @@ html, body {
   function performWorkTap(e, fromScene = false) {
     if (typeof window.bbCheckManualTap === 'function' && !window.bbCheckManualTap()) return;
     const baseCpc = getBaseCpc();
-    const gain = (baseCpc * getMult()) + (strPotionSec > 0 ? baseCpc * 15 : 0);
+    const gain = (baseCpc * getMult()) + (strPotionSec > 0 ? baseCpc * 14 : 0);
     state.money += gain;
     state.total += gain;
     state.clicks += 1;
@@ -5066,7 +5066,7 @@ html, body {
 
   function fireAutoTapStep() {
     const baseCpc = getBaseCpc();
-    const gain = (baseCpc * getMult()) + (strPotionSec > 0 ? baseCpc * 15 : 0);
+    const gain = (baseCpc * getMult()) + (strPotionSec > 0 ? baseCpc * 14 : 0);
     state.money += gain;
     state.total += gain;
     state.clicks += 1;
@@ -5157,7 +5157,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261220-2037';
+  var APP_VERSION = '20261220-2041';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
