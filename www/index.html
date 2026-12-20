@@ -3300,6 +3300,10 @@ html, body {
     } catch { leaderboardBusy = false; }
   }
   setInterval(syncLeaderboard, 30000); // ☁️ 30초마다 내 리더보드 점수 갱신 (클라우드 모드에서만)
+  setInterval(pullRemoteMails, 30000); // ☁️ 30초마다 운영자 원격 우편 자동 확인
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') pullRemoteMails();
+  });
 
   // ====== 📅 7일 출석 체크 (10 → 20 → 30 → 40 → 50 → 60 → 70 루비) ======
   const $attendBtn = document.getElementById('attendBtn');
@@ -5207,7 +5211,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261220-2311';
+  var APP_VERSION = '20261220-2318';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
