@@ -5057,7 +5057,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261220-1725';
+  var APP_VERSION = '20261220-1728';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
@@ -5469,7 +5469,9 @@ html, body {
   function getDb() {
     try {
       if (window.firebase && window.firebase.apps && window.firebase.apps.length && typeof window.firebase.firestore === 'function') {
-        return window.firebase.firestore();
+        var app = window.firebase.apps.find(function (a) { return a && a.name === 'bb-cloud'; }) || window.firebase.apps[0];
+        if (app && typeof app.firestore === 'function') return app.firestore();
+        return window.firebase.firestore(app);
       }
     } catch (e) {}
     return null;
@@ -5492,7 +5494,7 @@ html, body {
   function subscribe() {
     var db = getDb();
     if (!db) {
-      statusEl.textContent = '🌐 서버 연결 중... (잠시 후 다시 열어 주세요)';
+      statusEl.textContent = '🌐 서버 연결 중... (자동으로 연결됩니다)';
       return;
     }
     statusEl.textContent = '🟢 실시간 연결됨 · 닉네임: ' + getNick();
@@ -5507,6 +5509,9 @@ html, body {
         statusEl.textContent = '⚠️ 채팅 불러오기 실패 (잠시 후 재시도)';
       });
   }
+  window.addEventListener('bb-cloud-ready', function () {
+    if (modal && modal.classList.contains('open')) subscribe();
+  });
   if (btn) btn.addEventListener('click', function () {
     modal.classList.add('open');
     subscribe();
