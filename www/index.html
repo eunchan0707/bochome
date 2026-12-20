@@ -1465,6 +1465,82 @@ html, body {
   font-weight: 800;
   cursor: pointer;
 }
+
+/* 🖼 일러스트 다시 보기 갤러리 */
+#galleryModal.modal-backdrop { z-index: 9995; padding: 10px; }
+.gallery-panel {
+  width: min(520px, 100%); height: min(90dvh, 780px); max-height: 90dvh;
+  display: flex; flex-direction: column; text-align: center;
+  background: #131c33; border: 1.5px solid var(--gold); border-radius: 20px;
+  box-shadow: 0 18px 50px rgba(0,0,0,0.65); overflow: hidden;
+}
+.gallery-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px 6px; flex-shrink: 0; }
+.gallery-head h3 { margin: 0; font-family: 'Jua', 'Pretendard', sans-serif; font-size: 19px; color: var(--gold); font-weight: 400; }
+.gallery-close-btn { min-height: 34px; padding: 0 13px; border-radius: 999px; border: 1.5px solid var(--line); background: #253257; color: var(--text); font-family: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.gallery-sub { margin: 0; padding: 0 14px 8px; font-size: 11.5px; line-height: 1.4; color: var(--muted); flex-shrink: 0; }
+.gallery-scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 10px calc(14px + env(safe-area-inset-bottom)); text-align: left; }
+.gallery-group { margin-bottom: 14px; }
+.gallery-group-head { display: flex; align-items: center; justify-content: space-between; padding: 7px 4px; margin-bottom: 2px; position: sticky; top: 0; z-index: 2; background: linear-gradient(180deg, #131c33 72%, rgba(19,28,51,0)); }
+.gallery-group-title { font-family: 'Jua', 'Pretendard', sans-serif; font-size: 15px; color: #fef08a; }
+.gallery-group-count { font-size: 11px; font-weight: 800; color: var(--muted); }
+.gallery-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+@media (max-width: 335px) { .gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.gallery-tile { display: flex; flex-direction: column; gap: 4px; padding: 0; border: 0; background: transparent; color: var(--text); font-family: inherit; cursor: pointer; text-align: center; min-width: 0; }
+.gallery-thumb { position: relative; display: block; width: 100%; aspect-ratio: 3 / 4; border-radius: 10px; overflow: hidden; background: #0b1224; border: 1.5px solid rgba(148,163,184,0.35); }
+.gallery-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; transition: filter 0.18s ease, transform 0.18s ease; }
+.gallery-thumb img.g-contain { object-fit: contain; padding: 5px; }
+.gallery-tile.locked .gallery-thumb img { filter: blur(6px) brightness(0.42) saturate(0.6); transform: scale(1.12); }
+.gallery-tile.locked .gallery-thumb { border-color: rgba(100,116,139,0.45); }
+.gallery-lock { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 24px; text-shadow: 0 2px 10px rgba(0,0,0,0.8); }
+.gallery-open-badge { position: absolute; right: 4px; bottom: 4px; width: 19px; height: 19px; border-radius: 50%; background: rgba(15,23,42,0.78); border: 1px solid rgba(253,224,71,0.75); color: #fde047; font-size: 9px; display: flex; align-items: center; justify-content: center; }
+.gallery-emoji { position: absolute; left: 4px; top: 4px; font-size: 16px; line-height: 1; filter: drop-shadow(0 1px 3px rgba(0,0,0,0.85)); }
+.gallery-label { font-size: 10.5px; font-weight: 700; line-height: 1.25; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 1px; }
+.gallery-tile.locked .gallery-label { color: #7f8eb3; }
+.gallery-tile:active .gallery-thumb { transform: scale(0.97); }
+
+/* 🖼 일러스트 풀스크린 뷰어 */
+#illustViewer {
+  position: fixed; inset: 0; z-index: 9999;
+  display: none; flex-direction: column;
+  background: radial-gradient(circle at 50% 42%, #0b1630 0%, #020617 78%);
+  color: #fff; -webkit-user-select: none; user-select: none;
+}
+#illustViewer.show { display: flex; animation: illustViewerIn 0.22s ease-out both; }
+@keyframes illustViewerIn { from { opacity: 0; } to { opacity: 1; } }
+.illust-viewer-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: calc(10px + env(safe-area-inset-top)) 12px 8px; flex-shrink: 0; }
+.illust-viewer-title { font-family: 'Jua', 'Pretendard', sans-serif; font-size: 15px; color: #fef08a; text-align: left; line-height: 1.3; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.illust-viewer-close { flex-shrink: 0; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1.5px solid rgba(253,224,71,0.6); background: rgba(15,23,42,0.75); color: #fef08a; font-family: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.illust-viewer-img { flex: 1; min-height: 0; width: 100%; object-fit: contain; display: block; padding: 0 6px calc(16px + env(safe-area-inset-bottom)); }
+
+/* 🛰️ 중남미 인수 → 🛰️ 지구 통합 전환 연출 */
+#earthIntroOverlay {
+  position: fixed; inset: 0; z-index: 10001;
+  display: none; align-items: center; justify-content: center;
+  background: #01030c; color: #fff; overflow: hidden; text-align: center;
+  touch-action: manipulation; -webkit-user-select: none; user-select: none;
+  opacity: 0; transition: opacity 0.55s ease;
+}
+#earthIntroOverlay.show { display: flex; }
+#earthIntroOverlay.play { opacity: 1; }
+#earthIntroOverlay .ei-space { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#earthIntroOverlay .ei-stars { position: absolute; inset: -15%; opacity: 0; background-image: radial-gradient(1.6px 1.6px at 20px 30px, #ffffff, transparent), radial-gradient(1.2px 1.2px at 140px 100px, #cfe4ff, transparent), radial-gradient(1.8px 1.8px at 260px 46px, #ffffff, transparent), radial-gradient(1.1px 1.1px at 330px 170px, #ffe9a8, transparent), radial-gradient(1.4px 1.4px at 72px 210px, #ffffff, transparent); background-size: 360px 240px; }
+#earthIntroOverlay.play .ei-stars { animation: eiStarsIn 1.6s ease 0.2s both, eiStarsDrift 14s linear 1.8s infinite; }
+@keyframes eiStarsIn { from { opacity: 0; } to { opacity: 0.9; } }
+@keyframes eiStarsDrift { from { transform: translateY(0); } to { transform: translateY(-120px); } }
+#earthIntroOverlay .ei-earth { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 38%; opacity: 0; transform: scale(1.6); filter: blur(12px) brightness(0.62); transition: transform 3.6s cubic-bezier(0.16, 0.72, 0.22, 1), opacity 1.4s ease, filter 2.2s ease; }
+#earthIntroOverlay.play .ei-earth { opacity: 0.9; transform: scale(1.04); filter: blur(0) brightness(0.72); }
+#earthIntroOverlay.skip .ei-earth { transition-duration: 0.45s; }
+#earthIntroOverlay.skip .ei-stars { animation: eiStarsIn 0.4s ease both; }
+#earthIntroOverlay .ei-shade { position: absolute; inset: 0; background: radial-gradient(circle at 50% 40%, rgba(2,6,23,0) 0%, rgba(2,6,23,0.25) 44%, rgba(2,6,23,0.9) 100%); pointer-events: none; }
+#earthIntroOverlay .ei-content { position: relative; z-index: 2; width: min(92vw, 460px); padding: 0 16px calc(26px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 10px; opacity: 0; transform: translateY(20px); transition: opacity 0.7s ease, transform 0.8s cubic-bezier(0.2, 0.9, 0.3, 1.06); pointer-events: none; }
+#earthIntroOverlay.ready .ei-content { opacity: 1; transform: translateY(0); pointer-events: auto; }
+#earthIntroOverlay .ei-kicker { font-size: 10px; letter-spacing: 0.32em; font-weight: 800; color: #fde68a; opacity: 0.9; }
+#earthIntroOverlay .ei-title { font-family: 'Jua', 'Pretendard', sans-serif; font-size: clamp(24px, 7vw, 31px); line-height: 1.15; color: #ffe066; text-shadow: 0 2px 0 #7a4a00, 0 0 22px rgba(255, 200, 50, 0.65); }
+#earthIntroOverlay .ei-text { font-size: 14.5px; line-height: 1.6; font-weight: 700; color: #e2e8f0; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8); word-break: keep-all; }
+#earthIntroOverlay .ei-btn { margin-top: 8px; width: 100%; min-height: 54px; padding: 0 18px; border-radius: 999px; border: 2.5px solid #fff7c2; background: linear-gradient(180deg, #fff199 0%, #ffd43b 42%, #f59e0b 100%); color: #3b2200; font-family: 'Jua', 'Pretendard', sans-serif; font-size: 19px; font-weight: 900; letter-spacing: 0.01em; box-shadow: 0 0 0 4px rgba(255,212,77,0.2), 0 0 28px rgba(255,196,40,0.7), 0 5px 0 #b45309; cursor: pointer; }
+#earthIntroOverlay .ei-btn:active { transform: translateY(3px) scale(0.98); }
+#earthIntroOverlay .ei-skip-hint { font-size: 10.5px; color: rgba(226,232,240,0.55); }
+#earthIntroOverlay.ready .ei-skip-hint { display: none; }
 </style>
 </head>
 <body>
@@ -1674,6 +1750,10 @@ html, body {
         <button class="shop-buy" id="soundBtn" type="button" style="background:#2c7a7b;">소리 켜짐</button>
       </div>
       <div class="shop-item">
+        <div><div class="shop-name">🖼 일러스트 다시 보기</div><div class="shop-desc" id="galleryDesc">지금까지 본 풍경 일러스트를 다시 볼 수 있어요</div></div>
+        <button class="shop-buy" id="openGalleryBtn" type="button" style="background:#7c3aed;">열기</button>
+      </div>
+      <div class="shop-item">
         <div><div class="shop-name">🗑️ 게임 초기화</div><div class="shop-desc">현재 진행 데이터를 처음으로 되돌려요</div></div>
         <button class="shop-buy" id="resetBtn" type="button" style="background:#c53030;">초기화</button>
       </div>
@@ -1688,6 +1768,18 @@ html, body {
     <div class="modal-actions" style="margin-top:10px;">
       <button class="modal-btn" id="closeSettingsBtn" type="button">닫기</button>
     </div>
+  </div>
+</div>
+
+<!-- 🖼 일러스트 다시 보기 갤러리 모달 (전체 공개 + 본 것만 잠금 해제) -->
+<div class="modal-backdrop" id="galleryModal" role="dialog" aria-modal="true">
+  <div class="gallery-panel">
+    <div class="gallery-head">
+      <h3>🖼 일러스트 다시 보기</h3>
+      <button class="gallery-close-btn" id="closeGalleryBtn" type="button">닫기</button>
+    </div>
+    <p class="gallery-sub" id="gallerySub">잠긴 일러스트는 실제로 화면에 나오면 열려요!</p>
+    <div class="gallery-scroll" id="galleryBody"></div>
   </div>
 </div>
 
@@ -1769,6 +1861,31 @@ html, body {
     <div class="ending-sub">지구를 사는 동안 인류의 기술이 폭발적으로 발전했다. 이제 다른 행성 테라포밍을 시작할 시간이다.</div>
     <button class="ending-main-btn" id="earthEndingNextBtn" type="button">🚀 화성 테라포밍 떠나기 (2부 예고)</button>
     <button class="ending-sub-btn" id="earthEndingCloseBtn" type="button">계속 플레이하기</button>
+  </div>
+</div>
+
+<!-- 🖼 일러스트 풀스크린 뷰어 -->
+<div class="illust-viewer" id="illustViewer" aria-hidden="true">
+  <div class="illust-viewer-top">
+    <div class="illust-viewer-title" id="illustViewerTitle"></div>
+    <button class="illust-viewer-close" id="illustViewerClose" type="button">✕ 닫기</button>
+  </div>
+  <img class="illust-viewer-img" id="illustViewerImg" src="" alt="일러스트">
+</div>
+
+<!-- 🛰️ 중남미 인수 → 🛰️ 지구 통합 전환 연출 오버레이 -->
+<div id="earthIntroOverlay" role="dialog" aria-modal="true" aria-hidden="true">
+  <div class="ei-space">
+    <div class="ei-stars"></div>
+    <img class="ei-earth" src="ending-earth-iss.jpg" alt="">
+  </div>
+  <div class="ei-shade" aria-hidden="true"></div>
+  <div class="ei-content">
+    <div class="ei-kicker">NEXT CHAPTER · EARTH INTEGRATION</div>
+    <div class="ei-title">🛰️ 지구 통합</div>
+    <div class="ei-text">드디어 세계 각 랜드마크와 나라를 모두 샀다… 이제 남은 건, 인류 공동 기구와 지구 궤도다!</div>
+    <button class="ei-btn" id="earthIntroGoBtn" type="button">🛰️ 지구 통합으로</button>
+    <div class="ei-skip-hint">화면을 탭하면 건너뛸 수 있어요</div>
   </div>
 </div>
 
@@ -2157,6 +2274,7 @@ html, body {
   let pendingEnding = false; // 최종 단계(70 국제우주정거장) 만화가 닫힌 직후 띄울 지구 통합 엔딩
   function showEndingOverlay() {
     if (!$earthEndingOverlay) return;
+    markSceneSeen('earth:ending');
     $earthEndingOverlay.classList.add('show');
     $earthEndingOverlay.setAttribute('aria-hidden', 'false');
     playPop(900);
@@ -2178,6 +2296,7 @@ html, body {
   });
   function showTripOverlay(curReg, nextReg) {
     if (!$tripOverlay || !nextReg) return;
+    markSceneSeen('trip-jet');
     if ($tripTitle) $tripTitle.textContent = nextReg.id === 'earth' ? '🛰️ 지구 통합으로 출발!' : `✈️ ${nextReg.label} 해외 출장!`;
     if ($tripSub) $tripSub.textContent = nextReg.id === 'earth'
       ? `${curReg ? curReg.label + ' 인수 완료' : '출발'} · 드디어 인류 공동 기구와 지구 궤도로!`
@@ -2219,8 +2338,21 @@ html, body {
   }
   $closeComicBtn.addEventListener('click', () => {
     if (Date.now() < comicCanCloseAt) return;
-    try { localStorage.removeItem('bb_pending_comic'); } catch {}
     $comicModal.classList.remove('open');
+    // 🖼 갤러리에서 다시 보는 만화 → 닫으면 이미지 뷰어로 이어짐 (실제 진행 상태는 그대로)
+    if (pendingReplayViewer) {
+      const fn = pendingReplayViewer;
+      pendingReplayViewer = null;
+      setTimeout(fn, 150);
+      return;
+    }
+    try { localStorage.removeItem('bb_pending_comic'); } catch {}
+    // 🛰️ 중남미 인수 완료 → 지구 통합 전환 연출 (처음 한 번)
+    if (pendingEarthIntro) {
+      pendingEarthIntro = false;
+      setTimeout(() => showEarthIntroOverlay(false), 160);
+      return;
+    }
     if (pendingTrip) {
       const t = pendingTrip;
       pendingTrip = null;
@@ -2254,6 +2386,10 @@ html, body {
         const ni = REGION_RANGES.findIndex(r => r.id === tripNextId);
         if (ni > 0) showTripOverlay(REGION_RANGES[ni - 1], REGION_RANGES[ni]);
         else localStorage.removeItem('bb_pending_trip');
+      }
+      const earthIntroPending = localStorage.getItem(EARTH_INTRO_PENDING_KEY);
+      if (earthIntroPending === '1' && !hasSeenEarthIntro()) {
+        showEarthIntroOverlay(false);
       }
     } catch {}
   }, 120);
@@ -2570,6 +2706,316 @@ html, body {
     vending: 'asset-vending.webp', ice: 'asset-ice.webp', oneroom: 'asset-oneroom.webp', cafe: 'asset-cafe.webp',
     office: 'asset-office.webp', gangnam: 'asset-gangnam.webp', pangyo: 'asset-pangyo.webp', landmark: 'asset-landmark.webp'
   };
+
+  // ====== 🖼 일러스트 다시 보기 갤러리 + 🛰️ 지구 통합 전환 연출 ======
+  const GALLERY_GROUPS = (() => {
+    const stages = COUNTRIES[0].stages;
+    const stripEmoji = (n) => String(n || '').replace(/^[^\w가-힣]+\s+/, '');
+    const groups = [];
+    // 🇰🇷 한국: 10단계 풍경 + 한국 인수 대륙 일러스트
+    const krItems = [];
+    for (let i = 0; i <= 9; i++) {
+      krItems.push({
+        id: `kr:${i}`, img: `kr-scene-${i}.jpg`, kind: 'scene',
+        label: stages[i] ? stripEmoji(stages[i].name) : `Lv.${i + 1}`,
+        tier: i, comicStage: i >= 1 ? i : null
+      });
+    }
+    krItems.push({ id: 'cap:kr', img: 'cap-kr.webp', label: '한국 인수', kind: 'cap', tier: 10, comicStage: 10 });
+    groups.push({ id: 'kr', label: '🇰🇷 한국', items: krItems });
+    // 해외 9개 권역: 빈 광장(0) + 단계별 누적 풍경(1~4) + 완성 풍경 + 권역 인수 대륙 일러스트
+    ['jp', 'cn', 'sea', 'ru', 'me', 'au', 'eu', 'us', 'la'].forEach((rid) => {
+      const reg = REGION_RANGES.find(r => r.id === rid);
+      if (!reg) return;
+      const items = [];
+      for (let k = 0; k <= 4; k++) {
+        const stIdx = reg.start - 1 + k;
+        items.push({
+          id: `scene:${rid}:${k}`, img: `scene-${rid}-${k}.jpg`, kind: 'scene',
+          label: k === 0 ? '빈 광장 (도착)' : (stages[stIdx] ? stripEmoji(stages[stIdx].name) : `단계 ${stIdx + 1}`),
+          tier: stIdx, comicStage: k >= 1 ? stIdx : null
+        });
+      }
+      const doneStage = reg.start + 4;
+      items.push({
+        id: `scene:${rid}:done`, img: `scene-${rid}.jpg`, kind: 'scene',
+        label: '완성 풍경', tier: doneStage, comicStage: doneStage
+      });
+      items.push({ id: `cap:${rid}`, img: `cap-${rid}.webp`, label: '권역 인수', kind: 'cap', tier: reg.end, comicStage: reg.end });
+      groups.push({ id: rid, label: reg.label, items });
+    });
+    // 🛰️ 지구 통합: 전환 연출 + 6단계 기구 연출 + 엔딩
+    const EARTH_EMOJI = ['🌐', '✈️', '🏦', '🛡️', '🏛️', '🛰️'];
+    const earthItems = [
+      { id: 'earth:intro', img: 'ending-earth-iss.jpg', label: '지구 통합 전환 연출', kind: 'earthIntro', tier: 64 }
+    ];
+    for (let i = 65; i <= 70; i++) {
+      earthItems.push({
+        id: `earth:${i}`, img: 'ending-earth-iss.jpg', kind: 'earth',
+        label: stages[i] ? stripEmoji(stages[i].name) : `기구 ${i - 64}`,
+        emoji: EARTH_EMOJI[i - 65] || '🛰️', tier: i, comicStage: i
+      });
+    }
+    earthItems.push({ id: 'earth:ending', img: 'ending-earth-iss.jpg', label: '엔딩 · 이 세상의 주인', kind: 'ending', tier: 70 });
+    groups.push({ id: 'earth', label: '🛰️ 지구 통합', items: earthItems });
+    // ✨ 특별 연출
+    groups.push({
+      id: 'special', label: '✨ 특별 연출', items: [
+        { id: 'trip-jet', img: 'trip-jet.jpg', label: '해외 출장 전환', kind: 'trip', tier: 10 },
+        { id: 'city-seoul-lot', img: 'city-seoul-lot.jpg', label: '서울 공터 (기본 배경)', kind: 'plain', tier: 0 }
+      ]
+    });
+    return groups;
+  })();
+  const GALLERY_ITEM_MAP = (() => {
+    const map = {};
+    GALLERY_GROUPS.forEach(g => g.items.forEach(it => { map[it.id] = it; }));
+    return map;
+  })();
+  const GALLERY_TOTAL = GALLERY_GROUPS.reduce((a, g) => a + g.items.length, 0);
+
+  // 실제로 화면에 뜨(본) 일러스트만 열어 주기 위한 Set (localStorage: bb_seen_scene)
+  const SEEN_SCENE_KEY = 'bb_seen_scene';
+  const SEEN_SCENE_MIG_KEY = 'bb_seen_scene_mig_v1';
+  const EARTH_INTRO_SEEN_KEY = 'bb_seen_earth_intro';
+  const EARTH_INTRO_PENDING_KEY = 'bb_pending_earth_intro';
+  let seenSceneSet = null;
+  let pendingEarthIntro = false;   // 중남미 인수 만화가 닫힌 직후 띄울 지구 통합 전환 연출
+  let pendingReplayViewer = null;  // 갤러리에서 만화 다시 보기 → 만화를 닫으면 이어서 열 뷰어 콜백
+  let earthIntroReplay = false;
+  let earthIntroReadyTimer = null;
+  function loadSeenScenes() {
+    if (seenSceneSet) return seenSceneSet;
+    seenSceneSet = new Set();
+    try {
+      const raw = localStorage.getItem(SEEN_SCENE_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) arr.forEach(x => { if (typeof x === 'string') seenSceneSet.add(x); });
+      }
+    } catch {}
+    return seenSceneSet;
+  }
+  function saveSeenScenes() {
+    try { localStorage.setItem(SEEN_SCENE_KEY, JSON.stringify(Array.from(loadSeenScenes()))); } catch {}
+  }
+  function markSceneSeen(id) {
+    if (!id) return;
+    const s = loadSeenScenes();
+    if (s.has(id)) return;
+    s.add(id);
+    saveSeenScenes();
+  }
+  function hasSeenEarthIntro() {
+    try { if (localStorage.getItem(EARTH_INTRO_SEEN_KEY) === '1') return true; } catch {}
+    return loadSeenScenes().has('earth:intro');
+  }
+  function markEarthIntroSeen() {
+    try { localStorage.setItem(EARTH_INTRO_SEEN_KEY, '1'); } catch {}
+    markSceneSeen('earth:intro');
+  }
+  // 기존 진행도 마이그레이션: 처음 한 번, 역대 최고 도달 인덱스(bb_ever_unlocked_idx)까지 열어 둔다
+  function migrateSeenScenesOnce() {
+    try {
+      if (localStorage.getItem(SEEN_SCENE_MIG_KEY) === '1') return;
+      const everIdx = getEverUnlockedIdx();
+      const s = loadSeenScenes();
+      GALLERY_GROUPS.forEach(g => g.items.forEach(it => {
+        if (everIdx >= it.tier) {
+          s.add(it.id);
+          if (it.id === 'earth:intro') localStorage.setItem(EARTH_INTRO_SEEN_KEY, '1');
+        }
+      }));
+      saveSeenScenes();
+      localStorage.setItem(SEEN_SCENE_MIG_KEY, '1');
+    } catch {}
+  }
+  migrateSeenScenesOnce();
+
+  const $galleryModal = document.getElementById('galleryModal');
+  const $galleryBody = document.getElementById('galleryBody');
+  const $gallerySub = document.getElementById('gallerySub');
+  const $closeGalleryBtn = document.getElementById('closeGalleryBtn');
+  const $openGalleryBtn = document.getElementById('openGalleryBtn');
+  const $galleryDesc = document.getElementById('galleryDesc');
+  const $illustViewer = document.getElementById('illustViewer');
+  const $illustViewerImg = document.getElementById('illustViewerImg');
+  const $illustViewerTitle = document.getElementById('illustViewerTitle');
+  const $illustViewerClose = document.getElementById('illustViewerClose');
+  const $earthIntroOverlay = document.getElementById('earthIntroOverlay');
+  const $earthIntroGoBtn = document.getElementById('earthIntroGoBtn');
+
+  function updateGalleryDesc() {
+    if (!$galleryDesc) return;
+    const seen = loadSeenScenes();
+    let n = 0;
+    GALLERY_GROUPS.forEach(g => g.items.forEach(it => { if (seen.has(it.id)) n++; }));
+    $galleryDesc.textContent = `${GALLERY_TOTAL}장 중 ${n}장 해금 · 지금까지 본 풍경을 다시 볼 수 있어요`;
+  }
+  function openGalleryModal() {
+    if (!$galleryModal) return;
+    renderGallery();
+    $galleryModal.classList.add('open');
+    playPop(640);
+  }
+  function closeGalleryModal() {
+    if ($galleryModal) $galleryModal.classList.remove('open');
+  }
+  function renderGallery() {
+    if (!$galleryBody) return;
+    const seen = loadSeenScenes();
+    let total = 0, unlocked = 0;
+    let html = '';
+    GALLERY_GROUPS.forEach(grp => {
+      const gOpen = grp.items.filter(it => seen.has(it.id)).length;
+      total += grp.items.length; unlocked += gOpen;
+      html += `<div class="gallery-group">`;
+      html += `<div class="gallery-group-head"><span class="gallery-group-title">${grp.label}</span><span class="gallery-group-count">${gOpen}/${grp.items.length} 해금</span></div>`;
+      html += `<div class="gallery-grid">`;
+      grp.items.forEach(it => {
+        const open = seen.has(it.id);
+        const imgCls = it.kind === 'cap' ? ' class="g-contain"' : '';
+        html += `<button type="button" class="gallery-tile${open ? '' : ' locked'}" data-gid="${it.id}" aria-label="${open ? it.label + ' 다시 보기' : '잠긴 일러스트'}">`
+          + `<span class="gallery-thumb">`
+          + `<img src="${it.img}" alt="${it.label}" loading="lazy" decoding="async"${imgCls}>`
+          + (it.emoji ? `<span class="gallery-emoji">${it.emoji}</span>` : '')
+          + (open ? `<span class="gallery-open-badge">▶</span>` : `<span class="gallery-lock">🔒</span>`)
+          + `</span>`
+          + `<span class="gallery-label">${it.label}</span>`
+          + `</button>`;
+      });
+      html += `</div></div>`;
+    });
+    $galleryBody.innerHTML = html;
+    if ($gallerySub) $gallerySub.textContent = `전체 ${total}장 중 ${unlocked}장 해금 · 잠긴 일러스트는 실제로 화면에 나오면 열려요!`;
+    updateGalleryDesc();
+  }
+  function openIllustViewer(title, imgSrc) {
+    if (!$illustViewer || !$illustViewerImg) return;
+    if ($illustViewerTitle) $illustViewerTitle.textContent = title || '';
+    $illustViewerImg.src = imgSrc || '';
+    $illustViewer.classList.add('show');
+    $illustViewer.setAttribute('aria-hidden', 'false');
+    playPop(700);
+  }
+  function closeIllustViewer() {
+    if (!$illustViewer) return;
+    $illustViewer.classList.remove('show');
+    $illustViewer.setAttribute('aria-hidden', 'true');
+  }
+  // 갤러리 전용 만화 다시 보기 (실제 진행 상태·저장키는 건드리지 않음)
+  function showReplayComic(stageIdx, afterClose) {
+    const stage = COUNTRIES[0].stages[stageIdx];
+    if (!stage || !$comicModal) { if (typeof afterClose === 'function') afterClose(); return; }
+    let quote = getStageComicQuote(stage, stageIdx);
+    if (stage.cps) quote += ` 🌐 이 기구가 초당 +${fmtKRW(stage.cps)}씩 벌어다 준다!!`;
+    const frame = $comicModal.querySelector('.comic-card-frame');
+    if (frame) frame.classList.toggle('epic-cap', !!stage.isRegionCap);
+    if ($comicHeroBub) $comicHeroBub.textContent = quote;
+    if ($comicHeroScene) $comicHeroScene.innerHTML = makeHeroSVG(stageIdx).replace('width="92" height="110"', 'width="86" height="102"');
+    if ($comicAssetScene) $comicAssetScene.innerHTML = makeStageVisualHTML(stageIdx, 152, 114, 'kr');
+    if ($comicCaptionTitle) {
+      if (stage.isRegionCap) {
+        const nextReg = getNextRegionAfterCap(stage);
+        $comicCaptionTitle.style.fontSize = '15px';
+        $comicCaptionTitle.textContent = nextReg
+          ? (nextReg.id === 'earth' ? '🛰️ 지구 통합 출발! (돈·루비·업그레이드 100% 유지)' : `✈️ ${nextReg.label} 여행 출발! (돈·루비·업그레이드 100% 유지)`)
+          : '🛰️ 지구 통합 완성!! 이 세상의 주인!';
+      } else {
+        $comicCaptionTitle.style.fontSize = '';
+        $comicCaptionTitle.textContent = `🎉 ${stage.name} 인수 완료!`;
+      }
+    }
+    pendingReplayViewer = typeof afterClose === 'function' ? afterClose : null;
+    comicCanCloseAt = Date.now() + 300;
+    $comicModal.classList.add('open');
+  }
+  function playGalleryItem(item) {
+    if (!item) return;
+    if (item.id === 'earth:ending') { showEndingOverlay(); return; }
+    if (item.id === 'earth:intro') { showEarthIntroOverlay(true); return; }
+    const openViewer = () => openIllustViewer(`${item.emoji ? item.emoji + ' ' : ''}${item.label}`, item.img);
+    if (item.comicStage !== null && item.comicStage !== undefined) {
+      showReplayComic(item.comicStage, openViewer);
+    } else {
+      openViewer();
+    }
+  }
+  // 🛰️ 지구 통합 전환 연출 (3~4초 우주 진입 → 문구 → 버튼으로만 넘어감)
+  function showEarthIntroOverlay(isReplay) {
+    if (!$earthIntroOverlay) return;
+    earthIntroReplay = !!isReplay;
+    if (earthIntroReadyTimer) { clearTimeout(earthIntroReadyTimer); earthIntroReadyTimer = null; }
+    markEarthIntroSeen();
+    if (!isReplay) { try { localStorage.removeItem(EARTH_INTRO_PENDING_KEY); } catch {} }
+    $earthIntroOverlay.classList.remove('ready', 'skip', 'play');
+    $earthIntroOverlay.classList.add('show');
+    $earthIntroOverlay.setAttribute('aria-hidden', 'false');
+    void $earthIntroOverlay.offsetWidth; // 리플로우로 트랜지션 시작점 초기화
+    $earthIntroOverlay.classList.add('play');
+    const reduce = (() => { try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch { return false; } })();
+    const revealDelay = (isReplay || reduce) ? 420 : 2650;
+    earthIntroReadyTimer = setTimeout(() => {
+      earthIntroReadyTimer = null;
+      if ($earthIntroOverlay) $earthIntroOverlay.classList.add('ready');
+    }, revealDelay);
+    playPop(520);
+    setTimeout(() => playPop(680), 260);
+    setTimeout(() => playPop(880), 720);
+  }
+  function hideEarthIntroOverlay() {
+    if (!$earthIntroOverlay) return;
+    $earthIntroOverlay.classList.remove('show', 'play', 'ready', 'skip');
+    $earthIntroOverlay.setAttribute('aria-hidden', 'true');
+    if (earthIntroReadyTimer) { clearTimeout(earthIntroReadyTimer); earthIntroReadyTimer = null; }
+  }
+  function finishEarthIntro() {
+    const wasReplay = earthIntroReplay;
+    hideEarthIntroOverlay();
+    playPop(1020);
+    if (wasReplay) return; // 갤러리에서 다시 본 경우 → 갤러리로 복귀
+    try { localStorage.removeItem(EARTH_INTRO_PENDING_KEY); } catch {}
+    viewRegionIdx = -1; // 🛰️ 지구 통합 권역(우주 배경)으로 자동 이동
+    lastHouseKey = '';
+    lastImgShown = '';
+    renderHeader();
+    renderPanel();
+    if ($panelBody) $panelBody.scrollTop = 0;
+    showToast('🛰️ 지구 통합 시작! 건물 탭에서 첫 기구를 인수해 보세요!');
+  }
+  if ($openGalleryBtn) $openGalleryBtn.addEventListener('click', () => {
+    if ($settingsModal) $settingsModal.classList.remove('open');
+    openGalleryModal();
+  });
+  if ($closeGalleryBtn) $closeGalleryBtn.addEventListener('click', closeGalleryModal);
+  if ($galleryModal) $galleryModal.addEventListener('click', (e) => { if (e.target === $galleryModal) closeGalleryModal(); });
+  if ($galleryBody) $galleryBody.addEventListener('click', (e) => {
+    const tile = (e.target && typeof e.target.closest === 'function') ? e.target.closest('.gallery-tile') : null;
+    if (!tile) return;
+    const item = GALLERY_ITEM_MAP[tile.dataset ? tile.dataset.gid : ''];
+    if (!item) return;
+    if (!loadSeenScenes().has(item.id)) {
+      playPop(240);
+      showToast('🔒 아직 보지 못한 일러스트예요!');
+      return;
+    }
+    playPop(700);
+    playGalleryItem(item);
+  });
+  if ($illustViewerClose) $illustViewerClose.addEventListener('click', closeIllustViewer);
+  if ($illustViewer) $illustViewer.addEventListener('click', (e) => {
+    if (e.target === $illustViewerClose) return;
+    closeIllustViewer();
+  });
+  if ($earthIntroGoBtn) $earthIntroGoBtn.addEventListener('click', (e) => { if (e && e.stopPropagation) e.stopPropagation(); finishEarthIntro(); });
+  if ($earthIntroOverlay) $earthIntroOverlay.addEventListener('click', () => {
+    if (!$earthIntroOverlay.classList.contains('ready')) {
+      if (earthIntroReadyTimer) { clearTimeout(earthIntroReadyTimer); earthIntroReadyTimer = null; }
+      $earthIntroOverlay.classList.add('skip');
+      $earthIntroOverlay.classList.add('ready');
+    }
+  });
+
   function makeStageVisualHTML(i, w, h, countryId) {
     const src = STAGE_VISUAL_SRC[i];
     if (src) {
@@ -2581,6 +3027,7 @@ html, body {
   function showStageUnlockComic(stage, tIdx) {
     let quote = getStageComicQuote(stage, tIdx);
     if (stage && stage.cps) quote += ` 🌐 이 기구가 초당 +${fmtKRW(stage.cps)}씩 벌어다 준다!!`;
+    if (stage && stage.isRegionCap && stage.regionId) markSceneSeen(`cap:${stage.regionId}`);
     const frame = $comicModal ? $comicModal.querySelector('.comic-card-frame') : null;
     if (frame) frame.classList.toggle('epic-cap', !!stage.isRegionCap);
     if ($comicHeroBub) $comicHeroBub.textContent = quote;
@@ -2603,12 +3050,23 @@ html, body {
     if (stage.isRegionCap) {
       const nextReg = getNextRegionAfterCap(stage);
       if (nextReg) {
-        pendingTrip = { curReg: getRegionById(stage.regionId), nextReg };
-        try { localStorage.setItem('bb_pending_trip', nextReg.id); } catch {}
+        // 🛰️ 중남미 인수 → 지구 통합: 처음 한 번만 전용 전환 연출, 이미 본 경우엔 기존 출장 오버레이
+        if (nextReg.id === 'earth' && !hasSeenEarthIntro()) {
+          pendingEarthIntro = true;
+          pendingTrip = null;
+          try { localStorage.setItem(EARTH_INTRO_PENDING_KEY, '1'); localStorage.removeItem('bb_pending_trip'); } catch {}
+        } else {
+          pendingEarthIntro = false;
+          pendingTrip = { curReg: getRegionById(stage.regionId), nextReg };
+          try { localStorage.setItem('bb_pending_trip', nextReg.id); localStorage.removeItem(EARTH_INTRO_PENDING_KEY); } catch {}
+        }
       } else {
+        pendingEarthIntro = false;
         pendingTrip = null;
-        try { localStorage.removeItem('bb_pending_trip'); } catch {}
+        try { localStorage.removeItem('bb_pending_trip'); localStorage.removeItem(EARTH_INTRO_PENDING_KEY); } catch {}
       }
+    } else {
+      pendingEarthIntro = false;
     }
     // 최종 단계(70 국제우주정거장) 완료 → 만화를 닫으면 풀스크린 지구 통합 엔딩 오버레이
     pendingEnding = !!stage.isRegionCap && tIdx === getCurStages().length - 1;
@@ -4637,13 +5095,23 @@ html, body {
     const tierNow = getTierIdx();
     const relInReg = tierNow - activeReg.start + 1;
     const overseasStep = Math.min(5, Math.max(0, relInReg));
-    const fullSceneImg = !state.viewingImg
-      ? (activeReg.id === 'kr'
-          ? `kr-scene-${Math.min(9, Math.max(0, tierNow))}.jpg`
-          : (activeReg.id === 'earth'
-              ? 'ending-earth-iss.jpg'
-              : (overseasStep >= 5 ? `scene-${activeReg.id}.jpg` : `scene-${activeReg.id}-${overseasStep}.jpg`)))
-      : '';
+    let fullSceneImg = '';
+    let fullGallerySceneId = '';
+    if (!state.viewingImg) {
+      if (activeReg.id === 'kr') {
+        const krSceneIdx = Math.min(9, Math.max(0, tierNow));
+        fullSceneImg = `kr-scene-${krSceneIdx}.jpg`;
+        fullGallerySceneId = `kr:${krSceneIdx}`;
+      } else if (activeReg.id === 'earth') {
+        fullSceneImg = 'ending-earth-iss.jpg';
+        if (tierNow >= 65 && tierNow <= 70) fullGallerySceneId = `earth:${tierNow}`;
+      } else {
+        fullSceneImg = overseasStep >= 5 ? `scene-${activeReg.id}.jpg` : `scene-${activeReg.id}-${overseasStep}.jpg`;
+        fullGallerySceneId = overseasStep >= 5 ? `scene:${activeReg.id}:done` : `scene:${activeReg.id}:${overseasStep}`;
+      }
+    }
+    // 🖼 실제로 화면에 뜨는 풍경을 '본 일러스트'로 기록 (갤러리 잠금 해제)
+    if (fullGallerySceneId) markSceneSeen(fullGallerySceneId);
     if ($stageHouseWrap) $stageHouseWrap.style.display = fullSceneImg ? 'none' : 'flex';
     const targetImg = state.viewingImg || fullSceneImg || COUNTRY_BG[country.id] || tier.img;
     if (targetImg !== lastImgShown) {
@@ -5577,7 +6045,7 @@ html, body {
     renderPanel();
   });
 
-  $settingsBtn.addEventListener('click', () => $settingsModal.classList.add('open'));
+  $settingsBtn.addEventListener('click', () => { updateGalleryDesc(); $settingsModal.classList.add('open'); });
   $closeSettingsBtn.addEventListener('click', () => $settingsModal.classList.remove('open'));
   $settingsModal.addEventListener('click', (e) => { if (e.target === $settingsModal) $settingsModal.classList.remove('open'); });
   $resetBtn.addEventListener('click', () => {
@@ -5598,6 +6066,10 @@ html, body {
     }
     try { localStorage.clear(); } catch {}
     try { localStorage.setItem('bb_uid', __keepUid); } catch {}
+    // 🖼 초기화 후 갤러리 '본 일러스트'도 새 출발에 맞게 다시 계산 (한국 첫 장면만 해금)
+    seenSceneSet = null;
+    try { localStorage.removeItem(SEEN_SCENE_MIG_KEY); localStorage.removeItem(EARTH_INTRO_SEEN_KEY); localStorage.removeItem(EARTH_INTRO_PENDING_KEY); } catch {}
+    migrateSeenScenesOnce();
     COUNTRIES.forEach(c => {
       c.clicks.forEach(u => { state.cUps[u.id] = 0; });
       c.autos.forEach(u => { state.aUps[u.id] = 0; });
@@ -5776,7 +6248,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261221-0600';
+  var APP_VERSION = '20261221-0615';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
