@@ -4420,16 +4420,20 @@ html, body {
       const activeRegIdx = getActiveRegionIdx();
       REGION_RANGES.forEach((rg, rIdx) => {
         const reached = curT >= rg.start || (rIdx > 0 && curT >= rg.start - 1); // 직전 권역 인수 완료 직후엔 다음 권역이 입장 가능
-        if (!reached && rIdx !== 0) return; // 잠금된 권역 탭·배경 미리보기 숨김
         const cleared = curT >= rg.end;
         const isActive = rIdx === activeRegIdx;
         const pBtn = document.createElement('button');
         pBtn.type = 'button';
         pBtn.dataset.regionId = rg.id;
         if (isActive) pBtn.dataset.active = '1';
-        pBtn.textContent = `${cleared ? '✅ ' : ''}${rg.label}`;
-        pBtn.style.cssText = `flex:0 0 auto; padding:5px 9px; border-radius:999px; font-size:11px; font-weight:800; line-height:1.2; white-space:nowrap; border:1.5px solid ${isActive ? '#facc15' : '#94a3b8'}; background:${isActive ? '#0f172a' : '#f1f5f9'}; color:${isActive ? '#fef08a' : '#334155'}; opacity:1; cursor:pointer;`;
+        pBtn.textContent = `${cleared ? '✅ ' : (reached ? '' : '🔒 ')}${rg.label}`;
+        pBtn.style.cssText = `flex:0 0 auto; padding:5px 9px; border-radius:999px; font-size:11px; font-weight:800; line-height:1.2; white-space:nowrap; border:1.5px solid ${isActive ? '#facc15' : (reached ? '#94a3b8' : '#cbd5e1')}; background:${isActive ? '#0f172a' : (reached ? '#f1f5f9' : '#e2e8f0')}; color:${isActive ? '#fef08a' : (reached ? '#334155' : '#64748b')}; opacity:${reached || isActive ? '1' : '0.68'}; cursor:${reached ? 'pointer' : 'not-allowed'};`;
         pBtn.addEventListener('click', () => {
+          if (!reached) {
+            playPop(240);
+            showToast(`🔒 ${REGION_RANGES[rIdx - 1].label} 인수를 먼저 완료해 주세요!`);
+            return;
+          }
           viewRegionIdx = rIdx;
           lastHouseKey = '';
           renderHeader();
@@ -5392,7 +5396,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261220-2342';
+  var APP_VERSION = '20261220-2345';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
