@@ -2033,7 +2033,7 @@ html, body {
 <div class="toast" id="toast"></div>
 
 <!-- 🌍 3D 회전 지구본 이동 연출 엔진 (외부 에셋: globe-map.jpg · coast-data.b64 · plane-sprite.webp, ?v= 캐시 무효화) -->
-<script src="globe3d.js?v=20261221-0835" data-v="20261221-0835"></script>
+<script src="globe3d.js?v=20261221-0840" data-v="20261221-0840"></script>
 <script>
 (() => {
   // 국가별 전체 데이터 (한국 완성 → 비행기 타고 이동 → 현지 거지부터 다시 시작 + 영구 배수 x2!)
@@ -6623,6 +6623,18 @@ html, body {
   $tabAuto.classList.remove('active');
   $tabRebirth.classList.remove('active');
   requestAnimationFrame(tick);
+
+  // 🔗 이동 연출 미리보기: ?journey=kr-jp 처럼 열면 그 노선의 3D 지구본 이동 연출을 보기 전용(replay)으로 재생한다
+  //    (진행 상태·저장 키·갤러리 해금은 건드리지 않고, 빈 광장 컷까지 보여 준 뒤 원래 화면으로 돌아온다)
+  (function () {
+    try {
+      const m = /[?&]journey=([a-z]+)-([a-z]+)/.exec(location.search || '');
+      if (!m) return;
+      const route = GLOBE_ROUTES.find(r => r.from === m[1] && r.to === m[2]);
+      if (!route) return;
+      setTimeout(() => startJourney({ fromId: route.from, toId: route.to, replay: true }), 260);
+    } catch (e) {}
+  })();
 })();
 </script>
 <!-- ☁️ Firebase 연동(선택): www/firebase-config.js 가 있으면 읽고, 없으면 조용히 로컬 모드로 동작 -->
@@ -6647,7 +6659,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261221-0835';
+  var APP_VERSION = '20261221-0840';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
