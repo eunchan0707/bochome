@@ -2041,7 +2041,8 @@ html, body {
     return 1 + regCount * 0.03;
   }
   function getPerm2x() { try { return localStorage.getItem('bb_perm_2x') === '1'; } catch { return false; } }
-  function getPermMult() { return (1 + state.rebirth * 0.5) * getBuildingBonusMult() * (getBoost50Rem() > 0 ? 1.5 : 1) * (getPerm2x() ? 2 : 1); }
+  function getRebirthMult(r) { return r <= 0 ? 1 : (2 + (r - 1) * 0.1); }
+  function getPermMult() { return getRebirthMult(state.rebirth) * getBuildingBonusMult() * (getBoost50Rem() > 0 ? 1.5 : 1) * (getPerm2x() ? 2 : 1); }
   function getCountryCostScale() { return 10; }
 
   function getUpgradeTotalBase(u, lv, isClick) {
@@ -4476,9 +4477,9 @@ html, body {
     card.className = 'rebirth-card';
     card.innerHTML = `
       <h3>인생 역전 환생 (${state.rebirth}회차)</h3>
-      <p>누적 <b>${fmtKRW(req)}</b> 달성 시 처음 <b>한국 Lv.1 박스집</b>으로 돌아가는 대신,<br>모든 수익이 <b>영구 +50%</b> 누적 상승하고 <b>지원금 1,000만원</b>을 지급해요! (해외 랜드마크 기록 유지)</p>
+      <p>누적 <b>${fmtKRW(req)}</b> 달성 시 처음 <b>한국 Lv.1 박스집</b>으로 돌아가는 대신,<br>첫 환생은 <b>영구 2배</b>, 이후 매 회차 <b>+10%</b> 누적 상승하고 <b>지원금 1,000만원</b>을 지급해요! (해외 랜드마크 기록 유지)</p>
       <p style="font-size:11.5px; color:#a6b4d9;">현재 누적: ${fmtKRW(state.total)}<br>현재 총 영구 배수: x${getPermMult().toFixed(1)}</p>
-      <button class="rebirth-btn" id="rebirthBtn" type="button" ${canRebirth ? '' : 'disabled'}>${canRebirth ? '환생하고 영구 +50% + 1,000만원 받기!' : '목표 달성 시 가능'}</button>
+      <button class="rebirth-btn" id="rebirthBtn" type="button" ${canRebirth ? '' : 'disabled'}>${canRebirth ? (state.rebirth === 0 ? '환생하고 영구 2배 + 1,000만원 받기!' : '환생하고 영구 +10% + 1,000만원 받기!') : '목표 달성 시 가능'}</button>
     `;
     $panelBody.appendChild(card);
     card.querySelector('#rebirthBtn').addEventListener('click', () => {
@@ -4537,7 +4538,7 @@ html, body {
       if (rBtn) {
         const canR = state.total >= rebirthReq();
         rBtn.disabled = !canR;
-        rBtn.textContent = canR ? '환생하고 영구 +50% + 1,000만원 받기!' : '목표 달성 시 가능';
+        rBtn.textContent = canR ? (state.rebirth === 0 ? '환생하고 영구 2배 + 1,000만원 받기!' : '환생하고 영구 +10% + 1,000만원 받기!') : '목표 달성 시 가능';
       }
     }
   }
@@ -4851,7 +4852,7 @@ html, body {
       if (stages[i].isRegionCap) regCount++;
       else lmCount++;
     }
-    const rebirthMult = 1 + state.rebirth * 0.5;
+    const rebirthMult = getRebirthMult(state.rebirth);
     const regMult = 1 + regCount * 0.03;
     const b50Rem = Math.max(0, Math.floor(getBoost50Rem()));
     const totalPerm = getPermMult();
@@ -5157,7 +5158,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261220-2041';
+  var APP_VERSION = '20261220-2049';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
