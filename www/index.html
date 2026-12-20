@@ -4532,7 +4532,8 @@ html, body {
     const tIdx = getTierIdx();
     const tier = stages[tIdx];
     const next = stages[tIdx + 1];
-    $tierChip.textContent = `${country.name} · Lv.${tIdx + 1} ${tier.name}`;
+    const tierReg = (typeof REGION_RANGES !== 'undefined') ? REGION_RANGES.find(r => tIdx >= r.start && tIdx <= r.end) : null;
+    $tierChip.textContent = `${tierReg ? tierReg.label : country.name} · Lv.${tIdx + 1} ${tier.name}`;
     $nextTierChip.textContent = next ? `다음: ${next.name} (${fmtKRW(getNextStageCost())})` : '🛰️ 지구 통합 완료! 이 세상의 주인!';
     $houseStage.className = 'house-stage bg-' + country.id + ' ' + tier.cls;
     $stageTapHint.textContent = `건물 탭: ${tier.action}`;
