@@ -1303,7 +1303,7 @@ html, body {
       <div style="display:flex; flex-direction:column; align-items:flex-end; gap:1px; font-size:10.5px; line-height:1.22; flex-shrink:0; font-weight:700;">
         <div style="color:#ffffff;" id="cpcVal">10원/탭</div>
         <div style="color:#e2e8f0;" id="cpsVal">0원/초</div>
-        <div style="color:#4de09d;">배수 <span id="multVal">x1</span></div>
+        <button id="multBtn" type="button" style="border:1px solid rgba(77,224,157,0.55); background:rgba(77,224,157,0.16); color:#4de09d; border-radius:99px; padding:1px 7px; font-size:10.5px; font-weight:800; font-family:inherit; cursor:pointer; line-height:1.25;">배수 <span id="multVal">x1</span> ▾</button>
       </div>
     </div>
 
@@ -1399,6 +1399,17 @@ html, body {
   </div>
 </div>
 
+<!-- 배율 상세 모달 -->
+<div class="modal-backdrop" id="multModal" role="dialog" aria-modal="true" style="z-index:9998 !important;">
+  <div class="modal" style="background:#0f172a; color:#f8fafc; border:2px solid #4de09d;">
+    <h3 style="color:#4de09d;">📊 내 수익 배율 상세</h3>
+    <div id="multDetailBody" style="text-align:left; font-size:13px; line-height:1.65; margin:10px 0 14px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); border-radius:12px; padding:12px;"></div>
+    <div class="modal-actions">
+      <button class="modal-btn gold" id="closeMultBtn" type="button" style="width:100%;">확인</button>
+    </div>
+  </div>
+</div>
+
 <!-- 로또 긁기 모달 -->
 <div class="modal-backdrop" id="lottoModal" role="dialog" aria-modal="true">
   <div class="modal">
@@ -1417,8 +1428,8 @@ html, body {
     </div>
     <p id="lottoDesc">광고를 보면 은박을 긁어 당첨금을 받을 수 있어요!</p>
     <div class="lotto-ad-gate" id="lottoAdGate">
-      <p style="margin-bottom:10px; color:#fff6cf; font-weight:700;">📺 나중에 AdMob 보상형 광고가 연결되는 자리예요.</p>
-      <button class="ad-btn" id="watchAdBtn" type="button">광고 보고 긁기 (테스트 무료)</button>
+      <p style="margin-bottom:10px; color:#cbd5e1; font-weight:700;">📺 광고 복권 무료 긁기는 AdMob 연결 전까지 잠시 중단됐어요.</p>
+      <button class="ad-btn" id="watchAdBtn" type="button" disabled style="opacity:0.55; cursor:not-allowed; background:#475569; border-color:#64748b;">준비 중 (AdMob 연결 예정)</button>
     </div>
     <div id="lottoScratchArea" style="display:none;">
       <div class="scratch-wrap">
@@ -4668,11 +4679,51 @@ html, body {
   }
 
   $watchAdBtn.addEventListener('click', () => {
-    $lottoAdGate.style.display = 'none';
-    $lottoScratchArea.style.display = 'block';
-    initScratchCanvas();
-    playPop(540);
+    playPop(240);
+    showToast('광고 복권 무료 긁기는 AdMob 연결 후 열려요!');
   });
+
+  // ====== 배율 상세 모달 ======
+  const $multBtn = document.getElementById('multBtn');
+  const $multModal = document.getElementById('multModal');
+  const $multDetailBody = document.getElementById('multDetailBody');
+  const $closeMultBtn = document.getElementById('closeMultBtn');
+  function renderMultModal() {
+    const stages = getCurStages();
+    const tIdx = getTierIdx();
+    let lmCount = 0;
+    let regCount = 0;
+    for (let i = 1; i <= tIdx && i < stages.length; i++) {
+      if (stages[i].isRegionCap) regCount++;
+      else lmCount++;
+    }
+    const rebirthMult = Math.pow(2, state.rebirth);
+    const lmMult = 1 + lmCount * 0.10;
+    const regMult = Math.pow(1.5, regCount);
+    const b50Rem = Math.max(0, Math.floor(getBoost50Rem()));
+    const b50Mult = b50Rem > 0 ? 1.5 : 1;
+    const totalPerm = getPermMult();
+    const b2Rem = Math.max(0, Math.floor(typeof boostSec === 'number' ? boostSec : 0));
+    const feverOn = feverTimer > 0;
+    const row = (label, val, color = '#e2e8f0') =>
+      `<div style="display:flex; justify-content:space-between; gap:8px; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.08);"><span>${label}</span><strong style="color:${color}; white-space:nowrap;">${val}</strong></div>`;
+    let html = '';
+    html += row(`♻️ 환생 보너스 (${state.rebirth}회)`, `×${rebirthMult.toLocaleString('ko-KR')}`);
+    html += row(`🏛️ 명소 구매 (${lmCount}개 · 개당 +10%)`, `×${lmMult.toFixed(2)}`);
+    html += row(`🌏 권역 인수 (${regCount}곳 · 곳당 ×1.5)`, `×${regMult.toFixed(2)}`);
+    html += row(`👑 황금 명함 (+50%)`, b50Rem > 0 ? `×1.5 (${fmtMmSs(b50Rem)})` : '꺼짐 (×1.0)', b50Rem > 0 ? '#e9d5ff' : '#94a3b8');
+    html += `<div style="display:flex; justify-content:space-between; gap:8px; padding:8px 0 2px; font-size:14.5px; color:#4de09d;"><strong>총 영구 배수</strong><strong>×${totalPerm.toFixed(2)}</strong></div>`;
+    if (b2Rem > 0 || feverOn) {
+      html += `<div style="margin-top:8px; padding-top:6px; border-top:1px dashed rgba(255,255,255,0.2); font-size:12px; color:#fde68a;">`;
+      if (b2Rem > 0) html += `🔥 2배 부스터 적용 중 (${fmtMmSs(b2Rem)})<br>`;
+      if (feverOn) html += `⚡ 대박 찬스 적용 중 (${Math.ceil(feverTimer)}초)`;
+      html += `</div>`;
+    }
+    $multDetailBody.innerHTML = html;
+  }
+  if ($multBtn) $multBtn.addEventListener('click', () => { renderMultModal(); $multModal.classList.add('open'); playPop(600); });
+  if ($closeMultBtn) $closeMultBtn.addEventListener('click', () => $multModal.classList.remove('open'));
+  if ($multModal) $multModal.addEventListener('click', (e) => { if (e.target === $multModal) $multModal.classList.remove('open'); });
 
   $scratchCanvas.addEventListener('pointerdown', (e) => { isDrawing = true; scratchAt(e.clientX, e.clientY); });
   $scratchCanvas.addEventListener('pointermove', (e) => { if (isDrawing) scratchAt(e.clientX, e.clientY); });
@@ -4915,12 +4966,8 @@ html, body {
     requestAnimationFrame(tick);
   }
 
-  // 주기적으로 황금 로또 복권 등장!
-  setInterval(() => {
-    if (!document.hidden && !$lottoModal.classList.contains('open')) {
-      $chanceBtn.classList.add('show');
-    }
-  }, 22000);
+  // 광고 복권 자동 팝업 중지 (AdMob 연결 전까지 루비 구매 복권만 이용)
+  $chanceBtn.classList.remove('show');
 
   checkOffline();
   renderHeader();
