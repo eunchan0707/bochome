@@ -2697,10 +2697,12 @@ html, body {
     const dot = document.getElementById('strPotionDot');
     if (!btn || !dot) return;
     const cnt = getStrPotionCount();
+    const rem = Math.max(0, Math.floor(strPotionSec));
+    btn.childNodes[0].textContent = rem > 0 ? `🧪 ${fmtMmSs(rem)}` : '🧪';
     dot.textContent = String(cnt);
     dot.style.display = cnt > 0 ? 'inline-flex' : 'none';
-    btn.style.opacity = cnt > 0 ? '1' : '0.45';
-    btn.style.borderColor = cnt > 0 ? '#f59e0b' : '';
+    btn.style.opacity = (cnt > 0 || rem > 0) ? '1' : '0.45';
+    btn.style.borderColor = rem > 0 ? '#22c55e' : (cnt > 0 ? '#f59e0b' : '');
   }
   const _strBtnEl = document.getElementById('strPotionBtn');
   if (_strBtnEl) {
@@ -4175,6 +4177,7 @@ html, body {
         $boostBadge.style.display = 'none';
       }
     }
+    if (typeof updateStrPotionBtnUI === 'function') updateStrPotionBtnUI();
     if ($boost50Badge) {
       const r50 = getBoost50Rem();
       if (r50 > 0) {
@@ -5154,7 +5157,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261220-2035';
+  var APP_VERSION = '20261220-2037';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
