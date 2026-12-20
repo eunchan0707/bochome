@@ -2009,10 +2009,6 @@ html, body {
         ? `${eok.toLocaleString('ko-KR')}억 ${cheonman.toLocaleString('ko-KR')}만원`
         : `${eok.toLocaleString('ko-KR')}억원`;
     }
-    if (val >= 1e15 && val < 1e16) {
-      const gyeong = (val / 1e16).toFixed(2).replace(/\.?0+$/, '');
-      return `${gyeong}경원`;
-    }
     const units = [
       { v: 1e20, u: '해' },
       { v: 1e16, u: '경' },
@@ -2069,7 +2065,7 @@ html, body {
     getCurAutos().forEach(u => v += getUpgradeTotalBase(u, state.aUps[u.id] || 0, false));
     return v;
   }
-  function getCost(u, lv) { return Math.floor(u.baseCost * getCountryCostScale() * Math.pow(u.growth, lv)); }
+  function getCost(u, lv) { return Math.floor(u.baseCost * Math.pow(u.growth, lv)); }
 
   // 현재 국가의 직접 해금된 단계 인덱스 (자동 승급 X -> 버튼 눌러서 직접 해금!)
   let curTierIdx = (() => {
@@ -5060,7 +5056,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261220-1755';
+  var APP_VERSION = '20261220-1807';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
