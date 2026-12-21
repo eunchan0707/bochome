@@ -1525,13 +1525,13 @@ html, body {
 #earthIntroOverlay .ei-space { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 #earthIntroOverlay .ei-stars { position: absolute; inset: -15%; opacity: 0; background-image: radial-gradient(1.6px 1.6px at 20px 30px, #ffffff, transparent), radial-gradient(1.2px 1.2px at 140px 100px, #cfe4ff, transparent), radial-gradient(1.8px 1.8px at 260px 46px, #ffffff, transparent), radial-gradient(1.1px 1.1px at 330px 170px, #ffe9a8, transparent), radial-gradient(1.4px 1.4px at 72px 210px, #ffffff, transparent); background-size: 360px 240px; }
 #earthIntroOverlay.play .ei-stars { animation: eiStarsIn 1.6s ease 0.2s both, eiStarsDrift 14s linear 1.8s infinite; }
-@keyframes eiStarsIn { from { opacity: 0; } to { opacity: 0.9; } }
+@keyframes eiStarsIn { from { opacity: 0; } to { opacity: 0.32; } }
 @keyframes eiStarsDrift { from { transform: translateY(0); } to { transform: translateY(-120px); } }
-#earthIntroOverlay .ei-earth { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 38%; opacity: 0; transform: scale(1.6); filter: blur(12px) brightness(0.62); transition: transform 3.6s cubic-bezier(0.16, 0.72, 0.22, 1), opacity 1.4s ease, filter 2.2s ease; }
-#earthIntroOverlay.play .ei-earth { opacity: 0.9; transform: scale(1.04); filter: blur(0) brightness(0.72); }
+#earthIntroOverlay .ei-earth { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 46%; opacity: 0; transform: scale(1.6); filter: blur(12px) brightness(0.78); transition: transform 3.6s cubic-bezier(0.16, 0.72, 0.22, 1), opacity 1.4s ease, filter 2.2s ease; }
+#earthIntroOverlay.play .ei-earth { opacity: 1; transform: scale(1.04); filter: blur(0) brightness(0.92); }
 #earthIntroOverlay.skip .ei-earth { transition-duration: 0.45s; }
 #earthIntroOverlay.skip .ei-stars { animation: eiStarsIn 0.4s ease both; }
-#earthIntroOverlay .ei-shade { position: absolute; inset: 0; background: radial-gradient(circle at 50% 40%, rgba(2,6,23,0) 0%, rgba(2,6,23,0.25) 44%, rgba(2,6,23,0.9) 100%); pointer-events: none; }
+#earthIntroOverlay .ei-shade { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 48%, rgba(3,10,28,0.66) 0%, rgba(3,10,28,0.5) 40%, rgba(2,6,23,0.8) 100%), linear-gradient(180deg, rgba(2,6,23,0.08) 0%, rgba(2,6,23,0.04) 32%, rgba(2,6,23,0.4) 100%); pointer-events: none; }
 #earthIntroOverlay .ei-content { position: relative; z-index: 2; width: min(92vw, 460px); padding: 0 16px calc(26px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 10px; opacity: 0; transform: translateY(20px); transition: opacity 0.7s ease, transform 0.8s cubic-bezier(0.2, 0.9, 0.3, 1.06); pointer-events: none; }
 #earthIntroOverlay.ready .ei-content { opacity: 1; transform: translateY(0); pointer-events: auto; }
 #earthIntroOverlay .ei-kicker { font-size: 10px; letter-spacing: 0.32em; font-weight: 800; color: #fde68a; opacity: 0.9; }
@@ -1541,6 +1541,47 @@ html, body {
 #earthIntroOverlay .ei-btn:active { transform: translateY(3px) scale(0.98); }
 #earthIntroOverlay .ei-skip-hint { font-size: 10.5px; color: rgba(226,232,240,0.55); }
 #earthIntroOverlay.ready .ei-skip-hint { display: none; }
+
+/* 🚀 국제우주정거장 우주선 발사 연출 오버레이 (70단계 구매 → 우주 궤도 엔딩) */
+#rocketLaunchOverlay {
+  position: fixed; inset: 0; z-index: 10003;
+  display: none; align-items: flex-end; justify-content: center;
+  background: #01030c; color: #fff; overflow: hidden; text-align: center;
+  touch-action: manipulation; -webkit-user-select: none; user-select: none;
+  opacity: 0; transition: opacity 0.32s ease;
+}
+#rocketLaunchOverlay.show { display: flex; }
+#rocketLaunchOverlay.play { opacity: 1; }
+#rocketLaunchOverlay .rl-stage { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+#rocketLaunchOverlay .rl-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center center; transform-origin: 52% 58%; opacity: 0; will-change: transform, opacity; }
+#rocketLaunchOverlay.play .rl-bg { animation: rlLiftoff 2.8s cubic-bezier(0.3, 0.08, 0.46, 0.94) both; }
+@keyframes rlLiftoff {
+  0% { opacity: 0; transform: scale(1.03) translateY(5%); filter: brightness(0.72); }
+  12% { opacity: 1; }
+  55% { transform: scale(1.16) translateY(-1%); filter: brightness(1.02); }
+  100% { transform: scale(1.32) translateY(-6.5%); opacity: 1; filter: brightness(1.1); }
+}
+#rocketLaunchOverlay .rl-glow { position: absolute; inset: 0; mix-blend-mode: screen; opacity: 0; background: radial-gradient(ellipse at 32% 90%, rgba(255,214,120,0.75) 0%, rgba(255,150,40,0.34) 24%, rgba(255,120,20,0) 56%); }
+#rocketLaunchOverlay.play .rl-glow { animation: rlGlow 2.8s ease-out both; }
+@keyframes rlGlow { 0% { opacity: 0; } 16% { opacity: 0.65; } 60% { opacity: 1; } 100% { opacity: 0.9; } }
+#rocketLaunchOverlay.play .rl-stage { animation: rlRumble 0.15s linear 0.12s 12; }
+@keyframes rlRumble { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(-2px, 1px); } 50% { transform: translate(2px, -1px); } 75% { transform: translate(-1px, -1px); } }
+#rocketLaunchOverlay .rl-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(2,6,23,0.42) 0%, rgba(2,6,23,0) 24%, rgba(2,6,23,0.06) 46%, rgba(2,6,23,0.58) 68%, rgba(2,6,23,0.95) 100%); pointer-events: none; }
+#rocketLaunchOverlay .rl-content { position: relative; z-index: 2; width: min(92vw, 460px); padding: 0 16px calc(22px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 7px; opacity: 0; transform: translateY(18px); transition: opacity 0.5s ease 0.25s, transform 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.06) 0.25s; }
+#rocketLaunchOverlay.play .rl-content { opacity: 1; transform: translateY(0); }
+#rocketLaunchOverlay .rl-kicker { font-size: 10px; letter-spacing: 0.32em; font-weight: 800; color: #fde68a; opacity: 0.92; }
+#rocketLaunchOverlay .rl-title { font-family: 'Jua', 'Pretendard', sans-serif; font-size: clamp(23px, 6.8vw, 30px); line-height: 1.15; color: #ffe066; text-shadow: 0 2px 0 #7a4a00, 0 0 22px rgba(255, 190, 40, 0.7); word-break: keep-all; }
+#rocketLaunchOverlay .rl-sub { font-size: 14px; line-height: 1.5; font-weight: 700; color: #e2e8f0; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85); word-break: keep-all; }
+#rocketLaunchOverlay .rl-skip-btn { margin-top: 8px; min-width: 168px; min-height: 44px; padding: 0 22px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,0.55); background: rgba(15,23,42,0.62); color: #f8fafc; font-family: 'Jua', 'Pretendard', sans-serif; font-size: 16px; font-weight: 800; letter-spacing: 0.02em; cursor: pointer; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+#rocketLaunchOverlay .rl-skip-btn:active { transform: translateY(2px) scale(0.98); }
+#rocketLaunchOverlay .rl-skip-hint { font-size: 10.5px; color: rgba(226,232,240,0.6); }
+@media (prefers-reduced-motion: reduce) {
+  #rocketLaunchOverlay { transition: none; }
+  #rocketLaunchOverlay.play .rl-bg { animation: none; opacity: 1; transform: none; filter: none; }
+  #rocketLaunchOverlay.play .rl-glow { animation: none; opacity: 0.75; }
+  #rocketLaunchOverlay.play .rl-stage { animation: none; }
+  #rocketLaunchOverlay .rl-content { transition: none; opacity: 1; transform: none; }
+}
 
 /* 🌍 나라 이동 지구본 전환 연출 (안내 컷 → 지구본 줌아웃 → 황금 경로선 → 도착 대륙 줌인) */
 #journeyOverlay {
@@ -2002,19 +2043,35 @@ html, body {
   <img class="illust-viewer-img" id="illustViewerImg" src="" alt="일러스트">
 </div>
 
-<!-- 🛰️ 중남미 인수 → 🛰️ 지구 통합 전환 연출 오버레이 -->
+<!-- 🛰️ 중남미 인수 → 🛰️ 지구 통합 전환 연출 오버레이 (배경: 지구 안 낮 광장 빈터) -->
 <div id="earthIntroOverlay" role="dialog" aria-modal="true" aria-hidden="true">
   <div class="ei-space">
     <div class="ei-stars"></div>
-    <img class="ei-earth" src="ending-earth-iss.jpg" alt="">
+    <img class="ei-earth" src="scene-earth-0.jpg" alt="">
   </div>
   <div class="ei-shade" aria-hidden="true"></div>
   <div class="ei-content">
     <div class="ei-kicker">NEXT CHAPTER · EARTH INTEGRATION</div>
     <div class="ei-title">🛰️ 지구 통합</div>
-    <div class="ei-text">드디어 세계 각 랜드마크와 나라를 모두 샀다… 이제 남은 건, 인류 공동 기구와 지구 궤도다!</div>
+    <div class="ei-text">드디어 세계 각 랜드마크와 나라를 모두 샀다… 이제 남은 건, 지구 위 인류 공동 기구와 우주 발사대다!</div>
     <button class="ei-btn" id="earthIntroGoBtn" type="button">🛰️ 지구 통합으로</button>
     <div class="ei-skip-hint">화면을 탭하면 건너뛸 수 있어요</div>
+  </div>
+</div>
+
+<!-- 🚀 국제우주정거장 우주선 발사 연출 오버레이 (70단계 구매 → 엔딩) -->
+<div id="rocketLaunchOverlay" role="dialog" aria-modal="true" aria-hidden="true">
+  <div class="rl-stage">
+    <img class="rl-bg" src="rocket-launch.jpg" alt="우주선 발사 연출">
+    <div class="rl-glow" aria-hidden="true"></div>
+  </div>
+  <div class="rl-shade" aria-hidden="true"></div>
+  <div class="rl-content">
+    <div class="rl-kicker">SPACE LAUNCH · EARTH INTEGRATION</div>
+    <div class="rl-title">🚀 국제우주정거장 발사!</div>
+    <div class="rl-sub">지구를 벗어나 우주 궤도로 올라갑니다…</div>
+    <button class="rl-skip-btn" id="rocketLaunchSkipBtn" type="button">건너뛰기</button>
+    <div class="rl-skip-hint">화면을 탭해도 건너뛸 수 있어요</div>
   </div>
 </div>
 
@@ -2033,7 +2090,7 @@ html, body {
 <div class="toast" id="toast"></div>
 
 <!-- 🌍 3D 회전 지구본 이동 연출 엔진 (외부 에셋: globe-map.jpg · coast-data.b64 · plane-sprite.webp, ?v= 캐시 무효화) -->
-<script src="globe3d.js?v=20261221-1115" data-v="20261221-1115"></script>
+<script src="globe3d.js?v=20261221-1140" data-v="20261221-1140"></script>
 <script>
 (() => {
   // 국가별 전체 데이터 (한국 완성 → 비행기 타고 이동 → 현지 거지부터 다시 시작 + 영구 배수 x2!)
@@ -2341,6 +2398,8 @@ html, body {
   const $earthEndingOverlay = document.getElementById('earthEndingOverlay');
   const $earthEndingNextBtn = document.getElementById('earthEndingNextBtn');
   const $earthEndingCloseBtn = document.getElementById('earthEndingCloseBtn');
+  const $rocketLaunchOverlay = document.getElementById('rocketLaunchOverlay');
+  const $rocketLaunchSkipBtn = document.getElementById('rocketLaunchSkipBtn');
 
   // 6개 나라 32개 모든 자산·건물 첫 구매 전용 대사!
   const BLDG_COMICS = {
@@ -2402,7 +2461,7 @@ html, body {
 
   let comicCanCloseAt = 0;
   let pendingTrip = null; // 권역 인수 만화가 닫힌 직후 띄울 해외 출장 전환 오버레이 정보
-  let pendingEnding = false; // 최종 단계(70 국제우주정거장) 만화가 닫힌 직후 띄울 지구 통합 엔딩
+  let pendingEnding = false; // 최종 단계(70 국제우주정거장) 만화가 닫힌 직후 띄울 우주선 발사 연출 + 지구 통합 엔딩
   function showEndingOverlay() {
     if (!$earthEndingOverlay) return;
     markSceneSeen('earth:ending');
@@ -2424,6 +2483,62 @@ html, body {
   if ($earthEndingCloseBtn) $earthEndingCloseBtn.addEventListener('click', () => {
     hideEndingOverlay();
     playPop(420);
+  });
+
+  // 🚀 우주선 발사 연출: 70단계(국제우주정거장) 인수 만화가 닫힌 뒤 약 2.8초 재생 → 완료/건너뛰기 시 우주 궤도 배경 + 엔딩
+  const ROCKET_LAUNCH_MS = 2800;
+  let rocketLaunchTimer = null;
+  let rocketLaunchSkipAt = 0;
+  let rocketLaunchReplay = false;
+  let rocketLaunchAfter = null;
+  function isReducedMotion() {
+    try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch { return false; }
+  }
+  function showRocketLaunchOverlay(isReplay, afterDone) {
+    if (!$rocketLaunchOverlay) { if (typeof afterDone === 'function') afterDone(); return; }
+    rocketLaunchReplay = !!isReplay;
+    rocketLaunchAfter = typeof afterDone === 'function' ? afterDone : null;
+    rocketLaunchSkipAt = Date.now() + 180;
+    if (rocketLaunchTimer) { clearTimeout(rocketLaunchTimer); rocketLaunchTimer = null; }
+    if (!isReplay) markSceneSeen('earth:rocket');
+    $rocketLaunchOverlay.classList.remove('play', 'skip');
+    $rocketLaunchOverlay.classList.add('show');
+    $rocketLaunchOverlay.setAttribute('aria-hidden', 'false');
+    void $rocketLaunchOverlay.offsetWidth; // 리플로우로 CSS 애니메이션 시작점 초기화
+    $rocketLaunchOverlay.classList.add('play');
+    playPop(520);
+    setTimeout(() => playPop(760), 420);
+    setTimeout(() => playPop(980), 1100);
+    const waitMs = isReducedMotion() ? 1200 : ROCKET_LAUNCH_MS;
+    rocketLaunchTimer = setTimeout(() => finishRocketLaunchOverlay(), waitMs);
+  }
+  function finishRocketLaunchOverlay() {
+    if (rocketLaunchTimer) { clearTimeout(rocketLaunchTimer); rocketLaunchTimer = null; }
+    const wasReplay = rocketLaunchReplay;
+    const after = rocketLaunchAfter;
+    rocketLaunchReplay = false;
+    rocketLaunchAfter = null;
+    if ($rocketLaunchOverlay) {
+      $rocketLaunchOverlay.classList.remove('show', 'play', 'skip');
+      $rocketLaunchOverlay.setAttribute('aria-hidden', 'true');
+    }
+    playPop(1040);
+    if (wasReplay) return; // 갤러리에서 다시 본 경우 → 갤러리로 복귀
+    // 배경을 우주 궤도(ending-earth-iss.jpg)로 바꾸고 이어서 엔딩 오버레이 표시
+    lastHouseKey = '';
+    lastImgShown = '';
+    renderHeader();
+    renderPanel();
+    if (typeof after === 'function') setTimeout(after, 80);
+  }
+  if ($rocketLaunchSkipBtn) $rocketLaunchSkipBtn.addEventListener('click', (e) => {
+    if (e && e.stopPropagation) e.stopPropagation();
+    if (Date.now() < rocketLaunchSkipAt) return;
+    finishRocketLaunchOverlay();
+  });
+  if ($rocketLaunchOverlay) $rocketLaunchOverlay.addEventListener('click', () => {
+    if (Date.now() < rocketLaunchSkipAt) return;
+    finishRocketLaunchOverlay();
   });
   function showTripOverlay(curReg, nextReg) {
     if (!$tripOverlay || !nextReg) return;
@@ -2508,7 +2623,7 @@ html, body {
     }
     if (pendingEnding) {
       pendingEnding = false;
-      setTimeout(() => showEndingOverlay(), 180);
+      setTimeout(() => showRocketLaunchOverlay(false, showEndingOverlay), 180);
     }
   });
   // 혹시 공유 중 상대방 저장으로 화면이 새로고침돼도 안 닫히게 복구!
@@ -2782,7 +2897,7 @@ html, body {
       const nextReg = getNextRegionAfterCap(stage);
       if (nextReg) {
         if (nextReg.id === 'earth') {
-          return `🌎 와아!! [${stage.name}] 완료!! 🏆 업적 💎${stage.rubyReward}개 획득! 드디어 세계 각 랜드마크와 나라를 모두 샀다… 이제 남은 건 인류 공동 기구와 지구 궤도다!`;
+          return `🌎 와아!! [${stage.name}] 완료!! 🏆 업적 💎${stage.rubyReward}개 획득! 드디어 세계 각 랜드마크와 나라를 모두 샀다… 이제 남은 건, 지구 위 인류 공동 기구와 우주 발사대다!`;
         }
         return `✈️ 와아!! [${stage.name}] 완료!! 🏆 업적 💎${stage.rubyReward}개 획득! 이제 [${nextReg.label}] 예쁜 명소 사 모으러 여행 출발~!! (돈·루비·업그레이드 100% 유지)`;
       }
@@ -2919,18 +3034,25 @@ html, body {
       items.push({ id: `cap:${rid}`, img: `cap-${rid}.webp`, label: '권역 인수', kind: 'cap', tier: reg.end, comicStage: reg.end });
       groups.push({ id: rid, label: reg.label, items });
     });
-    // 🛰️ 지구 통합: 전환 연출 + 6단계 기구 연출 + 엔딩
+    // 🛰️ 지구 통합: 전환 연출 + 6단계 기구 연출(지구 안 낮 광장 A안) + 우주선 발사 연출 + 엔딩
     const EARTH_EMOJI = ['🌐', '✈️', '🏦', '🛡️', '🏛️', '🛰️'];
     const earthItems = [
-      { id: 'earth:intro', img: 'ending-earth-iss.jpg', label: '지구 통합 전환 연출', kind: 'earthIntro', tier: 64 }
+      { id: 'earth:intro', img: 'scene-earth-0.jpg', label: '지구 통합 전환 연출', kind: 'earthIntro', tier: 64 },
+      { id: 'earth:0', img: 'scene-earth-0.jpg', label: '빈 광장 (입구)', kind: 'earth', tier: 64 }
     ];
-    for (let i = 65; i <= 70; i++) {
+    for (let i = 65; i <= 69; i++) {
       earthItems.push({
-        id: `earth:${i}`, img: 'ending-earth-iss.jpg', kind: 'earth',
+        id: `earth:${i}`, img: `scene-earth-${i - 64}.jpg`, kind: 'earth',
         label: stages[i] ? stripEmoji(stages[i].name) : `기구 ${i - 64}`,
-        emoji: EARTH_EMOJI[i - 65] || '🛰️', tier: i, comicStage: i
+        emoji: EARTH_EMOJI[i - 65] || '🏛️', tier: i, comicStage: i
       });
     }
+    earthItems.push({ id: 'earth:rocket', img: 'rocket-launch.jpg', label: '우주선 발사 연출', kind: 'rocket', tier: 70 });
+    earthItems.push({
+      id: 'earth:70', img: 'ending-earth-iss.jpg', kind: 'earth',
+      label: stages[70] ? stripEmoji(stages[70].name) : '국제우주정거장',
+      emoji: EARTH_EMOJI[5], tier: 70, comicStage: 70
+    });
     earthItems.push({ id: 'earth:ending', img: 'ending-earth-iss.jpg', label: '엔딩 · 이 세상의 주인', kind: 'ending', tier: 70 });
     groups.push({ id: 'earth', label: '🛰️ 지구 통합', items: earthItems });
     // ✨ 특별 연출: 🌍 지구본 이동 연출 9종 + 해외 출장 전환 + 서울 공터
@@ -3326,6 +3448,7 @@ html, body {
     pendingCapReplayFrom = null;
     if (item.id === 'earth:ending') { showEndingOverlay(); return; }
     if (item.id === 'earth:intro') { showEarthIntroOverlay(true); return; }
+    if (item.id === 'earth:rocket') { showRocketLaunchOverlay(true, null); return; } // 🚀 우주선 발사 연출 재생 후 갤러리 복귀
     if (item.kind === 'globe' && item.globeFrom && item.globeTo) {
       // 🌍 지구본 이동 연출 단독 다시 보기 (보기 전용)
       startJourney({ fromId: item.globeFrom, toId: item.globeTo, replay: true });
@@ -5504,8 +5627,17 @@ html, body {
         fullSceneImg = `kr-scene-${krSceneIdx}.jpg`;
         fullGallerySceneId = `kr:${krSceneIdx}`;
       } else if (activeReg.id === 'earth') {
-        fullSceneImg = 'ending-earth-iss.jpg';
-        if (tierNow >= 65 && tierNow <= 70) fullGallerySceneId = `earth:${tierNow}`;
+        // 🛰️ 지구 통합: 지구 안 낮 광장(A안) 단계별 풍경 → 70단계(국제우주정거장) 완료 후엔 우주 궤도 배경
+        if (tierNow >= 70) {
+          fullSceneImg = 'ending-earth-iss.jpg';
+          fullGallerySceneId = 'earth:70';
+        } else if (tierNow < 65) {
+          fullSceneImg = 'scene-earth-0.jpg';
+          fullGallerySceneId = 'earth:0';
+        } else {
+          fullSceneImg = `scene-earth-${tierNow - 64}.jpg`;
+          fullGallerySceneId = `earth:${tierNow}`;
+        }
       } else {
         fullSceneImg = overseasStep >= 5 ? `scene-${activeReg.id}.jpg` : `scene-${activeReg.id}-${overseasStep}.jpg`;
         fullGallerySceneId = overseasStep >= 5 ? `scene:${activeReg.id}:done` : `scene:${activeReg.id}:${overseasStep}`;
@@ -6745,7 +6877,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261221-1115';
+  var APP_VERSION = '20261221-1140';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
