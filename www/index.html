@@ -860,6 +860,19 @@ html, body {
   gap: 8px;
 }
 .mail-item.claimed { opacity: 0.62; }
+#mailList .mail-item.claimed { opacity: 1; border-color: rgba(148,163,184,0.3); }
+#mailModal .mail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; text-align: left; }
+#mailModal .mail-head > div { min-width: 0; flex: 1; }
+#mailModal #closeMailBtn { flex-shrink: 0; width: 34px; height: 34px; border-radius: 10px; border: 1px solid rgba(148,163,184,0.35); background: #0f172a; color: #cbd5e1; font-size: 15px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+#mailModal .mail-actions { display: flex; gap: 6px; margin-top: 10px; align-items: stretch; }
+#mailModal .mail-actions .modal-btn { flex: 1 0 0; min-width: 0; padding: 0 8px; white-space: nowrap; flex-shrink: 0; font-family: 'Jua', 'Pretendard', sans-serif; font-size: 13.5px; }
+#mailModal #claimAllMailBtn { background: var(--gold); border-color: var(--gold); color: #241600; }
+#mailModal #claimAllMailBtn:disabled { background: #2c3754; border-color: var(--line); color: #8c9abd; }
+#mailModal #deleteReadMailBtn { flex: 1 0 0; background: #b91c1c; border: 1px solid #fca5a5; color: #fff; flex-shrink: 0; white-space: nowrap; padding: 0 10px; }
+#mailModal #deleteReadMailBtn:disabled { background: #3a1f24; border-color: rgba(252,165,165,0.35); color: #c99a9a; opacity: 0.7; cursor: default; }
+#mailModal .mail-btn-group { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+#mailModal .mail-delete-btn { min-height: 38px; padding: 0 11px; border-radius: 9px; border: 1px solid #fca5a5; background: #b91c1c; color: #fff; font-family: 'Jua', 'Pretendard', sans-serif; font-size: 12.5px; cursor: pointer; flex-shrink: 0; white-space: nowrap; }
+#mailModal .mail-tip { margin: 9px 0 0; font-size: 11px; color: var(--muted); text-align: left; }
 .mail-title { font-family: 'Jua', 'Pretendard', sans-serif; font-size: 14px; color: #fff6d1; }
 .mail-sub { font-size: 11px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
 .mail-amt { font-size: 11.5px; color: var(--mint); font-weight: 800; margin-top: 2px; }
@@ -1966,13 +1979,19 @@ html, body {
 
 <div class="modal-backdrop" id="mailModal" role="dialog" aria-modal="true">
   <div class="modal">
-    <h3>📬 우편함</h3>
-    <p>운영자 선물과 오류 보상이 여기로 도착해요!</p>
-    <div class="mail-list" id="mailList"></div>
-    <div class="modal-actions" style="margin-top:10px; display:flex; gap:8px;">
-      <button class="modal-btn primary" id="claimAllMailBtn" type="button" style="flex:1;">모두 받기</button>
-      <button class="modal-btn" id="closeMailBtn" type="button" style="flex:1;">닫기</button>
+    <div class="mail-head">
+      <div>
+        <h3>📬 우편함</h3>
+        <p>안 받은 우편은 보호되고, 받은 우편만 삭제돼요.</p>
+      </div>
+      <button id="closeMailBtn" type="button" aria-label="닫기">✕</button>
     </div>
+    <div class="mail-list" id="mailList"></div>
+    <div class="modal-actions mail-actions">
+      <button class="modal-btn primary" id="claimAllMailBtn" type="button">모두 받기</button>
+      <button class="modal-btn" id="deleteReadMailBtn" type="button">읽은 우편 삭제 (0)</button>
+    </div>
+    <p class="mail-tip">TIP: 삭제한 우편은 30초 자동 새로고침 때도 다시 안 떠요!</p>
   </div>
 </div>
 
@@ -2107,7 +2126,7 @@ html, body {
 <div class="toast" id="toast"></div>
 
 <!-- 🌍 3D 회전 지구본 이동 연출 엔진 (외부 에셋: globe-map.jpg · coast-data.b64 · plane-sprite.webp, ?v= 캐시 무효화) -->
-<script src="globe3d.js?v=20261221-1230" data-v="20261221-1230"></script>
+<script src="globe3d.js?v=20261221-1435" data-v="20261221-1435"></script>
 <script>
 (() => {
   // 국가별 전체 데이터 (한국 완성 → 비행기 타고 이동 → 현지 거지부터 다시 시작 + 영구 배수 x2!)
@@ -2688,6 +2707,7 @@ html, body {
   const $couponBtn = document.getElementById('couponBtn');
   const $closeMailBtn = document.getElementById('closeMailBtn');
   const $claimAllMailBtn = document.getElementById('claimAllMailBtn');
+  const $deleteReadMailBtn = document.getElementById('deleteReadMailBtn');
   const $departBanner = document.getElementById('departBanner');
   const $departText = document.getElementById('departText');
   const $departBtn = document.getElementById('departBtn');
@@ -4333,11 +4353,50 @@ html, body {
   function saveCustomMails(arr) {
     try { localStorage.setItem('bb_custom_mails', JSON.stringify(arr)); } catch {}
   }
-  function getAllMails() {
-    return [...getCustomMails(), ...BUILTIN_MAIL];
-  }
   function isMailClaimed(id) {
     try { return localStorage.getItem(`bb_mc_${id}`) === '1'; } catch { return false; }
+  }
+  // 🗑️ 읽은(수령 완료) 우편 삭제 기록 — 미수령 우편은 절대 삭제하지 않는다
+  const MAIL_DELETED_IDS_KEY = 'bb_mail_deleted_ids';
+  function getDeletedMailIds() {
+    try {
+      const raw = localStorage.getItem(MAIL_DELETED_IDS_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr.map(String) : [];
+    } catch { return []; }
+  }
+  function saveDeletedMailIds(ids) {
+    try { localStorage.setItem(MAIL_DELETED_IDS_KEY, JSON.stringify(Array.from(new Set((ids || []).map(String))))); } catch {}
+  }
+  function isMailDeleted(id) {
+    if (id == null) return false;
+    const sid = String(id);
+    if (!getDeletedMailIds().includes(sid)) return false;
+    if (!isMailClaimed(sid)) return false; // 🔒 안전장치: 미수령 우편은 삭제 취급하지 않음
+    return true;
+  }
+  function markMailDeleted(id) {
+    if (id == null) return false;
+    const sid = String(id);
+    if (!isMailClaimed(sid)) return false; // 🔒 미수령 우편 삭제 금지
+    const ids = getDeletedMailIds();
+    if (!ids.includes(sid)) { ids.push(sid); saveDeletedMailIds(ids); }
+    return true;
+  }
+  function markMailsDeleted(ids) {
+    const cur = getDeletedMailIds();
+    let added = 0;
+    for (const raw of (ids || [])) {
+      if (raw == null) continue;
+      const sid = String(raw);
+      if (!isMailClaimed(sid)) continue; // 🔒 미수령 우편 삭제 금지
+      if (!cur.includes(sid)) { cur.push(sid); added++; }
+    }
+    if (added > 0) saveDeletedMailIds(cur);
+    return added;
+  }
+  function getAllMails() {
+    return [...getCustomMails(), ...BUILTIN_MAIL].filter(m => m && m.id != null && !isMailDeleted(m.id));
   }
   // ====== 🏆 업적 시스템 (10개 권역 인수 루비 100→1,000 + 플레이 업적) ======
   const $achBtn = document.getElementById('achBtn');
@@ -4556,9 +4615,14 @@ html, body {
     $mailList.innerHTML = '';
     const mails = getAllMails();
     const unreadMails = mails.filter(m => !isMailClaimed(m.id));
+    const claimedMails = mails.filter(m => isMailClaimed(m.id));
     if ($claimAllMailBtn) {
       $claimAllMailBtn.disabled = unreadMails.length === 0;
       $claimAllMailBtn.textContent = unreadMails.length > 0 ? `모두 받기 (${unreadMails.length})` : '모두 받기';
+    }
+    if ($deleteReadMailBtn) {
+      $deleteReadMailBtn.textContent = `읽은 우편 삭제 (${claimedMails.length})`;
+      $deleteReadMailBtn.disabled = claimedMails.length === 0;
     }
     if (mails.length === 0) {
       $mailList.innerHTML = '<div style="font-size:12.5px; color:#a6b4d9; text-align:center; padding:12px;">받은 우편이 없어요.</div>';
@@ -4594,7 +4658,27 @@ html, body {
         updateMailBadge();
         refreshAffordability();
       });
-      row.appendChild(btn);
+      if (!claimed) {
+        // 🔒 미수령 우편: 받기 버튼만 표시 (삭제 버튼 없음)
+        row.appendChild(btn);
+      } else {
+        const group = document.createElement('div');
+        group.className = 'mail-btn-group';
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'mail-delete-btn';
+        delBtn.textContent = '삭제';
+        delBtn.addEventListener('click', () => {
+          if (!isMailClaimed(m.id)) return;
+          if (!markMailDeleted(m.id)) return;
+          showToast('🗑️ 우편을 삭제했어요.');
+          renderMailModal();
+          updateMailBadge();
+        });
+        group.appendChild(btn);
+        group.appendChild(delBtn);
+        row.appendChild(group);
+      }
       $mailList.appendChild(row);
     }
   }
@@ -4631,6 +4715,17 @@ html, body {
       refreshAffordability();
     });
   }
+  if ($deleteReadMailBtn) {
+    $deleteReadMailBtn.addEventListener('click', () => {
+      const claimedIds = getAllMails().filter(m => isMailClaimed(m.id)).map(m => m.id);
+      if (claimedIds.length === 0) return;
+      const removed = markMailsDeleted(claimedIds);
+      if (removed === 0) return;
+      showToast(`🗑️ 읽은 우편 ${removed}통을 삭제했어요.`);
+      renderMailModal();
+      updateMailBadge();
+    });
+  }
   $mailModal.addEventListener('click', (e) => { if (e.target === $mailModal) $mailModal.classList.remove('open'); });
 
   // ====== ☁️ Firebase 원격 우편·닉네임 연동 훅 (www/firebase-bridge.js — 로컬 모드면 아무 일도 안 함) ======
@@ -4646,6 +4741,7 @@ html, body {
   function cloudReady() { return !!(window.BB_CLOUD && typeof window.BB_CLOUD.isCloudReady === 'function' && window.BB_CLOUD.isCloudReady()); }
   function pushRemoteMailToLocal(m) {
     if (!m || !m.id) return false;
+    if (isMailDeleted(m.id) || isMailClaimed(m.id)) return false; // 🗑️ 삭제/수령한 우편은 다시 넣지 않음
     const list = getCustomMails();
     if (list.some(x => x.id === m.id)) return false;
     const item = { id: m.id, title: m.title || '📬 운영자 선물', msg: m.msg || '운영자 보상이 도착했어요!', remote: true };
@@ -4673,6 +4769,7 @@ html, body {
         if (!res || !res.ok || !Array.isArray(res.mails) || res.mails.length === 0) return;
         let added = 0;
         for (const m of res.mails) {
+          if (isMailDeleted(m.id)) { markRemoteClaimed({ id: m.id, remote: true }); continue; } // 🗑️ 삭제한 우편 재등장·토스트 차단
           if (isMailClaimed(m.id)) { markRemoteClaimed({ id: m.id, remote: true }); continue; }
           if (pushRemoteMailToLocal(m)) added++;
         }
@@ -6906,7 +7003,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261221-1230';
+  var APP_VERSION = '20261221-1435';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
