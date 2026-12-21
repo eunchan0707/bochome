@@ -1493,6 +1493,72 @@ html, body {
   cursor: pointer;
 }
 
+/* 🚀 2부 화성 테라포밍 예고편 영상 오버레이 (엔딩 오버레이 위) */
+#marsTeaserOverlay.mars-teaser-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10003;
+  display: none;
+  background: #020617;
+  color: #fff;
+  overflow: hidden;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+#marsTeaserOverlay.mars-teaser-overlay.show {
+  display: block;
+  animation: earthEndingIn 0.3s ease-out both;
+}
+#marsTeaserOverlay #marsTeaserVideo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+  background: #020617;
+  display: block;
+}
+#marsTeaserOverlay .mars-teaser-sound {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top));
+  right: calc(12px + env(safe-area-inset-right));
+  z-index: 2;
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255,255,255,0.55);
+  background: rgba(2,6,23,0.66);
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+#marsTeaserOverlay .mars-teaser-skip {
+  position: absolute;
+  right: calc(14px + env(safe-area-inset-right));
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  z-index: 2;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255,255,255,0.6);
+  background: rgba(2,6,23,0.66);
+  color: #fff;
+  font-family: 'Jua', 'Pretendard', sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+#marsTeaserOverlay .mars-teaser-sound:active,
+#marsTeaserOverlay .mars-teaser-skip:active { transform: scale(0.96); }
+
 /* 🖼 일러스트 다시 보기 갤러리 */
 #galleryModal.modal-backdrop { z-index: 9995; padding: 10px; }
 .gallery-panel {
@@ -2070,6 +2136,13 @@ html, body {
   </div>
 </div>
 
+<!-- 🚀 2부 화성 테라포밍 예고편 영상 오버레이 (엔딩 버튼 · 갤러리에서 풀스크린 재생) -->
+<div class="mars-teaser-overlay" id="marsTeaserOverlay" role="dialog" aria-modal="true" aria-hidden="true">
+  <video id="marsTeaserVideo" src="mars-part2-teaser.mp4" poster="mars-part2-teaser.jpg" playsinline preload="metadata"></video>
+  <button class="mars-teaser-sound" id="marsTeaserSoundBtn" type="button" aria-label="영상 소리 켜기 또는 끄기">🔊 소리 끄기</button>
+  <button class="mars-teaser-skip" id="marsTeaserSkipBtn" type="button">건너뛰기</button>
+</div>
+
 <!-- 🖼 일러스트 풀스크린 뷰어 -->
 <div class="illust-viewer" id="illustViewer" aria-hidden="true">
   <div class="illust-viewer-top">
@@ -2126,7 +2199,7 @@ html, body {
 <div class="toast" id="toast"></div>
 
 <!-- 🌍 3D 회전 지구본 이동 연출 엔진 (외부 에셋: globe-map.jpg · coast-data.b64 · plane-sprite.webp, ?v= 캐시 무효화) -->
-<script src="globe3d.js?v=20261221-1435" data-v="20261221-1435"></script>
+<script src="globe3d.js?v=20261221-1545" data-v="20261221-1545"></script>
 <script>
 (() => {
   // 국가별 전체 데이터 (한국 완성 → 비행기 타고 이동 → 현지 거지부터 다시 시작 + 영구 배수 x2!)
@@ -2436,6 +2509,10 @@ html, body {
   const $earthEndingCloseBtn = document.getElementById('earthEndingCloseBtn');
   const $rocketLaunchOverlay = document.getElementById('rocketLaunchOverlay');
   const $rocketLaunchSkipBtn = document.getElementById('rocketLaunchSkipBtn');
+  const $marsTeaserOverlay = document.getElementById('marsTeaserOverlay');
+  const $marsTeaserVideo = document.getElementById('marsTeaserVideo');
+  const $marsTeaserSkipBtn = document.getElementById('marsTeaserSkipBtn');
+  const $marsTeaserSoundBtn = document.getElementById('marsTeaserSoundBtn');
 
   // 6개 나라 32개 모든 자산·건물 첫 구매 전용 대사!
   const BLDG_COMICS = {
@@ -2514,11 +2591,72 @@ html, body {
   if ($earthEndingNextBtn) $earthEndingNextBtn.addEventListener('click', () => {
     hideEndingOverlay();
     playPop(520);
-    showToast(`🚀 2부 '화성 테라포밍' 업데이트 준비 중이에요!`);
+    openMarsTeaser(); // 🚀 엔딩 버튼 → 바로 2부 '화성 테라포밍' 예고편 영상 풀스크린 재생
   });
   if ($earthEndingCloseBtn) $earthEndingCloseBtn.addEventListener('click', () => {
     hideEndingOverlay();
     playPop(420);
+  });
+
+  // 🚀 2부 '화성 테라포밍' 예고편 영상 오버레이 (엔딩 버튼 · 갤러리에서 재생)
+  let marsTeaserOpen = false;
+  function updateMarsTeaserSoundBtn() {
+    if (!$marsTeaserSoundBtn || !$marsTeaserVideo) return;
+    const muted = !!$marsTeaserVideo.muted;
+    $marsTeaserSoundBtn.textContent = muted ? '🔇 소리 켜기' : '🔊 소리 끄기';
+    $marsTeaserSoundBtn.setAttribute('aria-pressed', muted ? 'false' : 'true');
+  }
+  function openMarsTeaser() {
+    if (!$marsTeaserOverlay || !$marsTeaserVideo) return;
+    markSceneSeen('mars:teaser'); // 갤러리 '🪐 2부 예고 · 화성 테라포밍' 해금!
+    marsTeaserOpen = true;
+    $marsTeaserOverlay.classList.add('show');
+    $marsTeaserOverlay.setAttribute('aria-hidden', 'false');
+    try { $marsTeaserVideo.pause(); } catch {}
+    try { $marsTeaserVideo.currentTime = 0; } catch {}
+    $marsTeaserVideo.muted = false; // 사용자 클릭 직후 재생이므로 소리 켠 재생부터 시도
+    updateMarsTeaserSoundBtn();
+    playPop(760);
+    let playPromise = null;
+    try { playPromise = $marsTeaserVideo.play(); } catch { playPromise = null; }
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {
+        // 브라우저 자동재생 정책으로 소리 있는 재생이 막히면 → 음소거 자동 재생으로 폴백 + 안내
+        if (!marsTeaserOpen) return;
+        $marsTeaserVideo.muted = true;
+        updateMarsTeaserSoundBtn();
+        try {
+          const p2 = $marsTeaserVideo.play();
+          if (p2 && typeof p2.catch === 'function') p2.catch(() => {});
+        } catch {}
+        showToast('🔇 소리가 꺼진 채 재생돼요 · 우측 상단 버튼으로 소리를 켤 수 있어요');
+      });
+    }
+  }
+  function closeMarsTeaser() {
+    marsTeaserOpen = false;
+    if ($marsTeaserVideo) {
+      try { $marsTeaserVideo.pause(); } catch {}
+      try { $marsTeaserVideo.currentTime = 0; } catch {}
+    }
+    if ($marsTeaserOverlay) {
+      $marsTeaserOverlay.classList.remove('show');
+      $marsTeaserOverlay.setAttribute('aria-hidden', 'true');
+    }
+  }
+  function finishMarsTeaser() {
+    closeMarsTeaser();
+    playPop(420);
+    showToast(`🚀 2부 '화성 테라포밍' 업데이트를 기대해 주세요!`);
+  }
+  if ($marsTeaserSkipBtn) $marsTeaserSkipBtn.addEventListener('click', (e) => { if (e && e.stopPropagation) e.stopPropagation(); finishMarsTeaser(); });
+  if ($marsTeaserVideo) $marsTeaserVideo.addEventListener('ended', finishMarsTeaser);
+  if ($marsTeaserSoundBtn) $marsTeaserSoundBtn.addEventListener('click', (e) => {
+    if (e && e.stopPropagation) e.stopPropagation();
+    if (!$marsTeaserVideo) return;
+    $marsTeaserVideo.muted = !$marsTeaserVideo.muted;
+    updateMarsTeaserSoundBtn();
+    try { if ($marsTeaserVideo.paused) { const p = $marsTeaserVideo.play(); if (p && typeof p.catch === 'function') p.catch(() => {}); } } catch {}
   });
 
   // 🚀 우주선 발사 연출: 70단계(국제우주정거장) 인수 만화가 닫힌 뒤 약 2.8초 재생 → 완료/건너뛰기 시 우주 궤도 배경 + 엔딩
@@ -3094,6 +3232,8 @@ html, body {
       emoji: EARTH_EMOJI[5], tier: 70, comicStage: 70
     });
     earthItems.push({ id: 'earth:ending', img: 'ending-earth-iss.jpg', label: '엔딩 · 이 세상의 주인', kind: 'ending', tier: 70 });
+    // 🪐 2부 화성 테라포밍 예고편 영상 (미시청 시 잠금 · 해금 후 탭하면 정지 이미지 대신 영상 재생)
+    earthItems.push({ id: 'mars:teaser', img: 'mars-part2-teaser.jpg', label: '2부 예고 · 화성 테라포밍', emoji: '🪐', kind: 'teaser', tier: 71 });
     groups.push({ id: 'earth', label: '🛰️ 지구 통합', items: earthItems });
     // ✨ 특별 연출: 🌍 지구본 이동 연출 9종 + 해외 출장 전환 + 서울 공터
     const specialItems = [];
@@ -3487,6 +3627,7 @@ html, body {
     if (!item) return;
     pendingCapReplayFrom = null;
     if (item.id === 'earth:ending') { showEndingOverlay(); return; }
+    if (item.id === 'mars:teaser') { openMarsTeaser(); return; } // 🚀 2부 예고 영상 다시 재생 (정지 이미지 뷰어 대신)
     if (item.id === 'earth:intro') { showEarthIntroOverlay(true); return; }
     if (item.id === 'earth:rocket') { showRocketLaunchOverlay(true, null); return; } // 🚀 우주선 발사 연출 재생 후 갤러리 복귀
     if (item.kind === 'globe' && item.globeFrom && item.globeTo) {
@@ -7003,7 +7144,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261221-1435';
+  var APP_VERSION = '20261221-1545';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
