@@ -1585,6 +1585,21 @@ html, body {
 }
 #marsTeaserOverlay .mars-teaser-sound:active,
 #marsTeaserOverlay .mars-teaser-skip:active { transform: scale(0.96); }
+/* 🎬 영상이 끝난 뒤 마지막 프레임 위에 뜨는 '확인' 버튼 — 누르면 닫힘 (무한반복 아님) */
+#marsTeaserOverlay .mars-teaser-skip.confirm {
+  min-height: 52px;
+  padding: 0 30px;
+  border: 2.5px solid #fff7c2;
+  background: linear-gradient(180deg, #fff199 0%, #ffd43b 42%, #f59e0b 100%);
+  color: #3b2200;
+  font-family: 'Jua', 'Pretendard', sans-serif;
+  font-size: 19px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  box-shadow: 0 0 0 4px rgba(255, 212, 77, 0.22), 0 0 30px rgba(255, 196, 40, 0.85), 0 6px 0 #b45309;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75);
+  animation: tripBtnPulse 1.15s ease-in-out infinite;
+}
 
 /* 🖼 일러스트 다시 보기 갤러리 */
 #galleryModal.modal-backdrop { z-index: 9995; padding: 10px; }
@@ -2226,7 +2241,7 @@ html, body {
 <div class="toast" id="toast"></div>
 
 <!-- 🌍 3D 회전 지구본 이동 연출 엔진 (외부 에셋: globe-map.jpg · coast-data.b64 · plane-sprite.webp, ?v= 캐시 무효화) -->
-<script src="globe3d.js?v=20261221-2125" data-v="20261221-2125"></script>
+<script src="globe3d.js?v=20261221-2230" data-v="20261221-2230"></script>
 <script>
 (() => {
   // 국가별 전체 데이터 (한국 완성 → 비행기 타고 이동 → 현지 거지부터 다시 시작 + 영구 배수 x2!)
@@ -2805,10 +2820,15 @@ html, body {
     marsTeaserOpen = true;
     $marsTeaserOverlay.classList.add('show');
     $marsTeaserOverlay.setAttribute('aria-hidden', 'false');
+    if ($marsTeaserSkipBtn) {
+      $marsTeaserSkipBtn.textContent = '건너뛰기';
+      $marsTeaserSkipBtn.classList.remove('confirm');
+    }
     try { $marsTeaserVideo.pause(); } catch {}
     try { $marsTeaserVideo.currentTime = 0; } catch {}
     $marsTeaserVideo.muted = false; // 사용자 클릭 직후 재생이므로 소리 켠 재생부터 시도
     updateMarsTeaserSoundBtn();
+    syncBgm(); // 🎵 예고편 영상 소리와 겹치지 않게 BGM 일시정지
     playPop(760);
     let playPromise = null;
     try { playPromise = $marsTeaserVideo.play(); } catch { playPromise = null; }
@@ -2839,17 +2859,101 @@ html, body {
   }
   function finishMarsTeaser() {
     closeMarsTeaser();
+    syncBgm(); // 🎵 '확인'을 눌러 닫으면 BGM 재개 (state.sound 켜져 있을 때만)
     playPop(420);
     showToast(`🚀 2부 '화성 테라포밍' 업데이트를 기대해 주세요!`);
   }
   if ($marsTeaserSkipBtn) $marsTeaserSkipBtn.addEventListener('click', (e) => { if (e && e.stopPropagation) e.stopPropagation(); finishMarsTeaser(); });
-  if ($marsTeaserVideo) $marsTeaserVideo.addEventListener('ended', finishMarsTeaser);
+  // 🎬 영상이 끝나면 무한반복하지 않고 마지막 프레임에서 멈춘 채 '확인' 버튼을 누를 때까지 오버레이 유지!
+  if ($marsTeaserVideo) $marsTeaserVideo.addEventListener('ended', () => {
+    if (!marsTeaserOpen) return;
+    if ($marsTeaserSkipBtn) {
+      $marsTeaserSkipBtn.textContent = '확인';
+      $marsTeaserSkipBtn.classList.add('confirm');
+    }
+  });
   if ($marsTeaserSoundBtn) $marsTeaserSoundBtn.addEventListener('click', (e) => {
     if (e && e.stopPropagation) e.stopPropagation();
     if (!$marsTeaserVideo) return;
     $marsTeaserVideo.muted = !$marsTeaserVideo.muted;
     updateMarsTeaserSoundBtn();
-    try { if ($marsTeaserVideo.paused) { const p = $marsTeaserVideo.play(); if (p && typeof p.catch === 'function') p.catch(() => {}); } } catch {}
+    try { if ($marsTeaserVideo.paused && !$marsTeaserVideo.ended) { const p = $marsTeaserVideo.play(); if (p && typeof p.catch === 'function') p.catch(() => {}); } } catch {}
+  });
+
+  // 🎵 권역·단계별 배경음악(BGM) — 13곡 64kbps 모노 MP3 · 공유 Audio 1개 · 현재 트랙만 지연 로딩
+  //    한국 3구간: 박스집~옥탑방(0~3) / 오피스텔~강남(4~7) / 여의도~한국 인수(8~10), 해외 10개 권역은 권역별 1곡(오세아니아=oc)
+  const BGM_VOLUME = 0.35;
+  const BGM_KR_TRACKS = ['bgm-kr-1.mp3', 'bgm-kr-2.mp3', 'bgm-kr-3.mp3'];
+  const BGM_REGION_TRACKS = {
+    jp: 'bgm-jp.mp3', cn: 'bgm-cn.mp3', sea: 'bgm-sea.mp3', ru: 'bgm-ru.mp3', me: 'bgm-me.mp3',
+    au: 'bgm-oc.mp3', eu: 'bgm-eu.mp3', us: 'bgm-us.mp3', la: 'bgm-la.mp3', earth: 'bgm-earth.mp3'
+  };
+  function getBgmRegionIdForTier(tierIdx) {
+    const t = Math.max(0, Math.min(70, Math.floor(Number(tierIdx) || 0)));
+    for (let i = 0; i < REGION_RANGES.length; i++) {
+      if (t >= REGION_RANGES[i].start && t <= REGION_RANGES[i].end) return REGION_RANGES[i].id;
+    }
+    return 'earth';
+  }
+  function getBgmTrackForTier(tierIdx) {
+    const t = Math.max(0, Math.min(70, Math.floor(Number(tierIdx) || 0)));
+    if (t <= 10) return BGM_KR_TRACKS[t <= 3 ? 0 : (t <= 7 ? 1 : 2)];
+    return BGM_REGION_TRACKS[getBgmRegionIdForTier(t)] || BGM_KR_TRACKS[0];
+  }
+  let bgmAudio = null;
+  let bgmCurrentTrack = '';
+  let bgmUnlocked = false;
+  function ensureBgmAudio() {
+    if (bgmAudio) return bgmAudio;
+    try {
+      const a = new Audio();
+      a.loop = true;
+      a.volume = BGM_VOLUME;
+      a.preload = 'none'; // 첫 사용자 제스처 전까지 미리 받지 않음
+      if (typeof a.setAttribute === 'function') a.setAttribute('playsinline', '');
+      bgmAudio = a;
+    } catch { bgmAudio = null; }
+    return bgmAudio;
+  }
+  function bgmPause() {
+    if (!bgmAudio) return;
+    try { if (bgmAudio.paused === false) bgmAudio.pause(); } catch {}
+  }
+  function syncBgm() {
+    if (!bgmUnlocked) return; // 자동재생 정책: 첫 사용자 제스처 전에는 Audio src 자체를 만들지 않음
+    const a = ensureBgmAudio();
+    if (!a) return;
+    const track = getBgmTrackForTier(getTierIdx());
+    const shouldPlay = !!state.sound && !marsTeaserOpen;
+    let trackChanged = false;
+    if (track !== bgmCurrentTrack) {
+      bgmCurrentTrack = track;
+      trackChanged = true;
+      try {
+        a.preload = 'auto';
+        a.src = track;
+        a.loop = true;
+        a.volume = BGM_VOLUME;
+      } catch {}
+    }
+    if (shouldPlay) {
+      if (trackChanged || a.paused) {
+        try {
+          const p = a.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {}); // 자동재생 거부는 조용히 무시
+        } catch {}
+      }
+    } else {
+      bgmPause();
+    }
+  }
+  function unlockBgmOnGesture() {
+    if (!bgmUnlocked) bgmUnlocked = true;
+    syncBgm();
+  }
+  ['pointerdown', 'click', 'touchstart'].forEach((ev) => {
+    try { document.addEventListener(ev, unlockBgmOnGesture, { passive: true, capture: true }); }
+    catch { try { document.addEventListener(ev, unlockBgmOnGesture, true); } catch {} }
   });
 
   // 🚀 우주선 발사 연출: 70단계(국제우주정거장) 인수 만화가 닫힌 뒤 약 2.8초 재생 → 완료/건너뛰기 시 우주 궤도 배경 + 엔딩
@@ -6207,6 +6311,7 @@ html, body {
       }
     }
     updateMailBadge();
+    syncBgm();
   }
 
   function renderPanel() {
@@ -7216,6 +7321,7 @@ html, body {
   $soundBtn.addEventListener('click', () => {
     state.sound = !state.sound;
     writeKey('bb_sound', state.sound ? '1' : '0');
+    syncBgm(); // 🔊 소리 ON/OFF 토글 즉시 BGM 재생/일시정지
     renderHeader();
     if (state.sound) playPop(520);
   });
@@ -7472,7 +7578,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261221-2125';
+  var APP_VERSION = '20261221-2230';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
