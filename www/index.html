@@ -2265,7 +2265,7 @@ html, body {
 <div class="toast" id="toast"></div>
 
 <!-- 🌍 3D 회전 지구본 이동 연출 엔진 (외부 에셋: globe-map.jpg · coast-data.b64 · plane-sprite.webp, ?v= 캐시 무효화) -->
-<script src="globe3d.js?v=20261221-2240" data-v="20261221-2240"></script>
+<script src="globe3d.js?v=20261221-2250" data-v="20261221-2250"></script>
 <script>
 (() => {
   // 국가별 전체 데이터 (한국 완성 → 비행기 타고 이동 → 현지 거지부터 다시 시작 + 영구 배수 x2!)
@@ -2349,13 +2349,13 @@ html, body {
         { name: '🇧🇷 예수상(코르코바두)', min: 7.98e15, action: '리우 전망대 수금', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'la_christ' },
         { name: '🌎 중남미 인수', min: 8e15, action: '중남미 대부호!', img: 'tier-7.jpg', cls: 'tier-legend', svgId: 'cap_la', isRegionCap: true, regionId: 'la', regionTitle: '🌎 중남미 대부호', rubyReward: 1000 },
         // 11. 🛰️ 지구 통합 (6단계 + 최종 인수 · 실제 기관/로고 미사용 오리지널)
-        // 기구별 초당 수익 cps = 실제 구매가(min×10) ÷ 259,200초(약 3일 본전, 억 단위 반올림)
-        { name: '🌐 국제 해저케이블·위성망', min: 1e16, action: '전 세계 통신망 독점', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_cable', cps: 385800000000 },
-        { name: '✈️ 글로벌 궤도 항만', min: 1.5e16, action: '하늘길·발사대 통합', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_port', cps: 578700000000 },
-        { name: '🏦 세계중앙은행', min: 2.2e16, action: '지구 결제망 장악', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_bank', cps: 848800000000 },
-        { name: '🛡️ 글로벌 방위동맹', min: 3.2e16, action: '전 세계 안보 통합', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_def', cps: 1234600000000 },
-        { name: '🏛️ 세계연합의회', min: 4.5e16, action: '인류 법률·정치 통합', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_council', cps: 1736100000000 },
-        { name: '🛰️ 국제우주정거장', min: 6e16, action: '지구 궤도 본부 완성!', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_iss', cps: 2314800000000, isRegionCap: true, regionId: 'earth', regionTitle: '🛰️ 지구의 주인', rubyReward: 1500 },
+        // 지구 통합도 다른 10개 권역과 완전히 같은 수익 구조(자산 + 친구 getUpgradeTotalBase)만 사용 — 별도 단계 cps 없음
+        { name: '🌐 국제 해저케이블·위성망', min: 1e16, action: '전 세계 통신망 독점', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_cable' },
+        { name: '✈️ 글로벌 궤도 항만', min: 1.5e16, action: '하늘길·발사대 통합', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_port' },
+        { name: '🏦 세계중앙은행', min: 2.2e16, action: '지구 결제망 장악', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_bank' },
+        { name: '🛡️ 글로벌 방위동맹', min: 3.2e16, action: '전 세계 안보 통합', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_def' },
+        { name: '🏛️ 세계연합의회', min: 4.5e16, action: '인류 법률·정치 통합', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_council' },
+        { name: '🛰️ 국제우주정거장', min: 6e16, action: '지구 궤도 본부 완성!', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_iss', isRegionCap: true, regionId: 'earth', regionTitle: '🛰️ 지구의 주인', rubyReward: 1500 },
       ],
       clicks: [
         { id: 'bottle', name: '빈 병 줍기', desc: '탭당 +10원', baseCost: 100, growth: 1.4, add: 10 },
@@ -3342,13 +3342,9 @@ html, body {
     getCurClicks().forEach(u => v += getUpgradeTotalBase(u, state.cUps[u.id] || 0, true));
     return v;
   }
-  // 🛰️ 지구 통합 기구(65~70)는 해금된 단계까지 각자 초당 수익(cps)을 더한다. 0~64단계는 cps가 없어 기존 밸런스 변화 0
+  // 🛰️ 지구 통합(65~70)도 다른 권역과 동일하게 자산 + 친구 수익(getUpgradeTotalBase)만 사용 — 별도 단계 cps 0
   function getStageCpsBonus() {
-    const stages = getCurStages();
-    const tIdx = getTierIdx();
-    let v = 0;
-    for (let i = 0; i <= tIdx && i < stages.length; i++) v += stages[i].cps || 0;
-    return v;
+    return 0;
   }
   function getBaseCps() {
     // 🌏 A안(손해 ZERO): 지금 보고 있는 권역뿐 아니라 11개 권역 전체의 자산 + 친구 NPC 초당 수익을 전부 합산!
@@ -3376,6 +3372,30 @@ html, body {
   function getAllFriendsCps() { let v = 0; REGION_IDS.forEach(rid => { v += getRegionFriendCps(rid); }); return v; }
   function getAssetsCpsExcept(rid) { let v = 0; REGION_IDS.forEach(x => { if (x !== rid) v += getRegionAssetCps(x); }); return v; }
   function getFriendsCpsExcept(rid) { let v = 0; REGION_IDS.forEach(x => { if (x !== rid) v += getRegionFriendCps(x); }); return v; }
+  // 🌏 친구·자산 탭 초록 배너 금액을 현재 상태 기준으로 즉시 갱신 (강화·배수 변화 때마다 스테일 없음)
+  function updateRetentionBannerLive() {
+    const isFriendTab = activeTab === 'friend';
+    const isAssetTab = activeTab === 'auto';
+    if (!isFriendTab && !isAssetTab) return;
+    const banner = document.getElementById('retentionBanner');
+    if (!banner) return;
+    const curViewRegIdx = getActiveRegionIdx();
+    const curViewReg = REGION_RANGES[curViewRegIdx] || REGION_RANGES[0];
+    const maxRegIdx = getMaxUnlockedRegionIdx();
+    const viewingOlder = curViewRegIdx < maxRegIdx;
+    const unitWord = isFriendTab ? '친구' : '자산';
+    const othersCps = Math.floor((isFriendTab ? getFriendsCpsExcept(curViewReg.id) : getAssetsCpsExcept(curViewReg.id)) * getPermMult());
+    const curCps = Math.floor((isFriendTab ? getRegionFriendCps(curViewReg.id) : getRegionAssetCps(curViewReg.id)) * getPermMult());
+    const btxt = document.getElementById('retentionBannerText');
+    if (btxt) btxt.textContent = viewingOlder
+      ? `다른 나라 ${unitWord} 수익 유지중 (+${fmtKRW(othersCps)}/초)`
+      : `이전 나라 ${unitWord} 수익 유지중 (+${fmtKRW(othersCps)}/초)`;
+    const bcur = document.getElementById('retentionCurrentCps');
+    if (bcur) bcur.textContent = `이 지역 ${unitWord} +${fmtKRW(curCps)}/초`;
+    if (banner.dataset) banner.dataset.viewing = viewingOlder ? 'older' : 'current';
+    const tgl = document.getElementById('prevRegionToggleBtn');
+    if (tgl) tgl.textContent = viewingOlder ? '현재 지역 >' : '이전 지역 >';
+  }
   // 🏷️ 강화 비용 할인 (상점 영구 아이템 · 최대 10단계 · 단계당 3% · 곱 적용 0.97^lv · 환생 후 유지)
   const COST_DISC_KEY = 'bb_cost_disc';
   const COST_DISC_MAX_LV = 10;
@@ -6379,6 +6399,7 @@ html, body {
       }
     }
     updateMailBadge();
+    updateRetentionBannerLive();
     syncBgm();
   }
 
@@ -6706,16 +6727,25 @@ html, body {
         if (maxRegIdx > 0) {
           const unitWord = isFriendTab ? '친구' : '자산';
           const othersCps = Math.floor((isFriendTab ? getFriendsCpsExcept(curViewReg.id) : getAssetsCpsExcept(curViewReg.id)) * getPermMult());
+          const curCps = Math.floor((isFriendTab ? getRegionFriendCps(curViewReg.id) : getRegionAssetCps(curViewReg.id)) * getPermMult());
           const banner = document.createElement('div');
           banner.id = 'retentionBanner';
           banner.className = 'retain-banner';
           banner.dataset.viewing = viewingOlder ? 'older' : 'current';
+          const bleft = document.createElement('div');
+          bleft.style.cssText = 'min-width:0; flex:1 1 auto; text-align:left;';
           const btxt = document.createElement('span');
           btxt.id = 'retentionBannerText';
           btxt.textContent = viewingOlder
             ? `다른 나라 ${unitWord} 수익 유지중 (+${fmtKRW(othersCps)}/초)`
             : `이전 나라 ${unitWord} 수익 유지중 (+${fmtKRW(othersCps)}/초)`;
-          banner.appendChild(btxt);
+          bleft.appendChild(btxt);
+          const bcur = document.createElement('span');
+          bcur.id = 'retentionCurrentCps';
+          bcur.style.cssText = 'display:block; font-size:10.5px; font-weight:700; color:#15803d; margin-top:1px;';
+          bcur.textContent = `이 지역 ${unitWord} +${fmtKRW(curCps)}/초`;
+          bleft.appendChild(bcur);
+          banner.appendChild(bleft);
           const tgl = document.createElement('button');
           tgl.type = 'button';
           tgl.id = 'prevRegionToggleBtn';
@@ -6820,6 +6850,7 @@ html, body {
           const $d = btn.querySelector('.u-desc');
           if ($d) $d.textContent = getUpgradeDescText(u, store[u.id], activeTab === 'click');
           renderHeader();
+          updateRetentionBannerLive(); // 🌏 초록 배너 금액도 같은 순간 즉시 갱신 (스테일 없음)
           if (activeTab === 'auto') {
             renderCityStrip(u.id);
             if (wasZero) { stopHold(); showBuildingComic(u, getCurAutos().indexOf(u)); }
@@ -7663,7 +7694,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261221-2240';
+  var APP_VERSION = '20261221-2250';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
