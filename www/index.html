@@ -1005,15 +1005,29 @@ html, body {
 .stat-val { font-size: 11px; font-weight: 800; color: #f5f7ff; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
 .offline-banner {
-  display: none; align-items: center; justify-content: space-between; gap: 10px;
+  display: none; align-items: center; justify-content: space-between; gap: 8px;
   padding: 11px 13px; border-radius: 14px;
   background: linear-gradient(90deg, #243666, #1c294a);
   border: 1px solid var(--gold); color: #fff8dd; font-size: 12.5px;
 }
 .offline-banner.show { display: flex; }
+.offline-text {
+  flex: 1 1 120px; min-width: 0; line-height: 1.35;
+  overflow-wrap: anywhere; word-break: keep-all;
+}
+.offline-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .claim-btn {
   min-height: 44px; padding: 0 14px; border: none; border-radius: 10px;
   background: var(--gold); color: #241800; font-family: 'Jua', 'Pretendard', sans-serif; font-size: 14px; cursor: pointer; flex-shrink: 0;
+  white-space: nowrap;
+}
+.claim-btn.offline-ad-btn {
+  padding: 0 11px; background: linear-gradient(90deg, #ff9900, #ffd44d); color: #241600;
+}
+@media (max-width: 340px) {
+  .offline-banner { flex-wrap: wrap; }
+  .offline-actions { width: 100%; }
+  .offline-actions .claim-btn { flex: 1; padding: 0 8px; }
 }
 
 /* 메인 탭 버튼 */
@@ -1729,8 +1743,11 @@ html, body {
     </div>
 
     <div class="offline-banner" id="offlineBanner">
-      <span id="offlineText">자리 비운 사이 월세가 쌓였어요!</span>
-      <button class="claim-btn" id="claimOfflineBtn" type="button">수금</button>
+      <span class="offline-text" id="offlineText">자리 비운 사이 월세가 쌓였어요!</span>
+      <div class="offline-actions">
+        <button class="claim-btn" id="claimOfflineBtn" type="button">수금</button>
+        <button class="claim-btn offline-ad-btn" id="claimOfflineAdBtn" type="button">📺 2배 (광고)</button>
+      </div>
     </div>
 
     <!-- 메인 탭 버튼 -->
@@ -2090,7 +2107,7 @@ html, body {
 <div class="toast" id="toast"></div>
 
 <!-- 🌍 3D 회전 지구본 이동 연출 엔진 (외부 에셋: globe-map.jpg · coast-data.b64 · plane-sprite.webp, ?v= 캐시 무효화) -->
-<script src="globe3d.js?v=20261221-1220" data-v="20261221-1220"></script>
+<script src="globe3d.js?v=20261221-1230" data-v="20261221-1230"></script>
 <script>
 (() => {
   // 국가별 전체 데이터 (한국 완성 → 비행기 타고 이동 → 현지 거지부터 다시 시작 + 영구 배수 x2!)
@@ -2694,6 +2711,7 @@ html, body {
   const $offlineBanner = document.getElementById('offlineBanner');
   const $offlineText = document.getElementById('offlineText');
   const $claimOfflineBtn = document.getElementById('claimOfflineBtn');
+  const $claimOfflineAdBtn = document.getElementById('claimOfflineAdBtn');
   const $tabClick = document.getElementById('tabClick');
   const $tabAuto = document.getElementById('tabAuto');
   const $tabBuild = document.getElementById('tabBuild');
@@ -2770,6 +2788,8 @@ html, body {
   function getPerm2x() { try { return localStorage.getItem('bb_perm_2x') === '1'; } catch { return false; } }
   function getRebirthMult(r) { const n = Math.max(0, Math.floor(r)); return n <= 0 ? 1 : 2 + (n - 1) * 0.5; }
   function getPermMult() { return getRebirthMult(state.rebirth) * getBuildingBonusMult() * (getBoost50Rem() > 0 ? 1.5 : 1) * (getPerm2x() ? 2 : 1); }
+  // 오프라인 보상에는 일시 부스트(황금 명함 +50% 등)를 제외한 영구 배수만 적용
+  function getOfflinePermMult() { return getRebirthMult(state.rebirth) * getBuildingBonusMult() * (getPerm2x() ? 2 : 1); }
   function getCountryCostScale() { return 10; }
 
   // 1/25 장기 밸런스: 복리 제거 → 순수 단리(레벨 비례) · 기본 단가 기존 대비 1/25 (최소 1원)
@@ -6642,24 +6662,33 @@ html, body {
     if (!state.lastTs || cps <= 0) return;
     const sec = Math.min(60 * 60 * (8 + getOffExtraHours()), Math.floor((Date.now() - state.lastTs) / 1000));
     if (sec >= 15) {
-      const earned = Math.floor(cps * sec * getPermMult() * 0.6);
+      const earned = Math.floor(cps * sec * getOfflinePermMult() * 0.3);
       if (earned > 0) {
         pendingOffline = earned;
-        $offlineText.textContent = `자리 비운 사이 ${fmtKRW(earned)} 쌓였어요!`;
+        $offlineText.textContent = `자리 비운 사이 ${fmtKRW(earned)} 쌓였어요! (30%)`;
         $offlineBanner.classList.add('show');
       }
     }
   }
-  $claimOfflineBtn.addEventListener('click', () => {
-    if (pendingOffline <= 0) return;
-    state.money += pendingOffline;
-    state.total += pendingOffline;
+  function collectOffline(mult = 1) {
+    if (pendingOffline <= 0) return 0;
+    const reward = Math.floor(pendingOffline * mult);
     pendingOffline = 0;
+    state.money += reward;
+    state.total += reward;
     $offlineBanner.classList.remove('show');
     saveAll();
-    playPop(640);
+    playPop(mult >= 2 ? 760 : 640);
     renderHeader();
     renderPanel();
+    return reward;
+  }
+  $claimOfflineBtn.addEventListener('click', () => {
+    collectOffline(1);
+  });
+  $claimOfflineAdBtn.addEventListener('click', () => {
+    const reward = collectOffline(2);
+    if (reward > 0) showToast(`📺 광고 2배 수령! +${fmtKRW(reward)}`);
   });
 
   $settingsBtn.addEventListener('click', () => { updateGalleryDesc(); $settingsModal.classList.add('open'); });
@@ -6877,7 +6906,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261221-1220';
+  var APP_VERSION = '20261221-1230';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
