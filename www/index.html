@@ -2033,7 +2033,7 @@ html, body {
 <div class="toast" id="toast"></div>
 
 <!-- 🌍 3D 회전 지구본 이동 연출 엔진 (외부 에셋: globe-map.jpg · coast-data.b64 · plane-sprite.webp, ?v= 캐시 무효화) -->
-<script src="globe3d.js?v=20261221-0845" data-v="20261221-0845"></script>
+<script src="globe3d.js?v=20261221-1115" data-v="20261221-1115"></script>
 <script>
 (() => {
   // 국가별 전체 데이터 (한국 완성 → 비행기 타고 이동 → 현지 거지부터 다시 시작 + 영구 배수 x2!)
@@ -2843,6 +2843,7 @@ html, body {
     return `globe:${fromId}:${toId}`;
   }
   let viewRegionIdx = -1; // -1 = 자동(현재 진행 중인 권역)
+  let showAllRegionsList = false; // 🗺️ 건물 탭 '전체 목록' 보기 상태 (배경은 유지)
   function getMaxUnlockedRegionIdx() {
     const tIdx = getTierIdx();
     let idx = 0;
@@ -3152,7 +3153,8 @@ html, body {
     const replay = !!opts.replay;
     const key = globeRouteKey(opts.fromId, opts.toId);
     const reduce = jrPrefersReduced();
-    const already = !replay && loadSeenScenes().has(key);
+    // 🌍 지구본은 나라 이동할 때마다 매번 재생 (예전에 본 노선이어도 건너뛰지 않는다)
+    const already = false;
     if (!replay) markSceneSeen(key); // 실제 재생 시 해금 기록 (갤러리 재생은 저장키 무변경)
     journeyState = {
       fromId: opts.fromId, toId: opts.toId, fromReg, toReg, replay,
@@ -5607,6 +5609,7 @@ html, body {
             showToast(`🔒 ${REGION_RANGES[rIdx - 1].label} 인수를 먼저 완료해 주세요!`);
             return;
           }
+          showAllRegionsList = false;
           viewRegionIdx = rIdx;
           lastHouseKey = '';
           renderHeader();
@@ -5615,7 +5618,90 @@ html, body {
         });
         regNav.appendChild(pBtn);
       });
+      // 🗺️ 전체 목록 칩 (🛰️ 지구 통합 바로 오른쪽)
+      const allListBtn = document.createElement('button');
+      allListBtn.type = 'button';
+      allListBtn.id = 'allRegionsListBtn';
+      if (showAllRegionsList) allListBtn.dataset.active = '1';
+      allListBtn.textContent = '🗺️ 전체 목록';
+      allListBtn.style.cssText = `flex:0 0 auto; padding:5px 9px; border-radius:999px; font-size:11px; font-weight:800; line-height:1.2; white-space:nowrap; border:1.5px solid ${showAllRegionsList ? '#facc15' : '#94a3b8'}; background:${showAllRegionsList ? '#0f172a' : '#f1f5f9'}; color:${showAllRegionsList ? '#fef08a' : '#334155'}; cursor:pointer;`;
+      allListBtn.addEventListener('click', () => {
+        playPop(660);
+        showAllRegionsList = true;
+        renderPanel();
+        $panelBody.scrollTop = 0;
+      });
+      regNav.appendChild(allListBtn);
       $panelBody.appendChild(regNav);
+
+      // 🗺️ 전체 목록 뷰: 현재 배경(풍경)은 건드리지 않고 전 권역 71단계를 글자 목록으로만 표시
+      if (showAllRegionsList) {
+        const allWrap = document.createElement('div');
+        allWrap.id = 'allRegionsList';
+        allWrap.style.cssText = 'display:flex; flex-direction:column; gap:8px; padding-bottom:6px;';
+        const sumEl = document.createElement('div');
+        sumEl.textContent = `전체 ${REGION_RANGES.length}개 권역 · ${stages.length}단계 (현재 Lv.${curT + 1}/${stages.length})`;
+        sumEl.style.cssText = 'font-size:12px; font-weight:800; color:#334155; padding:2px 4px 4px;';
+        allWrap.appendChild(sumEl);
+        REGION_RANGES.forEach((rg, rIdx) => {
+          const reached = curT >= rg.start || (rIdx > 0 && curT >= rg.start - 1);
+          const cleared = curT >= rg.end;
+          const len = Math.max(0, Math.min(rg.end, stages.length - 1) - rg.start + 1);
+          const done = Math.max(0, Math.min(len, Math.min(rg.end, curT) - rg.start + 1));
+          const card = document.createElement('div');
+          card.className = 'all-region-card';
+          card.dataset.regionId = rg.id;
+          card.style.cssText = `border:1.5px solid ${cleared ? '#16a34a' : (reached ? '#f59e0b' : '#cbd5e1')}; border-radius:12px; background:${reached ? '#ffffff' : '#f1f5f9'}; padding:8px 10px; box-shadow:${reached ? '0 2px 6px rgba(15,23,42,0.06)' : 'none'};`;
+          const head = document.createElement('button');
+          head.type = 'button';
+          head.className = 'all-region-head';
+          head.disabled = !reached;
+          head.style.cssText = `width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0; margin:0; border:none; background:transparent; text-align:left; cursor:${reached ? 'pointer' : 'not-allowed'};`;
+          const nameEl = document.createElement('span');
+          nameEl.textContent = rg.label;
+          nameEl.style.cssText = `font-size:13px; font-weight:900; color:${reached ? '#0f172a' : '#64748b'};`;
+          const badgeEl = document.createElement('span');
+          badgeEl.className = 'all-region-badge';
+          badgeEl.textContent = cleared ? `✅ 완료 ${done}/${len}` : (reached ? `🔓 진행 중 ${done}/${len}` : `🔒 잠금 0/${len}`);
+          badgeEl.style.cssText = `flex:0 0 auto; font-size:10.5px; font-weight:800; padding:3px 8px; border-radius:999px; white-space:nowrap; border:1px solid ${cleared ? '#86efac' : (reached ? '#fcd34d' : '#cbd5e1')}; background:${cleared ? '#dcfce7' : (reached ? '#fef3c7' : '#e2e8f0')}; color:${cleared ? '#166534' : (reached ? '#92400e' : '#64748b')};`;
+          head.appendChild(nameEl);
+          head.appendChild(badgeEl);
+          head.addEventListener('click', () => {
+            if (!reached) {
+              playPop(240);
+              showToast(`🔒 ${REGION_RANGES[rIdx - 1].label} 인수를 먼저 완료해 주세요!`);
+              return;
+            }
+            playPop(700);
+            showAllRegionsList = false;
+            viewRegionIdx = rIdx;
+            lastHouseKey = '';
+            renderHeader();
+            renderPanel();
+            $panelBody.scrollTop = 0;
+          });
+          card.appendChild(head);
+          const listEl = document.createElement('div');
+          listEl.className = 'all-region-stages';
+          listEl.style.cssText = 'display:flex; flex-wrap:wrap; gap:4px; margin-top:7px;';
+          for (let i = rg.start; i <= rg.end && i < stages.length; i++) {
+            const st = stages[i];
+            const ownedStage = i <= curT;
+            const isNextStage = i === curT + 1;
+            const chip = document.createElement('span');
+            chip.className = 'all-region-chip';
+            chip.dataset.stageIdx = String(i);
+            const mark = ownedStage ? '✅' : (isNextStage ? '👉' : '🔒');
+            chip.textContent = `${mark} Lv.${i + 1} ${st.name}`;
+            chip.style.cssText = `display:inline-flex; align-items:center; padding:3px 7px; border-radius:8px; font-size:10.5px; font-weight:700; line-height:1.3; white-space:normal; word-break:keep-all; border:1px solid ${ownedStage ? '#86efac' : (isNextStage ? '#f59e0b' : '#cbd5e1')}; background:${ownedStage ? '#f0fdf4' : (isNextStage ? '#fff7ed' : '#e2e8f0')}; color:${ownedStage ? '#166534' : (isNextStage ? '#9a3412' : '#64748b')}; opacity:${ownedStage || isNextStage ? '1' : '0.78'};`;
+            listEl.appendChild(chip);
+          }
+          card.appendChild(listEl);
+          allWrap.appendChild(card);
+        });
+        $panelBody.appendChild(allWrap);
+        return;
+      }
 
       const showReg = REGION_RANGES[activeRegIdx];
       // ⚡ 지역별 일괄 해금 버튼 (현재 지역에 남은 미해금 단계가 있을 때 표시)
@@ -6659,7 +6745,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261221-0845';
+  var APP_VERSION = '20261221-1115';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
