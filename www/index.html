@@ -664,6 +664,18 @@ html, body {
 }
 .shop-name { font-family: 'Jua', 'Pretendard', sans-serif; font-size: 14.5px; color: #fff6d1; }
 .shop-desc { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.shop-item.kr-bgm-item { flex-direction: column; align-items: stretch; gap: 7px; }
+.kr-bgm-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+.kr-bgm-pill {
+  flex: 1 1 calc(50% - 3px); min-height: 34px; padding: 5px 7px; border-radius: 999px;
+  border: 1.5px solid #3b4a6b; background: #1c2745; color: #cbd5e1;
+  font-family: 'Jua', 'Pretendard', sans-serif; font-size: 11px; line-height: 1.2; white-space: nowrap; cursor: pointer;
+}
+.kr-bgm-pill.active, .kr-bgm-pill[aria-pressed="true"] {
+  border-color: #facc15; background: linear-gradient(180deg, #fde047, #f59e0b); color: #1e293b;
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.25);
+}
+.kr-bgm-pill:active { transform: scale(0.97); }
 .shop-buy {
   min-height: 38px; padding: 0 11px; border-radius: 9px; border: none;
   background: linear-gradient(90deg, #ff4f8b, #ff85b3); color: #fff;
@@ -2014,6 +2026,18 @@ html, body {
         <div><div class="shop-name">🔊 효과음</div><div class="shop-desc">터치·업그레이드·보상 소리</div></div>
         <button class="shop-buy" id="soundBtn" type="button" style="background:#2c7a7b;">소리 켜짐</button>
       </div>
+      <div class="shop-item kr-bgm-item">
+        <div>
+          <div class="shop-name">🎵 한국 배경음악</div>
+          <div class="shop-desc" id="krBgmDesc">한국을 볼 때 재생할 곡을 골라요</div>
+          <div class="kr-bgm-pills" id="krBgmPills" role="radiogroup" aria-label="한국 배경음악">
+            <button class="kr-bgm-pill" id="krBgmAutoBtn" type="button" data-mode="auto" aria-pressed="false">자동 (단계별)</button>
+            <button class="kr-bgm-pill" id="krBgm1Btn" type="button" data-mode="1" aria-pressed="false">1곡 · 박스집~옥탑방</button>
+            <button class="kr-bgm-pill" id="krBgm2Btn" type="button" data-mode="2" aria-pressed="false">2곡 · 원룸~강남</button>
+            <button class="kr-bgm-pill" id="krBgm3Btn" type="button" data-mode="3" aria-pressed="false">3곡 · 여의도~인수</button>
+          </div>
+        </div>
+      </div>
       <div class="shop-item">
         <div><div class="shop-name">🖼 일러스트 다시 보기</div><div class="shop-desc" id="galleryDesc">지금까지 본 풍경 일러스트를 다시 볼 수 있어요</div></div>
         <button class="shop-buy" id="openGalleryBtn" type="button" style="background:#7c3aed;">열기</button>
@@ -2241,7 +2265,7 @@ html, body {
 <div class="toast" id="toast"></div>
 
 <!-- 🌍 3D 회전 지구본 이동 연출 엔진 (외부 에셋: globe-map.jpg · coast-data.b64 · plane-sprite.webp, ?v= 캐시 무효화) -->
-<script src="globe3d.js?v=20261221-2230" data-v="20261221-2230"></script>
+<script src="globe3d.js?v=20261221-2240" data-v="20261221-2240"></script>
 <script>
 (() => {
   // 국가별 전체 데이터 (한국 완성 → 비행기 타고 이동 → 현지 거지부터 다시 시작 + 영구 배수 x2!)
@@ -2900,6 +2924,46 @@ html, body {
     if (t <= 10) return BGM_KR_TRACKS[t <= 3 ? 0 : (t <= 7 ? 1 : 2)];
     return BGM_REGION_TRACKS[getBgmRegionIdForTier(t)] || BGM_KR_TRACKS[0];
   }
+  // 🎵 보고 있는 권역(viewRegionIdx → getActiveRegionIdx) 기준 BGM 선택 · 한국은 bb_kr_bgm_mode 설정 반영
+  const KR_BGM_MODE_KEY = 'bb_kr_bgm_mode';
+  function getKrBgmMode() {
+    let m = 'auto';
+    try { m = localStorage.getItem(KR_BGM_MODE_KEY) || 'auto'; } catch {}
+    return (m === '1' || m === '2' || m === '3') ? m : 'auto';
+  }
+  function updateKrBgmSelectorUI() {
+    const m = getKrBgmMode();
+    const map = { auto: 'krBgmAutoBtn', '1': 'krBgm1Btn', '2': 'krBgm2Btn', '3': 'krBgm3Btn' };
+    Object.keys(map).forEach((k) => {
+      const el = document.getElementById(map[k]);
+      if (!el) return;
+      const on = k === m;
+      if (el.classList) el.classList.toggle('active', on);
+      if (el.setAttribute) el.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  function setKrBgmMode(mode) {
+    const m = (mode === '1' || mode === '2' || mode === '3') ? mode : 'auto';
+    try { localStorage.setItem(KR_BGM_MODE_KEY, m); } catch {}
+    updateKrBgmSelectorUI();
+    syncBgm(); // 한국을 보고 있으면 즉시 새 곡으로 전환
+  }
+  function getBgmTrackForView() {
+    const activeIdx = (typeof getActiveRegionIdx === 'function') ? getActiveRegionIdx() : 0;
+    const rg = (typeof REGION_RANGES !== 'undefined' && REGION_RANGES[activeIdx]) ? REGION_RANGES[activeIdx] : null;
+    const regionId = rg ? rg.id : 'kr';
+    if (regionId === 'kr') {
+      const mode = getKrBgmMode();
+      if (mode === '1') return BGM_KR_TRACKS[0];
+      if (mode === '2') return BGM_KR_TRACKS[1];
+      if (mode === '3') return BGM_KR_TRACKS[2];
+      // 자동: 역대 최고 도달이 이미 한국 완료(>=10)면 3곡, 아니면 현재 한국 단계 구간별
+      if (getEverUnlockedIdx() >= 10) return BGM_KR_TRACKS[2];
+      const t = getTierIdx();
+      return BGM_KR_TRACKS[t <= 3 ? 0 : (t <= 7 ? 1 : 2)];
+    }
+    return BGM_REGION_TRACKS[regionId] || BGM_KR_TRACKS[0];
+  }
   let bgmAudio = null;
   let bgmCurrentTrack = '';
   let bgmUnlocked = false;
@@ -2923,7 +2987,7 @@ html, body {
     if (!bgmUnlocked) return; // 자동재생 정책: 첫 사용자 제스처 전에는 Audio src 자체를 만들지 않음
     const a = ensureBgmAudio();
     if (!a) return;
-    const track = getBgmTrackForTier(getTierIdx());
+    const track = getBgmTrackForView();
     const shouldPlay = !!state.sound && !marsTeaserOpen;
     let trackChanged = false;
     if (track !== bgmCurrentTrack) {
@@ -3181,6 +3245,10 @@ html, body {
     [$tabBuild, $tabClick, $tabFriend, $tabAuto, $tabShop].forEach(el => { if (el) el.classList.remove('active'); });
   }
   const $soundBtn = document.getElementById('soundBtn');
+  const $krBgmAutoBtn = document.getElementById('krBgmAutoBtn');
+  const $krBgm1Btn = document.getElementById('krBgm1Btn');
+  const $krBgm2Btn = document.getElementById('krBgm2Btn');
+  const $krBgm3Btn = document.getElementById('krBgm3Btn');
   const $resetBtn = document.getElementById('resetBtn');
   const $settingsBtn = document.getElementById('settingsBtn');
   const $settingsModal = document.getElementById('settingsModal');
@@ -6345,6 +6413,7 @@ html, body {
           showAllRegionsList = false;
           viewRegionIdx = rIdx;
           lastHouseKey = '';
+          syncBgm(); // 🎵 보고 있는 나라 BGM 즉시 전환
           renderHeader();
           renderPanel();
           $panelBody.scrollTop = 0;
@@ -6409,6 +6478,7 @@ html, body {
             showAllRegionsList = false;
             viewRegionIdx = rIdx;
             lastHouseKey = '';
+            syncBgm(); // 🎵 보고 있는 나라 BGM 즉시 전환
             renderHeader();
             renderPanel();
             $panelBody.scrollTop = 0;
@@ -6660,6 +6730,7 @@ html, body {
               prevRegionNavOpen = true;
               viewRegionIdx = Math.max(0, maxRegIdx - 1);
             }
+            syncBgm(); // 🎵 보고 있는 나라 BGM 즉시 전환
             lastHouseKey = ''; lastImgShown = '';
             renderHeader();
             renderPanel();
@@ -6683,6 +6754,7 @@ html, body {
                 playPop(620);
                 viewRegionIdx = rIdx;
                 lastHouseKey = ''; lastImgShown = '';
+                syncBgm(); // 🎵 보고 있는 나라 BGM 즉시 전환
                 renderHeader();
                 renderPanel();
                 $panelBody.scrollTop = 0;
@@ -7325,6 +7397,19 @@ html, body {
     renderHeader();
     if (state.sound) playPop(520);
   });
+  [
+    [$krBgmAutoBtn, 'auto'], [$krBgm1Btn, '1'], [$krBgm2Btn, '2'], [$krBgm3Btn, '3']
+  ].forEach((pair) => {
+    const btn = pair[0], mode = pair[1];
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      setKrBgmMode(mode);
+      playPop(600);
+      if (mode !== 'auto') showToast('🎵 한국 배경음악: ' + (mode === '1' ? '1곡 · 박스집~옥탑방' : (mode === '2' ? '2곡 · 원룸~강남' : '3곡 · 여의도~인수')));
+      else showToast('🎵 한국 배경음악: 자동 (단계별)');
+    });
+  });
+  updateKrBgmSelectorUI();
 
   function checkOffline() {
     const cps = getBaseCps();
@@ -7360,7 +7445,7 @@ html, body {
     if (reward > 0) showToast(`📺 광고 2배 수령! +${fmtKRW(reward)}`);
   });
 
-  $settingsBtn.addEventListener('click', () => { updateGalleryDesc(); $settingsModal.classList.add('open'); });
+  $settingsBtn.addEventListener('click', () => { updateGalleryDesc(); updateKrBgmSelectorUI(); $settingsModal.classList.add('open'); });
   $closeSettingsBtn.addEventListener('click', () => $settingsModal.classList.remove('open'));
   $settingsModal.addEventListener('click', (e) => { if (e.target === $settingsModal) $settingsModal.classList.remove('open'); });
   $resetBtn.addEventListener('click', () => {
@@ -7578,7 +7663,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261221-2230';
+  var APP_VERSION = '20261221-2240';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
