@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <title>박스집 탈출: 건물주 키우기</title>
-<link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=20261222-1220">
-<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261222-1220">
+<link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=20261222-2010">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261222-2010">
 <style>
 /*
 Look concept (off-the-phone):
@@ -2446,7 +2446,7 @@ html, body {
 <div class="toast" id="toast"></div>
 
 <!-- 🌍 3D 회전 지구본 이동 연출 엔진 (외부 에셋: globe-map.jpg · coast-data.b64 · plane-sprite.webp, ?v= 캐시 무효화) -->
-<script src="globe3d.js?v=20261222-1220" data-v="20261222-1220"></script>
+<script src="globe3d.js?v=20261222-2010" data-v="20261222-2010"></script>
 <script>
 (() => {
   // 국가별 전체 데이터 (한국 완성 → 비행기 타고 이동 → 현지 거지부터 다시 시작 + 영구 배수 x2!)
@@ -3928,7 +3928,39 @@ html, body {
       localStorage.setItem(SEEN_SCENE_MIG_KEY, '1');
     } catch {}
   }
+  // 갤러리 진행도 자동 해금에서 제외할 특수 연출: 각자 실제 재생 트리거(지구본/출장/전환/발사/엔딩/예고편)로만 열린다
+  const GALLERY_SPECIAL_IDS = { 'trip-jet': 1, 'earth:intro': 1, 'earth:rocket': 1, 'earth:ending': 1, 'mars:teaser': 1 };
+  const GALLERY_SPECIAL_KINDS = { globe: 1, trip: 1, earthIntro: 1, rocket: 1, ending: 1, teaser: 1 };
+  function isGalleryProgressItem(it) {
+    if (!it) return false;
+    if (GALLERY_SPECIAL_KINDS[it.kind]) return false;
+    if (GALLERY_SPECIAL_IDS[it.id]) return false;
+    return true;
+  }
+  // 진행도(단계 인덱스) 이하의 일반 풍경·권역 인수·서울 공터 항목을 한 번에 해금 기록 (추가된 항목이 있을 때만 저장)
+  function markGalleryProgressSeenUpTo(maxTier) {
+    const cap = Math.floor(Number(maxTier));
+    if (!Number.isFinite(cap)) return 0;
+    const s = loadSeenScenes();
+    let added = 0;
+    GALLERY_GROUPS.forEach(g => g.items.forEach(it => {
+      if (!isGalleryProgressItem(it)) return;
+      if (it.tier <= cap && !s.has(it.id)) { s.add(it.id); added++; }
+    }));
+    if (added > 0) saveSeenScenes();
+    return added;
+  }
+  // v2 마이그레이션: v1 이후 일괄 해금으로 건너뛴 단계의 갤러리 풍경을 기존 플레이어도 한 번 복구한다
+  const SEEN_SCENE_MIG_KEY_V2 = 'bb_seen_scene_mig_v2';
+  function migrateSeenScenesV2() {
+    try {
+      if (localStorage.getItem(SEEN_SCENE_MIG_KEY_V2) === '1') return;
+      markGalleryProgressSeenUpTo(getEverUnlockedIdx());
+      localStorage.setItem(SEEN_SCENE_MIG_KEY_V2, '1');
+    } catch {}
+  }
   migrateSeenScenesOnce();
+  migrateSeenScenesV2();
 
   const $galleryModal = document.getElementById('galleryModal');
   const $galleryBody = document.getElementById('galleryBody');
@@ -3954,6 +3986,7 @@ html, body {
 
   function updateGalleryDesc() {
     if (!$galleryDesc) return;
+    markGalleryProgressSeenUpTo(getEverUnlockedIdx()); // 진행도보다 뒤처진 갤러리 기록 자동 복구 (추가분 있을 때만 저장)
     const seen = loadSeenScenes();
     let n = 0;
     GALLERY_GROUPS.forEach(g => g.items.forEach(it => { if (isSceneUnlocked(it, seen)) n++; }));
@@ -3971,6 +4004,7 @@ html, body {
   }
   function renderGallery() {
     if (!$galleryBody) return;
+    markGalleryProgressSeenUpTo(getEverUnlockedIdx()); // 진행도보다 뒤처진 갤러리 기록 자동 복구 (추가분 있을 때만 저장)
     const seen = loadSeenScenes();
     let total = 0, unlocked = 0;
     let html = '';
@@ -6744,6 +6778,7 @@ html, body {
           bulkBtn.classList.add('tab-glow');
           bulkBtn.addEventListener('click', () => {
             let paid = 0, cnt = 0, rubyAdd = 0, lastUnlocked = curTierIdx, capReached = false, cpsAdd = 0;
+            const capRegionIds = [];
             const prevEver = getEverUnlockedIdx();
             const curScale = getCountryCostScale();
             for (let bi = getTierIdx() + 1; bi <= showReg.end && bi < stages.length; bi++) {
@@ -6755,12 +6790,15 @@ html, body {
               cpsAdd += stages[bi].cps || 0;
               lastUnlocked = bi;
               if (bi > prevEver && !stages[bi].isRegionCap) rubyAdd += 100;
-              if (stages[bi].isRegionCap) capReached = true;
+              if (stages[bi].isRegionCap) { capReached = true; if (stages[bi].regionId) capRegionIds.push(stages[bi].regionId); }
             }
             if (cnt <= 0) return;
             curTierIdx = lastUnlocked;
             writeKey('bb_tier_idx', curTierIdx);
             if (curTierIdx > prevEver) setEverUnlockedIdx(curTierIdx);
+            // ⚡ 한 번에 건너뛴 단계의 풍경·권역 인수 일러스트도 갤러리(다시 보기)에 해금 기록 (특수 연출은 각자 트리거로만)
+            markGalleryProgressSeenUpTo(getEverUnlockedIdx());
+            capRegionIds.forEach(rid => markSceneSeen(`cap:${rid}`));
             if (rubyAdd > 0) state.ruby += rubyAdd;
             lastHeroTier = -1; lastImgShown = '';
             viewRegionIdx = -1;
@@ -7699,8 +7737,9 @@ html, body {
     try { localStorage.setItem('bb_uid', __keepUid); } catch {}
     // 🖼 초기화 후 갤러리 '본 일러스트'도 새 출발에 맞게 다시 계산 (한국 첫 장면만 해금)
     seenSceneSet = null;
-    try { localStorage.removeItem(SEEN_SCENE_MIG_KEY); localStorage.removeItem(EARTH_INTRO_SEEN_KEY); localStorage.removeItem(EARTH_INTRO_PENDING_KEY); } catch {}
+    try { localStorage.removeItem(SEEN_SCENE_MIG_KEY); localStorage.removeItem(SEEN_SCENE_MIG_KEY_V2); localStorage.removeItem(EARTH_INTRO_SEEN_KEY); localStorage.removeItem(EARTH_INTRO_PENDING_KEY); } catch {}
     migrateSeenScenesOnce();
+    migrateSeenScenesV2();
     COUNTRIES.forEach(c => {
       c.clicks.forEach(u => { state.cUps[u.id] = 0; });
       c.autos.forEach(u => { state.aUps[u.id] = 0; });
@@ -7894,7 +7933,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261222-1220';
+  var APP_VERSION = '20261222-2010';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
