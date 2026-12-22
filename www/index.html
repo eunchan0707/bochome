@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <title>박스집 탈출: 건물주 키우기</title>
+<link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=20261222-1220">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261222-1220">
 <style>
 /*
 Look concept (off-the-phone):
@@ -1816,8 +1818,178 @@ html, body {
 #arrivalOverlay .arrival-go-btn { margin-top: 12px; min-width: 190px; min-height: 56px; padding: 0 34px; border-radius: 999px; border: 2.5px solid #fff7c2; background: linear-gradient(180deg, #fff199 0%, #ffd43b 42%, #f59e0b 100%); color: #3b2200; font-family: 'Jua', 'Pretendard', sans-serif; font-size: 24px; font-weight: 900; letter-spacing: 0.03em; box-shadow: 0 0 0 4px rgba(255, 212, 77, 0.22), 0 0 30px rgba(255, 196, 40, 0.85), 0 6px 0 #b45309; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75); cursor: pointer; animation: tripBtnPulse 1.15s ease-in-out infinite; }
 #arrivalOverlay .arrival-go-btn:active { transform: translateY(3px) scale(0.97); box-shadow: 0 0 0 4px rgba(255, 212, 77, 0.22), 0 0 24px rgba(255, 196, 40, 0.9), 0 2px 0 #b45309; }
 </style>
+<style>
+/* 🚀 진입 스플래시(엔트리 로고) — 게임 초기화는 뒤에서 그대로 진행 */
+#entrySplash {
+  position: fixed; inset: 0; z-index: 100000;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 24px calc(24px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));
+  background: radial-gradient(circle at 50% 34%, #16335c 0%, #122b48 36%, #0b1a2f 100%);
+  color: #ffffff; text-align: center; overflow: hidden;
+  opacity: 1; transition: opacity 0.45s ease;
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+#entrySplash::before {
+  content: ''; position: absolute; left: 50%; top: 44%; width: min(92vw, 460px); aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%); pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 204, 84, 0.26) 0%, rgba(255, 196, 60, 0.10) 38%, rgba(255, 196, 60, 0) 68%);
+}
+#entrySplash::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 45%, rgba(6, 16, 34, 0) 46%, rgba(4, 11, 24, 0.55) 100%);
+}
+#entrySplash .es-inner {
+  position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center;
+  gap: 18px; width: 100%; max-width: 420px;
+  animation: esRise 0.55s cubic-bezier(.2, .85, .3, 1) both;
+}
+#entrySplash .es-logo {
+  width: clamp(118px, 33vw, 164px); height: auto; aspect-ratio: 1 / 1; display: block;
+  border-radius: 26%;
+  box-shadow: 0 0 0 2px rgba(255, 216, 108, 0.62), 0 0 26px rgba(255, 198, 58, 0.5), 0 0 68px rgba(255, 180, 40, 0.28), 0 16px 34px rgba(0, 0, 0, 0.5);
+  -webkit-user-drag: none;
+}
+#entrySplash .es-title {
+  margin: 0;
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+  font-size: clamp(21px, 6vw, 27px); font-weight: 900; line-height: 1.28; letter-spacing: -0.02em;
+  color: #f8fbff; text-shadow: 0 2px 0 rgba(5, 12, 26, 0.85), 0 0 20px rgba(255, 205, 80, 0.32);
+  word-break: keep-all;
+}
+#entrySplash .es-title .es-gold { color: #ffe066; text-shadow: 0 2px 0 #7a4a00, 0 0 18px rgba(255, 200, 50, 0.65); }
+#entrySplash .es-bar {
+  width: min(236px, 60vw); height: 4px; border-radius: 999px; overflow: hidden;
+  background: rgba(255, 255, 255, 0.14); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+#entrySplash .es-bar-fill {
+  width: 0%; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #b9770f 0%, #ffc83d 46%, #fff1a8 100%);
+  box-shadow: 0 0 12px rgba(255, 200, 60, 0.85);
+  animation: esBarFill 0.8s cubic-bezier(.25, .7, .3, 1) forwards;
+}
+#entrySplash .es-skip {
+  position: absolute; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 1;
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; color: rgba(226, 232, 240, 0.55);
+  pointer-events: none;
+}
+#entrySplash.es-out { opacity: 0; }
+#entrySplash.es-fast { transition-duration: 0.18s; }
+#entrySplash.es-gone { display: none; }
+@keyframes esRise { 0% { opacity: 0; transform: translateY(10px) scale(0.97); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes esBarFill { 0% { width: 6%; } 100% { width: 100%; } }
+@media (prefers-reduced-motion: reduce) {
+  #entrySplash .es-inner { animation: none; }
+  #entrySplash .es-bar-fill { animation: none; width: 100%; }
+}
+
+/* ⏱️ 오프라인 보상 배너 — 자리 비운 시간·수령액을 크게 강조 (기존 수식·버튼 ID 그대로) */
+#offlineBanner {
+  position: fixed !important;
+  top: auto !important;
+  bottom: calc(114px + env(safe-area-inset-bottom)) !important;
+  left: 8px !important; right: 8px !important;
+  z-index: 23 !important;
+  margin: 0 !important;
+  padding: 11px 12px !important;
+  font-size: 12.5px !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  border-radius: 16px !important;
+  background: linear-gradient(135deg, #223d74 0%, #172b50 55%, #1e3765 100%) !important;
+  border: 2px solid #ffd44d !important;
+  color: #fff8dd;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5), 0 0 22px rgba(255, 196, 60, 0.28);
+}
+#offlineBanner.show { display: flex !important; }
+#offlineBanner.show.offline-reveal { animation: offlineReveal 1.25s ease-out both; }
+@keyframes offlineReveal {
+  0% { transform: translateY(12px) scale(0.95); opacity: 0; }
+  45% { transform: translateY(0) scale(1.015); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+#offlineBanner .offline-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 6px; min-width: 0; }
+#offlineBanner .offline-duration {
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+  font-size: 14px; font-weight: 900; line-height: 1.3; letter-spacing: -0.01em;
+  color: #ffe066; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.55);
+  word-break: keep-all; overflow-wrap: anywhere;
+}
+#offlineBanner .offline-cap { font-size: 10.5px; font-weight: 800; color: #dbe6ff; opacity: 0.95; white-space: nowrap; }
+#offlineBanner .offline-cap[hidden] { display: none !important; }
+#offlineBanner .offline-body { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+#offlineBanner .offline-reward { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; min-width: 0; flex: 1 1 auto; }
+#offlineBanner .offline-amount {
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+  font-size: 18px; font-weight: 900; line-height: 1.15; letter-spacing: -0.01em;
+  color: #ffffff; text-shadow: 0 0 12px rgba(255, 220, 120, 0.5); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+#offlineBanner .offline-rate {
+  font-size: 10.5px; font-weight: 800; color: #ffe88a; white-space: nowrap;
+  background: rgba(255, 212, 77, 0.14); border: 1px solid rgba(255, 212, 77, 0.5);
+  border-radius: 999px; padding: 1px 7px;
+}
+#offlineBanner .offline-actions { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; margin-left: auto; }
+#offlineBanner .offline-actions .claim-btn { min-height: 40px; padding: 0 12px; font-size: 13px; }
+#offlineBanner .offline-actions .claim-btn.offline-ad-btn {
+  background: linear-gradient(90deg, #ff9900, #ffd44d); color: #241600;
+  box-shadow: 0 2px 0 #b45309, 0 0 14px rgba(255, 180, 40, 0.42);
+}
+@media (max-width: 380px) {
+  #offlineBanner .offline-actions { width: 100%; margin-left: 0; }
+  #offlineBanner .offline-actions .claim-btn { flex: 1 1 0; min-width: 0; padding: 0 6px; }
+}
+</style>
 </head>
 <body>
+<!-- 🚀 진입 스플래시 (약 1.2초 뒤 자동 페이드 · 화면을 탭하면 즉시 닫힘) -->
+<div id="entrySplash" role="dialog" aria-label="박스집 탈출: 건물주 키우기 시작 화면">
+  <div class="es-inner">
+    <img class="es-logo" id="entrySplashLogo" src="splash-logo.jpg" alt="박스집 탈출: 건물주 키우기 아이콘" width="512" height="512" draggable="false">
+    <div class="es-title"><span class="es-gold">박스집 탈출</span>: 건물주 키우기</div>
+    <div class="es-bar" aria-hidden="true"><div class="es-bar-fill"></div></div>
+  </div>
+  <div class="es-skip" aria-hidden="true">화면을 탭하면 바로 시작</div>
+</div>
+<script>
+/* 🚀 진입 스플래시: 게임 초기화는 뒤에서 그대로 진행. 약 1.2초 뒤 자동 페이드아웃, 탭/클릭/키 입력 시 즉시 건너뜁니다. */
+(function () {
+  var el = document.getElementById('entrySplash');
+  if (!el) return;
+  var AUTO_HOLD_MS = 750;   // 로고·진행바 표시 시간
+  var AUTO_FADE_MS = 450;   // 자동 페이드아웃 → 합계 약 1.2초
+  var SKIP_FADE_MS = 180;   // 탭/클릭 시 즉시 페이드
+  var done = false;
+  var holdTimer = null, hideTimer = null;
+  function revealOfflineBanner() {
+    var ob = document.getElementById('offlineBanner');
+    if (ob && ob.classList.contains('show')) {
+      ob.classList.add('offline-reveal');
+      setTimeout(function () { ob.classList.remove('offline-reveal'); }, 1350);
+    }
+  }
+  function finish(fadeMs) {
+    if (done) return;
+    done = true;
+    clearTimeout(holdTimer);
+    clearTimeout(hideTimer);
+    el.classList.add('es-out');
+    if (fadeMs < AUTO_FADE_MS) el.classList.add('es-fast');
+    hideTimer = setTimeout(function () {
+      el.classList.add('es-gone');
+      el.setAttribute('aria-hidden', 'true');
+      revealOfflineBanner();
+    }, fadeMs + 10);
+  }
+  function skip() { finish(SKIP_FADE_MS); }
+  holdTimer = setTimeout(function () { finish(AUTO_FADE_MS); }, AUTO_HOLD_MS);
+  ['pointerdown', 'touchstart', 'click'].forEach(function (ev) {
+    try { el.addEventListener(ev, skip, { passive: true }); } catch (e) { el.addEventListener(ev, skip); }
+  });
+  document.addEventListener('keydown', skip);
+})();
+</script>
 <div class="app">
   <section class="stage">
     <div class="topbar" style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
@@ -1875,11 +2047,20 @@ html, body {
       <button class="claim-btn" id="departBtn" type="button">출국하기</button>
     </div>
 
-    <div class="offline-banner" id="offlineBanner">
-      <span class="offline-text" id="offlineText">자리 비운 사이 월세가 쌓였어요!</span>
-      <div class="offline-actions">
-        <button class="claim-btn" id="claimOfflineBtn" type="button">수금</button>
-        <button class="claim-btn offline-ad-btn" id="claimOfflineAdBtn" type="button">📺 2배 (광고)</button>
+    <div class="offline-banner" id="offlineBanner" role="status" aria-live="polite">
+      <div class="offline-head">
+        <span class="offline-duration" id="offlineText">⏱️ 자리를 비웠어요!</span>
+        <span class="offline-cap" id="offlineCap" hidden></span>
+      </div>
+      <div class="offline-body">
+        <div class="offline-reward">
+          <span class="offline-amount" id="offlineAmount">0원</span>
+          <span class="offline-rate" id="offlineRate">기본 30% 반영</span>
+        </div>
+        <div class="offline-actions">
+          <button class="claim-btn" id="claimOfflineBtn" type="button">기본 30% 수령</button>
+          <button class="claim-btn offline-ad-btn" id="claimOfflineAdBtn" type="button">📺 2배 (광고)</button>
+        </div>
       </div>
     </div>
 
@@ -2265,7 +2446,7 @@ html, body {
 <div class="toast" id="toast"></div>
 
 <!-- 🌍 3D 회전 지구본 이동 연출 엔진 (외부 에셋: globe-map.jpg · coast-data.b64 · plane-sprite.webp, ?v= 캐시 무효화) -->
-<script src="globe3d.js?v=20261221-2250" data-v="20261221-2250"></script>
+<script src="globe3d.js?v=20261222-1220" data-v="20261222-1220"></script>
 <script>
 (() => {
   // 국가별 전체 데이터 (한국 완성 → 비행기 타고 이동 → 현지 거지부터 다시 시작 + 영구 배수 x2!)
@@ -3233,6 +3414,8 @@ html, body {
   const $feverLabel = document.getElementById('feverLabel');
   const $offlineBanner = document.getElementById('offlineBanner');
   const $offlineText = document.getElementById('offlineText');
+  const $offlineCap = document.getElementById('offlineCap');
+  const $offlineAmount = document.getElementById('offlineAmount');
   const $claimOfflineBtn = document.getElementById('claimOfflineBtn');
   const $claimOfflineAdBtn = document.getElementById('claimOfflineAdBtn');
   const $tabClick = document.getElementById('tabClick');
@@ -7092,7 +7275,7 @@ html, body {
 
   function isBgBlockedTarget(target) {
     if (!target || !target.closest) return false;
-    return !!target.closest('button, input, textarea, select, a, label, .modal-backdrop, .topbar, .board, .tabs, .panel-body, .chance-btn, .depart-banner, .offline-banner, #feverTopRow, #autoTapStatusBadge, #boostBadge, #boost50Badge');
+    return !!target.closest('button, input, textarea, select, a, label, .modal-backdrop, .topbar, .board, .tabs, .panel-body, .chance-btn, .depart-banner, .offline-banner, #feverTopRow, #autoTapStatusBadge, #boostBadge, #boost50Badge, #entrySplash');
   }
 
   function closeDrawerIfOpen() {
@@ -7442,6 +7625,15 @@ html, body {
   });
   updateKrBgmSelectorUI();
 
+  // ⏱️ 자리 비운 시간 표기: 60초 미만 → N초 · 1시간 미만 → N분 · 1시간 이상 → N시간 M분(0분은 생략)
+  function fmtOfflineAway(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    if (s < 60) return `${s}초`;
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    if (h > 0) return m > 0 ? `${h}시간 ${m}분` : `${h}시간`;
+    return `${m}분`;
+  }
   function checkOffline() {
     const cps = getBaseCps();
     if (!state.lastTs || cps <= 0) return;
@@ -7450,7 +7642,15 @@ html, body {
       const earned = Math.floor(cps * sec * getOfflinePermMult() * 0.3);
       if (earned > 0) {
         pendingOffline = earned;
-        $offlineText.textContent = `자리 비운 사이 ${fmtKRW(earned)} 쌓였어요! (30%)`;
+        const awaySec = Math.floor((Date.now() - state.lastTs) / 1000);
+        const capHours = 8 + getOffExtraHours();
+        const capped = awaySec > sec; // 최대 허용 시간(기본 8시간 + 상점 추가) 초과
+        $offlineText.textContent = `⏱️ ${fmtOfflineAway(awaySec)} 동안 자리를 비웠어요!`;
+        if ($offlineCap) {
+          $offlineCap.hidden = !capped;
+          $offlineCap.textContent = capped ? `(최대 ${capHours}시간 적용)` : '';
+        }
+        if ($offlineAmount) $offlineAmount.textContent = `+${fmtKRW(earned)}`;
         $offlineBanner.classList.add('show');
       }
     }
@@ -7694,7 +7894,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261221-2250';
+  var APP_VERSION = '20261222-1220';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
