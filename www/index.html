@@ -8753,7 +8753,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261223-2010';
+  var APP_VERSION = '20261223-2015';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
@@ -9779,8 +9779,8 @@ html, body {
   window.bbCheckManualTap = function () {
     if (blocked) return false;
     var now = performance.now();
-    // 1) 초당 최대 20회 제한 (최소 50ms 간격)
-    if (lastAccepted && (now - lastAccepted) < 50) return false;
+    // 1) 초당 최대 약 35회 제한 (최소 28ms 간격)
+    if (lastAccepted && (now - lastAccepted) < 28) return false;
     if (lastAccepted) {
       var dt = now - lastAccepted;
       if (dt < 1000) {
@@ -9812,8 +9812,8 @@ html, body {
       }
     }
 
-    // 4) 초당 18회 이상 3초 연속 입력 시 감지
-    if (recentTaps.length >= 18) {
+    // 4) 초당 30회 이상 3초 연속 입력 시 감지
+    if (recentTaps.length >= 30) {
       if (!highRateSince) highRateSince = now;
       else if ((now - highRateSince) >= 3000) {
         openQuiz();
