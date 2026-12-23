@@ -1964,6 +1964,29 @@ html, body {
 #arrivalOverlay .arrival-sub { font-size: 13.5px; font-weight: 700; color: #f1f5ff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.72); }
 #arrivalOverlay .arrival-go-btn { margin-top: 12px; min-width: 190px; min-height: 56px; padding: 0 34px; border-radius: 999px; border: 2.5px solid #fff7c2; background: linear-gradient(180deg, #fff199 0%, #ffd43b 42%, #f59e0b 100%); color: #3b2200; font-family: 'Jua', 'Pretendard', sans-serif; font-size: 24px; font-weight: 900; letter-spacing: 0.03em; box-shadow: 0 0 0 4px rgba(255, 212, 77, 0.22), 0 0 30px rgba(255, 196, 40, 0.85), 0 6px 0 #b45309; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75); cursor: pointer; animation: tripBtnPulse 1.15s ease-in-out infinite; }
 #arrivalOverlay .arrival-go-btn:active { transform: translateY(3px) scale(0.97); box-shadow: 0 0 0 4px rgba(255, 212, 77, 0.22), 0 0 24px rgba(255, 196, 40, 0.9), 0 2px 0 #b45309; }
+
+  /* 🌅 24시간 실시간 하늘 크로스페이드 (필터 0%) + 투명 SVG 해·달 궤도 */
+  .sky-fade-img {
+    pointer-events: none !important;
+    opacity: 0;
+    transition: opacity 1.2s ease;
+    z-index: 1;
+  }
+  #skyCelestialWrap {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+    overflow: hidden;
+  }
+  .sky-orb {
+    position: absolute;
+    width: 64px;
+    height: 64px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    transition: opacity 1.2s ease;
+  }
 </style>
 <style>
 /* 🚀 진입 스플래시(엔트리 로고) — 게임 초기화는 뒤에서 그대로 진행 */
@@ -2237,6 +2260,37 @@ html, body {
     <!-- 실사 집 / 세계 랜드마크 무대 -->
     <div class="house-stage" id="houseStage" role="button" tabindex="0" aria-label="건물 안에서 일하기">
       <img class="scene-img" id="sceneImg" src="kr-scene-0.jpg" alt="현재 건물 배경">
+      <img class="scene-img sky-fade-img" id="sceneImgSunset" alt="" aria-hidden="true">
+      <img class="scene-img sky-fade-img" id="sceneImgNight" alt="" aria-hidden="true">
+      <div id="skyCelestialWrap" aria-hidden="true">
+        <svg class="sky-orb" id="skySunSvg" viewBox="0 0 80 80" style="opacity:0;">
+          <defs>
+            <radialGradient id="bbSunGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#fffdf0" stop-opacity="1"/>
+              <stop offset="32%" stop-color="#ffe07d" stop-opacity="0.92"/>
+              <stop offset="65%" stop-color="#ffb04a" stop-opacity="0.34"/>
+              <stop offset="100%" stop-color="#ff9436" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <circle cx="40" cy="40" r="38" fill="url(#bbSunGlow)"/>
+          <circle cx="40" cy="40" r="14" fill="#fff7cf"/>
+        </svg>
+        <svg class="sky-orb" id="skyMoonSvg" viewBox="0 0 80 80" style="opacity:0;">
+          <defs>
+            <radialGradient id="bbMoonHalo" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#fff7d6" stop-opacity="0.55"/>
+              <stop offset="60%" stop-color="#cbd5e1" stop-opacity="0.16"/>
+              <stop offset="100%" stop-color="#cbd5e1" stop-opacity="0"/>
+            </radialGradient>
+            <mask id="bbMoonMask">
+              <rect x="0" y="0" width="80" height="80" fill="white"/>
+              <circle cx="48" cy="34" r="14" fill="black"/>
+            </mask>
+          </defs>
+          <circle cx="40" cy="40" r="34" fill="url(#bbMoonHalo)"/>
+          <circle cx="38" cy="40" r="16" fill="#fef9dc" mask="url(#bbMoonMask)"/>
+        </svg>
+      </div>
       <div class="scene-vignette"></div>
       <div class="road-stripes" aria-hidden="true"></div>
       <div id="stageHouseWrap" aria-hidden="true" style="position:fixed; left:4px; right:4px; top:auto !important; bottom:24.5vh !important; height:36vh !important; z-index:4; pointer-events:none; display:flex; flex-wrap:nowrap; align-items:flex-end; justify-content:center; gap:0; overflow:hidden; filter:drop-shadow(0 6px 4px rgba(15,23,42,0.34));"></div>
@@ -2406,6 +2460,18 @@ html, body {
             <button class="kr-bgm-pill" id="krBgm1Btn" type="button" data-mode="1" aria-pressed="false">1곡 · 박스집~옥탑방</button>
             <button class="kr-bgm-pill" id="krBgm2Btn" type="button" data-mode="2" aria-pressed="false">2곡 · 원룸~강남</button>
             <button class="kr-bgm-pill" id="krBgm3Btn" type="button" data-mode="3" aria-pressed="false">3곡 · 여의도~인수</button>
+          </div>
+        </div>
+      </div>
+      <div class="shop-item kr-bgm-item">
+        <div>
+          <div class="shop-name">☀️ 하늘 시간대</div>
+          <div class="shop-desc" id="skyModeDesc">자동(실시간) · 오전/낮/노을/밤 자연 전환</div>
+          <div class="kr-bgm-pills" id="skyModePills" role="radiogroup" aria-label="하늘 시간대">
+            <button class="kr-bgm-pill" id="skyAutoBtn" type="button" data-sky="auto" aria-pressed="true">자동 (실시간)</button>
+            <button class="kr-bgm-pill" id="skyDayBtn" type="button" data-sky="day" aria-pressed="false">낮</button>
+            <button class="kr-bgm-pill" id="skySunsetBtn" type="button" data-sky="sunset" aria-pressed="false">노을</button>
+            <button class="kr-bgm-pill" id="skyNightBtn" type="button" data-sky="night" aria-pressed="false">밤</button>
           </div>
         </div>
       </div>
@@ -6889,10 +6955,26 @@ html, body {
     if (fullGallerySceneId) markSceneSeen(fullGallerySceneId);
     if ($stageHouseWrap) $stageHouseWrap.style.display = fullSceneImg ? 'none' : 'flex';
     const targetImg = state.viewingImg || fullSceneImg || COUNTRY_BG[country.id] || tier.img;
-    if (targetImg !== lastImgShown) {
-      lastImgShown = targetImg;
-      $sceneImg.src = targetImg;
+    // 🌅 전 권역 11곳 완성 단계: 빈 무대(BEFORE) / 6종 전부 보유 시 완전체(DAY/SUNSET/NIGHT) + 24시간 실시간 하늘
+    let skyRegId = '';
+    let skyAll6 = false;
+    if (!state.viewingImg && typeof activeReg !== 'undefined' && activeReg && activeReg.id) {
+      const isCompletedStage = (activeReg.id === 'kr' && tierNow >= 9)
+        || (activeReg.id === 'earth' && tierNow >= 69)
+        || (activeReg.id !== 'kr' && activeReg.id !== 'earth' && overseasStep >= 5);
+      if (isCompletedStage) {
+        skyRegId = activeReg.id;
+        skyAll6 = (typeof isRegionAll6Owned === 'function') ? isRegionAll6Owned(skyRegId) : false;
+      }
     }
+    const finalTargetImg = skyRegId
+      ? (skyAll6 ? `scene-full-${skyRegId}-day.jpg` : `scene-full-${skyRegId}-before.jpg`)
+      : targetImg;
+    if (finalTargetImg !== lastImgShown) {
+      lastImgShown = finalTargetImg;
+      $sceneImg.src = finalTargetImg;
+    }
+    if (typeof syncLiveSky === 'function') syncLiveSky(skyRegId, skyAll6);
 
     const mult = getMult();
     const moneyText = fmtKRW(state.money);
@@ -9027,7 +9109,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261223-2340';
+  var APP_VERSION = '20261224-0850';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
@@ -10153,6 +10235,124 @@ html, body {
     }
     return true;
   };
+})();
+</script>
+
+<script>
+(function(){
+  const SKY_KEY = 'bb_sky_mode';
+  const ALL_REGS = ['kr','jp','cn','sea','ru','me','au','eu','us','la','earth'];
+  let lastSunsetSrc = '';
+  let lastNightSrc = '';
+  let activeSkyReg = '';
+  let activeSkyAll6 = false;
+
+  function getSkyMode(){
+    try {
+      const v = localStorage.getItem(SKY_KEY);
+      if (v === 'day' || v === 'sunset' || v === 'night' || v === 'auto') return v;
+    } catch {}
+    return 'auto'; // 기본: 자동 (실시간 24시간 하늘 + 해·달 궤도)
+  }
+  function setSkyMode(m){
+    try { localStorage.setItem(SKY_KEY, m); } catch {}
+    updateSkyModePills();
+    syncLiveSky(activeSkyReg, activeSkyAll6);
+  }
+  function updateSkyModePills(){
+    const m = getSkyMode();
+    const map = { auto: 'skyAutoBtn', day: 'skyDayBtn', sunset: 'skySunsetBtn', night: 'skyNightBtn' };
+    Object.keys(map).forEach(k => {
+      const el = document.getElementById(map[k]);
+      if (!el) return;
+      el.setAttribute('aria-pressed', k === m ? 'true' : 'false');
+      el.classList.toggle('active', k === m);
+    });
+  }
+  window.isRegionAll6Owned = function(regId){
+    try {
+      if (typeof state === 'undefined' || !state.aUps) return false;
+      const list = regId === 'kr'
+        ? (typeof COUNTRIES !== 'undefined' && COUNTRIES[0] ? COUNTRIES[0].autos : [])
+        : (typeof REGION_ASSETS !== 'undefined' && REGION_ASSETS[regId] ? REGION_ASSETS[regId] : []);
+      if (!list || list.length < 6) return false;
+      return list.every(a => (state.aUps[a.id] || 0) >= 1);
+    } catch { return false; }
+  };
+
+  function getSkyState(){
+    const mode = getSkyMode();
+    if (mode === 'day')    return { sOp: 0, nOp: 0, sunVis: 1, moonVis: 0, t: 0.50 };
+    if (mode === 'sunset') return { sOp: 1, nOp: 0, sunVis: 1, moonVis: 0, t: 0.90 };
+    if (mode === 'night')  return { sOp: 0, nOp: 1, sunVis: 0, moonVis: 1, t: 0.48 };
+    const now = new Date();
+    const h = now.getHours() + now.getMinutes() / 60;
+    // 필터 0%: 낮(day) ↔ 노을(sunset) ↔ 밤(night) 순수 투명도 크로스페이드
+    let sOp = 0, nOp = 0;
+    if (h >= 5 && h < 7) {
+      const k = (h - 5) / 2; nOp = 1 - k; sOp = k;
+    } else if (h >= 7 && h < 9) {
+      const k = (h - 7) / 2; sOp = 1 - k; nOp = 0;
+    } else if (h >= 9 && h < 17) {
+      sOp = 0; nOp = 0;
+    } else if (h >= 17 && h < 18.75) {
+      const k = (h - 17) / 1.75; sOp = k; nOp = 0;
+    } else if (h >= 18.75 && h < 20.25) {
+      const k = (h - 18.75) / 1.5; sOp = 1 - k; nOp = k;
+    } else {
+      sOp = 0; nOp = 1;
+    }
+    const isDay = h >= 6 && h < 19.25;
+    const t = isDay ? Math.max(0, Math.min(1, (h - 6) / 13.25))
+                    : Math.max(0, Math.min(1, ((h < 6 ? h + 24 : h) - 19.25) / 10.75));
+    return { sOp, nOp, sunVis: isDay ? 1 : 0, moonVis: isDay ? 0 : 1, t };
+  }
+
+  window.syncLiveSky = function(regId, all6){
+    activeSkyReg = regId || '';
+    activeSkyAll6 = !!all6;
+    const $sunImg = document.getElementById('sceneImgSunset');
+    const $ngtImg = document.getElementById('sceneImgNight');
+    const $sunOrb = document.getElementById('skySunSvg');
+    const $moonOrb = document.getElementById('skyMoonSvg');
+    if (!$sunImg || !$ngtImg || !$sunOrb || !$moonOrb) return;
+
+    const st = getSkyState();
+    const hasReg = ALL_REGS.includes(activeSkyReg);
+    if (hasReg && activeSkyAll6) {
+      const sSrc = 'scene-full-' + activeSkyReg + '-sunset.jpg';
+      const nSrc = 'scene-full-' + activeSkyReg + '-night.jpg';
+      if (lastSunsetSrc !== sSrc) { lastSunsetSrc = sSrc; $sunImg.src = sSrc; }
+      if (lastNightSrc !== nSrc) { lastNightSrc = nSrc; $ngtImg.src = nSrc; }
+      $sunImg.style.opacity = st.sOp.toFixed(3);
+      $ngtImg.style.opacity = st.nOp.toFixed(3);
+    } else {
+      $sunImg.style.opacity = '0';
+      $ngtImg.style.opacity = '0';
+    }
+
+    // 움직이는 해·달 호(arc) 궤도: x=14%..86%, y=27% → 8% → 27%
+    const xPct = 14 + st.t * 72;
+    const yPct = 27 - Math.sin(st.t * Math.PI) * 18;
+    const hideMoonOnEarth = (activeSkyReg === 'earth' && st.moonVis > 0);
+    $sunOrb.style.left = xPct.toFixed(1) + '%';
+    $sunOrb.style.top = yPct.toFixed(1) + '%';
+    $sunOrb.style.opacity = st.sunVis ? '0.92' : '0';
+    $moonOrb.style.left = xPct.toFixed(1) + '%';
+    $moonOrb.style.top = yPct.toFixed(1) + '%';
+    $moonOrb.style.opacity = (st.moonVis && !hideMoonOnEarth) ? '0.94' : '0';
+  };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    ['auto','day','sunset','night'].forEach(k => {
+      const id = 'sky' + k.charAt(0).toUpperCase() + k.slice(1) + 'Btn';
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('click', () => setSkyMode(k));
+    });
+    updateSkyModePills();
+    syncLiveSky(activeSkyReg, activeSkyAll6);
+    setInterval(() => syncLiveSky(activeSkyReg, activeSkyAll6), 30000);
+  });
 })();
 </script>
 </body>
