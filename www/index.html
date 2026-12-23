@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <title>박스집 탈출: 건물주 키우기</title>
-<link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=20261223-1519">
-<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261223-1519">
+<link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=20261223-1605">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261223-1605">
 <style>
 /*
 Look concept (off-the-phone):
@@ -697,6 +697,37 @@ html, body {
   font-family: 'Jua', 'Pretendard', sans-serif; font-size: 12.5px; cursor: pointer; flex-shrink: 0;
 }
 .shop-buy:disabled { background: #2c3754; color: #8c9abd; cursor: default; }
+/* ⚡ 자동터치 속도 업그레이드 카드 (10.0 → 25.0회/초 · Lv.75 · 누적 10,000💎) */
+.at-up-card {
+  border: 1.5px solid #38bdf8;
+  background: linear-gradient(135deg, #0c1a33 0%, #132447 55%, #1a2a52 100%);
+  box-shadow: 0 2px 10px rgba(14, 116, 144, 0.28);
+}
+.at-up-card.is-max {
+  border: 2px solid #f59e0b;
+  background: linear-gradient(135deg, #3a2a06 0%, #4a3608 55%, #2b1f05 100%);
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.38);
+}
+.at-up-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.at-up-lv {
+  display: inline-block; padding: 1px 7px; border-radius: 999px;
+  background: #0ea5e9; color: #ffffff; font-size: 10.5px; font-weight: 900;
+  font-family: 'Jua', 'Pretendard', sans-serif; letter-spacing: 0.02em; white-space: nowrap;
+}
+.at-up-card.is-max .at-up-lv { background: #f59e0b; color: #1e293b; }
+.at-up-rate { margin-top: 4px; font-size: 12.5px; font-weight: 900; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; line-height: 1.2; }
+.at-up-cur { color: #fde047; }
+.at-up-arrow { color: #94a3b8; font-weight: 900; }
+.at-up-next { color: #7dd3fc; }
+.at-up-card.is-max .at-up-cur { color: #fbbf24; letter-spacing: 0.04em; }
+.at-up-note { margin-top: 2px; font-size: 10px; color: #94a3b8; }
+.at-up-card.is-max .at-up-note { color: #fcd34d; }
+.at-up-buy { background: linear-gradient(90deg, #0ea5e9, #38bdf8); color: #ffffff; }
+.at-up-max {
+  background: linear-gradient(180deg, #fde047, #f59e0b) !important; color: #1e293b !important;
+  border: 1.5px solid #b45309 !important; font-size: 13px !important; font-weight: 900 !important;
+  letter-spacing: 1.5px; padding: 0 12px; min-height: 38px; white-space: nowrap;
+}
 .reg-nav::-webkit-scrollbar { display: none; }
 .reg-nav > button:active { transform: scale(0.95); }
 
@@ -2459,7 +2490,7 @@ html, body {
 <div class="toast" id="toast"></div>
 
 <!-- 🌍 3D 회전 지구본 이동 연출 엔진 (외부 에셋: globe-map.jpg · coast-data.b64 · plane-sprite.webp, ?v= 캐시 무효화) -->
-<script src="globe3d.js?v=20261223-1519" data-v="20261223-1519"></script>
+<script src="globe3d.js?v=20261223-1605" data-v="20261223-1605"></script>
 <script>
 (() => {
   // 국가별 전체 데이터 (한국 완성 → 비행기 타고 이동 → 현지 거지부터 다시 시작 + 영구 배수 x2!)
@@ -2552,13 +2583,13 @@ html, body {
         { name: '🛰️ 국제우주정거장', min: 6e16, action: '지구 궤도 본부 완성!', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_iss', isRegionCap: true, regionId: 'earth', regionTitle: '🛰️ 지구의 주인', rubyReward: 1500 },
       ],
       clicks: [
-        { id: 'bottle', name: '빈 병 줍기', desc: '탭당 +10원', baseCost: 100, growth: 1.10, add: 10 },
-        { id: 'flyer', name: '전단지 돌리기', desc: '탭당 +100원', baseCost: 1e3, growth: 1.10, add: 100 },
-        { id: 'driver', name: '야간 편의점 근무', desc: '탭당 +1,500원', baseCost: 1.5e4, growth: 1.10, add: 1500 },
-        { id: 'gonggu', name: '인스타 공동구매', desc: '탭당 +25,000원', baseCost: 2.5e5, growth: 1.10, add: 2.5e4 },
-        { id: 'angel', name: '엔젤 투자 딜', desc: '탭당 +400,000원', baseCost: 5e6, growth: 1.10, add: 4e5 },
-        { id: 'mna', name: '기업 M&A 자문', desc: '탭당 +12,000,000원', baseCost: 1.5e8, growth: 1.10, add: 1.2e7 },
-        { id: 'fund', name: '글로벌 펀드 운영', desc: '탭당 +500,000,000원', baseCost: 1e10, growth: 1.10, add: 5e8 }
+        { id: 'bottle', name: '빈 병 줍기', desc: '탭당 +20원', baseCost: 80, growth: 1.10, add: 20 },
+        { id: 'flyer', name: '전단지 돌리기', desc: '탭당 +200원', baseCost: 800, growth: 1.10, add: 200 },
+        { id: 'driver', name: '야간 편의점 근무', desc: '탭당 +3,000원', baseCost: 12000, growth: 1.10, add: 3000 },
+        { id: 'gonggu', name: '인스타 공동구매', desc: '탭당 +50,000원', baseCost: 200000, growth: 1.10, add: 50000 },
+        { id: 'angel', name: '엔젤 투자 딜', desc: '탭당 +800,000원', baseCost: 4000000, growth: 1.10, add: 800000 },
+        { id: 'mna', name: '기업 M&A 자문', desc: '탭당 +24,000,000원', baseCost: 120000000, growth: 1.10, add: 24000000 },
+        { id: 'fund', name: '글로벌 펀드 운영', desc: '탭당 +1,000,000,000원', baseCost: 8000000000, growth: 1.10, add: 1000000000 }
       ],
       autos: [
         { id: 'vending', name: '동네 자판기', desc: '초당 +50원', baseCost: 500, growth: 1.10, add: 50 },
@@ -2579,11 +2610,11 @@ html, body {
         { name: '도쿄타워', min: 1e12, action: '도쿄타워 전망대 수금', img: 'world-jp.jpg', cls: 'tier-legend' }
       ],
       clicks: [
-        { id: 'jp_bento', name: '편의점 벤또 마감', desc: '탭당 +20원', baseCost: 100, growth: 1.10, add: 20 },
-        { id: 'jp_ramen', name: '라멘집 설거지', desc: '탭당 +200원', baseCost: 1200, growth: 1.10, add: 200 },
-        { id: 'jp_donki', name: '돈키호테 통역', desc: '탭당 +3,000원', baseCost: 2e4, growth: 1.10, add: 3e3 },
-        { id: 'jp_ginza', name: '긴자 바이어 딜', desc: '탭당 +80,000원', baseCost: 5e5, growth: 1.10, add: 8e4 },
-        { id: 'jp_tokyo_ceo', name: '도쿄 상사 임원', desc: '탭당 +15,000,000원', baseCost: 1e8, growth: 1.10, add: 1.5e7 }
+        { id: 'jp_bento', name: '편의점 벤또 마감', desc: '탭당 +40원', baseCost: 80, growth: 1.10, add: 40 },
+        { id: 'jp_ramen', name: '라멘집 설거지', desc: '탭당 +400원', baseCost: 960, growth: 1.10, add: 400 },
+        { id: 'jp_donki', name: '돈키호테 통역', desc: '탭당 +6,000원', baseCost: 16000, growth: 1.10, add: 6000 },
+        { id: 'jp_ginza', name: '긴자 바이어 딜', desc: '탭당 +160,000원', baseCost: 400000, growth: 1.10, add: 160000 },
+        { id: 'jp_tokyo_ceo', name: '도쿄 상사 임원', desc: '탭당 +30,000,000원', baseCost: 80000000, growth: 1.10, add: 30000000 }
       ],
       autos: [
         { id: 'jp_gacha', name: '가챠 뽑기 기계', desc: '초당 +100원', baseCost: 500, growth: 1.10, add: 100 },
@@ -2604,11 +2635,11 @@ html, body {
         { name: '만리장성', min: 1e12, action: '만리장성 입장료 수금', img: 'world-cn.jpg', cls: 'tier-legend' }
       ],
       clicks: [
-        { id: 'cn_flyer', name: '전단지 배달', desc: '탭당 +40원', baseCost: 100, growth: 1.10, add: 40 },
-        { id: 'cn_mara', name: '마라탕 주방 보조', desc: '탭당 +400원', baseCost: 1200, growth: 1.10, add: 400 },
-        { id: 'cn_yiwu', name: '이우 시장 도매', desc: '탭당 +8,000원', baseCost: 2e4, growth: 1.10, add: 8e3 },
-        { id: 'cn_ali', name: '알리 총판 딜', desc: '탭당 +250,000원', baseCost: 5e5, growth: 1.10, add: 2.5e5 },
-        { id: 'cn_big', name: '상하이 펀드 대표', desc: '탭당 +35,000,000원', baseCost: 1e8, growth: 1.10, add: 3.5e7 }
+        { id: 'cn_flyer', name: '전단지 배달', desc: '탭당 +80원', baseCost: 80, growth: 1.10, add: 80 },
+        { id: 'cn_mara', name: '마라탕 주방 보조', desc: '탭당 +800원', baseCost: 960, growth: 1.10, add: 800 },
+        { id: 'cn_yiwu', name: '이우 시장 도매', desc: '탭당 +16,000원', baseCost: 16000, growth: 1.10, add: 16000 },
+        { id: 'cn_ali', name: '알리 총판 딜', desc: '탭당 +500,000원', baseCost: 400000, growth: 1.10, add: 500000 },
+        { id: 'cn_big', name: '상하이 펀드 대표', desc: '탭당 +70,000,000원', baseCost: 80000000, growth: 1.10, add: 70000000 }
       ],
       autos: [
         { id: 'cn_skewer', name: '양꼬치 노점', desc: '초당 +200원', baseCost: 500, growth: 1.10, add: 200 },
@@ -2627,10 +2658,10 @@ html, body {
         { name: '마리나 베이 샌즈', min: 1e12, action: '호텔·카지노 배당', img: 'world-sg.jpg', cls: 'tier-legend' }
       ],
       clicks: [
-        { id: 'sg_crab', name: '칠리크랩 서빙', desc: '탭당 +80원', baseCost: 100, growth: 1.10, add: 80 },
-        { id: 'sg_hawker', name: '호커센터 포장', desc: '탭당 +900원', baseCost: 1500, growth: 1.10, add: 900 },
-        { id: 'sg_intern', name: '금융센터 인턴', desc: '탭당 +20,000원', baseCost: 3e4, growth: 1.10, add: 2e4 },
-        { id: 'sg_hedge', name: '아시아 헤지펀드', desc: '탭당 +800,000원', baseCost: 1e6, growth: 1.10, add: 8e5 }
+        { id: 'sg_crab', name: '칠리크랩 서빙', desc: '탭당 +160원', baseCost: 80, growth: 1.10, add: 160 },
+        { id: 'sg_hawker', name: '호커센터 포장', desc: '탭당 +1,800원', baseCost: 1200, growth: 1.10, add: 1800 },
+        { id: 'sg_intern', name: '금융센터 인턴', desc: '탭당 +40,000원', baseCost: 24000, growth: 1.10, add: 40000 },
+        { id: 'sg_hedge', name: '아시아 헤지펀드', desc: '탭당 +1,600,000원', baseCost: 800000, growth: 1.10, add: 1600000 }
       ],
       autos: [
         { id: 'sg_kaya', name: '카야토스트 가게', desc: '초당 +400원', baseCost: 600, growth: 1.10, add: 400 },
@@ -2649,10 +2680,10 @@ html, body {
         { name: '엠파이어 스테이트', min: 1e12, action: '월스트리트 결재 쾅!', img: 'world-us.jpg', cls: 'tier-legend' }
       ],
       clicks: [
-        { id: 'us_busk', name: '지하철 버스킹', desc: '탭당 +150원', baseCost: 100, growth: 1.10, add: 150 },
-        { id: 'us_ts', name: '타임스퀘어 알바', desc: '탭당 +2,000원', baseCost: 1800, growth: 1.10, add: 2e3 },
-        { id: 'us_sv', name: '실리콘밸리 코딩', desc: '탭당 +50,000원', baseCost: 4e4, growth: 1.10, add: 5e4 },
-        { id: 'us_ib', name: '월스트리트 딜', desc: '탭당 +2,000,000원', baseCost: 1.5e6, growth: 1.10, add: 2e6 }
+        { id: 'us_busk', name: '지하철 버스킹', desc: '탭당 +300원', baseCost: 80, growth: 1.10, add: 300 },
+        { id: 'us_ts', name: '타임스퀘어 알바', desc: '탭당 +4,000원', baseCost: 1440, growth: 1.10, add: 4000 },
+        { id: 'us_sv', name: '실리콘밸리 코딩', desc: '탭당 +100,000원', baseCost: 32000, growth: 1.10, add: 100000 },
+        { id: 'us_ib', name: '월스트리트 딜', desc: '탭당 +4,000,000원', baseCost: 1200000, growth: 1.10, add: 4000000 }
       ],
       autos: [
         { id: 'us_dog', name: '핫도그 푸드트럭', desc: '초당 +800원', baseCost: 700, growth: 1.10, add: 800 },
@@ -2670,10 +2701,10 @@ html, body {
         { name: '부르즈 할리파', min: 1e12, action: '세계 제국 결재 쾅!', img: 'world-ae.jpg', cls: 'tier-legend' }
       ],
       clicks: [
-        { id: 'ae_camel', name: '낙타 투어 가이드', desc: '탭당 +300원', baseCost: 100, growth: 1.10, add: 300 },
-        { id: 'ae_spice', name: '향신료 시장 판매', desc: '탭당 +5,000원', baseCost: 2e3, growth: 1.10, add: 5e3 },
-        { id: 'ae_oil', name: '오일 머니 컨설팅', desc: '탭당 +150,000원', baseCost: 5e4, growth: 1.10, add: 1.5e5 },
-        { id: 'ae_fund', name: '국부펀드 결재', desc: '탭당 +5,000,000원', baseCost: 2e6, growth: 1.10, add: 5e6 }
+        { id: 'ae_camel', name: '낙타 투어 가이드', desc: '탭당 +600원', baseCost: 80, growth: 1.10, add: 600 },
+        { id: 'ae_spice', name: '향신료 시장 판매', desc: '탭당 +10,000원', baseCost: 1600, growth: 1.10, add: 10000 },
+        { id: 'ae_oil', name: '오일 머니 컨설팅', desc: '탭당 +300,000원', baseCost: 40000, growth: 1.10, add: 300000 },
+        { id: 'ae_fund', name: '국부펀드 결재', desc: '탭당 +10,000,000원', baseCost: 1600000, growth: 1.10, add: 10000000 }
       ],
       autos: [
         { id: 'ae_kebab', name: '케밥 노점', desc: '초당 +1,500원', baseCost: 800, growth: 1.10, add: 1500 },
@@ -3550,10 +3581,12 @@ html, body {
   function getCountryCostScale() { return 10; }
 
   // 1/25 장기 밸런스: 복리 제거 → 순수 단리(레벨 비례) · 기본 단가 기존 대비 1/25 (최소 1원)
+  // ⚖️ 밸런스 패치 3 (2026-12-23): 전체 수익 1/11 (1년 타깃) — 탭·초당·표시 수치·오프라인 보상 모두 이 함수 하나로 통일
+  const GLOBAL_INCOME_SCALE = 1 / 11;
   function getUpgradeTotalBase(u, lv, isClick) {
     if (lv <= 0) return 0;
     const rawUnit = isClick ? Math.max(1, Math.round(u.add / 10)) : Math.max(1, Math.round(u.add / 5));
-    const scaledUnit = Math.max(1, rawUnit / 25);
+    const scaledUnit = Math.max(1, (rawUnit / 25) * GLOBAL_INCOME_SCALE);
     return Math.max(1, Math.round(scaledUnit * lv));
   }
   function getUpgradeDescText(u, lv, isClick) {
@@ -5007,7 +5040,8 @@ html, body {
 
     const mainItems = [
       {
-        id: 'perm_auto', name: '👑 영구 자동터치 (초당 10회)', desc: 'ON/OFF 가능 · 평생 보유 (인앱 결제)',
+        id: 'perm_auto', name: `👑 영구 자동터치 (초당 ${getAutoTapRate().toFixed(1).replace(/\.0$/, '')}회)`,
+        desc: 'ON/OFF 가능 · 평생 보유 · 기본 10회/초 → 최대 25회/초 (인앱 결제)',
         cost: 0, moneyLabel: '9,900원', isIAP: true, owned: autoTapPerm,
         buy: () => {}
       },
@@ -6942,7 +6976,7 @@ html, body {
       adAutoItem.className = 'shop-item';
       const remAt = Math.max(0, Math.floor(autoTapSec));
       const hasAt = autoTapPerm || remAt > 0;
-      adAutoItem.innerHTML = `<div><div class="shop-name">⚡ 자동터치 5분 (광고)</div><div class="shop-desc">${autoTapPerm ? '영구 자동터치 보유 중' : (remAt > 0 ? `남은 시간 ${fmtMmSs(remAt)}` : '초당 10회 자동 탭 · 테스트 즉시 적용')}</div></div>`;
+      adAutoItem.innerHTML = `<div><div class="shop-name">⚡ 자동터치 5분 (광고)</div><div class="shop-desc">${autoTapPerm ? `영구 자동터치 보유 중 · 초당 ${getAutoTapRate().toFixed(1).replace(/\.0$/, '')}회` : (remAt > 0 ? `남은 시간 ${fmtMmSs(remAt)} · 초당 ${getAutoTapRate().toFixed(1).replace(/\.0$/, '')}회` : `초당 ${getAutoTapRate().toFixed(1).replace(/\.0$/, '')}회 자동 탭 · 테스트 즉시 적용`)}</div></div>`;
       const btnWrap = document.createElement('div');
       btnWrap.style.cssText = 'display:flex; gap:5px; align-items:center; flex-shrink:0;';
       if (hasAt) {
@@ -6975,6 +7009,57 @@ html, body {
       btnWrap.appendChild(adAutoBtn);
       adAutoItem.appendChild(btnWrap);
       $panelBody.appendChild(adAutoItem);
+      // ⚡ 자동터치 속도 업그레이드 카드 (10.0 → 25.0회/초 · 75레벨 · 누적 10,000💎 · 환생 후 유지)
+      const atLv = autoTapLv;
+      const atMax = atLv >= AUTO_TAP_MAX_LV;
+      const atCost = getAutoTapCost(atLv);
+      const atCurRate = getAutoTapRate(atLv);
+      const atNextRate = getAutoTapRate(Math.min(AUTO_TAP_MAX_LV, atLv + 1));
+      const atCard = document.createElement('div');
+      atCard.className = 'shop-item at-up-card' + (atMax ? ' is-max' : '');
+      atCard.id = 'autoTapUpgradeCard';
+      const atInfo = document.createElement('div');
+      atInfo.style.cssText = 'min-width:0; flex:1;';
+      atInfo.innerHTML = `
+        <div class="at-up-head">
+          <span class="shop-name">⚡ 자동터치 속도 업그레이드</span>
+          <span class="at-up-lv" id="autoTapUpgradeLv">Lv.${atLv} / ${AUTO_TAP_MAX_LV}</span>
+        </div>
+        <div class="at-up-rate" id="autoTapUpgradeRate">${atMax
+          ? `<span class="at-up-cur">${atCurRate.toFixed(1)}회/초 MAX</span>`
+          : `<span class="at-up-cur">${atCurRate.toFixed(1)}회/초</span><span class="at-up-arrow">→</span><span class="at-up-next">${atNextRate.toFixed(1)}회/초</span>`}
+        </div>
+        <div class="at-up-note">${atMax ? '최고 속도 달성! · 누적 75레벨 · 총 10,000💎' : '누적 75레벨 · 총 10,000💎 · 자동터치 ON/OFF와 함께 적용'}</div>`;
+      const atBtn = document.createElement('button');
+      atBtn.type = 'button';
+      atBtn.id = 'autoTapUpgradeBtn';
+      if (atMax) {
+        atBtn.className = 'shop-buy at-up-max';
+        atBtn.textContent = 'MAX';
+        atBtn.disabled = true;
+      } else {
+        atBtn.className = 'shop-buy at-up-buy';
+        atBtn.textContent = `💎 ${atCost.toLocaleString('ko-KR')}개`;
+        atBtn.disabled = state.ruby < atCost;
+        atBtn.addEventListener('click', () => {
+          if (autoTapLv >= AUTO_TAP_MAX_LV) return;
+          const cost = getAutoTapCost(autoTapLv);
+          if (state.ruby < cost) { showToast(`루비가 부족해요! (💎 ${cost.toLocaleString('ko-KR')}개 필요)`); return; }
+          state.ruby -= cost;
+          autoTapLv = Math.min(AUTO_TAP_MAX_LV, autoTapLv + 1);
+          writeKey(AUTO_TAP_LV_KEY, autoTapLv);
+          saveAll();
+          playPop(720);
+          updateAutoTapUI();
+          if (autoTapLv >= AUTO_TAP_MAX_LV) showToast(`⚡ 자동터치 속도 MAX! ${getAutoTapRate().toFixed(1)}회/초 달성!`);
+          else showToast(`⚡ 자동터치 속도 Lv.${autoTapLv} · ${getAutoTapRate().toFixed(1)}회/초!`);
+          renderHeader();
+          renderPanel();
+        });
+      }
+      atCard.appendChild(atInfo);
+      atCard.appendChild(atBtn);
+      $panelBody.appendChild(atCard);
       const wrap = document.createElement('div');
       wrap.className = 'shop-list';
       renderShopTabInto(wrap);
@@ -7806,7 +7891,7 @@ html, body {
     const __oldNick = getNickname();
     const __keepUid = getDeviceUid(); // ☁️ Firebase 닉네임 소유자(기기) ID는 초기화해도 유지
     state.money = 0; state.total = 0; state.clicks = 0; state.ruby = 0; state.rebirth = 0;
-    autoTapPerm = false; autoTapOn = true; autoTapSec = 0; boostSec = 0;
+    autoTapPerm = false; autoTapOn = true; autoTapSec = 0; boostSec = 0; autoTapLv = 0; autoTapAcc = 0;
     curCountryIdx = 0; curTierIdx = 0;
     leaderboardLastSig = '';
     if (__oldNick && cloudReady() && typeof window.BB_CLOUD.deleteOldNicknameRecords === 'function') {
@@ -7844,6 +7929,42 @@ html, body {
   let autoTapSec = 0;
   let autoTapSubTick = 0;
 
+  // ⚡ 자동터치 속도 업그레이드 (밸런스 패치 3 · 2026-12-23): 10.0회/초 → 25.0회/초 · 75레벨 · 누적 10,000💎 · 환생 후 유지
+  const AUTO_TAP_LV_KEY = 'bb_auto_tap_lv';
+  const AUTO_TAP_BASE_RATE = 10;
+  const AUTO_TAP_STEP = 0.2;
+  const AUTO_TAP_MAX_LV = 75;
+  // lv 0~49: 59 + lv×2 (합 5,400) + lv 50~74: 60 + lv×2 (합 4,600) = 정확히 10,000💎
+  const AUTO_TAP_COST_LAST25_FROM = 50;
+  let autoTapLv = (() => {
+    const raw = Math.floor(readNum(AUTO_TAP_LV_KEY, 0));
+    const lv = Math.max(0, Math.min(AUTO_TAP_MAX_LV, raw));
+    if (lv !== raw) writeKey(AUTO_TAP_LV_KEY, lv);
+    return lv;
+  })();
+  let autoTapAcc = 0;
+  function getAutoTapRate(lv = autoTapLv) {
+    const l = Math.max(0, Math.min(AUTO_TAP_MAX_LV, Math.floor(Number(lv) || 0)));
+    return Math.round((AUTO_TAP_BASE_RATE + l * AUTO_TAP_STEP) * 10) / 10;
+  }
+  function getAutoTapCost(lv = autoTapLv) {
+    const l = Math.max(0, Math.min(AUTO_TAP_MAX_LV, Math.floor(Number(lv) || 0)));
+    if (l >= AUTO_TAP_MAX_LV) return 0;
+    return 59 + l * 2 + (l >= AUTO_TAP_COST_LAST25_FROM ? 1 : 0);
+  }
+  // dt 동안의 자동터치 횟수를 소수점 손실 없이 누적 (10.2회/초 × 5초 = 정확히 51회 · 25.0회/초 × 5초 = 정확히 125회)
+  function accumulateAutoTap(acc, rate, dtSec) {
+    const next = acc + rate * dtSec;
+    const n = Math.floor(next + 1e-9);
+    return { n, acc: n > 0 ? next - n : next };
+  }
+  function stepAutoTapAccumulator(dtSec) {
+    const r = accumulateAutoTap(autoTapAcc, getAutoTapRate(), dtSec);
+    autoTapAcc = r.acc;
+    for (let i = 0; i < r.n; i++) fireAutoTapStep(); // dt 상한 0.25초 → 프레임당 최대 6~7회, UI 멈춤 없음
+    return r.n;
+  }
+
   function formatMMSS(sec) {
     const s = Math.max(0, Math.ceil(sec));
     const m = Math.floor(s / 60);
@@ -7858,7 +7979,7 @@ html, body {
       $autoTapAdBtn.style.display = 'none';
       $autoTapPermBtn.classList.add('on');
       $autoTapPermBtn.style.flex = '1';
-      $autoTapPermBtn.textContent = '👑 영구 자동터치 (초당 10회)';
+      $autoTapPermBtn.textContent = `👑 영구 자동터치 (초당 ${getAutoTapRate().toFixed(1).replace(/\.0$/, '')}회)`;
       $autoTapToggleBtn.style.display = '';
       $autoTapToggleBtn.style.flex = '0 0 92px';
       $autoTapToggleBtn.classList.toggle('on', autoTapOn);
@@ -7896,7 +8017,7 @@ html, body {
     autoTapOn = true;
     writeKey('bb_autotap_on', '1');
     playPop(700);
-    showToast('자동터치(초당 10회) +5분 추가!');
+    showToast(`자동터치(초당 ${getAutoTapRate().toFixed(1).replace(/\.0$/, '')}회) +5분 추가!`);
     updateAutoTapUI();
   });
 
@@ -7933,11 +8054,7 @@ html, body {
     }
   }
 
-  setInterval(() => {
-    if (autoTapOn && hasAutoTap()) {
-      fireAutoTapStep();
-    }
-  }, 100); // 초당 정확히 10회!
+  // ⚡ 자동터치 발동은 아래 tick()의 누적기(autoTapAcc · getAutoTapRate × dt)가 처리 — 고정 10회/초 setInterval 제거
 
   let lastFrame = performance.now();
   let uiAccum = 0;
@@ -7949,6 +8066,13 @@ html, body {
     if (!autoTapPerm && autoTapOn && autoTapSec > 0) autoTapSec = Math.max(0, autoTapSec - dt);
     if (boostSec > 0) boostSec = Math.max(0, boostSec - dt);
     if (strPotionSec > 0) strPotionSec = Math.max(0, strPotionSec - dt);
+
+    // ⚡ 자동터치 누적기: 현재 속도(getAutoTapRate) × dt로 정확히 발동 (10.2회/초 → 5초에 51회)
+    if (autoTapOn && hasAutoTap()) {
+      stepAutoTapAccumulator(dt);
+    } else if (autoTapAcc !== 0) {
+      autoTapAcc = 0;
+    }
 
     const cps = getBaseCps() * getMult();
     if (cps > 0) {
@@ -8012,7 +8136,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261223-1519';
+  var APP_VERSION = '20261223-1605';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
