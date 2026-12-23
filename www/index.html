@@ -3153,8 +3153,8 @@ html, body {
   delete state.aUps.pangyo; delete state.aUps.landmark;
 
   let activeTab = 'click';
-  let feverVal = 0; // 순수 누적 탭 수 (0 ~ 300, 시간 지나도 줄어들지 않음)
-  let feverTimer = 0;
+  let feverVal = Math.max(0, Math.min(300, Math.floor(readNum('bb_fever_val', 0)))); // 순수 누적 탭 수 (0 ~ 300, 시간 지나도 줄어들지 않음)
+  let feverTimer = Math.max(0, Math.min(10, readNum('bb_fever_timer', 0)));
   const FEVER_MAX = 300;
   let pendingOffline = 0;
   let lastImgShown = '';
@@ -4869,6 +4869,11 @@ html, body {
     writeKey('bb_ruby', Math.floor(state.ruby));
     writeKey('bb_rebirth', state.rebirth);
     writeKey('bb_hero_lv', clampHeroLv(state.heroLv));
+    writeKey('bb_fever_val', Math.max(0, Math.min(300, Math.floor(feverVal || 0))));
+    writeKey('bb_fever_timer', Math.max(0, Math.min(10, Number((feverTimer || 0).toFixed(2)))));
+    if (typeof boostSec === 'number') writeKey('bb_boost_sec', Math.max(0, Math.floor(boostSec)));
+    if (typeof strPotionSec === 'number') writeKey('bb_str_sec', Math.max(0, Math.floor(strPotionSec)));
+    if (typeof autoTapSec === 'number') writeKey('bb_autotap_sec', Math.max(0, Math.floor(autoTapSec)));
     writeKey('bb_last_ts', Date.now());
   }
 
@@ -5157,8 +5162,8 @@ html, body {
   }
 
   // ====== 💎 루비 상점 (영구 자동터치 300 루비, 수익 2배 부스터 등) ======
-  let boostSec = 0;
-  let strPotionSec = 0;
+  let boostSec = Math.max(0, Math.floor(readNum('bb_boost_sec', 0)));
+  let strPotionSec = Math.max(0, Math.floor(readNum('bb_str_sec', 0)));
   function getStrPotionCount() { try { return Math.max(0, Math.floor(Number(localStorage.getItem('bb_str_potions')) || 0)); } catch { return 0; } }
   function setStrPotionCount(n) { try { localStorage.setItem('bb_str_potions', String(Math.max(0, Math.floor(n)))); } catch {} }
   function updateStrPotionBtnUI() {
@@ -8463,7 +8468,7 @@ html, body {
     const __oldNick = getNickname();
     const __keepUid = getDeviceUid(); // ☁️ Firebase 닉네임 소유자(기기) ID는 초기화해도 유지
     state.money = 0; state.total = 0; state.clicks = 0; state.ruby = 0; state.rebirth = 0; state.heroLv = 0;
-    autoTapPerm = false; autoTapOn = true; autoTapSec = 0; boostSec = 0; autoTapLv = 0; autoTapAcc = 0;
+    autoTapPerm = false; autoTapOn = true; autoTapSec = 0; boostSec = 0; strPotionSec = 0; feverVal = 0; feverTimer = 0; autoTapLv = 0; autoTapAcc = 0;
     curCountryIdx = 0; curTierIdx = 0;
     leaderboardLastSig = '';
     if (__oldNick && cloudReady() && typeof window.BB_CLOUD.deleteOldNicknameRecords === 'function') {
@@ -8500,7 +8505,7 @@ html, body {
 
   let autoTapPerm = (() => { try { return localStorage.getItem('bb_autotap_perm') === '1'; } catch { return false; } })();
   let autoTapOn = (() => { try { return localStorage.getItem('bb_autotap_on') !== '0'; } catch { return true; } })();
-  let autoTapSec = 0;
+  let autoTapSec = Math.max(0, Math.floor(readNum('bb_autotap_sec', 0)));
   let autoTapSubTick = 0;
 
   // ⚡ 자동터치 속도 업그레이드 (밸런스 패치 3 · 2026-12-23): 10.0회/초 → 25.0회/초 · 75레벨 · 누적 10,000💎 · 환생 후 유지
@@ -8853,7 +8858,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261223-2035';
+  var APP_VERSION = '20261223-2040';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
