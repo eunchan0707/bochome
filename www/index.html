@@ -3861,7 +3861,7 @@ html, body {
 
   // 1/25 장기 밸런스: 복리 제거 → 순수 단리(레벨 비례) · 기본 단가 기존 대비 1/25 (최소 1원)
   // ⚖️ 밸런스 패치 3 (2026-12-23): 전체 수익 1/11 (1년 타깃) — 탭·초당·표시 수치·오프라인 보상 모두 이 함수 하나로 통일
-  const GLOBAL_INCOME_SCALE = 1 / 11;
+  const GLOBAL_INCOME_SCALE = 1;
   function getUpgradeTotalBase(u, lv, isClick) {
     if (lv <= 0) return 0;
     const rawUnit = isClick ? Math.max(1, Math.round(u.add / 10)) : Math.max(1, Math.round(u.add / 5));
@@ -8960,7 +8960,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261223-2250';
+  var APP_VERSION = '20261223-2320';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
