@@ -8753,7 +8753,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261223-2015';
+  var APP_VERSION = '20261223-2020';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
@@ -9721,6 +9721,10 @@ html, body {
   <div class="mq-card">
     <h3>🤖 사람인지 확인해요!</h3>
     <p style="margin:0; font-size:12px; color:#cbd5e1;">너무 빠르거나 일정한 터치가 감지됐어요.</p>
+    <div style="width:100%; height:6px; background:#334155; border-radius:99px; overflow:hidden; margin-top:4px;">
+      <div id="mqTimerBar" style="height:100%; width:100%; background:#f59e0b; transition:width 0.1s linear;"></div>
+    </div>
+    <div id="mqTimerText" style="font-size:12px; font-weight:800; color:#fde047;">남은 시간: 15초</div>
     <div class="mq-q" id="mqQuestion">3 + 7 = ?</div>
     <form class="mq-form" id="mqForm">
       <input class="mq-input" id="mqInput" type="number" inputmode="numeric" placeholder="정답" autocomplete="off">
@@ -9736,6 +9740,12 @@ html, body {
   var form = document.getElementById('mqForm');
   var input = document.getElementById('mqInput');
   var errEl = document.getElementById('mqErr');
+  var timerBar = document.getElementById('mqTimerBar');
+  var timerText = document.getElementById('mqTimerText');
+
+  var LOCK_KEY = 'bb_mq_lock_until';
+  var QUIZ_LIMIT_MS = 15000;
+  var LOCK_DURATION_MS = 60000;
 
   var blocked = false;
   var answer = 0;
@@ -9744,7 +9754,34 @@ html, body {
   var intervals = [];
   var recentTaps = [];
   var highRateSince = 0;
+  var quizDeadline = 0;
+  var quizTimer = null;
+  var lastLockToastAt = 0;
 
+  function getLockUntil() {
+    try { return Number(localStorage.getItem(LOCK_KEY) || 0) || 0; } catch { return 0; }
+  }
+  function setLockUntil(ts) {
+    try { if (ts > 0) localStorage.setItem(LOCK_KEY, String(ts)); else localStorage.removeItem(LOCK_KEY); } catch {}
+  }
+  function stopQuizTimer() {
+    if (quizTimer) { clearInterval(quizTimer); quizTimer = null; }
+  }
+  function updateTimerUI() {
+    var remMs = Math.max(0, quizDeadline - Date.now());
+    var remSec = Math.ceil(remMs / 1000);
+    if (timerBar) timerBar.style.width = Math.max(0, Math.min(100, (remMs / QUIZ_LIMIT_MS) * 100)).toFixed(1) + '%';
+    if (timerText) timerText.textContent = '남은 시간: ' + remSec + '초';
+    if (remMs <= 0) {
+      stopQuizTimer();
+      blocked = false;
+      if (modal) modal.classList.remove('open');
+      var until = Date.now() + LOCK_DURATION_MS;
+      setLockUntil(until);
+      lastLockToastAt = Date.now();
+      try { if (typeof showToast === 'function') showToast('⏱️ 시간 초과! 1분간 수동 탭이 잠깁니다. (방치 수익 유지)'); } catch {}
+    }
+  }
   function makeProblem() {
     var a = 1 + Math.floor(Math.random() * 9);
     var b = 1 + Math.floor(Math.random() * 9);
@@ -9760,13 +9797,20 @@ html, body {
     recentTaps = [];
     highRateSince = 0;
     makeProblem();
+    quizDeadline = Date.now() + QUIZ_LIMIT_MS;
+    stopQuizTimer();
+    updateTimerUI();
+    quizTimer = setInterval(updateTimerUI, 100);
     if (modal) modal.classList.add('open');
     setTimeout(function () { if (input) input.focus(); }, 60);
   }
   if (form) form.addEventListener('submit', function (e) {
     e.preventDefault();
+    if (!blocked) return;
+    if (Date.now() >= quizDeadline) { updateTimerUI(); return; }
     var val = parseInt(input.value, 10);
     if (val === answer) {
+      stopQuizTimer();
       blocked = false;
       graceUntil = Date.now() + 30000;
       if (modal) modal.classList.remove('open');
@@ -9778,6 +9822,17 @@ html, body {
 
   window.bbCheckManualTap = function () {
     if (blocked) return false;
+    var lockUntil = getLockUntil();
+    if (lockUntil > Date.now()) {
+      if (Date.now() - lastLockToastAt >= 2000) {
+        lastLockToastAt = Date.now();
+        var remS = Math.max(1, Math.ceil((lockUntil - Date.now()) / 1000));
+        try { if (typeof showToast === 'function') showToast('⏳ 수동 탭 잠금 중 (' + remS + '초 남음)'); } catch {}
+      }
+      return false;
+    } else if (lockUntil > 0) {
+      setLockUntil(0);
+    }
     var now = performance.now();
     // 1) 초당 최대 약 35회 제한 (최소 28ms 간격)
     if (lastAccepted && (now - lastAccepted) < 28) return false;
