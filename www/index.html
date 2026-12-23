@@ -5149,14 +5149,14 @@ html, body {
       {
         id: 'perm_auto', name: `👑 영구 자동터치 (초당 ${getAutoTapRate().toFixed(1).replace(/\.0$/, '')}회)`,
         desc: 'ON/OFF 가능 · 평생 보유 · 기본 10회/초 → 최대 25회/초 (인앱 결제)',
-        cost: 0, moneyLabel: '5,500원', isIAP: true, owned: autoTapPerm,
+        cost: 0, moneyLabel: '9,900원', isIAP: true, owned: autoTapPerm,
         buy: () => {}
       },
       {
         id: 'perm_2x', name: '✨ 영구 수익 2배', desc: '모든 탭·초당 수익 영구 x2 (환생 후 유지 · 인앱 결제)',
-        cost: 0, moneyLabel: '9,900원', isIAP: true, owned: getPerm2x(),
+        cost: 0, moneyLabel: '3,300원', isIAP: true, owned: getPerm2x(),
         buy: () => {},
-        customClick: () => showToast('스토어 출시 후 9,900원 인앱 결제로 열려요!')
+        customClick: () => showToast('스토어 출시 후 3,300원 인앱 결제로 열려요!')
       },
       {
         id: 'cost_disc', name: '🏷️ 강화 비용 할인',
@@ -5287,7 +5287,7 @@ html, body {
         btn.addEventListener('click', () => {
           if (it.owned) return;
           if (it.customClick) { it.customClick(); return; }
-          showToast('스토어 출시 후 5,500원 인앱 결제로 열려요!');
+          showToast('스토어 출시 후 9,900원 인앱 결제로 열려요!');
         });
       } else {
         btn.disabled = it.owned || state.ruby < it.cost;
@@ -8593,7 +8593,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261223-1940';
+  var APP_VERSION = '20261223-1920';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
