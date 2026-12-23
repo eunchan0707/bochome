@@ -19,8 +19,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Stage Pages site (game root + admin console)
+        run: |
+          set -euo pipefail
+          rm -rf _site
+          mkdir -p _site/admin
+          cp -a www/. _site/
+          cp -a admin/. _site/admin/
+          touch _site/.nojekyll
+          test -f _site/index.html
+          test -f _site/admin/send-reward.html
+          ls -la _site | head -20
+          ls -la _site/admin
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: './www'
+          path: './_site'
       - id: deployment
         uses: actions/deploy-pages@v4
