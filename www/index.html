@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <title>박스집 탈출: 건물주 키우기</title>
-<link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=20261223-1621">
-<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261223-1621">
+<link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=20261223-1635">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261223-1635">
 <style>
 /*
 Look concept (off-the-phone):
@@ -15,7 +15,7 @@ Look concept (off-the-phone):
 
 Choice: 노을빛 서울·세계 부동산 전광판 + 실사 배경 + 손가락으로 긁는 은박 로또 복권
 Ground: 도시 황혼 남색(#0f1629) → 네온 골드/에메랄드 자산 카드(#182138)
-Layout: 상단 실사 장면(직접 탭 가능 + 행동 연출) → 중단 전액 표시 자산 전광판 + 탭 버튼(피버 3배) → 하단 5탭(건물·알바·친구·자산·상점 / 환생은 상점 카드)
+Layout: 상단 실사 장면(직접 탭 가능 + 행동 연출) → 중단 전액 표시 자산 전광판 + 탭 버튼(피버 3배) → 하단 5탭(건물·능력·친구·자산·상점 / 환생은 상점 카드)
 */
 
 :root {
@@ -1984,6 +1984,89 @@ html, body {
   #offlineBanner .offline-actions { width: 100%; margin-left: 0; }
   #offlineBanner .offline-actions .claim-btn { flex: 1 1 0; min-width: 0; padding: 0 6px; }
 }
+
+/* 🦸 능력 탭 — 주인공 능력 통합 카드(7단계 자동 승진) + 7단계 승진 로드맵 */
+.hero-ability-card {
+  border: 2.5px solid #334155;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #ffffff 0%, #fff8e6 100%);
+  box-shadow: 0 3px 0 rgba(51, 65, 85, 0.35);
+  padding: 10px 11px 11px;
+  display: flex; flex-direction: column; gap: 8px;
+  color: #0f172a;
+}
+.hero-ability-card.is-max {
+  border-color: #f59e0b;
+  background: linear-gradient(180deg, #fffbeb 0%, #fde68a 100%);
+  box-shadow: 0 3px 0 #b45309, 0 0 18px rgba(245, 158, 11, 0.4);
+}
+.ha-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.ha-rank-badge {
+  display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px;
+  background: #0f172a; color: #fef08a; font-size: 12px; font-weight: 900; line-height: 1.25;
+  border: 1.5px solid #facc15; white-space: nowrap;
+}
+.ha-outfit {
+  display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px;
+  background: #e0f2fe; color: #075985; font-size: 10.5px; font-weight: 800;
+  border: 1px solid #7dd3fc; white-space: nowrap;
+}
+.hero-ability-card.is-max .ha-rank-badge { background: linear-gradient(90deg, #f59e0b, #fbbf24); color: #1e293b; border-color: #b45309; }
+.hero-ability-card.is-max .ha-outfit { background: #fef3c7; color: #92400e; border-color: #f59e0b; }
+.ha-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ha-thumb {
+  width: 56px; height: 56px; flex: 0 0 56px; object-fit: contain; display: block;
+  background: #f1f5f9; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 3px;
+  filter: drop-shadow(0 2px 4px rgba(15, 23, 42, 0.22));
+}
+.hero-ability-card.is-max .ha-thumb { background: #fff7d6; border-color: #f59e0b; }
+.ha-mid { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ha-title-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.ha-title { font-family: 'Jua', 'Pretendard', sans-serif; font-size: 16px; color: #0f172a; line-height: 1.15; }
+.ha-lv {
+  flex: 0 0 auto; font-size: 11px; font-weight: 900; padding: 2px 7px; border-radius: 7px;
+  background: #2f3b54; color: #ffe88a; white-space: nowrap;
+}
+.hero-ability-card.is-max .ha-lv { background: #f59e0b; color: #ffffff; }
+.ha-income { font-size: 12px; font-weight: 800; color: #b45309; line-height: 1.25; overflow-wrap: anywhere; }
+.ha-bar { height: 7px; border-radius: 999px; background: #e2e8f0; overflow: hidden; border: 1px solid #cbd5e1; }
+.ha-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #22c55e, #84cc16); transition: width 0.15s ease; }
+.hero-ability-card.is-max .ha-bar-fill { background: linear-gradient(90deg, #f59e0b, #fde047); }
+.ha-next { font-size: 10.5px; font-weight: 700; color: #475569; line-height: 1.25; }
+.hero-ability-card.is-max .ha-next { color: #92400e; font-weight: 800; }
+.ha-buy-btn {
+  width: 100%; min-height: 42px; border-radius: 12px; border: 2px solid #334155;
+  background: #e2e8f0; color: #475569; font-family: inherit; font-size: 14px; font-weight: 900;
+  cursor: pointer; touch-action: manipulation;
+}
+.ha-buy-btn.can-buy {
+  background: linear-gradient(90deg, #16a34a, #22c55e); color: #ffffff; border-color: #14532d;
+  box-shadow: 0 3px 0 #14532d;
+}
+.ha-buy-btn.can-buy:active { transform: translateY(2px); box-shadow: 0 1px 0 #14532d; }
+.ha-buy-btn:disabled { cursor: default; opacity: 0.72; }
+.ha-buy-btn.is-max {
+  opacity: 1; background: linear-gradient(180deg, #fde047, #f59e0b); color: #1e293b;
+  border-color: #b45309; letter-spacing: 1.5px; box-shadow: 0 3px 0 #b45309; font-size: 15px;
+}
+.hero-roadmap { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; }
+.ha-roadmap-title { font-size: 11.5px; font-weight: 900; color: #334155; padding: 2px 2px; }
+.ha-road-row {
+  display: flex; align-items: center; gap: 7px; padding: 5px 8px; border-radius: 10px;
+  border: 1.5px solid #cbd5e1; background: #f8fafc; color: #64748b;
+}
+.ha-road-row .ha-road-mark { flex: 0 0 auto; font-size: 11px; }
+.ha-road-mid { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.ha-road-name { font-size: 11.5px; font-weight: 900; color: #334155; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ha-road-outfit { font-size: 10px; font-weight: 700; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ha-road-lv { flex: 0 0 auto; font-size: 10px; font-weight: 800; color: #64748b; white-space: nowrap; }
+.ha-road-row.done { background: #f0fdf4; border-color: #86efac; }
+.ha-road-row.done .ha-road-name { color: #166534; }
+.ha-road-row.done .ha-road-outfit, .ha-road-row.done .ha-road-lv { color: #15803d; }
+.ha-road-row.current { background: #fef9c3; border-color: #f59e0b; box-shadow: 0 2px 0 rgba(180, 83, 9, 0.35); }
+.ha-road-row.current .ha-road-name { color: #78350f; }
+.ha-road-row.current .ha-road-outfit, .ha-road-row.current .ha-road-lv { color: #92400e; }
+.ha-road-row.locked { opacity: 0.72; }
 </style>
 </head>
 <body>
@@ -2126,7 +2209,7 @@ html, body {
   <section class="shop-panel">
     <div class="tabs" role="tablist" style="grid-template-columns: repeat(5, minmax(0, 1fr));">
       <button class="tab" id="tabBuild" type="button" role="tab">건물</button>
-      <button class="tab active" id="tabClick" type="button" role="tab">알바</button>
+      <button class="tab active" id="tabClick" type="button" role="tab">능력</button>
       <button class="tab" id="tabFriend" type="button" role="tab">친구</button>
       <button class="tab" id="tabAuto" type="button" role="tab">자산</button>
       <button class="tab" id="tabShop" type="button" role="tab">상점</button>
@@ -2483,7 +2566,7 @@ html, body {
 <div class="modal-backdrop" id="resetModal" role="dialog" aria-modal="true">
   <div class="modal">
     <h3>처음 한국 박스집으로 돌아갈까요?</h3>
-    <p>모아둔 자산, 건물, 아르바이트, 해외 랜드마크, 환생 기록이 모두 초기화돼요.</p>
+    <p>모아둔 자산, 건물, 주인공 능력, 해외 랜드마크, 환생 기록이 모두 초기화돼요.</p>
     <div class="modal-actions">
       <button class="modal-btn" id="cancelResetBtn" type="button">취소</button>
       <button class="modal-btn danger" id="confirmResetBtn" type="button">초기화</button>
@@ -2494,7 +2577,7 @@ html, body {
 <div class="toast" id="toast"></div>
 
 <!-- 🌍 3D 회전 지구본 이동 연출 엔진 (외부 에셋: globe-map.jpg · coast-data.b64 · plane-sprite.webp, ?v= 캐시 무효화) -->
-<script src="globe3d.js?v=20261223-1621" data-v="20261223-1621"></script>
+<script src="globe3d.js?v=20261223-1635" data-v="20261223-1635"></script>
 <script>
 (() => {
   // 국가별 전체 데이터 (한국 완성 → 비행기 타고 이동 → 현지 거지부터 다시 시작 + 영구 배수 x2!)
@@ -2505,7 +2588,7 @@ html, body {
         // 1. 🇰🇷 한국 (10단계 + 인수)
         { name: '박스집', min: 0, action: '박스 테이프 붙이기', img: 'tier-0.jpg', cls: '', svgId: 'kr_0' },
         { name: '고시원', min: 3e5, action: '열심히 공부하기', img: 'tier-1.jpg', cls: '', svgId: 'kr_1' },
-        { name: '반지하', min: 6e5, action: '야간 편의점 알바 뛰기', img: 'tier-2.jpg', cls: '', svgId: 'kr_2' },
+        { name: '반지하', min: 6e5, action: '야간 편의점 근무 뛰기', img: 'tier-2.jpg', cls: '', svgId: 'kr_2' },
         { name: '옥탑방', min: 1e6, action: '스마트스토어 포장', img: 'tier-3.jpg', cls: '', svgId: 'kr_3' },
         { name: '원룸 오피스텔', min: 1e7, action: '월세 수금하기', img: 'tier-4.jpg', cls: 'tier-high', svgId: 'kr_4' },
         { name: '아파트', min: 1e8, action: '관리비 정산하기', img: 'tier-5.jpg', cls: 'tier-high', svgId: 'kr_5' },
@@ -2609,7 +2692,7 @@ html, body {
       stages: [
         { name: '시부야 거지', min: 0, action: '동전 줍기', img: 'jp-0.jpg', cls: '' },
         { name: '캡슐호텔', min: 5e3, action: '라멘집 설거지', img: 'jp-1.jpg', cls: '' },
-        { name: '아키하바라 원룸', min: 2e5, action: '돈키호테 야간 알바', img: 'jp-2.jpg', cls: '' },
+        { name: '아키하바라 원룸', min: 2e5, action: '돈키호테 야간 근무', img: 'jp-2.jpg', cls: '' },
         { name: '신주쿠 오피스', min: 5e7, action: '긴자 바이어 딜', img: 'jp-3.jpg', cls: 'tier-high' },
         { name: '도쿄타워', min: 1e12, action: '도쿄타워 전망대 수금', img: 'world-jp.jpg', cls: 'tier-legend' }
       ],
@@ -2656,7 +2739,7 @@ html, body {
     {
       id: 'sg', name: '🇸🇬 싱가포르', city: '싱가포르', goal: 3e13, nextCity: '뉴욕',
       stages: [
-        { name: '호커센터 거지', min: 0, action: '테이블 정리 알바', img: 'sg-0.jpg', cls: '' },
+        { name: '호커센터 거지', min: 0, action: '테이블 정리 근무', img: 'sg-0.jpg', cls: '' },
         { name: 'HDB 원룸', min: 1e4, action: '카야토스트 굽기', img: 'sg-1.jpg', cls: '' },
         { name: '오차드 오피스', min: 5e6, action: '금융센터 트레이딩', img: 'sg-2.jpg', cls: 'tier-high' },
         { name: '마리나 베이 샌즈', min: 1e12, action: '호텔·카지노 배당', img: 'world-sg.jpg', cls: 'tier-legend' }
@@ -2679,13 +2762,13 @@ html, body {
       id: 'us', name: '🇺🇸 미국', city: '뉴욕', goal: 1e14, nextCity: '두바이',
       stages: [
         { name: '뉴욕 지하철 거지', min: 0, action: '지하철 버스킹', img: 'us-0.jpg', cls: '' },
-        { name: '퀸즈 쉐어하우스', min: 2e4, action: '타임스퀘어 알바', img: 'us-1.jpg', cls: '' },
+        { name: '퀸즈 쉐어하우스', min: 2e4, action: '타임스퀘어 근무', img: 'us-1.jpg', cls: '' },
         { name: '맨해튼 로프트', min: 2e7, action: '월스트리트 IB 딜', img: 'us-2.jpg', cls: 'tier-high' },
         { name: '엠파이어 스테이트', min: 1e12, action: '월스트리트 결재 쾅!', img: 'world-us.jpg', cls: 'tier-legend' }
       ],
       clicks: [
         { id: 'us_busk', name: '지하철 버스킹', desc: '탭당 +300원', baseCost: 80, growth: 1.10, add: 300 },
-        { id: 'us_ts', name: '타임스퀘어 알바', desc: '탭당 +4,000원', baseCost: 1440, growth: 1.10, add: 4000 },
+        { id: 'us_ts', name: '타임스퀘어 근무', desc: '탭당 +4,000원', baseCost: 1440, growth: 1.10, add: 4000 },
         { id: 'us_sv', name: '실리콘밸리 코딩', desc: '탭당 +100,000원', baseCost: 32000, growth: 1.10, add: 100000 },
         { id: 'us_ib', name: '월스트리트 딜', desc: '탭당 +4,000,000원', baseCost: 1200000, growth: 1.10, add: 4000000 }
       ],
@@ -2700,7 +2783,7 @@ html, body {
       id: 'ae', name: '🇦🇪 두바이', city: '두바이', goal: 3e14, nextCity: '',
       stages: [
         { name: '사막 텐트 거지', min: 0, action: '낙타 투어 가이드', img: 'ae-0.jpg', cls: '' },
-        { name: '두바이 몰 알바', min: 5e4, action: '향신료 시장 판매', img: 'ae-1.jpg', cls: '' },
+        { name: '두바이 몰 근무', min: 5e4, action: '향신료 시장 판매', img: 'ae-1.jpg', cls: '' },
         { name: '팜 주메이라 빌라', min: 5e7, action: '오일 머니 컨설팅', img: 'ae-2.jpg', cls: 'tier-high' },
         { name: '부르즈 할리파', min: 1e12, action: '세계 제국 결재 쾅!', img: 'world-ae.jpg', cls: 'tier-legend' }
       ],
@@ -2809,7 +2892,7 @@ html, body {
   // 👥 나라별 친구 NPC (11개 권역 × 6명 = 66명 · 초당 수익 추가 · 한국과 동일한 순수 단가형 · 레벨 배수 없음)
   const REGION_FRIENDS = {
     kr: [
-      { id: 'fr_kr_1', name: '편의점 알바생', icon: '🏪', desc: '초당 +', baseCost: 60000, growth: 1.10, add: 4800 },
+      { id: 'fr_kr_1', name: '편의점 점원', icon: '🏪', desc: '초당 +', baseCost: 60000, growth: 1.10, add: 4800 },
       { id: 'fr_kr_2', name: '배달 베테랑', icon: '🛵', desc: '초당 +', baseCost: 210000, growth: 1.10, add: 17000 },
       { id: 'fr_kr_3', name: '공구 셀러', icon: '📦', desc: '초당 +', baseCost: 660000, growth: 1.10, add: 53000 },
       { id: 'fr_kr_4', name: '부동산 소장', icon: '🏠', desc: '초당 +', baseCost: 2000000, growth: 1.10, add: 160000 },
@@ -2927,6 +3010,79 @@ html, body {
   const CLICK_UPS = COUNTRIES[0].clicks;
   const AUTO_UPS = COUNTRIES[0].autos;
 
+  // 🦸 주인공 능력 (능력 탭 통합 개편 · Lv.0~700 · 100레벨마다 7단계 자동 승진)
+  //    기존 직업 7종 아이콘을 그대로 재사용해 0장의 새 에셋으로 7단계 복장을 그립니다.
+  const HERO_MAX_LV = 700;
+  const HERO_LV_KEY = 'bb_hero_lv';
+  const HERO_MIG_KEY = 'bb_hero_mig_v1';
+  const HERO_COST_BASE = 80;
+  const HERO_COST_GROWTH = 1.031;
+  const HERO_PROMO_RANKS = [
+    { min: 0,   name: '빈 병 줍기',      per: 1,      outfit: '낡은 후드티',         icon: 'job-bottle.webp' },
+    { min: 100, name: '전단지 돌리기',    per: 5,      outfit: '바람막이+모자',       icon: 'job-flyer.webp' },
+    { min: 200, name: '야간 편의점',      per: 25,     outfit: '편의점 조끼',         icon: 'job-driver.webp' },
+    { min: 300, name: '인스타 공동구매',  per: 100,    outfit: '캐주얼 재킷',         icon: 'job-gonggu.webp' },
+    { min: 400, name: '엔젤 투자 딜',     per: 300,    outfit: '네이비 정장+넥타이',   icon: 'job-angel.webp' },
+    { min: 500, name: '기업 M&A 자문',    per: 9000,   outfit: '차콜 3피스 수트',     icon: 'job-mna.webp' },
+    { min: 600, name: '글로벌 펀드 대표', per: 360000, outfit: '골드 트림 CEO 수트',   icon: 'job-fund.webp' }
+  ];
+  function clampHeroLv(lv) {
+    const n = Math.floor(Number(lv) || 0);
+    return Math.max(0, Math.min(HERO_MAX_LV, n));
+  }
+  function getHeroRank(lv) {
+    const l = clampHeroLv(lv === undefined || lv === null ? state.heroLv : lv);
+    return Math.min(HERO_PROMO_RANKS.length - 1, Math.floor(l / 100));
+  }
+  // 구간 합산: 레벨 n(1~700)은 단계 floor((n-1)/100)의 단가를 그대로 더한다 (이전 레벨 소급 변경 없음)
+  // Lv.100=100원 · Lv.101=105원(+5 즉시 점프) · Lv.200=600원 · Lv.600=943,100원 · Lv.700=36,943,100원
+  function getHeroTotalBase(lv) {
+    const L = clampHeroLv(lv);
+    if (L <= 0) return 0;
+    let total = 0;
+    for (let r = 0; r < HERO_PROMO_RANKS.length; r++) {
+      const cnt = Math.max(0, Math.min(100, L - r * 100));
+      total += cnt * HERO_PROMO_RANKS[r].per;
+    }
+    return total;
+  }
+  // 부드러운 지수 비용 곡선: Lv.0 80원 → Lv.99 ~1,640원 → Lv.200 ~35,000원 → Lv.400 ~16M원 → Lv.699 ~148B원
+  function getHeroCost(lv) {
+    const l = Math.max(0, Math.min(HERO_MAX_LV - 1, Math.floor(Number(lv) || 0)));
+    const base = Math.round(HERO_COST_BASE * Math.pow(HERO_COST_GROWTH, l));
+    const dlv = getCostDiscLv();
+    if (dlv <= 0) return base;
+    return Math.max(1, Math.floor(base * Math.pow(COST_DISC_FACTOR, dlv)));
+  }
+  // 💾 저장값 읽기 + 1회성 마이그레이션: 기존 bb_c_<id> 레벨 합산 → bb_hero_lv (0~700)
+  function readHeroLvRaw() {
+    try {
+      const v = localStorage.getItem(HERO_LV_KEY);
+      if (v === null || v === '') return null;
+      const n = Math.floor(Number(v));
+      if (!Number.isFinite(n)) return null;
+      return Math.max(0, Math.min(HERO_MAX_LV, n));
+    } catch { return null; }
+  }
+  function migrateHeroLvOnce() {
+    try {
+      if (localStorage.getItem(HERO_MIG_KEY) === '1') return;
+      if (readHeroLvRaw() === null) {
+        let sum = 0;
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k || k.indexOf('bb_c_') !== 0) continue;
+          const n = Math.floor(Number(localStorage.getItem(k)));
+          if (Number.isFinite(n) && n > 0) sum += Math.min(MAX_ITEM_LV, n);
+        }
+        writeKey(HERO_LV_KEY, Math.max(0, Math.min(HERO_MAX_LV, sum)));
+      }
+      writeKey(HERO_MIG_KEY, '1');
+    } catch {}
+  }
+  migrateHeroLvOnce();
+  const HERO_INITIAL_LV = (() => { const v = readHeroLvRaw(); return v === null ? 0 : v; })();
+
   const ownedLm = {};
   const state = {
     money: readNum('bb_money', 0),
@@ -2936,6 +3092,7 @@ html, body {
     rebirth: Math.floor(readNum('bb_rebirth', 0)),
     lastTs: readNum('bb_last_ts', 0),
     sound: (() => { try { return localStorage.getItem('bb_sound') !== '0'; } catch { return true; } })(),
+    heroLv: HERO_INITIAL_LV,
     cUps: {},
     aUps: {},
     fUps: {},
@@ -3382,7 +3539,7 @@ html, body {
   function showBuildingComic(u, idx) {
     const quote = BLDG_COMICS[u.id] || `일단 ${u.name}(으)로 먼저 돈을 벌어보자!`;
     if ($comicHeroBub) $comicHeroBub.textContent = quote;
-    if ($comicHeroScene) $comicHeroScene.innerHTML = makeHeroSVG(getTierIdx()).replace('width="92" height="110"','width="84" height="100"');
+    if ($comicHeroScene) $comicHeroScene.innerHTML = makeHeroSVG(getHeroRank()).replace('width="92" height="110"','width="84" height="100"');
     if ($comicAssetScene) {
       const comicAssetSrc = ASSET_ICON_SRC[u.id];
       $comicAssetScene.innerHTML = comicAssetSrc
@@ -3602,9 +3759,8 @@ html, body {
     return `${unit}당 ${fmtKRW(curVal)} → ${fmtKRW(nextVal)} (+${fmtKRW(Math.max(1, nextVal - curVal))})`;
   }
   function getBaseCpc() {
-    let v = 1;
-    getCurClicks().forEach(u => v += getUpgradeTotalBase(u, state.cUps[u.id] || 0, true));
-    return v;
+    // 🦸 주인공 능력 1개(Lv.0~700)로 통합 — 기본 1원 + 구간 합산(단계별 +1/+5/+25/…/+360,000원)
+    return 1 + getHeroTotalBase(state.heroLv);
   }
   // 🛰️ 지구 통합(65~70)도 다른 권역과 동일하게 자산 + 친구 수익(getUpgradeTotalBase)만 사용 — 별도 단계 cps 0
   function getStageCpsBonus() {
@@ -3668,7 +3824,7 @@ html, body {
   function getCostDiscLv() { return Math.max(0, Math.min(COST_DISC_MAX_LV, Math.floor(readNum(COST_DISC_KEY, 0)))); }
   function setCostDiscLv(lv) { writeKey(COST_DISC_KEY, Math.max(0, Math.min(COST_DISC_MAX_LV, Math.floor(Number(lv) || 0)))); }
   function getCostDiscRate(lv) { const l = Math.max(0, Math.min(COST_DISC_MAX_LV, Math.floor(Number(lv) || 0))); return 1 - Math.pow(COST_DISC_FACTOR, l); }
-  // 알바·자산 업그레이드(강화) 비용에만 적용. 단계(건물/기구) 구매가는 이 함수를 쓰지 않으므로 영향 없음
+  // 능력·자산 업그레이드(강화) 비용에만 적용. 단계(건물/기구) 구매가는 이 함수를 쓰지 않으므로 영향 없음
   function getCost(u, lv) {
     const base = Math.floor(u.baseCost * Math.pow(u.growth, lv));
     const dlv = getCostDiscLv();
@@ -3712,7 +3868,7 @@ html, body {
   function canFlyNextCountry() { return false; }
   const STAGE_COMICS = {
     1: '박스집 탈출! 드디어 문 잠기는 내 방이 생겼다! 행복해!!',
-    2: '반지하라도 나만의 공간! 야간 알바 더 열심히 뛰어야지!',
+    2: '반지하라도 나만의 공간! 야간 근무 더 열심히 뛰어야지!',
     3: '와 옥탑방 뷰 최고다! 서울 하늘이 다 내 것 같아!!',
     4: '드디어 엘리베이터 있는 오피스텔 입성! 고생한 보람이 있다!',
     5: '우와 한강이 훤히 보여!! 나 진짜 성공했나 봐!!',
@@ -3760,7 +3916,7 @@ html, body {
     }
     const fixed = {
       1: '박스집 탈출!! 드디어 문 잠기는 내 방이 생겼다!! 행복해!!',
-      2: '반지하라도 나만의 공간!! 야간 알바 더 열심히 뛰어야지!!',
+      2: '반지하라도 나만의 공간!! 야간 근무 더 열심히 뛰어야지!!',
       3: '와 옥탑방 뷰 미쳤다!! 서울 하늘이 다 내 것 같아!!',
       4: '드디어 엘리베이터 있는 원룸 오피스텔 입성!! 눈물 나게 좋다!!',
       5: '내 집이 아파트라니!! 진짜 성공한 기분이야!!',
@@ -3836,7 +3992,7 @@ html, body {
       getRegionFriendList(rid).forEach(u => { state.fUps[u.id] = 0; writeKey(`bb_f_${u.id}`, 0); });
     });
   }
-  // 전 권역 78/78 반실사 투명 누끼 WebP 매핑 (건물 55 + 대륙 10 + 알바 7 + 자산 6 = 78장)
+  // 전 권역 78/78 반실사 투명 누끼 WebP 매핑 (건물 55 + 대륙 10 + 주인공 능력 7 + 자산 6 = 78장)
   const STAGE_VISUAL_SRC = (() => {
     const map = {
       // 10개 권역 인수 단계 — 실제 지구 대륙/국토 반실사 누끼 일러스트 (거리순 재배치 반영)
@@ -3850,7 +4006,7 @@ html, body {
     ].forEach(([start, prefix, n]) => { for (let k = 0; k < n; k++) map[start + k] = `${prefix}-${k}.webp`; });
     return map;
   })();
-  // 알바 7종 · 자산 6종 반실사 투명 누끼 WebP 아이콘 매핑 (한국 전용 · 밸런스 패치 2로 전용기/인공위성 지분 2종 정리)
+  // 주인공 능력 7단계 · 자산 6종 반실사 투명 누끼 WebP 아이콘 매핑 (한국 전용 · 밸런스 패치 2로 전용기/인공위성 지분 2종 정리)
   const JOB_ICON_SRC = {
     bottle: 'job-bottle.webp', flyer: 'job-flyer.webp', driver: 'job-driver.webp', gonggu: 'job-gonggu.webp',
     angel: 'job-angel.webp', mna: 'job-mna.webp', fund: 'job-fund.webp'
@@ -4324,7 +4480,7 @@ html, body {
     const frame = $comicModal.querySelector('.comic-card-frame');
     if (frame) frame.classList.toggle('epic-cap', !!stage.isRegionCap);
     if ($comicHeroBub) $comicHeroBub.textContent = quote;
-    if ($comicHeroScene) $comicHeroScene.innerHTML = makeHeroSVG(stageIdx).replace('width="92" height="110"', 'width="86" height="102"');
+    if ($comicHeroScene) $comicHeroScene.innerHTML = makeHeroSVG(getHeroRank()).replace('width="92" height="110"', 'width="86" height="102"');
     if ($comicAssetScene) $comicAssetScene.innerHTML = makeStageVisualHTML(stageIdx, 152, 114, 'kr');
     if ($comicCaptionTitle) {
       if (stage.isRegionCap) {
@@ -4455,7 +4611,7 @@ html, body {
     const frame = $comicModal ? $comicModal.querySelector('.comic-card-frame') : null;
     if (frame) frame.classList.toggle('epic-cap', !!stage.isRegionCap);
     if ($comicHeroBub) $comicHeroBub.textContent = quote;
-    if ($comicHeroScene) $comicHeroScene.innerHTML = makeHeroSVG(tIdx).replace('width="92" height="110"','width="86" height="102"');
+    if ($comicHeroScene) $comicHeroScene.innerHTML = makeHeroSVG(getHeroRank()).replace('width="92" height="110"','width="86" height="102"');
     if ($comicAssetScene) {
       $comicAssetScene.innerHTML = makeStageVisualHTML(tIdx, 152, 114, getCurCountry().id);
     }
@@ -4514,7 +4670,7 @@ html, body {
     }
     writeKey('bb_tier_idx', curTierIdx);
     if (isFirstUnlock) setEverUnlockedIdx(curTierIdx);
-    lastHeroTier = -1; lastImgShown = '';
+    lastHeroTier = -1; lastHeroRank = -1; lastImgShown = '';
     playPop(780);
     const unlockedStage = stages[curTierIdx];
     if (unlockedStage.isRegionCap) {
@@ -4618,7 +4774,7 @@ html, body {
       writeKey('bb_tier_idx', 0);
       writeKey('bb_rebirth', state.rebirth);
       // 새 나라로 넘어와도 기존 금액 그대로 유지! (대신 대륙 갈수록 물가가 100배씩 껑충!)
-      lastHeroTier = -1; lastImgShown = ''; lastHouseKey = '';
+      lastHeroTier = -1; lastHeroRank = -1; lastImgShown = ''; lastHouseKey = '';
       saveAll();
       $flightOverlay.classList.remove('show');
       showToast(`✈️ ${toC.name} 도착! 금액 유지 · 배수 x${getPermMult()} · 물가 x${getCountryCostScale().toLocaleString('ko-KR')}`);
@@ -4641,6 +4797,7 @@ html, body {
     writeKey('bb_clicks', Math.floor(state.clicks));
     writeKey('bb_ruby', Math.floor(state.ruby));
     writeKey('bb_rebirth', state.rebirth);
+    writeKey('bb_hero_lv', clampHeroLv(state.heroLv));
     writeKey('bb_last_ts', Date.now());
   }
 
@@ -4695,34 +4852,81 @@ html, body {
     setTimeout(() => pop.remove(), 750);
   }
 
-  // ====== 성장형 주인공 캐릭터 SVG (레벨별 의상·소품 진화!) ======
+  // ====== 성장형 주인공 캐릭터 SVG (주인공 능력 7단계 복장 실시간 진화!) ======
   let lastHeroTier = -1;
-  function makeHeroSVG(tIdx) {
-    tIdx = Math.min(7, Math.max(0, tIdx));
-    // 자연스러운 등신대 비율 + 입체 음영 일러스트 주인공 (8단계 복장 진화)
-    const coats = ['#64748b', '#e2e8f0', '#2563eb', '#92400e', '#334155', '#1e293b', '#0f172a', '#1e1b4b'];
-    const coatDk = ['#475569', '#cbd5e1', '#1d4ed8', '#78350f', '#1e293b', '#0f172a', '#020617', '#0f172a'];
-    const shirts = ['#f1f5f9', '#f8fafc', '#e0f2fe', '#fef3c7', '#e2e8f0', '#f8fafc', '#f8fafc', '#fef3c7'];
-    const pants = ['#334155', '#475569', '#1e293b', '#44403c', '#1e293b', '#0f172a', '#09090b', '#1c1917'];
-    const shoes = ['#475569', '#334155', '#334155', '#451a03', '#1e293b', '#0f172a', '#020617', '#78350f'];
-    const ties = ['', '', '', '', '#475569', '#b91c1c', '#d97706', '#facc15'];
-    const i = Math.min(tIdx, coats.length - 1);
-    const hasTie = tIdx >= 4;
-    const isHoodie = tIdx === 0;
-    const isVest = tIdx === 2;
-    const glasses = tIdx === 1
-      ? `<rect x="39" y="25" width="8.5" height="5.5" rx="1.6" fill="none" stroke="#1e293b" stroke-width="1.3"/><rect x="50.5" y="25" width="8.5" height="5.5" rx="1.6" fill="none" stroke="#1e293b" stroke-width="1.3"/><line x1="47.5" y1="27.5" x2="50.5" y2="27.5" stroke="#1e293b" stroke-width="1.3"/>`
-      : (tIdx >= 6 ? `<path d="M38.5 24.8 H48 L47 30.2 H39.5 Z" fill="#09090b" stroke="#334155" stroke-width="0.7"/><path d="M50 24.8 H59.5 L58.5 30.2 H51 Z" fill="#09090b" stroke="#334155" stroke-width="0.7"/><line x1="48" y1="26.5" x2="50" y2="26.5" stroke="#09090b" stroke-width="1.4"/><line x1="40.5" y1="26.2" x2="43.5" y2="26.2" stroke="rgba(255,255,255,0.45)" stroke-width="0.9"/><line x1="52" y1="26.2" x2="55" y2="26.2" stroke="rgba(255,255,255,0.45)" stroke-width="0.9"/>` : '');
-    const crown = tIdx >= 7 ? `<path d="M40 12 L43 5 L49 10.5 L55 5 L58 12 Z" fill="#facc15" stroke="#a16207" stroke-width="1"/>` : '';
-    const band = tIdx === 0 ? `<rect x="52.5" y="30.5" width="5.5" height="2.2" rx="0.8" fill="#fde68a" stroke="#b45309" stroke-width="0.5" transform="rotate(-10 55 31.5)"/>` : '';
-    const pocketSq = tIdx >= 6 ? `<polygon points="56,57 60,55.5 60,59" fill="#f8fafc"/>` : '';
+  let lastHeroRank = -1;
+  // rank 0~6: ①낡은 후드티 ②바람막이+모자 ③편의점 조끼 ④캐주얼 재킷 ⑤네이비 정장 ⑥차콜 3피스 ⑦골드 트림 CEO
+  function makeHeroSVG(rank) {
+    let r = Number(rank);
+    if (rank === undefined || rank === null || !Number.isFinite(r)) r = getHeroRank();
+    r = Math.max(0, Math.min(6, Math.floor(r)));
+    // 자연스러운 등신대 비율 + 입체 음영 일러스트 주인공 (7단계 복장)
+    const coats = ['#64748b', '#2dd4bf', '#3b82f6', '#9f1239', '#1e3a8a', '#334155', '#0b1020'];
+    const coatDk = ['#475569', '#0d9488', '#1d4ed8', '#6b1029', '#172554', '#1e293b', '#020617'];
+    const shirts = ['#f1f5f9', '#ecfeff', '#f0fdf4', '#ffffff', '#f8fafc', '#f8fafc', '#fef3c7'];
+    const pants = ['#334155', '#155e75', '#1e293b', '#44403c', '#1e3a8a', '#0f172a', '#09090b'];
+    const shoes = ['#475569', '#0f766e', '#334155', '#451a03', '#0f172a', '#020617', '#78350f'];
+    const ties = ['', '', '', '', '#dc2626', '#facc15', '#facc15'];
+    const i = r;
+    const isHoodie = r === 0;
+    const hasTie = r >= 4;
+    // ② 바람막이 캡 모자
+    const cap = r === 1
+      ? `<path d="M37.2 19.2 C37.2 8.6, 60.8 8.6, 61 19.2 Z" fill="#14b8a6" stroke="#0f766e" stroke-width="1"/><path d="M39.6 17.2 C43.2 14.2, 54.8 14.2, 58.4 17.2" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="1.1"/><path d="M60.4 17.8 C66.5 17.4, 71.5 20.2, 73 23.4 L61 22.2 Z" fill="#0f766e" stroke="#115e59" stroke-width="0.9"/><circle cx="49" cy="9.2" r="1.7" fill="#0f766e"/>`
+      : '';
+    // ⑤⑥ 선글라스 (⑤ 블랙 · ⑥ 골드 프레임)
+    const sunglasses = r === 5
+      ? `<path d="M38.5 24.8 H48 L47 30.2 H39.5 Z" fill="#09090b" stroke="#334155" stroke-width="0.7"/><path d="M50 24.8 H59.5 L58.5 30.2 H51 Z" fill="#09090b" stroke="#334155" stroke-width="0.7"/><line x1="48" y1="26.5" x2="50" y2="26.5" stroke="#09090b" stroke-width="1.4"/><line x1="40.5" y1="26.2" x2="43.5" y2="26.2" stroke="rgba(255,255,255,0.45)" stroke-width="0.9"/><line x1="52" y1="26.2" x2="55" y2="26.2" stroke="rgba(255,255,255,0.45)" stroke-width="0.9"/>`
+      : (r === 6
+        ? `<path d="M38.3 24.6 H48 L47 30.4 H39.4 Z" fill="#0f172a" stroke="#facc15" stroke-width="0.9"/><path d="M50 24.6 H59.7 L58.6 30.4 H51 Z" fill="#0f172a" stroke="#facc15" stroke-width="0.9"/><line x1="48" y1="26.4" x2="50" y2="26.4" stroke="#facc15" stroke-width="1.6"/><line x1="40.4" y1="26" x2="43.6" y2="26" stroke="rgba(255,255,255,0.55)" stroke-width="0.9"/><line x1="52" y1="26" x2="55.2" y2="26" stroke="rgba(255,255,255,0.55)" stroke-width="0.9"/>`
+        : '');
+    // ⑦ 골드 크라운
+    const crown = r === 6
+      ? `<path d="M39 13 L42 4.5 L46.5 9.5 L49 3.5 L51.5 9.5 L56 4.5 L59 13 Z" fill="#facc15" stroke="#a16207" stroke-width="1"/><rect x="39" y="12.2" width="20" height="2.8" rx="1" fill="#fde047" stroke="#a16207" stroke-width="0.8"/><circle cx="49" cy="13.6" r="0.9" fill="#ef4444"/>`
+      : '';
+    // ① 후드티 반창고
+    const band = r === 0 ? `<rect x="52.5" y="30.5" width="5.5" height="2.2" rx="0.8" fill="#fde68a" stroke="#b45309" stroke-width="0.5" transform="rotate(-10 55 31.5)"/>` : '';
+    const pocketSq = r === 4
+      ? `<polygon points="56,57 60,55.5 60,59" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.4"/>`
+      : (r === 5 ? `<polygon points="56,57 60,55.5 60,59" fill="#facc15" stroke="#92400e" stroke-width="0.4"/>`
+        : (r === 6 ? `<polygon points="55.5,57.2 60,55.4 60,59.2" fill="#fde047" stroke="#92400e" stroke-width="0.4"/>` : ''));
     const collar = isHoodie
       ? `<path d="M39 40 C42 46, 56 46, 59 40" fill="none" stroke="${coatDk[i]}" stroke-width="2.2"/><line x1="45" y1="45" x2="45" y2="54" stroke="#e2e8f0" stroke-width="1.1"/><line x1="53" y1="45" x2="53" y2="54" stroke="#e2e8f0" stroke-width="1.1"/>`
-      : `<polygon points="44,40 49,47 54,40" fill="${shirts[i]}"/><path d="M40 41 L46 53 L49 48" fill="none" stroke="${coatDk[i]}" stroke-width="1.4"/><path d="M58 41 L52 53 L49 48" fill="none" stroke="${coatDk[i]}" stroke-width="1.4"/>`;
-    const tieSvg = hasTie ? `<polygon points="49,46 46.8,63 49,68 51.2,63" fill="${ties[i]}"/>` : '';
-    const vestBadge = isVest ? `<rect x="54" y="51" width="6.5" height="4" rx="0.8" fill="#facc15"/>` : '';
-    const lapel = tIdx >= 5 ? `<path d="M36 42 L43 60 L40 82 M62 42 L55 60 L58 82" fill="none" stroke="${coatDk[i]}" stroke-width="1.4"/>` : '';
-    return `<svg viewBox="0 0 98 156" width="68" height="108" aria-hidden="true">
+      : `<polygon points="44,40 49,47 54,40" fill="${shirts[i]}"/><path d="M40 41 L46 53 L49 48" fill="none" stroke="${r === 6 ? '#facc15' : coatDk[i]}" stroke-width="${r === 6 ? '1.8' : '1.4'}"/><path d="M58 41 L52 53 L49 48" fill="none" stroke="${r === 6 ? '#facc15' : coatDk[i]}" stroke-width="${r === 6 ? '1.8' : '1.4'}"/>`;
+    const tieSvg = hasTie ? `<polygon points="49,46 46.8,63 49,68 51.2,63" fill="${ties[i]}"/>` + (r >= 5 ? `<polygon points="47.4,45 49,43 50.6,45 49,47.5" fill="${r === 6 ? '#fde047' : '#eab308'}" stroke="#92400e" stroke-width="0.3"/>` : '') : '';
+    // ② 바람막이 지퍼·가슴 스트라이프
+    const windbreaker = r === 1
+      ? `<rect x="33" y="57.5" width="32" height="3.4" fill="rgba(255,255,255,0.62)"/><line x1="49" y1="42" x2="49" y2="84" stroke="#0f766e" stroke-width="1.3"/><rect x="47.4" y="47" width="3.2" height="4" rx="0.8" fill="#e2e8f0" stroke="#0f766e" stroke-width="0.4"/>`
+      : '';
+    // ③ 편의점 블루/그린 조끼 + 명찰
+    const vest = r === 2
+      ? `<path d="M33.5 43.5 L43.5 42 L46 47 L44 84.5 L34 85 Z" fill="#16a34a" stroke="#166534" stroke-width="0.9"/><path d="M64.5 43.5 L54.5 42 L52 47 L54 84.5 L64 85 Z" fill="#16a34a" stroke="#166534" stroke-width="0.9"/><rect x="55.2" y="51.5" width="8.4" height="5" rx="1" fill="#fef9c3" stroke="#854d0e" stroke-width="0.6"/><line x1="56.6" y1="54" x2="62.2" y2="54" stroke="#166534" stroke-width="0.7"/>`
+      : '';
+    // ③ 소매 초록 포인트
+    const sleeveStripe = r === 2
+      ? `<rect x="24" y="70" width="7" height="2.4" fill="#16a34a"/><rect x="67" y="70" width="7" height="2.4" fill="#16a34a"/>`
+      : '';
+    // ④ 캐주얼 재킷: 화이트 셔츠 오픈
+    const jacketOpen = r === 3
+      ? `<path d="M42.5 40.5 L49 57 L55.5 40.5 Z" fill="#ffffff" stroke="#e2e8f0" stroke-width="0.6"/>`
+      : '';
+    // ⑤ 차콜 3피스 조끼
+    const waistcoat = r === 5
+      ? `<path d="M40.5 45.5 L45 42.5 L49 51 L53 42.5 L57.5 45.5 L55.5 86 L42.5 86 Z" fill="#1e293b" stroke="#0f172a" stroke-width="0.8"/><circle cx="49" cy="58" r="1" fill="#facc15"/><circle cx="49" cy="65" r="1" fill="#facc15"/><circle cx="49" cy="72" r="1" fill="#facc15"/>`
+      : '';
+    // ④ 네이비 정장 서류가방 (오른손 아래)
+    const briefcase = r === 4
+      ? `<rect x="62.5" y="93" width="17" height="11.5" rx="2" fill="#78350f" stroke="#451a03" stroke-width="1"/><path d="M67.5 93 C67.5 89.2, 74.5 89.2, 74.5 93" fill="none" stroke="#451a03" stroke-width="1.2"/><rect x="66.5" y="98" width="9" height="1.8" rx="0.5" fill="#facc15"/>`
+      : '';
+    // ⑥ 골드 에폴렛 · 골드 배지
+    const epaulettes = r === 6
+      ? `<rect x="31.2" y="43.8" width="9" height="2.6" rx="1.2" fill="#facc15" stroke="#92400e" stroke-width="0.4"/><rect x="57.8" y="43.8" width="9" height="2.6" rx="1.2" fill="#facc15" stroke="#92400e" stroke-width="0.4"/><rect x="55" y="50.5" width="7.5" height="4.2" rx="0.8" fill="#facc15" stroke="#92400e" stroke-width="0.5"/>`
+      : '';
+    const lapel = r >= 4
+      ? `<path d="M36 42 L43 60 L40 82 M62 42 L55 60 L58 82" fill="none" stroke="${r === 6 ? '#facc15' : coatDk[i]}" stroke-width="${r === 6 ? '1.9' : (r === 5 ? '1.5' : '1.4')}"/>`
+      : (r === 3 ? `<path d="M36 42 L43 60 L40 82 M62 42 L55 60 L58 82" fill="none" stroke="#d97706" stroke-width="1.8"/>` : '');
+    const beltBuckle = r >= 5 ? '#facc15' : '#94a3b8';
+    return `<svg viewBox="0 0 98 156" width="68" height="108" aria-hidden="true" data-hero-rank="${r}">
       <defs>
         <linearGradient id="skinG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f8d5b5"/><stop offset="100%" stop-color="#e3b18a"/></linearGradient>
         <linearGradient id="coatG${i}" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="${coats[i]}"/><stop offset="100%" stop-color="${coatDk[i]}"/></linearGradient>
@@ -4743,11 +4947,12 @@ html, body {
       <path d="M24.2 84.5 C24 89, 25 93, 27.8 93 C30.5 93, 31.2 89, 30.8 84.5 Z" fill="url(#skinG)"/>
       <path d="M66 45 C72 48, 75 64, 74 85 L67 85 C67 70, 65 58, 62 52 Z" fill="url(#coatG${i})"/>
       <path d="M67.2 84.5 C67 89, 67.5 93, 70.2 93 C73 93, 74 89, 73.8 84.5 Z" fill="url(#skinG)"/>
+      ${briefcase}
       <!-- 상체 재킷/코트 -->
       <path d="M31 44 C35 39, 63 39, 67 44 L64 89 L34 89 Z" fill="url(#coatG${i})"/>
       <rect x="34" y="85" width="30" height="3.2" fill="#0f172a"/>
-      <rect x="46.5" y="84.7" width="5" height="3.8" rx="0.6" fill="${tIdx >= 5 ? '#facc15' : '#94a3b8'}"/>
-      ${collar}${lapel}${tieSvg}${pocketSq}${vestBadge}
+      <rect x="46.5" y="84.7" width="5" height="3.8" rx="0.6" fill="${beltBuckle}"/>
+      ${sleeveStripe}${jacketOpen}${collar}${lapel}${waistcoat}${tieSvg}${pocketSq}${vest}${windbreaker}${epaulettes}
       <!-- 목 -->
       <rect x="44.2" y="34" width="9.6" height="9" rx="3" fill="#dfb08a"/>
       <ellipse cx="49" cy="36.5" rx="5.2" ry="2.2" fill="rgba(120,53,15,0.18)"/>
@@ -4759,7 +4964,7 @@ html, body {
       <!-- 헤어스타일 (볼륨감 레이어드) -->
       <path d="M37.5 23 C36.5 11, 51 8, 60 13.5 C62 16, 61.5 21, 60.5 24 C59 19, 55 16.5, 51 17.5 C46 18.5, 42 16.5, 38 23 Z" fill="#1e293b"/>
       <path d="M40 16 C45 12, 54 12, 58 15" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1.2"/>
-      ${crown}
+      ${cap}${crown}
       <!-- 눈썹 · 눈 · 코 · 입 -->
       <path d="M41.5 24.3 Q44 23.2 46.5 24.3" fill="none" stroke="#1e293b" stroke-width="1.15" stroke-linecap="round"/>
       <path d="M51.5 24.3 Q54 23.2 56.5 24.3" fill="none" stroke="#1e293b" stroke-width="1.15" stroke-linecap="round"/>
@@ -4767,7 +4972,7 @@ html, body {
       <ellipse cx="54" cy="27" rx="1.6" ry="1.35" fill="#0f172a"/>
       <circle cx="44.4" cy="26.5" r="0.45" fill="#fff"/>
       <circle cx="54.4" cy="26.5" r="0.45" fill="#fff"/>
-      ${glasses}
+      ${sunglasses}
       <path d="M49 27.5 L48.5 31.2 L50.2 31.6" fill="none" stroke="#c88d65" stroke-width="0.9" stroke-linecap="round"/>
       <path d="M45.5 34.2 Q49 36.2 52.5 34.2" fill="none" stroke="#9a3412" stroke-width="1.2" stroke-linecap="round"/>
       ${band}
@@ -5063,7 +5268,7 @@ html, body {
           const dRate = dlv <= 0 ? '0' : (getCostDiscRate(dlv) * 100).toFixed(1);
           if (dlv >= COST_DISC_MAX_LV) return `Lv.${COST_DISC_MAX_LV}/${COST_DISC_MAX_LV} · 최대 할인 달성! 현재 강화 비용 -${dRate}% · 곱 적용 · 환생 유지`;
           const nextRate = (getCostDiscRate(dlv + 1) * 100).toFixed(1);
-          return `Lv.${dlv}/${COST_DISC_MAX_LV} · 현재 할인 ${dlv <= 0 ? '0' : '-' + dRate}% · 다음 단계 -${nextRate}% (💎${COST_DISC_PRICES[dlv].toLocaleString('ko-KR')}) · 알바·자산 강화 비용만 적용(건물·기구 구매 제외) · 환생 유지`;
+          return `Lv.${dlv}/${COST_DISC_MAX_LV} · 현재 할인 ${dlv <= 0 ? '0' : '-' + dRate}% · 다음 단계 -${nextRate}% (💎${COST_DISC_PRICES[dlv].toLocaleString('ko-KR')}) · 능력·자산 강화 비용만 적용(건물·기구 구매 제외) · 환생 유지`;
         })(),
         cost: getCostDiscLv() >= COST_DISC_MAX_LV ? 0 : COST_DISC_PRICES[getCostDiscLv()],
         owned: getCostDiscLv() >= COST_DISC_MAX_LV,
@@ -5073,7 +5278,7 @@ html, body {
           if (cur >= COST_DISC_MAX_LV) return;
           setCostDiscLv(cur + 1);
           const nr = (getCostDiscRate(cur + 1) * 100).toFixed(1);
-          showToast(`🏷️ 강화 비용 할인 Lv.${cur + 1}! 알바·자산 강화 비용 -${nr}% (곱 적용 · 환생 유지)`);
+          showToast(`🏷️ 강화 비용 할인 Lv.${cur + 1}! 능력·자산 강화 비용 -${nr}% (곱 적용 · 환생 유지)`);
         }
       },
       {
@@ -6576,8 +6781,13 @@ html, body {
 
     if (tIdx !== lastHeroTier) {
       lastHeroTier = tIdx;
-      $heroWrap.innerHTML = makeHeroSVG(tIdx);
       $partnerWrap.innerHTML = makePartnerSVG(tIdx);
+    }
+    // 🦸 주인공 능력 승진(복장 7단계) → 건물 단계가 그대로여도 거리 위 주인공 SVG를 즉시 교체!
+    const heroRankNow = getHeroRank();
+    if (heroRankNow !== lastHeroRank) {
+      lastHeroRank = heroRankNow;
+      $heroWrap.innerHTML = makeHeroSVG(heroRankNow);
     }
     const houseKey = `${country.id}_${tIdx}`;
     if ($stageHouseWrap && lastHouseKey !== `${country.id}_${tIdx}_${getActiveRegionIdx()}`) {
@@ -6706,6 +6916,226 @@ html, body {
     updateMailBadge();
     updateRetentionBannerLive();
     syncBgm();
+  }
+
+  // ====== 🦸 능력 탭: 주인공 능력 단일 카드 + 7단계 승진 로드맵 ======
+  function heroIncomeText(lv, isMax) {
+    const L = clampHeroLv(lv);
+    const mult = getPermMult();
+    const cur = Math.floor((1 + getHeroTotalBase(L)) * mult);
+    if (isMax || L >= HERO_MAX_LV) return `탭당 ${fmtKRW(cur)} · MAX`;
+    const nxt = Math.floor((1 + getHeroTotalBase(L + 1)) * mult);
+    return `탭당 ${fmtKRW(cur)} → ${fmtKRW(nxt)} (+${fmtKRW(Math.max(1, nxt - cur))})`;
+  }
+  function heroNextText(lv) {
+    const L = clampHeroLv(lv);
+    if (L >= HERO_MAX_LV) return '🏆 MAX 달성! 최고 단계 글로벌 펀드 대표!';
+    const rank = getHeroRank(L);
+    if (rank >= HERO_PROMO_RANKS.length - 1) return `Lv.${HERO_MAX_LV} MAX까지 ${HERO_MAX_LV - L}Lv`;
+    const nextLv = (rank + 1) * 100;
+    const nextInfo = HERO_PROMO_RANKS[rank + 1];
+    return `Lv.${nextLv} 승진까지 ${nextLv - L}Lv · 다음: ${nextInfo.name}`;
+  }
+  function heroProgressPct(lv) {
+    const L = clampHeroLv(lv);
+    if (L >= HERO_MAX_LV) return 100;
+    const rank = getHeroRank(L);
+    const rankStart = rank * 100;
+    const rankEnd = Math.min(HERO_MAX_LV, (rank + 1) * 100);
+    return Math.max(0, Math.min(100, ((L - rankStart) / (rankEnd - rankStart)) * 100));
+  }
+  function updateHeroCardLive() {
+    const card = document.getElementById('heroAbilityCard');
+    if (!card) return;
+    const lv = clampHeroLv(state.heroLv);
+    const rank = getHeroRank(lv);
+    const info = HERO_PROMO_RANKS[rank];
+    const isMax = lv >= HERO_MAX_LV;
+    const elLv = document.getElementById('heroAbilityLv');
+    if (elLv) elLv.textContent = `Lv.${lv} / ${HERO_MAX_LV}`;
+    const elInc = document.getElementById('heroAbilityIncome');
+    if (elInc) elInc.textContent = heroIncomeText(lv, isMax);
+    const elNext = document.getElementById('heroAbilityNext');
+    if (elNext) elNext.textContent = heroNextText(lv);
+    const elBar = document.getElementById('heroAbilityBar');
+    if (elBar) elBar.style.width = heroProgressPct(lv).toFixed(1) + '%';
+    const elBadge = document.getElementById('heroRankBadge');
+    if (elBadge) elBadge.textContent = `${rank + 1}단계 · ${info.name}`;
+    const elOutfit = document.getElementById('heroOutfitName');
+    if (elOutfit) elOutfit.textContent = `👕 ${info.outfit}`;
+    const btn = document.getElementById('heroAbilityBuyBtn');
+    if (btn && !isMax) {
+      const cost = getHeroCost(lv);
+      const ok = state.money >= cost;
+      btn.textContent = `강화 · ${fmtKRW(cost)}`;
+      btn.disabled = !ok;
+      btn.classList.toggle('can-buy', ok);
+    }
+  }
+  function renderHeroAbilityPanel() {
+    const lv = clampHeroLv(state.heroLv);
+    const rank = getHeroRank(lv);
+    const info = HERO_PROMO_RANKS[rank];
+    const isMax = lv >= HERO_MAX_LV;
+    const cost = getHeroCost(lv);
+    const ok = !isMax && state.money >= cost;
+
+    const card = document.createElement('div');
+    card.id = 'heroAbilityCard';
+    card.className = 'hero-ability-card' + (isMax ? ' is-max' : '');
+
+    const head = document.createElement('div');
+    head.className = 'ha-head';
+    const rankBadge = document.createElement('span');
+    rankBadge.id = 'heroRankBadge';
+    rankBadge.className = 'ha-rank-badge';
+    rankBadge.textContent = `${rank + 1}단계 · ${info.name}`;
+    const outfit = document.createElement('span');
+    outfit.id = 'heroOutfitName';
+    outfit.className = 'ha-outfit';
+    outfit.textContent = `👕 ${info.outfit}`;
+    head.appendChild(rankBadge);
+    head.appendChild(outfit);
+
+    const main = document.createElement('div');
+    main.className = 'ha-main';
+    const thumb = document.createElement('img');
+    thumb.id = 'heroRankThumb';
+    thumb.className = 'ha-thumb';
+    thumb.src = info.icon;
+    thumb.alt = '';
+    thumb.setAttribute('aria-hidden', 'true');
+    const mid = document.createElement('div');
+    mid.className = 'ha-mid';
+
+    const titleRow = document.createElement('div');
+    titleRow.className = 'ha-title-row';
+    const title = document.createElement('span');
+    title.className = 'ha-title';
+    title.textContent = '주인공 능력';
+    const lvBadge = document.createElement('span');
+    lvBadge.id = 'heroAbilityLv';
+    lvBadge.className = 'ha-lv';
+    lvBadge.textContent = `Lv.${lv} / ${HERO_MAX_LV}`;
+    titleRow.appendChild(title);
+    titleRow.appendChild(lvBadge);
+
+    const income = document.createElement('div');
+    income.id = 'heroAbilityIncome';
+    income.className = 'ha-income';
+    income.textContent = heroIncomeText(lv, isMax);
+
+    const barWrap = document.createElement('div');
+    barWrap.className = 'ha-bar';
+    const bar = document.createElement('div');
+    bar.id = 'heroAbilityBar';
+    bar.className = 'ha-bar-fill';
+    bar.style.width = heroProgressPct(lv).toFixed(1) + '%';
+    barWrap.appendChild(bar);
+
+    const nextEl = document.createElement('div');
+    nextEl.id = 'heroAbilityNext';
+    nextEl.className = 'ha-next';
+    nextEl.textContent = heroNextText(lv);
+
+    mid.appendChild(titleRow);
+    mid.appendChild(income);
+    mid.appendChild(barWrap);
+    mid.appendChild(nextEl);
+    main.appendChild(thumb);
+    main.appendChild(mid);
+
+    const buyBtn = document.createElement('button');
+    buyBtn.type = 'button';
+    buyBtn.id = 'heroAbilityBuyBtn';
+    if (isMax) {
+      buyBtn.className = 'ha-buy-btn is-max';
+      buyBtn.textContent = 'MAX';
+      buyBtn.disabled = true;
+    } else {
+      buyBtn.className = 'ha-buy-btn' + (ok ? ' can-buy' : '');
+      buyBtn.textContent = `강화 · ${fmtKRW(cost)}`;
+      buyBtn.disabled = !ok;
+      let holdDelay = null;
+      let holdInterval = null;
+      const stopHold = () => {
+        clearTimeout(holdDelay);
+        clearInterval(holdInterval);
+        holdDelay = null; holdInterval = null;
+      };
+      const buyOnce = (silent = false) => {
+        const curLv = clampHeroLv(state.heroLv);
+        if (curLv >= HERO_MAX_LV) return false;
+        const curCost = getHeroCost(curLv);
+        if (state.money < curCost) return false;
+        const prevRank = getHeroRank(curLv);
+        state.money -= curCost;
+        state.heroLv = curLv + 1;
+        writeKey(HERO_LV_KEY, state.heroLv);
+        saveAll();
+        if (!silent) playPop(580);
+        const newRank = getHeroRank(state.heroLv);
+        if (newRank > prevRank) {
+          // 🎉 승진! 새 복장 즉시 착용 (renderHeader → lastHeroRank 변경 감지 → 거리 위 주인공 SVG 교체)
+          stopHold();
+          const ni = HERO_PROMO_RANKS[newRank];
+          showToast(`🎉 승진! [${ni.name}] 달성! 새 복장 '${ni.outfit}' 착용!`);
+          renderHeader();
+          renderPanel();
+          return false;
+        }
+        if (state.heroLv >= HERO_MAX_LV) {
+          stopHold();
+          showToast(`🏆 주인공 능력 MAX Lv.${HERO_MAX_LV} 달성! 글로벌 펀드 대표!`);
+          renderHeader();
+          renderPanel();
+          return false;
+        }
+        updateHeroCardLive();
+        renderHeader();
+        return true;
+      };
+      buyBtn.addEventListener('pointerdown', (ev) => {
+        if (ev.button !== 0 && ev.pointerType === 'mouse') return;
+        stopHold();
+        if (!buyOnce(false)) return;
+        holdDelay = setTimeout(() => {
+          holdInterval = setInterval(() => {
+            if (!buyOnce(true)) stopHold();
+          }, 90);
+        }, 280);
+      });
+      buyBtn.addEventListener('pointerup', stopHold);
+      buyBtn.addEventListener('pointerleave', stopHold);
+      buyBtn.addEventListener('pointercancel', stopHold);
+    }
+
+    card.appendChild(head);
+    card.appendChild(main);
+    card.appendChild(buyBtn);
+    $panelBody.appendChild(card);
+
+    // 🪜 7단계 승진 로드맵 (해금/현재/잠금)
+    const rm = document.createElement('div');
+    rm.id = 'heroRoadmap';
+    rm.className = 'hero-roadmap';
+    const rmTitle = document.createElement('div');
+    rmTitle.className = 'ha-roadmap-title';
+    rmTitle.textContent = '🪜 7단계 승진 로드맵';
+    rm.appendChild(rmTitle);
+    HERO_PROMO_RANKS.forEach((rk, i) => {
+      const row = document.createElement('div');
+      const st = i < rank ? 'done' : (i === rank ? 'current' : 'locked');
+      row.className = 'ha-road-row ' + st;
+      row.dataset.rank = String(i);
+      row.dataset.state = st;
+      row.innerHTML = `<span class="ha-road-mark">${i < rank ? '✅' : (i === rank ? '👉' : '🔒')}</span>`
+        + `<span class="ha-road-mid"><span class="ha-road-name">${i + 1}단계 · ${rk.name}</span>`
+        + `<span class="ha-road-outfit">${rk.outfit}</span></span>`
+        + `<span class="ha-road-lv">${i === 0 ? 'Lv.0~99' : (i === 6 ? 'Lv.600~700' : `Lv.${i * 100}~${i * 100 + 99}`)}</span>`;
+      rm.appendChild(row);
+    });
+    $panelBody.appendChild(rm);
   }
 
   function renderPanel() {
@@ -6888,7 +7318,7 @@ html, body {
             markGalleryProgressSeenUpTo(getEverUnlockedIdx());
             capRegionIds.forEach(rid => markSceneSeen(`cap:${rid}`));
             if (rubyAdd > 0) state.ruby += rubyAdd;
-            lastHeroTier = -1; lastImgShown = '';
+            lastHeroTier = -1; lastHeroRank = -1; lastImgShown = '';
             viewRegionIdx = -1;
             playPop(920);
             const lastStage = stages[curTierIdx];
@@ -6962,7 +7392,7 @@ html, body {
       return;
     }
     if (activeTab === 'shop') {
-      // ♻️ 하단 5탭(건물·알바·친구·자산·상점) 구성에 맞춰 환생은 상점 맨 위 카드로 이동 (기존 환생 기능 100% 유지)
+      // ♻️ 하단 5탭(건물·능력·친구·자산·상점) 구성에 맞춰 환생은 상점 맨 위 카드로 이동 (기존 환생 기능 100% 유지)
       const rbItem = document.createElement('div');
       rbItem.className = 'shop-item';
       rbItem.id = 'shopRebirthItem';
@@ -7071,15 +7501,18 @@ html, body {
       $panelBody.appendChild(wrap);
       return;
     }
-    if (activeTab === 'click' || activeTab === 'auto' || activeTab === 'friend') {
+    if (activeTab === 'click') {
+      renderHeroAbilityPanel();
+      return;
+    }
+    if (activeTab === 'auto' || activeTab === 'friend') {
       const isFriendTab = activeTab === 'friend';
       const isAssetTab = activeTab === 'auto';
       const curViewRegIdx = getActiveRegionIdx();
       const curViewReg = REGION_RANGES[curViewRegIdx] || REGION_RANGES[0];
-      const list = activeTab === 'click' ? getCurClicks()
-        : (isFriendTab ? getRegionFriendList(curViewReg.id) : getRegionAssetList(curViewReg.id));
-      const store = activeTab === 'click' ? state.cUps : (isFriendTab ? state.fUps : state.aUps);
-      const prefix = activeTab === 'click' ? 'bb_c_' : (isFriendTab ? 'bb_f_' : 'bb_a_');
+      const list = isFriendTab ? getRegionFriendList(curViewReg.id) : getRegionAssetList(curViewReg.id);
+      const store = isFriendTab ? state.fUps : state.aUps;
+      const prefix = isFriendTab ? 'bb_f_' : 'bb_a_';
       // 🌏 자산·친구 탭 상단: 이전 나라 수익 유지중 초록 배너 + '이전 지역 >' 둘러보기
       if (isAssetTab || isFriendTab) {
         const maxRegIdx = getMaxUnlockedRegionIdx();
@@ -7167,8 +7600,8 @@ html, body {
         btn.type = 'button';
         btn.className = 'up-card' + (ok ? ' can-buy' : '') + (isMax ? ' is-max' : '');
         btn.disabled = !ok;
-        // 알바·한국자산 반실사 투명 누끼 썸네일 (44×44) · 해외자산·친구 NPC는 이모지 아바타
-        const thumbSrc = (activeTab === 'click' ? JOB_ICON_SRC : ASSET_ICON_SRC)[u.id];
+        // 한국자산 반실사 투명 누끼 썸네일 (44×44) · 해외자산·친구 NPC는 이모지 아바타
+        const thumbSrc = ASSET_ICON_SRC[u.id];
         const thumbHTML = thumbSrc
           ? `<img src="${thumbSrc}" alt="" aria-hidden="true" style="width:44px; height:44px; flex:0 0 44px; object-fit:contain; background:transparent; border:none; box-shadow:none; border-radius:0; filter:drop-shadow(0 2px 4px rgba(15,23,42,0.28)); display:block;">`
           : (u.icon ? `<span class="u-avatar" aria-hidden="true">${u.icon}</span>` : '');
@@ -7196,7 +7629,7 @@ html, body {
           $panelBody.appendChild(btn);
           return;
         }
-        const showDesc = getUpgradeDescText(u, lv, activeTab === 'click');
+        const showDesc = getUpgradeDescText(u, lv, false);
         btn.innerHTML = `
           ${thumbHTML}
           <div class="u-left">
@@ -7232,7 +7665,7 @@ html, body {
           btn.querySelector('.u-lv').textContent = `Lv.${store[u.id]}`;
           btn.querySelector('.u-cost').textContent = fmtKRW(getCost(u, store[u.id]));
           const $d = btn.querySelector('.u-desc');
-          if ($d) $d.textContent = getUpgradeDescText(u, store[u.id], activeTab === 'click');
+          if ($d) $d.textContent = getUpgradeDescText(u, store[u.id], false);
           renderHeader();
           updateRetentionBannerLive(); // 🌏 초록 배너 금액도 같은 순간 즉시 갱신 (스테일 없음)
           if (activeTab === 'auto') {
@@ -7350,7 +7783,7 @@ html, body {
     card.className = 'rebirth-card';
     card.innerHTML = `
       <h3>인생 역전 환생 (${state.rebirth}회차)</h3>
-      <p>누적 <b>${fmtKRW(req)}</b> 달성 시 처음 <b>한국 Lv.1 박스집</b>으로 돌아가는 대신,<br>1회차 <b>x2배</b>, 이후 매 환생마다 영구 배수가 <b>+50%(+0.5배)</b>씩 누적 상승하고 <b>지원금 1,000만원</b>을 지급해요! (알바·자산·친구·건물 초기화 · 상점 강화 비용 할인은 유지)</p>
+      <p>누적 <b>${fmtKRW(req)}</b> 달성 시 처음 <b>한국 Lv.1 박스집</b>으로 돌아가는 대신,<br>1회차 <b>x2배</b>, 이후 매 환생마다 영구 배수가 <b>+50%(+0.5배)</b>씩 누적 상승하고 <b>지원금 1,000만원</b>을 지급해요! (능력·자산·친구·건물 초기화 · 상점 강화 비용 할인은 유지)</p>
       <p style="font-size:11.5px; color:#a6b4d9;">현재 누적: ${fmtKRW(state.total)}<br>현재 총 영구 배수: x${getPermMult().toFixed(1)}</p>
       <button class="rebirth-btn" id="rebirthBtn" type="button" ${canRebirth ? '' : 'disabled'}>${canRebirth ? `환생하고 x${state.rebirth + 2}배 + 1,000만원 받기!` : '목표 달성 시 가능'}</button>
       <button class="modal-btn" id="backToShopBtn" type="button" style="width:100%; margin-top:8px;">← 상점으로</button>
@@ -7367,10 +7800,13 @@ html, body {
         c.clicks.forEach(u => { state.cUps[u.id] = 0; writeKey(`bb_c_${u.id}`, 0); });
         c.autos.forEach(u => { state.aUps[u.id] = 0; writeKey(`bb_a_${u.id}`, 0); });
       });
+      // 🦸 주인공 능력도 기존 강화 항목(cUps)처럼 환생 시 Lv.0으로 초기화!
+      state.heroLv = 0;
+      writeKey(HERO_LV_KEY, 0);
       // 🌏 11개 권역 해외 자산(aUps) + 친구 NPC(fUps)도 한국 자산과 똑같이 깔끔하게 초기화 (bb_cost_disc는 영구 유지!)
       resetAllRegionUps();
       viewRegionIdx = -1; prevRegionNavOpen = false;
-      lastHeroTier = -1; lastImgShown = '';
+      lastHeroTier = -1; lastHeroRank = -1; lastImgShown = '';
       saveAll();
       playPop(760);
       showToast(`환생 완료! 영구 배수 x${getPermMult().toFixed(1)} · 지원금 1,000만원!`);
@@ -7383,11 +7819,14 @@ html, body {
   }
 
   function refreshAffordability() {
-    if (activeTab === 'click' || activeTab === 'auto' || activeTab === 'friend') {
+    if (activeTab === 'click') {
+      updateHeroCardLive();
+      return;
+    }
+    if (activeTab === 'auto' || activeTab === 'friend') {
       const viewReg = REGION_RANGES[getActiveRegionIdx()] || REGION_RANGES[0];
-      const list = activeTab === 'click' ? getCurClicks()
-        : (activeTab === 'friend' ? getRegionFriendList(viewReg.id) : getRegionAssetList(viewReg.id));
-      const store = activeTab === 'click' ? state.cUps : (activeTab === 'friend' ? state.fUps : state.aUps);
+      const list = activeTab === 'friend' ? getRegionFriendList(viewReg.id) : getRegionAssetList(viewReg.id);
+      const store = activeTab === 'friend' ? state.fUps : state.aUps;
       const btns = $panelBody.querySelectorAll('.up-card');
       list.forEach((u, i) => {
         const btn = btns[i];
@@ -7895,7 +8334,7 @@ html, body {
   $confirmResetBtn.addEventListener('click', () => {
     const __oldNick = getNickname();
     const __keepUid = getDeviceUid(); // ☁️ Firebase 닉네임 소유자(기기) ID는 초기화해도 유지
-    state.money = 0; state.total = 0; state.clicks = 0; state.ruby = 0; state.rebirth = 0;
+    state.money = 0; state.total = 0; state.clicks = 0; state.ruby = 0; state.rebirth = 0; state.heroLv = 0;
     autoTapPerm = false; autoTapOn = true; autoTapSec = 0; boostSec = 0; autoTapLv = 0; autoTapAcc = 0;
     curCountryIdx = 0; curTierIdx = 0;
     leaderboardLastSig = '';
@@ -7904,6 +8343,8 @@ html, body {
     }
     try { localStorage.clear(); } catch {}
     try { localStorage.setItem('bb_uid', __keepUid); } catch {}
+    // 🦸 주인공 능력 초기화(Lv.0) + 마이그레이션 완료 표시(다시 옛 bb_c_* 합산하지 않음)
+    try { localStorage.setItem(HERO_LV_KEY, '0'); localStorage.setItem(HERO_MIG_KEY, '1'); } catch {}
     // 🖼 초기화 후 갤러리 '본 일러스트'도 새 출발에 맞게 다시 계산 (한국 첫 장면만 해금)
     seenSceneSet = null;
     try { localStorage.removeItem(SEEN_SCENE_MIG_KEY); localStorage.removeItem(SEEN_SCENE_MIG_KEY_V2); localStorage.removeItem(EARTH_INTRO_SEEN_KEY); localStorage.removeItem(EARTH_INTRO_PENDING_KEY); } catch {}
@@ -7918,7 +8359,7 @@ html, body {
       REGION_FRIENDS[rid].forEach(u => { state.fUps[u.id] = 0; });
     });
     viewRegionIdx = -1; prevRegionNavOpen = false;
-    lastHeroTier = -1; lastImgShown = ''; lastCityKey = '';
+    lastHeroTier = -1; lastHeroRank = -1; lastImgShown = ''; lastCityKey = '';
     updateAutoTapUI();
     saveAll();
     $resetModal.classList.remove('open');
@@ -8143,7 +8584,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261223-1621';
+  var APP_VERSION = '20261223-1635';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
