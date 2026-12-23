@@ -5148,7 +5148,7 @@ html, body {
     $rubyShopList.innerHTML = '';
     const packs = [
       { name: '💎 루비 100개', price: '1,200원', desc: '가볍게 시작하는 스타터 팩' },
-      { name: '💎 루비 500개', price: '5,500원', desc: '인기! 영구 자동터치 바로 구매 가능' },
+      { name: '💎 루비 500개', price: '5,500원', desc: '인기! 넉넉한 루비 패키지' },
       { name: '💎 루비 1,200개', price: '11,000원', desc: '20% 보너스 포함 추천 팩' },
       { name: '💎 루비 3,000개', price: '25,000원', desc: '최고 효율 대용량 팩' }
     ];
@@ -5177,16 +5177,16 @@ html, body {
 
     const mainItems = [
       {
-        id: 'perm_auto', name: `👑 영구 자동터치 (초당 ${getAutoTapRate().toFixed(1).replace(/\.0$/, '')}회)`,
-        desc: 'ON/OFF 가능 · 평생 보유 · 기본 10회/초 → 최대 25회/초 (인앱 결제)',
-        cost: 0, moneyLabel: '9,900원', isIAP: true, owned: autoTapPerm,
+        id: 'perm_auto', name: `👑 영구 자동터치 + 광고 제거 (초당 ${getAutoTapRate().toFixed(1).replace(/\.0$/, '')}회)`,
+        desc: 'ON/OFF 가능 · 평생 보유 · 모든 광고형 보상(오프라인 2배·보석 하루 5회 등) 광고 없이 즉시 수령 (일일 제한 유지 · 인앱 결제)',
+        cost: 0, moneyLabel: '14,900원', isIAP: true, owned: autoTapPerm,
         buy: () => {}
       },
       {
         id: 'perm_2x', name: '✨ 영구 수익 2배', desc: '모든 탭·초당 수익 영구 x2 (환생 후 유지 · 인앱 결제)',
-        cost: 0, moneyLabel: '3,300원', isIAP: true, owned: getPerm2x(),
+        cost: 0, moneyLabel: '9,900원', isIAP: true, owned: getPerm2x(),
         buy: () => {},
-        customClick: () => showToast('스토어 출시 후 3,300원 인앱 결제로 열려요!')
+        customClick: () => showToast('스토어 출시 후 9,900원 인앱 결제로 열려요!')
       },
       {
         id: 'cost_disc', name: '🏷️ 강화 비용 할인',
@@ -5317,7 +5317,7 @@ html, body {
         btn.addEventListener('click', () => {
           if (it.owned) return;
           if (it.customClick) { it.customClick(); return; }
-          showToast('스토어 출시 후 9,900원 인앱 결제로 열려요!');
+          showToast('스토어 출시 후 14,900원 인앱 결제로 열려요!');
         });
       } else {
         btn.disabled = it.owned || state.ruby < it.cost;
@@ -8623,7 +8623,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261223-1950';
+  var APP_VERSION = '20261223-2000';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
