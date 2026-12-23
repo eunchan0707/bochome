@@ -5214,10 +5214,10 @@ html, body {
       const cnt = getStrPotionCount();
       if (cnt <= 0) { showToast('보유한 힘의 포션이 없어요! 상점에서 구매해 주세요.'); return; }
       setStrPotionCount(cnt - 1);
-      strPotionSec += 60;
+      strPotionSec += 300;
       updateStrPotionBtnUI();
       renderHeader();
-      showToast(`💪 힘의 포션 사용! +1분 발동 (남은 ${cnt - 1}개)`);
+      showToast(`💪 힘의 포션 사용! +5분 발동 (남은 ${cnt - 1}개)`);
     });
   }
   updateStrPotionBtnUI();
@@ -5314,8 +5314,8 @@ html, body {
 
     const buffItems = [
       {
-        id: 'str_potion_1m', name: '💪 힘의 포션 (1분)',
-        desc: `보유 ${getStrPotionCount()}개 · 구매 시 우편 옆 물약에 보관 · 1분간 총 15회 터치 (1회 배수 + 14회 기본)`,
+        id: 'str_potion_1m', name: '💪 힘의 포션 (5분)',
+        desc: `보유 ${getStrPotionCount()}개 · 구매 시 우편 옆 물약에 보관 · 5분간 총 15회 터치 (1회 배수 + 14회 기본)`,
         cost: 100, owned: false,
         buy: () => {
           const next = getStrPotionCount() + 1;
@@ -8945,7 +8945,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261223-2105';
+  var APP_VERSION = '20261223-2110';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
