@@ -5279,16 +5279,19 @@ html, body {
           writeKey('bb_off_extra_h', next);
           showToast(`오프라인 최대시간 ${8 + next}시간으로 확장!`);
         }
+      },
+      {
+        id: 'cash_pack', name: '💵 긴급 사업자금', desc: '초당 수익의 1,800배(30분치) 즉시 지급',
+        cost: 100, owned: false,
+        buy: () => {
+          const amt = Math.max(50000, Math.floor(getBaseCps() * 1800 * getPermMult()));
+          state.money += amt; state.total += amt;
+          showToast(`긴급 사업자금 +${fmtKRW(amt)}!`);
+        }
       }
     ];
 
     const buffItems = [
-      {
-        id: 'boost_10m', name: '🔥 10분 수익 2배 부스터',
-        desc: boostSec > 0 ? `적용 중! 남은 시간 ${fmtMmSs(boostSec)} (누적 가능)` : '모든 탭·초당 수익 x2 (누적 가능)',
-        cost: 50, owned: false,
-        buy: () => { boostSec += 600; showToast('수익 2배 부스터 +10분!'); }
-      },
       {
         id: 'str_potion_1m', name: '💪 힘의 포션 (1분)',
         desc: `보유 ${getStrPotionCount()}개 · 구매 시 우편 옆 물약에 보관 · 1분간 총 15회 터치 (1회 배수 + 14회 기본)`,
@@ -8894,7 +8897,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261223-2050';
+  var APP_VERSION = '20261223-2055';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
