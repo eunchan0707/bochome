@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <title>박스집 탈출: 건물주 키우기</title>
-<link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=20261223-1635">
-<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261223-1635">
+<link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=20261223-1650">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261223-1650">
 <style>
 /*
 Look concept (off-the-phone):
@@ -226,18 +226,42 @@ html, body {
   background: #2f3b54 !important;
   border: 2px solid #ffd44d !important;
 }
-/* 광장 왼쪽 주인공 + 넓은 부지 거리 */
+/* 광장 중앙 반실사 2.5D 주인공 + 넓은 부지 거리 */
 .hero-wrap {
   position: fixed !important;
   left: 50% !important;
   top: auto !important;
   bottom: 20.5vh !important;
+  width: auto !important;
+  height: auto !important;
   z-index: 9 !important;
-  transform: translate(-50%, -20%) scale(0.62);
+  transform: translateX(-50%);
   transform-origin: bottom center !important;
   pointer-events: none !important;
-  filter: drop-shadow(0 6px 8px rgba(15,23,42,0.34)) !important;
+  filter: drop-shadow(0 5px 6px rgba(15,23,42,0.28)) !important;
   will-change: transform;
+  line-height: 0;
+}
+/* 발바닥이 광장 바닥에 닿은 듯한 접지 그림자 */
+.hero-wrap::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 60%;
+  height: 9px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(15,23,42,0.40) 0%, rgba(15,23,42,0.20) 48%, rgba(15,23,42,0) 74%);
+  pointer-events: none;
+}
+.hero-wrap .hero-img {
+  display: block;
+  height: 128px;
+  width: auto;
+  max-width: none;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 .city-strip {
   position: fixed !important;
@@ -638,20 +662,20 @@ html, body {
   position: absolute;
   left: 16px;
   bottom: 34px;
-  width: 78px;
-  height: 98px;
+  width: auto;
+  height: auto;
   z-index: 3;
   pointer-events: none;
-  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.55));
+  line-height: 0;
   transition: transform 0.08s ease;
 }
 .hero-wrap.work-hop {
   animation: heroHop 0.22s ease-out;
 }
 @keyframes heroHop {
-  0% { transform: translate(-50%, -20%) scale(0.62); }
-  45% { transform: translate(-50%, -30%) scale(0.65); }
-  100% { transform: translate(-50%, -20%) scale(0.62); }
+  0% { transform: translateX(-50%) translateY(0) scale(1); }
+  45% { transform: translateX(-50%) translateY(-11%) scale(1.035); }
+  100% { transform: translateX(-50%) translateY(0) scale(1); }
 }
 
 .ruby-btn {
@@ -1392,6 +1416,15 @@ html, body {
   padding: 10px 6px 6px;
   min-height: 120px;
   position: relative;
+}
+#comicHeroScene .hero-img {
+  display: block;
+  height: 112px;
+  width: auto;
+  margin: 0 auto;
+  filter: drop-shadow(0 4px 6px rgba(15,23,42,0.35));
+  user-select: none;
+  -webkit-user-drag: none;
 }
 .comic-caption-bar {
   background: #0f172a;
@@ -2577,7 +2610,7 @@ html, body {
 <div class="toast" id="toast"></div>
 
 <!-- 🌍 3D 회전 지구본 이동 연출 엔진 (외부 에셋: globe-map.jpg · coast-data.b64 · plane-sprite.webp, ?v= 캐시 무효화) -->
-<script src="globe3d.js?v=20261223-1635" data-v="20261223-1635"></script>
+<script src="globe3d.js?v=20261223-1650" data-v="20261223-1650"></script>
 <script>
 (() => {
   // 국가별 전체 데이터 (한국 완성 → 비행기 타고 이동 → 현지 거지부터 다시 시작 + 영구 배수 x2!)
@@ -3539,7 +3572,7 @@ html, body {
   function showBuildingComic(u, idx) {
     const quote = BLDG_COMICS[u.id] || `일단 ${u.name}(으)로 먼저 돈을 벌어보자!`;
     if ($comicHeroBub) $comicHeroBub.textContent = quote;
-    if ($comicHeroScene) $comicHeroScene.innerHTML = makeHeroSVG(getHeroRank()).replace('width="92" height="110"','width="84" height="100"');
+    if ($comicHeroScene) $comicHeroScene.innerHTML = makeHeroSVG(getHeroRank());
     if ($comicAssetScene) {
       const comicAssetSrc = ASSET_ICON_SRC[u.id];
       $comicAssetScene.innerHTML = comicAssetSrc
@@ -4480,7 +4513,7 @@ html, body {
     const frame = $comicModal.querySelector('.comic-card-frame');
     if (frame) frame.classList.toggle('epic-cap', !!stage.isRegionCap);
     if ($comicHeroBub) $comicHeroBub.textContent = quote;
-    if ($comicHeroScene) $comicHeroScene.innerHTML = makeHeroSVG(getHeroRank()).replace('width="92" height="110"', 'width="86" height="102"');
+    if ($comicHeroScene) $comicHeroScene.innerHTML = makeHeroSVG(getHeroRank());
     if ($comicAssetScene) $comicAssetScene.innerHTML = makeStageVisualHTML(stageIdx, 152, 114, 'kr');
     if ($comicCaptionTitle) {
       if (stage.isRegionCap) {
@@ -4611,7 +4644,7 @@ html, body {
     const frame = $comicModal ? $comicModal.querySelector('.comic-card-frame') : null;
     if (frame) frame.classList.toggle('epic-cap', !!stage.isRegionCap);
     if ($comicHeroBub) $comicHeroBub.textContent = quote;
-    if ($comicHeroScene) $comicHeroScene.innerHTML = makeHeroSVG(getHeroRank()).replace('width="92" height="110"','width="86" height="102"');
+    if ($comicHeroScene) $comicHeroScene.innerHTML = makeHeroSVG(getHeroRank());
     if ($comicAssetScene) {
       $comicAssetScene.innerHTML = makeStageVisualHTML(tIdx, 152, 114, getCurCountry().id);
     }
@@ -4856,127 +4889,29 @@ html, body {
   let lastHeroTier = -1;
   let lastHeroRank = -1;
   // rank 0~6: ①낡은 후드티 ②바람막이+모자 ③편의점 조끼 ④캐주얼 재킷 ⑤네이비 정장 ⑥차콜 3피스 ⑦골드 트림 CEO
+  // 반실사 2.5D 페인팅 주인공 스프라이트 (투명 WebP · 7단계 복장 실시간 교체!)
+  // 모든 스프라이트가 420×680 동일 캔버스 · 발바닥 기준선 정렬 → 승진 시 위치가 튀지 않음
+  const HERO_SPRITE_VER = '20261223-1650';
+  const heroSpriteUrl = (r) => `assets/hero/hero-rank-${r}.webp?v=${HERO_SPRITE_VER}`;
+  const heroPreloaded = {};
+  function preloadHeroSprite(rank) {
+    const r = Math.max(0, Math.min(6, Math.floor(Number(rank))));
+    if (!Number.isFinite(r)) return;
+    for (const rr of [r, r + 1]) {
+      if (rr < 0 || rr > 6 || heroPreloaded[rr]) continue;
+      heroPreloaded[rr] = true;
+      const im = new Image();
+      im.src = heroSpriteUrl(rr);
+      if (im.decode) { try { im.decode().catch(() => {}); } catch (e) {} }
+    }
+  }
   function makeHeroSVG(rank) {
     let r = Number(rank);
     if (rank === undefined || rank === null || !Number.isFinite(r)) r = getHeroRank();
     r = Math.max(0, Math.min(6, Math.floor(r)));
-    // 자연스러운 등신대 비율 + 입체 음영 일러스트 주인공 (7단계 복장)
-    const coats = ['#64748b', '#2dd4bf', '#3b82f6', '#9f1239', '#1e3a8a', '#334155', '#0b1020'];
-    const coatDk = ['#475569', '#0d9488', '#1d4ed8', '#6b1029', '#172554', '#1e293b', '#020617'];
-    const shirts = ['#f1f5f9', '#ecfeff', '#f0fdf4', '#ffffff', '#f8fafc', '#f8fafc', '#fef3c7'];
-    const pants = ['#334155', '#155e75', '#1e293b', '#44403c', '#1e3a8a', '#0f172a', '#09090b'];
-    const shoes = ['#475569', '#0f766e', '#334155', '#451a03', '#0f172a', '#020617', '#78350f'];
-    const ties = ['', '', '', '', '#dc2626', '#facc15', '#facc15'];
-    const i = r;
-    const isHoodie = r === 0;
-    const hasTie = r >= 4;
-    // ② 바람막이 캡 모자
-    const cap = r === 1
-      ? `<path d="M37.2 19.2 C37.2 8.6, 60.8 8.6, 61 19.2 Z" fill="#14b8a6" stroke="#0f766e" stroke-width="1"/><path d="M39.6 17.2 C43.2 14.2, 54.8 14.2, 58.4 17.2" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="1.1"/><path d="M60.4 17.8 C66.5 17.4, 71.5 20.2, 73 23.4 L61 22.2 Z" fill="#0f766e" stroke="#115e59" stroke-width="0.9"/><circle cx="49" cy="9.2" r="1.7" fill="#0f766e"/>`
-      : '';
-    // ⑤⑥ 선글라스 (⑤ 블랙 · ⑥ 골드 프레임)
-    const sunglasses = r === 5
-      ? `<path d="M38.5 24.8 H48 L47 30.2 H39.5 Z" fill="#09090b" stroke="#334155" stroke-width="0.7"/><path d="M50 24.8 H59.5 L58.5 30.2 H51 Z" fill="#09090b" stroke="#334155" stroke-width="0.7"/><line x1="48" y1="26.5" x2="50" y2="26.5" stroke="#09090b" stroke-width="1.4"/><line x1="40.5" y1="26.2" x2="43.5" y2="26.2" stroke="rgba(255,255,255,0.45)" stroke-width="0.9"/><line x1="52" y1="26.2" x2="55" y2="26.2" stroke="rgba(255,255,255,0.45)" stroke-width="0.9"/>`
-      : (r === 6
-        ? `<path d="M38.3 24.6 H48 L47 30.4 H39.4 Z" fill="#0f172a" stroke="#facc15" stroke-width="0.9"/><path d="M50 24.6 H59.7 L58.6 30.4 H51 Z" fill="#0f172a" stroke="#facc15" stroke-width="0.9"/><line x1="48" y1="26.4" x2="50" y2="26.4" stroke="#facc15" stroke-width="1.6"/><line x1="40.4" y1="26" x2="43.6" y2="26" stroke="rgba(255,255,255,0.55)" stroke-width="0.9"/><line x1="52" y1="26" x2="55.2" y2="26" stroke="rgba(255,255,255,0.55)" stroke-width="0.9"/>`
-        : '');
-    // ⑦ 골드 크라운
-    const crown = r === 6
-      ? `<path d="M39 13 L42 4.5 L46.5 9.5 L49 3.5 L51.5 9.5 L56 4.5 L59 13 Z" fill="#facc15" stroke="#a16207" stroke-width="1"/><rect x="39" y="12.2" width="20" height="2.8" rx="1" fill="#fde047" stroke="#a16207" stroke-width="0.8"/><circle cx="49" cy="13.6" r="0.9" fill="#ef4444"/>`
-      : '';
-    // ① 후드티 반창고
-    const band = r === 0 ? `<rect x="52.5" y="30.5" width="5.5" height="2.2" rx="0.8" fill="#fde68a" stroke="#b45309" stroke-width="0.5" transform="rotate(-10 55 31.5)"/>` : '';
-    const pocketSq = r === 4
-      ? `<polygon points="56,57 60,55.5 60,59" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.4"/>`
-      : (r === 5 ? `<polygon points="56,57 60,55.5 60,59" fill="#facc15" stroke="#92400e" stroke-width="0.4"/>`
-        : (r === 6 ? `<polygon points="55.5,57.2 60,55.4 60,59.2" fill="#fde047" stroke="#92400e" stroke-width="0.4"/>` : ''));
-    const collar = isHoodie
-      ? `<path d="M39 40 C42 46, 56 46, 59 40" fill="none" stroke="${coatDk[i]}" stroke-width="2.2"/><line x1="45" y1="45" x2="45" y2="54" stroke="#e2e8f0" stroke-width="1.1"/><line x1="53" y1="45" x2="53" y2="54" stroke="#e2e8f0" stroke-width="1.1"/>`
-      : `<polygon points="44,40 49,47 54,40" fill="${shirts[i]}"/><path d="M40 41 L46 53 L49 48" fill="none" stroke="${r === 6 ? '#facc15' : coatDk[i]}" stroke-width="${r === 6 ? '1.8' : '1.4'}"/><path d="M58 41 L52 53 L49 48" fill="none" stroke="${r === 6 ? '#facc15' : coatDk[i]}" stroke-width="${r === 6 ? '1.8' : '1.4'}"/>`;
-    const tieSvg = hasTie ? `<polygon points="49,46 46.8,63 49,68 51.2,63" fill="${ties[i]}"/>` + (r >= 5 ? `<polygon points="47.4,45 49,43 50.6,45 49,47.5" fill="${r === 6 ? '#fde047' : '#eab308'}" stroke="#92400e" stroke-width="0.3"/>` : '') : '';
-    // ② 바람막이 지퍼·가슴 스트라이프
-    const windbreaker = r === 1
-      ? `<rect x="33" y="57.5" width="32" height="3.4" fill="rgba(255,255,255,0.62)"/><line x1="49" y1="42" x2="49" y2="84" stroke="#0f766e" stroke-width="1.3"/><rect x="47.4" y="47" width="3.2" height="4" rx="0.8" fill="#e2e8f0" stroke="#0f766e" stroke-width="0.4"/>`
-      : '';
-    // ③ 편의점 블루/그린 조끼 + 명찰
-    const vest = r === 2
-      ? `<path d="M33.5 43.5 L43.5 42 L46 47 L44 84.5 L34 85 Z" fill="#16a34a" stroke="#166534" stroke-width="0.9"/><path d="M64.5 43.5 L54.5 42 L52 47 L54 84.5 L64 85 Z" fill="#16a34a" stroke="#166534" stroke-width="0.9"/><rect x="55.2" y="51.5" width="8.4" height="5" rx="1" fill="#fef9c3" stroke="#854d0e" stroke-width="0.6"/><line x1="56.6" y1="54" x2="62.2" y2="54" stroke="#166534" stroke-width="0.7"/>`
-      : '';
-    // ③ 소매 초록 포인트
-    const sleeveStripe = r === 2
-      ? `<rect x="24" y="70" width="7" height="2.4" fill="#16a34a"/><rect x="67" y="70" width="7" height="2.4" fill="#16a34a"/>`
-      : '';
-    // ④ 캐주얼 재킷: 화이트 셔츠 오픈
-    const jacketOpen = r === 3
-      ? `<path d="M42.5 40.5 L49 57 L55.5 40.5 Z" fill="#ffffff" stroke="#e2e8f0" stroke-width="0.6"/>`
-      : '';
-    // ⑤ 차콜 3피스 조끼
-    const waistcoat = r === 5
-      ? `<path d="M40.5 45.5 L45 42.5 L49 51 L53 42.5 L57.5 45.5 L55.5 86 L42.5 86 Z" fill="#1e293b" stroke="#0f172a" stroke-width="0.8"/><circle cx="49" cy="58" r="1" fill="#facc15"/><circle cx="49" cy="65" r="1" fill="#facc15"/><circle cx="49" cy="72" r="1" fill="#facc15"/>`
-      : '';
-    // ④ 네이비 정장 서류가방 (오른손 아래)
-    const briefcase = r === 4
-      ? `<rect x="62.5" y="93" width="17" height="11.5" rx="2" fill="#78350f" stroke="#451a03" stroke-width="1"/><path d="M67.5 93 C67.5 89.2, 74.5 89.2, 74.5 93" fill="none" stroke="#451a03" stroke-width="1.2"/><rect x="66.5" y="98" width="9" height="1.8" rx="0.5" fill="#facc15"/>`
-      : '';
-    // ⑥ 골드 에폴렛 · 골드 배지
-    const epaulettes = r === 6
-      ? `<rect x="31.2" y="43.8" width="9" height="2.6" rx="1.2" fill="#facc15" stroke="#92400e" stroke-width="0.4"/><rect x="57.8" y="43.8" width="9" height="2.6" rx="1.2" fill="#facc15" stroke="#92400e" stroke-width="0.4"/><rect x="55" y="50.5" width="7.5" height="4.2" rx="0.8" fill="#facc15" stroke="#92400e" stroke-width="0.5"/>`
-      : '';
-    const lapel = r >= 4
-      ? `<path d="M36 42 L43 60 L40 82 M62 42 L55 60 L58 82" fill="none" stroke="${r === 6 ? '#facc15' : coatDk[i]}" stroke-width="${r === 6 ? '1.9' : (r === 5 ? '1.5' : '1.4')}"/>`
-      : (r === 3 ? `<path d="M36 42 L43 60 L40 82 M62 42 L55 60 L58 82" fill="none" stroke="#d97706" stroke-width="1.8"/>` : '');
-    const beltBuckle = r >= 5 ? '#facc15' : '#94a3b8';
-    return `<svg viewBox="0 0 98 156" width="68" height="108" aria-hidden="true" data-hero-rank="${r}">
-      <defs>
-        <linearGradient id="skinG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f8d5b5"/><stop offset="100%" stop-color="#e3b18a"/></linearGradient>
-        <linearGradient id="coatG${i}" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="${coats[i]}"/><stop offset="100%" stop-color="${coatDk[i]}"/></linearGradient>
-        <linearGradient id="pantG${i}" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="${pants[i]}"/><stop offset="100%" stop-color="#0f172a"/></linearGradient>
-      </defs>
-      <!-- 발밑 접지 그림자 -->
-      <ellipse cx="49" cy="149" rx="22" ry="4.8" fill="rgba(15,23,42,0.34)"/>
-      <!-- 다리 & 바지 -->
-      <path d="M37 87 L48.5 87 L47 141 L36.5 141 Z" fill="url(#pantG${i})"/>
-      <path d="M49.5 87 L61 87 L61.5 141 L51 141 Z" fill="url(#pantG${i})"/>
-      <line x1="42" y1="90" x2="41.5" y2="138" stroke="rgba(255,255,255,0.10)" stroke-width="1.1"/>
-      <line x1="56" y1="90" x2="56.5" y2="138" stroke="rgba(255,255,255,0.10)" stroke-width="1.1"/>
-      <!-- 구두/운동화 -->
-      <path d="M33.5 141 L47.5 141 L47.5 146 C47.5 148, 33 148, 31.5 145.5 C31 144, 32 141.5, 33.5 141 Z" fill="${shoes[i]}"/>
-      <path d="M50.5 141 L64.5 141 C66 141.5, 67 144, 66.5 145.5 C65 148, 50.5 148, 50.5 146 Z" fill="${shoes[i]}"/>
-      <!-- 왼팔/오른팔 & 손 -->
-      <path d="M32 45 C26 48, 23 64, 24 85 L31 85 C31 70, 33 58, 36 52 Z" fill="url(#coatG${i})"/>
-      <path d="M24.2 84.5 C24 89, 25 93, 27.8 93 C30.5 93, 31.2 89, 30.8 84.5 Z" fill="url(#skinG)"/>
-      <path d="M66 45 C72 48, 75 64, 74 85 L67 85 C67 70, 65 58, 62 52 Z" fill="url(#coatG${i})"/>
-      <path d="M67.2 84.5 C67 89, 67.5 93, 70.2 93 C73 93, 74 89, 73.8 84.5 Z" fill="url(#skinG)"/>
-      ${briefcase}
-      <!-- 상체 재킷/코트 -->
-      <path d="M31 44 C35 39, 63 39, 67 44 L64 89 L34 89 Z" fill="url(#coatG${i})"/>
-      <rect x="34" y="85" width="30" height="3.2" fill="#0f172a"/>
-      <rect x="46.5" y="84.7" width="5" height="3.8" rx="0.6" fill="${beltBuckle}"/>
-      ${sleeveStripe}${jacketOpen}${collar}${lapel}${waistcoat}${tieSvg}${pocketSq}${vest}${windbreaker}${epaulettes}
-      <!-- 목 -->
-      <rect x="44.2" y="34" width="9.6" height="9" rx="3" fill="#dfb08a"/>
-      <ellipse cx="49" cy="36.5" rx="5.2" ry="2.2" fill="rgba(120,53,15,0.18)"/>
-      <!-- 귀 -->
-      <ellipse cx="37.2" cy="27.5" rx="2.3" ry="3.6" fill="#e6b690"/>
-      <ellipse cx="60.8" cy="27.5" rx="2.3" ry="3.6" fill="#e6b690"/>
-      <!-- 얼굴 윤곽 (성인 자연 비율) -->
-      <path d="M38 22 C38 11.5, 60 11.5, 60 22 L59.6 29.5 C59.2 35.2, 54 39.2, 49 39.2 C44 39.2, 38.8 35.2, 38.4 29.5 Z" fill="url(#skinG)"/>
-      <!-- 헤어스타일 (볼륨감 레이어드) -->
-      <path d="M37.5 23 C36.5 11, 51 8, 60 13.5 C62 16, 61.5 21, 60.5 24 C59 19, 55 16.5, 51 17.5 C46 18.5, 42 16.5, 38 23 Z" fill="#1e293b"/>
-      <path d="M40 16 C45 12, 54 12, 58 15" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1.2"/>
-      ${cap}${crown}
-      <!-- 눈썹 · 눈 · 코 · 입 -->
-      <path d="M41.5 24.3 Q44 23.2 46.5 24.3" fill="none" stroke="#1e293b" stroke-width="1.15" stroke-linecap="round"/>
-      <path d="M51.5 24.3 Q54 23.2 56.5 24.3" fill="none" stroke="#1e293b" stroke-width="1.15" stroke-linecap="round"/>
-      <ellipse cx="44" cy="27" rx="1.6" ry="1.35" fill="#0f172a"/>
-      <ellipse cx="54" cy="27" rx="1.6" ry="1.35" fill="#0f172a"/>
-      <circle cx="44.4" cy="26.5" r="0.45" fill="#fff"/>
-      <circle cx="54.4" cy="26.5" r="0.45" fill="#fff"/>
-      ${sunglasses}
-      <path d="M49 27.5 L48.5 31.2 L50.2 31.6" fill="none" stroke="#c88d65" stroke-width="0.9" stroke-linecap="round"/>
-      <path d="M45.5 34.2 Q49 36.2 52.5 34.2" fill="none" stroke="#9a3412" stroke-width="1.2" stroke-linecap="round"/>
-      ${band}
-    </svg>`;
+    // 현재 단계 + 다음 단계 스프라이트를 미리 받아 두어 승진 순간 즉시 교체(깜빡임 없음)
+    preloadHeroSprite(r);
+    return `<img class="hero-img" data-hero-rank="${r}" src="${heroSpriteUrl(r)}" width="420" height="680" alt="" aria-hidden="true" draggable="false" decoding="async">`;
   }
 
   // 나라별 자산·건물 아이콘 매핑
@@ -8584,7 +8519,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261223-1635';
+  var APP_VERSION = '20261223-1650';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
