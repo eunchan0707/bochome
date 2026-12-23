@@ -2331,13 +2331,13 @@ html, body {
 
 <!-- ⚙️ 설정 모달 (소리 ON/OFF + 쿠폰 + 초기화) -->
 <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true">
-  <div class="modal">
+  <div class="modal" style="max-height:calc(100dvh - 64px); overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;">
     <h3>⚙️ 설정</h3>
     <p>게임 소리, 쿠폰, 데이터를 관리할 수 있어요.</p>
     <div class="shop-list">
       <div class="shop-item">
         <div><div class="shop-name">📝 닉네임</div><div class="shop-desc" id="settingsNickDesc">미설정</div></div>
-        <button class="shop-buy" id="openNickBtn" type="button" style="background:#2563eb;">변경</button>
+        <button class="shop-buy" id="openNickBtn" type="button" style="background:#2563eb;">💎100 변경</button>
       </div>
       <div class="shop-item">
         <div><div class="shop-name">🔊 효과음</div><div class="shop-desc">터치·업그레이드·보상 소리</div></div>
@@ -3153,10 +3153,9 @@ html, body {
   delete state.aUps.pangyo; delete state.aUps.landmark;
 
   let activeTab = 'click';
-  let feverVal = 0; // 누적 탭 수 (0 ~ 300)
+  let feverVal = 0; // 순수 누적 탭 수 (0 ~ 300, 시간 지나도 줄어들지 않음)
   let feverTimer = 0;
   const FEVER_MAX = 300;
-  const FEVER_DECAY_PER_SEC = 300 / 23; // 기존 20초 → +3초 느린 23초에 전량 감소
   let pendingOffline = 0;
   let lastImgShown = '';
   let audioCtx = null;
@@ -8141,8 +8140,15 @@ html, body {
     const n = getNickname();
     if ($settingsNickDesc) $settingsNickDesc.textContent = n || '미설정';
   }
+  const NICK_CHANGE_RUBY_COST = 100;
   if ($openNickBtn) $openNickBtn.addEventListener('click', () => {
-    $nickInput.value = getNickname();
+    const cur = getNickname();
+    if (cur && state.ruby < NICK_CHANGE_RUBY_COST) {
+      playPop(240);
+      showToast(`닉네임 변경에는 💎${NICK_CHANGE_RUBY_COST}개가 필요해요! (보유 ${state.ruby.toLocaleString('ko-KR')}개)`);
+      return;
+    }
+    $nickInput.value = cur;
     $settingsModal.classList.remove('open');
     $nickModal.classList.add('open');
   });
@@ -8150,17 +8156,27 @@ html, body {
     const val = ($nickInput.value || '').trim().slice(0, 12);
     if (!val) { showToast('닉네임을 한 글자 이상 입력해 주세요!'); return; }
     const prevNick = getNickname();
+    const isChange = Boolean(prevNick && prevNick !== val);
+    if (isChange && state.ruby < NICK_CHANGE_RUBY_COST) {
+      playPop(240);
+      showToast(`닉네임 변경에는 💎${NICK_CHANGE_RUBY_COST}개가 필요해요!`);
+      return;
+    }
     const finishNickSave = () => {
       const uid = getDeviceUid();
-      const changed = prevNick && prevNick !== val;
+      if (isChange) {
+        state.ruby = Math.max(0, state.ruby - NICK_CHANGE_RUBY_COST);
+        saveAll();
+        renderHeader();
+      }
       writeKey('bb_nickname', val);
       leaderboardLastSig = '';
       refreshNickUI();
       $nickModal.classList.remove('open');
       playPop(760);
-      showToast(`환영해요, ${val} 님!`);
+      showToast(isChange ? `닉네임 변경 완료! '${val}' (💎${NICK_CHANGE_RUBY_COST} 사용)` : `환영해요, ${val} 님!`);
       pullRemoteMails();
-      if (changed && cloudReady() && typeof window.BB_CLOUD.deleteOldNicknameRecords === 'function') {
+      if (isChange && cloudReady() && typeof window.BB_CLOUD.deleteOldNicknameRecords === 'function') {
         window.BB_CLOUD.deleteOldNicknameRecords(prevNick, uid).finally(() => { syncLeaderboard(); });
       } else {
         syncLeaderboard();
@@ -8627,7 +8643,7 @@ html, body {
     const dt = Math.min(0.25, (now - lastFrame) / 1000);
     lastFrame = now;
     if (feverTimer > 0) feverTimer = Math.max(0, feverTimer - dt);
-    else if (feverVal > 0) feverVal = Math.max(0, feverVal - dt * FEVER_DECAY_PER_SEC);
+    // 순수 누적형: 대박 게이지(feverVal)는 시간이 지나도 줄어들지 않음
     if (!autoTapPerm && autoTapOn && autoTapSec > 0) autoTapSec = Math.max(0, autoTapSec - dt);
     if (boostSec > 0) boostSec = Math.max(0, boostSec - dt);
     if (strPotionSec > 0) strPotionSec = Math.max(0, strPotionSec - dt);
@@ -8837,7 +8853,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261223-2030';
+  var APP_VERSION = '20261223-2035';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
