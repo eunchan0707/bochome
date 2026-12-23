@@ -1286,7 +1286,7 @@ html, body {
   background: var(--panel); border: 1px solid var(--line);
   border-radius: 22px; padding: 11px; min-width: 0;
 }
-.tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; margin: 0; }
+.tabs { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 6px; margin: 0; }
 .tab {
   min-height: 44px; padding: 0 4px; border-radius: 12px;
   border: 1px solid var(--line); background: #131b30; color: var(--muted);
@@ -2284,10 +2284,9 @@ html, body {
 
   <!-- 우측/하단 패널 -->
   <section class="shop-panel">
-    <div class="tabs" role="tablist" style="grid-template-columns: repeat(5, minmax(0, 1fr));">
+    <div class="tabs" role="tablist" style="grid-template-columns: repeat(4, minmax(0, 1fr));">
       <button class="tab" id="tabBuild" type="button" role="tab">건물</button>
       <button class="tab active" id="tabClick" type="button" role="tab">능력</button>
-      <button class="tab" id="tabFriend" type="button" role="tab">친구</button>
       <button class="tab" id="tabAuto" type="button" role="tab">자산</button>
       <button class="tab" id="tabShop" type="button" role="tab">상점</button>
     </div>
@@ -3177,8 +3176,32 @@ html, body {
   // 🌏 11개 권역 자산(bb_a_<id>)·친구(bb_f_<id>) 저장값 불러오기 (기존 bb_a_* 키 100% 그대로, 없으면 0 · Lv.100 상한 클램프)
   REGION_IDS.forEach(rid => {
     REGION_ASSETS[rid].forEach(u => { state.aUps[u.id] = readLv(`bb_a_${u.id}`); });
-    REGION_FRIENDS[rid].forEach(u => { state.fUps[u.id] = readLv(`bb_f_${u.id}`); });
   });
+  // 💰 친구 탭 완전 제거 1회 자동 환급 (각 친구 Lv.0 ~ Lv-1 실제 강화비 합산 환급)
+  if (!localStorage.getItem('bb_friend_refund_v1')) {
+    let fRefund = 0;
+    const fToClear = [];
+    REGION_IDS.forEach(rid => {
+      (REGION_FRIENDS[rid] || []).forEach(u => {
+        const flv = readLv(`bb_f_${u.id}`);
+        if (flv > 0) {
+          for (let i = 0; i < flv; i++) {
+            try { fRefund += Math.max(0, Math.floor(Number(u.baseCost) * Math.pow(Number(u.growth || 1.10), i))); } catch {}
+          }
+          fToClear.push(`bb_f_${u.id}`);
+        }
+      });
+    });
+    if (fRefund > 0) {
+      state.money += fRefund;
+      state.total += fRefund;
+      writeKey('bb_money', state.money);
+      writeKey('bb_total', state.total);
+      fToClear.forEach(k => writeKey(k, 0));
+      setTimeout(() => { try { showToast(`💰 친구 탭 정리 환급! +${fmtKRW(fRefund)} 돌려받았어요`); } catch {} }, 1200);
+    }
+    writeKey('bb_friend_refund_v1', '1');
+  }
   // 🧹 삭제된 한국 자산 키가 상태에 남지 않도록 정리 (로컬 저장 키는 위에서 이미 제거)
   delete state.aUps.pangyo; delete state.aUps.landmark;
 
@@ -3867,11 +3890,10 @@ html, body {
     return 0;
   }
   function getBaseCps() {
-    // 🌏 A안(손해 ZERO): 지금 보고 있는 권역뿐 아니라 11개 권역 전체의 자산 + 친구 NPC 초당 수익을 전부 합산!
+    // 🌏 11개 권역 전체의 자산 초당 수익을 전부 합산! (친구 탭·66종 수익 완전 제거)
     let v = 0;
     REGION_IDS.forEach(rid => {
       (REGION_ASSETS[rid] || []).forEach(u => { v += getUpgradeTotalBase(u, state.aUps[u.id] || 0, false); });
-      (REGION_FRIENDS[rid] || []).forEach(u => { v += getUpgradeTotalBase(u, state.fUps[u.id] || 0, false); });
     });
     return v + getStageCpsBonus();
   }
@@ -8287,7 +8309,7 @@ html, body {
     $tabClick.classList.toggle('active', t === 'click');
     $tabAuto.classList.toggle('active', t === 'auto');
     $tabBuild.classList.toggle('active', t === 'build');
-    $tabFriend.classList.toggle('active', t === 'friend');
+    if ($tabFriend) $tabFriend.classList.remove('active');
     $tabShop.classList.toggle('active', t === 'shop' || t === 'rebirth');
     renderPanel();
     $panelBody.classList.add('drawer-open');
@@ -8298,7 +8320,6 @@ html, body {
   $tabClick.addEventListener('click', () => setTab('click'));
   $tabAuto.addEventListener('click', () => setTab('auto'));
   $tabBuild.addEventListener('click', () => setTab('build'));
-  $tabFriend.addEventListener('click', () => setTab('friend'));
   $tabShop.addEventListener('click', () => setTab('shop'));
 
   $soundBtn.addEventListener('click', () => {
@@ -8945,7 +8966,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261223-2110';
+  var APP_VERSION = '20261223-2125';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
