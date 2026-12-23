@@ -259,7 +259,7 @@ npx cap sync android
 | 기능 | 찾을 위치 | 연결 방법 |
 |---|---|---|
 | 💎 루비 충전 팩 4종 | `function renderRubyShop()` (주석 `💎 루비 충전 모달 (인앱 구매 패키지 — 현재 연동 대기)`) | 각 팩 버튼의 `showToast('인앱 결제는 스토어 출시 후 열려요! ...')` 부분을 플러그인 구매 호출로 바꾸고, 결제 성공 콜백에서 `state.ruby += 개수; saveAll(); renderHeader();` |
-| 👑 영구 자동터치 (9,900원) | `function renderShopTabInto()` 안 `id: 'perm_auto'` 항목의 `isIAP: true` 버튼(`showToast('스토어 출시 후 9,900원 인앱 결제로 열려요!')`) | 결제 성공 시 `writeKey('bb_autotap_perm', '1'); autoTapPerm = true; updateAutoTapUI(); saveAll();` |
+| 👑 영구 자동터치 (5,500원) | `function renderShopTabInto()` 안 `id: 'perm_auto'` 항목의 `isIAP: true` 버튼(`showToast('스토어 출시 후 5,500원 인앱 결제로 열려요!')`) | 결제 성공 시 `writeKey('bb_autotap_perm', '1'); autoTapPerm = true; updateAutoTapUI(); saveAll();` |
 | 🎫 황금 로또 복권 열기 | 같은 함수의 `id: 'lotto_ticket'` 항목(`customClick: () => openLottoModal()`) | 광고 시청 보상(보상형 광고)으로 복권 1장 지급 등 |
 | 👑 영구 자동터치 루비(💎300) 버튼 | `$autoTapPermBtn` 클릭 리스너 (`updateAutoTapUI()` 근처) | 루비로 해금하는 기존 경로 유지 또는 광고 보상 연결 |
 
