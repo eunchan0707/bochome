@@ -3899,7 +3899,7 @@ html, body {
   const COST_DISC_KEY = 'bb_cost_disc';
   const COST_DISC_MAX_LV = 10;
   const COST_DISC_FACTOR = 0.97;
-  const COST_DISC_PRICES = [300, 500, 700, 900, 1100, 1400, 1700, 2100, 2500, 3500];
+  const COST_DISC_PRICES = [150, 250, 350, 450, 550, 650, 750, 850, 950, 1050];
   function getCostDiscLv() { return Math.max(0, Math.min(COST_DISC_MAX_LV, Math.floor(readNum(COST_DISC_KEY, 0)))); }
   function setCostDiscLv(lv) { writeKey(COST_DISC_KEY, Math.max(0, Math.min(COST_DISC_MAX_LV, Math.floor(Number(lv) || 0)))); }
   function getCostDiscRate(lv) { const l = Math.max(0, Math.min(COST_DISC_MAX_LV, Math.floor(Number(lv) || 0))); return 1 - Math.pow(COST_DISC_FACTOR, l); }
@@ -5279,15 +5279,6 @@ html, body {
           writeKey('bb_off_extra_h', next);
           showToast(`오프라인 최대시간 ${8 + next}시간으로 확장!`);
         }
-      },
-      {
-        id: 'cash_pack', name: '💵 긴급 사업자금', desc: '초당 수익의 1,800배(30분치) 즉시 지급',
-        cost: 100, owned: false,
-        buy: () => {
-          const amt = Math.max(50000, Math.floor(getBaseCps() * 1800 * getPermMult()));
-          state.money += amt; state.total += amt;
-          showToast(`긴급 사업자금 +${fmtKRW(amt)}!`);
-        }
       }
     ];
 
@@ -5295,7 +5286,7 @@ html, body {
       {
         id: 'boost_10m', name: '🔥 10분 수익 2배 부스터',
         desc: boostSec > 0 ? `적용 중! 남은 시간 ${fmtMmSs(boostSec)} (누적 가능)` : '모든 탭·초당 수익 x2 (누적 가능)',
-        cost: 100, owned: false,
+        cost: 50, owned: false,
         buy: () => { boostSec += 600; showToast('수익 2배 부스터 +10분!'); }
       },
       {
@@ -5312,7 +5303,7 @@ html, body {
       {
         id: 'boost_50_1h', name: '👑 1시간 수익 +50% 황금 명함',
         desc: getBoost50Rem() > 0 ? `적용 중! 남은 시간 ${fmtMmSs(getBoost50Rem())} (누적 가능)` : '1시간 동안 모든 수익 x1.5 (중첩 누적)',
-        cost: 500, owned: false,
+        cost: 250, owned: false,
         buy: () => {
           const base = Math.max(Date.now(), getBoost50End());
           writeKey('bb_boost50_end', base + 3600 * 1000);
@@ -8536,6 +8527,11 @@ html, body {
     updateAutoTapUI();
     saveAll();
     $resetModal.classList.remove('open');
+    refreshNickUI();
+    if ($nickInput) $nickInput.value = '';
+    const $nb = document.getElementById('nickImportBox');
+    if ($nb) $nb.style.display = 'none';
+    if ($nickModal) $nickModal.classList.add('open');
     renderHeader();
     renderPanel();
   });
@@ -8898,7 +8894,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261223-2045';
+  var APP_VERSION = '20261223-2050';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
