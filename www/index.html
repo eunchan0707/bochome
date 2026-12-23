@@ -7351,9 +7351,12 @@ html, body {
       $panelBody.appendChild(rbItem);
       const adAutoItem = document.createElement('div');
       adAutoItem.className = 'shop-item';
+      const AUTO_TAP_AD_MAX_SEC = 3600; // 최대 60분(12회분) 충전식 상한
       const remAt = Math.max(0, Math.floor(autoTapSec));
       const hasAt = autoTapPerm || remAt > 0;
-      adAutoItem.innerHTML = `<div><div class="shop-name">⚡ 자동터치 5분 (광고)</div><div class="shop-desc">${autoTapPerm ? `영구 자동터치 보유 중 · 초당 ${getAutoTapRate().toFixed(1).replace(/\.0$/, '')}회` : (remAt > 0 ? `남은 시간 ${fmtMmSs(remAt)} · 초당 ${getAutoTapRate().toFixed(1).replace(/\.0$/, '')}회` : `초당 ${getAutoTapRate().toFixed(1).replace(/\.0$/, '')}회 자동 탭 · 테스트 즉시 적용`)}</div></div>`;
+      const atSlots = Math.max(0, Math.floor((AUTO_TAP_AD_MAX_SEC - remAt) / 300));
+      const atFull = !autoTapPerm && atSlots <= 0;
+      adAutoItem.innerHTML = `<div><div class="shop-name">⚡ 자동터치 5분 (광고)</div><div class="shop-desc">${autoTapPerm ? `영구 자동터치 보유 중 · 초당 ${getAutoTapRate().toFixed(1).replace(/\.0$/, '')}회` : (atFull ? `최대 60분(12회) 충전 중 (${fmtMmSs(remAt)}) · 55:00 이하 되면 재충전` : (remAt > 0 ? `남은 시간 ${fmtMmSs(remAt)} / 60:00 · ${atSlots}회 더 충전 가능` : `최대 60분(12회) 충전식 · 초당 ${getAutoTapRate().toFixed(1).replace(/\.0$/, '')}회`))}</div></div>`;
       const btnWrap = document.createElement('div');
       btnWrap.style.cssText = 'display:flex; gap:5px; align-items:center; flex-shrink:0;';
       if (hasAt) {
@@ -7374,18 +7377,67 @@ html, body {
       adAutoBtn.type = 'button';
       adAutoBtn.className = 'shop-buy';
       adAutoBtn.style.background = '#0284c7';
-      adAutoBtn.textContent = hasAt ? '+5분' : '광고 보기';
+      adAutoBtn.disabled = autoTapPerm || atFull;
+      adAutoBtn.textContent = autoTapPerm ? '영구 보유' : (atFull ? '최대 60분' : (hasAt ? '+5분' : '광고 보기'));
       adAutoBtn.addEventListener('click', () => {
-        autoTapSec = Math.max(0, autoTapSec) + 300;
+        if (autoTapPerm) return;
+        const cur = Math.max(0, autoTapSec);
+        if (Math.floor((AUTO_TAP_AD_MAX_SEC - cur) / 300) <= 0) {
+          showToast('이미 최대 60분(12회분)이 충전됐어요! 55분 이하일 때 재충전할 수 있어요.');
+          renderPanel();
+          return;
+        }
+        autoTapSec = Math.min(AUTO_TAP_AD_MAX_SEC, cur + 300);
         autoTapOn = true;
         writeKey('bb_autotap_on', '1');
-        showToast('⚡ 자동터치 5분 시작!');
+        showToast(`⚡ 자동터치 +5분! (${fmtMmSs(autoTapSec)} / 60:00)`);
         renderHeader();
         renderPanel();
       });
       btnWrap.appendChild(adAutoBtn);
       adAutoItem.appendChild(btnWrap);
       $panelBody.appendChild(adAutoItem);
+
+      // 💎 보석 광고 (하루 최대 5회 · 1회당 💎10개 · 자정 초기화)
+      const RUBY_AD_MAX = 5;
+      const RUBY_AD_REWARD = 10;
+      const todayKeyStr = todayStr();
+      let rAdDate = '';
+      try { rAdDate = localStorage.getItem('bb_ruby_ad_date') || ''; } catch {}
+      const rAdUsed = rAdDate === todayKeyStr ? Math.max(0, Math.min(RUBY_AD_MAX, Math.floor(readNum('bb_ruby_ad_cnt', 0)))) : 0;
+      const rAdRem = Math.max(0, RUBY_AD_MAX - rAdUsed);
+      const rAdItem = document.createElement('div');
+      rAdItem.className = 'shop-item';
+      rAdItem.id = 'rubyAdShopItem';
+      rAdItem.innerHTML = `<div><div class="shop-name">💎 보석 광고 (하루 ${RUBY_AD_MAX}회)</div><div class="shop-desc">${rAdRem > 0 ? `광고 보고 💎${RUBY_AD_REWARD}개 받기 · 오늘 ${rAdRem}/${RUBY_AD_MAX}회 남음` : `오늘 ${RUBY_AD_MAX}회 완료! 내일 자정에 초기화돼요`}</div></div>`;
+      const rAdBtn = document.createElement('button');
+      rAdBtn.type = 'button';
+      rAdBtn.className = 'shop-buy';
+      rAdBtn.style.background = rAdRem > 0 ? '#ec4899' : '#475569';
+      rAdBtn.disabled = rAdRem <= 0;
+      rAdBtn.textContent = rAdRem > 0 ? `💎 +${RUBY_AD_REWARD}` : '오늘 완료';
+      rAdBtn.addEventListener('click', () => {
+        const curDate = todayStr();
+        let savedDate = '';
+        try { savedDate = localStorage.getItem('bb_ruby_ad_date') || ''; } catch {}
+        const usedNow = savedDate === curDate ? Math.max(0, Math.floor(readNum('bb_ruby_ad_cnt', 0))) : 0;
+        if (usedNow >= RUBY_AD_MAX) {
+          showToast('오늘 보석 광고 5회를 모두 받았어요!');
+          renderPanel();
+          return;
+        }
+        const nextUsed = usedNow + 1;
+        writeKey('bb_ruby_ad_date', curDate);
+        writeKey('bb_ruby_ad_cnt', nextUsed);
+        state.ruby += RUBY_AD_REWARD;
+        saveAll();
+        playPop(780);
+        showToast(`💎 보석 +${RUBY_AD_REWARD}개 획득! (오늘 ${nextUsed}/${RUBY_AD_MAX}회)`);
+        renderHeader();
+        renderPanel();
+      });
+      rAdItem.appendChild(rAdBtn);
+      $panelBody.appendChild(rAdItem);
       // ⚡ 자동터치 속도 업그레이드 카드 (10.0 → 25.0회/초 · 75레벨 · 누적 10,000💎 · 환생 후 유지)
       const atLv = autoTapLv;
       const atMax = atLv >= AUTO_TAP_MAX_LV;
@@ -8492,11 +8544,16 @@ html, body {
   });
 
   $autoTapAdBtn.addEventListener('click', () => {
-    autoTapSec += 300; // 광고 보고 5분 (300초) 추가! (테스트 무료)
+    const cur = Math.max(0, autoTapSec);
+    if (cur >= 3600) {
+      showToast('이미 최대 60분(12회분)이 충전됐어요!');
+      return;
+    }
+    autoTapSec = Math.min(3600, cur + 300); // 최대 60분(12회분) 충전식
     autoTapOn = true;
     writeKey('bb_autotap_on', '1');
     playPop(700);
-    showToast(`자동터치(초당 ${getAutoTapRate().toFixed(1).replace(/\.0$/, '')}회) +5분 추가!`);
+    showToast(`자동터치(초당 ${getAutoTapRate().toFixed(1).replace(/\.0$/, '')}회) +5분! (${formatMMSS(autoTapSec)} / 60:00)`);
     updateAutoTapUI();
   });
 
@@ -8753,7 +8810,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261223-2020';
+  var APP_VERSION = '20261223-2025';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
