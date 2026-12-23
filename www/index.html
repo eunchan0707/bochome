@@ -2363,6 +2363,25 @@ html, body {
         <div><div class="shop-name">🚫 차단한 유저 관리</div><div class="shop-desc" id="settingsBlockedDesc">차단한 유저가 없어요</div></div>
         <div class="bb-blocked-list" id="settingsBlockedList"></div>
       </div>
+      <div class="shop-item" id="settingsTransferItem" style="flex-direction:column; align-items:stretch; gap:8px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <div style="min-width:0;">
+            <div class="shop-name">💾 세이브 이전 (코드)</div>
+            <div class="shop-desc">웹↔앱이나 새 기기로 진행 데이터를 옮겨요</div>
+          </div>
+          <div style="display:flex; gap:5px; flex-shrink:0;">
+            <button class="shop-buy" id="saveExportBtn" type="button" style="background:#0284c7; padding:0 10px;">복사</button>
+            <button class="shop-buy" id="saveImportToggleBtn" type="button" style="background:#059669; padding:0 10px;">불러오기</button>
+          </div>
+        </div>
+        <div id="saveTransferBox" style="display:none; flex-direction:column; gap:6px;">
+          <textarea id="saveTransferInput" rows="3" placeholder="이전 코드를 여기에 붙여넣고 아래 '적용'을 눌러 주세요" style="width:100%; box-sizing:border-box; border-radius:10px; border:1.5px solid #334155; background:#0f172a; color:#f8fafc; padding:8px; font-size:11.5px; line-height:1.35; resize:none; word-break:break-all;"></textarea>
+          <div style="display:flex; gap:6px; justify-content:flex-end;">
+            <button class="shop-buy" id="saveTransferCancelBtn" type="button" style="background:#475569; min-height:36px; padding:0 12px;">닫기</button>
+            <button class="shop-buy" id="saveTransferApplyBtn" type="button" style="background:#16a34a; min-height:36px; padding:0 12px;">적용</button>
+          </div>
+        </div>
+      </div>
       <div class="shop-item">
         <div><div class="shop-name">🗑️ 게임 초기화</div><div class="shop-desc">현재 진행 데이터를 처음으로 되돌려요</div></div>
         <button class="shop-buy" id="resetBtn" type="button" style="background:#c53030;">초기화</button>
@@ -4817,6 +4836,7 @@ html, body {
   }
 
   function saveAll() {
+    if (window.__bbImportingSave) return;
     writeKey('bb_money', Math.floor(state.money));
     writeKey('bb_total', Math.floor(state.total));
     writeKey('bb_clicks', Math.floor(state.clicks));
@@ -8228,6 +8248,116 @@ html, body {
   $settingsBtn.addEventListener('click', () => { updateGalleryDesc(); updateKrBgmSelectorUI(); $settingsModal.classList.add('open'); });
   $closeSettingsBtn.addEventListener('click', () => $settingsModal.classList.remove('open'));
   $settingsModal.addEventListener('click', (e) => { if (e.target === $settingsModal) $settingsModal.classList.remove('open'); });
+
+  // 💾 세이브 이전 (코드 복사 / 붙여넣기)
+  (() => {
+    const EXCLUDE_KEYS = new Set(['bb_reported_msgs', 'bb_blocked_users']);
+    const $expBtn = document.getElementById('saveExportBtn');
+    const $impToggleBtn = document.getElementById('saveImportToggleBtn');
+    const $box = document.getElementById('saveTransferBox');
+    const $input = document.getElementById('saveTransferInput');
+    const $cancelBtn = document.getElementById('saveTransferCancelBtn');
+    const $applyBtn = document.getElementById('saveTransferApplyBtn');
+    if (!$expBtn || !$impToggleBtn || !$box || !$input || !$cancelBtn || !$applyBtn) return;
+
+    function encodeSaveCode(obj) {
+      const json = JSON.stringify(obj);
+      const bytes = new TextEncoder().encode(json);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return 'BB1:' + btoa(bin);
+    }
+    function decodeSaveCode(raw) {
+      const trimmed = String(raw || '').replace(/\s+/g, '');
+      if (!trimmed.startsWith('BB1:')) throw new Error('bad_prefix');
+      const bin = atob(trimmed.slice(4));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const json = new TextDecoder().decode(bytes);
+      const obj = JSON.parse(json);
+      if (!obj || obj.app !== 'bochome' || obj.v !== 1 || !obj.data || typeof obj.data !== 'object' || Array.isArray(obj.data)) {
+        throw new Error('bad_schema');
+      }
+      const clean = {};
+      let count = 0;
+      for (const k of Object.keys(obj.data)) {
+        if (!k.startsWith('bb_') || EXCLUDE_KEYS.has(k)) continue;
+        const val = obj.data[k];
+        if (typeof val !== 'string') continue;
+        clean[k] = val;
+        count++;
+      }
+      if (count === 0) throw new Error('empty_data');
+      return clean;
+    }
+
+    $expBtn.addEventListener('click', async () => {
+      try { saveAll(); } catch {}
+      const data = {};
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k || !k.startsWith('bb_') || EXCLUDE_KEYS.has(k)) continue;
+          const v = localStorage.getItem(k);
+          if (typeof v === 'string') data[k] = v;
+        }
+      } catch {
+        showToast('저장 데이터를 읽지 못했어요.');
+        return;
+      }
+      const code = encodeSaveCode({ v: 1, app: 'bochome', ts: Date.now(), data });
+      $input.value = code;
+      $box.style.display = 'flex';
+      let copied = false;
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(code);
+          copied = true;
+        }
+      } catch {}
+      if (!copied) {
+        try { $input.focus(); $input.select(); } catch {}
+        showToast('이전 코드를 아래 칸에 띄웠어요! 길게 눌러 복사해 주세요.');
+      } else {
+        showToast('✅ 이전 코드를 복사했어요! 새 기기·앱에서 붙여넣어 주세요.');
+      }
+    });
+
+    $impToggleBtn.addEventListener('click', () => {
+      $input.value = '';
+      $box.style.display = 'flex';
+      try { $input.focus(); } catch {}
+    });
+    $cancelBtn.addEventListener('click', () => {
+      $box.style.display = 'none';
+    });
+    $applyBtn.addEventListener('click', () => {
+      let clean;
+      try {
+        clean = decodeSaveCode($input.value);
+      } catch {
+        showToast('⚠️ 올바르지 않은 이전 코드예요. 다시 확인해 주세요!');
+        return;
+      }
+      const ok = window.confirm('현재 기기의 진행 데이터를 불러온 코드로 덮어쓸까요?\n(기존 진행 데이터는 바뀝니다)');
+      if (!ok) return;
+      try {
+        window.__bbImportingSave = true;
+        const toRemove = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith('bb_') && !EXCLUDE_KEYS.has(k)) toRemove.push(k);
+        }
+        for (const k of toRemove) localStorage.removeItem(k);
+        for (const k of Object.keys(clean)) localStorage.setItem(k, clean[k]);
+      } catch {
+        window.__bbImportingSave = false;
+        showToast('⚠️ 데이터 복원 중 오류가 났어요.');
+        return;
+      }
+      location.reload();
+    });
+  })();
   $resetBtn.addEventListener('click', () => {
     $settingsModal.classList.remove('open');
     $resetModal.classList.add('open');
@@ -8623,7 +8753,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261223-2000';
+  var APP_VERSION = '20261223-2010';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
