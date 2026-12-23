@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <title>박스집 탈출: 건물주 키우기</title>
-<link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=20261223-1650">
-<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261223-1650">
+<link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=20261223-1825">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261223-1825">
 <style>
 /*
 Look concept (off-the-phone):
@@ -13,7 +13,7 @@ Look concept (off-the-phone):
 2. 부동산 등기부 바인더
 3. 은행 통장 ATM 화면
 
-Choice: 노을빛 서울·세계 부동산 전광판 + 실사 배경 + 손가락으로 긁는 은박 로또 복권
+Choice: 노을빛 서울·세계 부동산 전광판 + 실사 배경 + 🎁 황금 보너스 상자(확정 보상)
 Ground: 도시 황혼 남색(#0f1629) → 네온 골드/에메랄드 자산 카드(#182138)
 Layout: 상단 실사 장면(직접 탭 가능 + 행동 연출) → 중단 전액 표시 자산 전광판 + 탭 버튼(피버 3배) → 하단 5탭(건물·능력·친구·자산·상점 / 환생은 상점 카드)
 */
@@ -1308,7 +1308,7 @@ html, body {
 }
 .rebirth-btn:disabled { background: #36415e; color: #95a3c7; cursor: default; }
 
-/* 로또 긁기 모달 */
+/* 🎁 황금 보너스 상자 모달 */
 /* 💬 건물 첫 구매 미니 컷만화 모달 */
 /* 📅 7일 출석 체크 모달 그리드 */
 .att-grid {
@@ -1469,17 +1469,6 @@ html, body {
   width: 100%; min-height: 48px; border-radius: 12px; border: none;
   background: linear-gradient(90deg, #ff9900, #ffd44d); color: #241600;
   font-family: 'Jua', 'Pretendard', sans-serif; font-size: 16px; cursor: pointer;
-}
-.scratch-wrap {
-  position: relative; width: 100%; height: 132px; border-radius: 16px;
-  overflow: hidden; border: 2px solid var(--gold); margin-bottom: 12px;
-  background: linear-gradient(135deg, #1b3830, #112420);
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-}
-.scratch-prize-rank { font-family: 'Jua', 'Pretendard', sans-serif; font-size: 18px; color: var(--gold); }
-.scratch-prize-amt { font-family: 'Jua', 'Pretendard', sans-serif; font-size: 22px; color: var(--mint); margin-top: 4px; overflow-wrap: anywhere; padding: 0 8px; }
-.scratch-canvas {
-  position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: pointer;
 }
 .modal-actions { display: flex; gap: 8px; }
 .modal-btn {
@@ -2186,7 +2175,7 @@ html, body {
         <div class="fever-bar"><div class="fever-fill" id="feverFill"></div></div>
       </div>
       <div class="stage-tap-hint" id="stageTapHint">건물 탭: 박스 테이프 붙이기</div>
-      <button class="chance-btn" id="chanceBtn" type="button">🎫 로또 복권 긁기!</button>
+      <button class="chance-btn" id="chanceBtn" type="button">🎁 황금 보너스 상자!</button>
     </div>
 
     <!-- 초슬림 네이비 상단 상태바 (좌: 금액+루비 / 우: 클릭당·초당·배수) -->
@@ -2264,10 +2253,10 @@ html, body {
   </div>
 </div>
 
-<!-- 🎉 복권 일괄 긁기 결과 모달 (확인 누르기 전까지 유지!) -->
+<!-- 🎁 보너스 상자 개봉 결과 모달 (확인 누르기 전까지 유지!) -->
 <div class="modal-backdrop" id="lottoResultModal" role="dialog" aria-modal="true" style="z-index:9999 !important;">
   <div class="modal" style="background:#f8fafc; color:#0f172a; border:3px solid #1e293b; box-shadow:0 8px 0 #1e293b;">
-    <h3 id="lottoResTitle" style="color:#0f172a;">🎉 일괄 긁기 결과</h3>
+    <h3 id="lottoResTitle" style="color:#0f172a;">🎁 일괄 개봉 결과</h3>
     <div id="lottoResBody" style="background:#fff9e6; border:2px solid #d97706; border-radius:12px; padding:12px; margin:10px 0; font-family:'Jua','Pretendard',sans-serif; font-size:15px; line-height:1.5; color:#1e293b; text-align:center;"></div>
     <div class="modal-actions">
       <button class="ad-btn" id="closeLottoResBtn" type="button" style="width:100%; min-height:42px; font-size:15px;">확인</button>
@@ -2317,38 +2306,27 @@ html, body {
   </div>
 </div>
 
-<!-- 로또 긁기 모달 -->
+<!-- 🎁 황금 보너스 상자 모달 (100% 확정 지급 · 랜덤 없음) -->
 <div class="modal-backdrop" id="lottoModal" role="dialog" aria-modal="true">
   <div class="modal">
-    <h3>🎫 황금 로또 복권</h3>
-    <p id="lottoTicketInfo" style="margin-bottom:6px; font-weight:700; color:#ffe88a;">보유 복권: 0장</p>
+    <h3>🎁 황금 보너스 상자</h3>
+    <p id="lottoTicketInfo" style="margin-bottom:6px; font-weight:700; color:#ffe88a;">보유 상자: 0개</p>
     <div style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin-bottom:8px;">
-      <button class="shop-buy" id="buyLotto1" type="button" style="font-size:11px; padding:6px 4px; min-height:42px; line-height:1.25;">1장<br>💎 30</button>
-      <button class="shop-buy" id="buyLotto10" type="button" style="font-size:11px; padding:6px 4px; min-height:42px; line-height:1.25;">10장 (10%↓)<br>💎 270</button>
-      <button class="shop-buy" id="buyLotto100" type="button" style="font-size:11px; padding:6px 4px; min-height:42px; line-height:1.25;">100장 (30%↓)<br>💎 2,100</button>
+      <button class="shop-buy" id="buyLotto1" type="button" style="font-size:11px; padding:6px 4px; min-height:42px; line-height:1.25;">1개<br>💎 30</button>
+      <button class="shop-buy" id="buyLotto10" type="button" style="font-size:11px; padding:6px 4px; min-height:42px; line-height:1.25;">10개 (10%↓)<br>💎 270</button>
+      <button class="shop-buy" id="buyLotto100" type="button" style="font-size:11px; padding:6px 4px; min-height:42px; line-height:1.25;">100개 (30%↓)<br>💎 2,100</button>
     </div>
-    <button class="ad-btn" id="scratchAllLottoBtn" type="button" style="width:100%; min-height:38px; font-size:13px; margin-bottom:8px; background:linear-gradient(90deg,#f59e0b,#ef4444);">⚡ 보유 복권 일괄 긁기</button>
-    <div style="font-size:11px; line-height:1.45; color:#cbd5e1; background:rgba(15,23,42,0.55); border:1px solid rgba(255,255,255,0.14); border-radius:9px; padding:6px 8px; margin-bottom:8px; text-align:center;">
-      📊 <strong>당첨 확률 (초당 수익 × 배율)</strong><br>
-      1등 <strong>4%</strong>(초당×120) · 2등 <strong>10%</strong>(초당×50) · 3등 <strong>20%</strong>(초당×25)<br>
-      4등 <strong>31%</strong>(초당×14) · 5등 <strong>35%</strong>(초당×8)
+    <div style="font-size:11.5px; line-height:1.45; color:#e2e8f0; background:rgba(15,23,42,0.55); border:1px solid rgba(255,255,255,0.14); border-radius:9px; padding:6px 8px; margin-bottom:8px; text-align:center;">
+      ✨ 상자 1개당 초당 수익 × 24 확정 지급! (확률·랜덤 없음)
     </div>
-    <p id="lottoDesc">광고를 보면 은박을 긁어 당첨금을 받을 수 있어요!</p>
+    <button class="ad-btn" id="openOneBoxBtn" type="button" style="width:100%; min-height:42px; font-size:14px; margin-bottom:8px;">🎁 상자 1개 열기</button>
+    <button class="ad-btn" id="scratchAllLottoBtn" type="button" style="width:100%; min-height:38px; font-size:13px; margin-bottom:8px; background:linear-gradient(90deg,#f59e0b,#ef4444);">⚡ 보유 상자 일괄 열기</button>
     <div class="lotto-ad-gate" id="lottoAdGate">
-      <p style="margin-bottom:10px; color:#cbd5e1; font-weight:700;">📺 광고 복권 무료 긁기는 AdMob 연결 전까지 잠시 중단됐어요.</p>
+      <p style="margin-bottom:10px; color:#cbd5e1; font-weight:700;">📺 무료 보너스 상자(광고)는 AdMob 연결 예정이에요.</p>
       <button class="ad-btn" id="watchAdBtn" type="button" disabled style="opacity:0.55; cursor:not-allowed; background:#475569; border-color:#64748b;">준비 중 (AdMob 연결 예정)</button>
-    </div>
-    <div id="lottoScratchArea" style="display:none;">
-      <div class="scratch-wrap">
-        <div class="scratch-prize-rank" id="lottoRank">1등 대박!</div>
-        <div class="scratch-prize-amt" id="lottoAmt">0원</div>
-        <canvas class="scratch-canvas" id="scratchCanvas" width="310" height="132"></canvas>
-      </div>
-      <p id="lottoHint" style="font-size:12px;">손가락으로 은박을 쓱쓱 긁어보세요!</p>
     </div>
     <div class="modal-actions">
       <button class="modal-btn" id="closeLottoBtn" type="button">닫기</button>
-      <button class="modal-btn gold" id="claimLottoBtn" type="button" style="display:none;">당첨금 받기!</button>
     </div>
   </div>
 </div>
@@ -2610,7 +2588,7 @@ html, body {
 <div class="toast" id="toast"></div>
 
 <!-- 🌍 3D 회전 지구본 이동 연출 엔진 (외부 에셋: globe-map.jpg · coast-data.b64 · plane-sprite.webp, ?v= 캐시 무효화) -->
-<script src="globe3d.js?v=20261223-1650" data-v="20261223-1650"></script>
+<script src="globe3d.js?v=20261223-1825" data-v="20261223-1825"></script>
 <script>
 (() => {
   // 국가별 전체 데이터 (한국 완성 → 비행기 타고 이동 → 현지 거지부터 다시 시작 + 영구 배수 x2!)
@@ -3152,11 +3130,6 @@ html, body {
   let lastImgShown = '';
   let audioCtx = null;
   let toastTimer = null;
-  let lottoPrize = 0;
-  let lottoRankText = '';
-  let lottoClaimed = false;
-  let lottoScratched = false;
-  let isDrawing = false;
 
   const $houseStage = document.getElementById('houseStage');
   const $heroWrap = document.getElementById('heroWrap');
@@ -3709,15 +3682,7 @@ html, body {
   const $cancelResetBtn = document.getElementById('cancelResetBtn');
   const $confirmResetBtn = document.getElementById('confirmResetBtn');
   const $lottoModal = document.getElementById('lottoModal');
-  const $lottoAdGate = document.getElementById('lottoAdGate');
-  const $watchAdBtn = document.getElementById('watchAdBtn');
-  const $lottoScratchArea = document.getElementById('lottoScratchArea');
-  const $lottoRank = document.getElementById('lottoRank');
-  const $lottoAmt = document.getElementById('lottoAmt');
-  const $lottoHint = document.getElementById('lottoHint');
-  const $scratchCanvas = document.getElementById('scratchCanvas');
   const $closeLottoBtn = document.getElementById('closeLottoBtn');
-  const $claimLottoBtn = document.getElementById('claimLottoBtn');
   const $toast = document.getElementById('toast');
 
   // 100억 미만은 전액 콤마 표기, 100억~1조 미만은 억·천만 단위, 1조 이상은 상위 2단위
@@ -4891,7 +4856,7 @@ html, body {
   // rank 0~6: ①낡은 후드티 ②바람막이+모자 ③편의점 조끼 ④캐주얼 재킷 ⑤네이비 정장 ⑥차콜 3피스 ⑦골드 트림 CEO
   // 반실사 2.5D 페인팅 주인공 스프라이트 (투명 WebP · 7단계 복장 실시간 교체!)
   // 모든 스프라이트가 420×680 동일 캔버스 · 발바닥 기준선 정렬 → 승진 시 위치가 튀지 않음
-  const HERO_SPRITE_VER = '20261223-1650';
+  const HERO_SPRITE_VER = '20261223-1825';
   const heroSpriteUrl = (r) => `assets/hero/hero-rank-${r}.webp?v=${HERO_SPRITE_VER}`;
   const heroPreloaded = {};
   function preloadHeroSprite(rank) {
@@ -5229,8 +5194,8 @@ html, body {
         }
       },
       {
-        id: 'lotto_ticket', name: '🎫 황금 로또 복권', desc: `보유 ${getLottoTickets()}장 · 1장(30) / 10장(270) / 100장(2,100)`,
-        cost: 0, moneyLabel: '복권 열기', isIAP: true, customClick: () => openLottoModal(), owned: false,
+        id: 'lotto_ticket', name: '🎁 황금 보너스 상자', desc: `보유 ${getLottoTickets().toLocaleString('ko-KR')}개 · 1개(30) / 10개(270) / 100개(2,100)`,
+        cost: 0, moneyLabel: '상자 열기', isIAP: true, customClick: () => openLottoModal(), owned: false,
         buy: () => {}
       },
       {
@@ -7895,31 +7860,28 @@ html, body {
     performWorkTap(e, true);
   });
 
-  // ====== 손가락으로 긁는 로또 복권 (광고 슬롯 포함) ======
+  // ====== 🎁 황금 보너스 상자 (100% 확정 지급 · 랜덤 없음) ======
   const $lottoTicketInfo = document.getElementById('lottoTicketInfo');
   const $buyLotto1 = document.getElementById('buyLotto1');
   const $buyLotto10 = document.getElementById('buyLotto10');
   const $buyLotto100 = document.getElementById('buyLotto100');
   const $scratchAllLottoBtn = document.getElementById('scratchAllLottoBtn');
+  const $openOneBoxBtn = document.getElementById('openOneBoxBtn');
+  const BONUS_BOX_MULT = 24;
   function getLottoTickets() { return Math.floor(readNum('bb_lotto_tickets', 0)); }
+  function getBonusBoxUnitReward() {
+    // 기존 상자 보상과 같은 최소 바닥(500원) 위에 초당 수익 × 24를 확정 지급 (기존 기댓값 21.94 → 24)
+    const base = Math.max(500, getBaseCps() * getPermMult());
+    return Math.max(500, Math.floor(base * BONUS_BOX_MULT));
+  }
   function updateLottoTicketUI() {
     const cnt = getLottoTickets();
-    if ($lottoTicketInfo) $lottoTicketInfo.textContent = `보유 복권: ${cnt.toLocaleString('ko-KR')}장`;
+    if ($lottoTicketInfo) $lottoTicketInfo.textContent = `보유 상자: ${cnt.toLocaleString('ko-KR')}개`;
     if ($buyLotto1) $buyLotto1.disabled = state.ruby < 30;
     if ($buyLotto10) $buyLotto10.disabled = state.ruby < 270;
     if ($buyLotto100) $buyLotto100.disabled = state.ruby < 2100;
-    if ($scratchAllLottoBtn) {
-      $scratchAllLottoBtn.disabled = cnt <= 0;
-      $scratchAllLottoBtn.textContent = cnt > 0 ? `⚡ 보유 복권 ${cnt.toLocaleString('ko-KR')}장 일괄 긁기` : '⚡ 보유 복권 일괄 긁기 (0장)';
-    }
-  }
-  function rollOneLottoMult() {
-    const roll = Math.random();
-    if (roll < 0.04) return { rank: 1, mult: 120 };
-    if (roll < 0.14) return { rank: 2, mult: 50 };
-    if (roll < 0.34) return { rank: 3, mult: 25 };
-    if (roll < 0.65) return { rank: 4, mult: 14 };
-    return { rank: 5, mult: 8 };
+    if ($openOneBoxBtn) $openOneBoxBtn.disabled = cnt <= 0;
+    if ($scratchAllLottoBtn) $scratchAllLottoBtn.disabled = cnt <= 0;
   }
   const $lottoResultModal = document.getElementById('lottoResultModal');
   const $lottoResTitle = document.getElementById('lottoResTitle');
@@ -7987,37 +7949,45 @@ html, body {
   refreshNickUI();
   setTimeout(() => { if (!getNickname()) $nickModal.classList.add('open'); }, 350);
 
+  function applyBonusBoxPayout(qty) {
+    const unit = getBonusBoxUnitReward();
+    const totalWon = unit * qty;
+    writeKey('bb_lotto_tickets', Math.max(0, getLottoTickets() - qty));
+    state.money += totalWon;
+    state.total += totalWon;
+    saveAll();
+    renderHeader();
+    updateLottoTicketUI();
+    renderPanel();
+    refreshAffordability();
+    return { unit, totalWon, left: getLottoTickets() };
+  }
+  if ($openOneBoxBtn) {
+    $openOneBoxBtn.addEventListener('click', () => {
+      const cnt = getLottoTickets();
+      if (cnt <= 0) { showToast('보유한 보너스 상자가 없어요!'); return; }
+      const res = applyBonusBoxPayout(1);
+      playPop(860);
+      showToast(`🎁 보너스 상자 +${fmtKRW(res.totalWon)}`);
+      $lottoResTitle.textContent = '🎁 상자 개봉 결과';
+      $lottoResBody.innerHTML =
+        `<div style="font-size:12.5px; color:#475569;">✨ 초당 수익 × 24 확정 지급!</div>` +
+        `<div style="margin-top:8px; font-size:19px; color:#b45309; overflow-wrap:anywhere;">+${fmtKRW(res.totalWon)}</div>` +
+        `<div style="margin-top:6px; font-size:12px; color:#64748b;">남은 상자: ${res.left.toLocaleString('ko-KR')}개</div>`;
+      $lottoResultModal.classList.add('open');
+    });
+  }
   if ($scratchAllLottoBtn) {
     $scratchAllLottoBtn.addEventListener('click', () => {
       const cnt = getLottoTickets();
       if (cnt <= 0) return;
-      const base = Math.max(500, getBaseCps() * getPermMult());
-      let totalWon = 0;
-      let r1 = 0, r2 = 0, r3 = 0, r4 = 0, r5 = 0;
-      for (let i = 0; i < cnt; i++) {
-        const res = rollOneLottoMult();
-        if (res.rank === 1) r1++;
-        else if (res.rank === 2) r2++;
-        else if (res.rank === 3) r3++;
-        else if (res.rank === 4) r4++;
-        else r5++;
-        totalWon += Math.max(500, Math.floor(base * res.mult));
-      }
-      writeKey('bb_lotto_tickets', 0);
-      state.money += totalWon;
-      state.total += totalWon;
-      saveAll();
+      const res = applyBonusBoxPayout(cnt);
       playPop(860);
-      $lottoResTitle.textContent = `🎉 ${cnt.toLocaleString('ko-KR')}장 일괄 긁기 결과!`;
+      $lottoResTitle.textContent = '🎁 일괄 개봉 결과';
       $lottoResBody.innerHTML =
-        `1등: ${r1}회 · 2등: ${r2}회 · 3등: ${r3}회<br>` +
-        `4등: ${r4}회 · 5등: ${r5}회<br>` +
-        `<div style="margin-top:8px; font-size:19px; color:#b45309;">총 당첨금 +${fmtKRW(totalWon)}</div>`;
+        `<div style="font-size:12.5px; color:#475569;">상자 ${cnt.toLocaleString('ko-KR')}개 × ${fmtKRW(res.unit)}<br>(초당 수익 × 24 확정)</div>` +
+        `<div style="margin-top:8px; font-size:19px; color:#b45309; overflow-wrap:anywhere;">총 +${fmtKRW(res.totalWon)}</div>`;
       $lottoResultModal.classList.add('open');
-      renderHeader();
-      updateLottoTicketUI();
-      renderPanel();
-      refreshAffordability();
     });
   }
   function buyLottoBundle(qty, cost) {
@@ -8026,7 +7996,7 @@ html, body {
     writeKey('bb_lotto_tickets', getLottoTickets() + qty);
     saveAll();
     playPop(780);
-    showToast(`🎫 로또 ${qty}장 구매 완료!`);
+    showToast(`🎁 보너스 상자 ${qty}개 구매 완료!`);
     renderHeader();
     updateLottoTicketUI();
     renderPanel();
@@ -8038,71 +8008,8 @@ html, body {
   function openLottoModal() {
     updateLottoTicketUI();
     $chanceBtn.classList.remove('show');
-    const roll = Math.random();
-    let multBonus = 10;
-    if (roll < 0.1) { lottoRankText = '🎉 1등 대박 당첨!'; multBonus = 45; }
-    else if (roll < 0.35) { lottoRankText = '✨ 2등 당첨!'; multBonus = 22; }
-    else if (roll < 0.7) { lottoRankText = '3등 당첨!'; multBonus = 12; }
-    else { lottoRankText = '4등 행운 당첨!'; multBonus = 6; }
-
-    lottoPrize = Math.max(1000, Math.floor((getBaseCps() * 10 + getBaseCpc() * 15) * getPermMult() * (multBonus / 5)));
-    lottoClaimed = false;
-    lottoScratched = false;
-
-    $lottoRank.textContent = lottoRankText;
-    $lottoAmt.textContent = fmtKRW(lottoPrize);
-    $lottoAdGate.style.display = 'block';
-    $lottoScratchArea.style.display = 'none';
-    $claimLottoBtn.style.display = 'none';
-    $lottoHint.textContent = '손가락으로 은박을 쓱쓱 긁어보세요!';
     $lottoModal.classList.add('open');
   }
-
-  function initScratchCanvas() {
-    const ctx = $scratchCanvas.getContext('2d');
-    const w = $scratchCanvas.width, h = $scratchCanvas.height;
-    ctx.globalCompositeOperation = 'source-over';
-    const grad = ctx.createLinearGradient(0, 0, w, h);
-    grad.addColorStop(0, '#c8d0dc');
-    grad.addColorStop(0.5, '#9ea7b8');
-    grad.addColorStop(1, '#dce2eb');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#3c4557';
-    ctx.font = 'bold 18px Pretendard, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('여기를 문질러 긁어보세요!', w / 2, h / 2 + 6);
-  }
-
-  function scratchAt(clientX, clientY) {
-    if (lottoScratched) return;
-    const rect = $scratchCanvas.getBoundingClientRect();
-    const x = ((clientX - rect.left) / rect.width) * $scratchCanvas.width;
-    const y = ((clientY - rect.top) / rect.height) * $scratchCanvas.height;
-    const ctx = $scratchCanvas.getContext('2d');
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.beginPath();
-    ctx.arc(x, y, 22, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 긁은 비율 체크
-    const data = ctx.getImageData(0, 0, $scratchCanvas.width, $scratchCanvas.height).data;
-    let clear = 0;
-    for (let i = 3; i < data.length; i += 32) if (data[i] < 120) clear++;
-    const pct = clear / (data.length / 32);
-    if (pct > 0.42) {
-      lottoScratched = true;
-      ctx.clearRect(0, 0, $scratchCanvas.width, $scratchCanvas.height);
-      $lottoHint.textContent = '당첨 확인! 아래 버튼으로 받아가세요.';
-      $claimLottoBtn.style.display = 'inline-flex';
-      playPop(740);
-    }
-  }
-
-  $watchAdBtn.addEventListener('click', () => {
-    playPop(240);
-    showToast('광고 복권 무료 긁기는 AdMob 연결 후 열려요!');
-  });
 
   // ====== 배율 상세 모달 ======
   const $multBtn = document.getElementById('multBtn');
@@ -8136,22 +8043,6 @@ html, body {
   if ($closeMultBtn) $closeMultBtn.addEventListener('click', () => $multModal.classList.remove('open'));
   if ($multModal) $multModal.addEventListener('click', (e) => { if (e.target === $multModal) $multModal.classList.remove('open'); });
 
-  $scratchCanvas.addEventListener('pointerdown', (e) => { isDrawing = true; scratchAt(e.clientX, e.clientY); });
-  $scratchCanvas.addEventListener('pointermove', (e) => { if (isDrawing) scratchAt(e.clientX, e.clientY); });
-  window.addEventListener('pointerup', () => { isDrawing = false; });
-
-  $claimLottoBtn.addEventListener('click', () => {
-    if (lottoClaimed) return;
-    lottoClaimed = true;
-    state.money += lottoPrize;
-    state.total += lottoPrize;
-    saveAll();
-    playPop(820);
-    showToast(`${lottoRankText} +${fmtKRW(lottoPrize)}`);
-    $lottoModal.classList.remove('open');
-    renderHeader();
-    refreshAffordability();
-  });
   $closeLottoBtn.addEventListener('click', () => $lottoModal.classList.remove('open'));
   $chanceBtn.addEventListener('click', openLottoModal);
 
@@ -8473,7 +8364,7 @@ html, body {
     requestAnimationFrame(tick);
   }
 
-  // 광고 복권 자동 팝업 중지 (AdMob 연결 전까지 루비 구매 복권만 이용)
+  // 🎁 보너스 상자 자동 팝업 중지 (AdMob 연결 전까지 루비 구매 상자만 이용)
   $chanceBtn.classList.remove('show');
 
   checkOffline();
@@ -8519,7 +8410,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261223-1650';
+  var APP_VERSION = '20261223-1825';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
