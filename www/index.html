@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <title>박스집 탈출: 건물주 키우기</title>
-<link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=20261223-1830">
-<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261223-1830">
+<link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=20261223-1845">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261223-1845">
 <style>
 /*
 Look concept (off-the-phone):
@@ -13,7 +13,7 @@ Look concept (off-the-phone):
 2. 부동산 등기부 바인더
 3. 은행 통장 ATM 화면
 
-Choice: 노을빛 서울·세계 부동산 전광판 + 실사 배경 + 💸 생활지원금(확정 보상)
+Choice: 노을빛 서울·세계 부동산 전광판 + 실사 배경 + 💸 생활지원금 랜덤 팝업(확정 보상)
 Ground: 도시 황혼 남색(#0f1629) → 네온 골드/에메랄드 자산 카드(#182138)
 Layout: 상단 실사 장면(직접 탭 가능 + 행동 연출) → 중단 전액 표시 자산 전광판 + 탭 버튼(피버 3배) → 하단 5탭(건물·능력·친구·자산·상점 / 환생은 상점 카드)
 */
@@ -1023,17 +1023,46 @@ html, body {
   pointer-events: none;
 }
 
-.chance-btn {
-  position: absolute; bottom: 10px; right: 12px; z-index: 6;
-  min-height: 44px; padding: 0 13px; border-radius: 999px;
-  border: 2px solid #fff3a1; background: linear-gradient(135deg, #ff9900, #ffd44d);
-  color: #291800; font-family: 'Jua', 'Pretendard', sans-serif; font-size: 13px;
-  cursor: pointer; box-shadow: 0 6px 18px rgba(255, 196, 0, 0.55);
-  animation: pulse 0.9s ease-in-out infinite alternate;
-  display: none;
+/* 💸 생활지원금 랜덤 위치 팝업 (5~8분마다 25초간 등장) */
+.support-drop-btn {
+  position: absolute; z-index: 20;
+  transform: translate(-50%, -50%);
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 46px; padding: 0 14px; border-radius: 999px;
+  border: 2.5px solid #fff3a1;
+  background: linear-gradient(135deg, #ff9f1a 0%, #ffd44d 58%, #ffe88a 100%);
+  color: #3a2100; font-family: 'Jua', 'Pretendard', sans-serif; font-size: 13.5px; font-weight: 700;
+  white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 8px 22px rgba(255, 170, 0, 0.55), 0 0 26px rgba(255, 212, 77, 0.7);
+  animation: supportPop 0.36s cubic-bezier(.2,1.5,.4,1) both, supportFloat 1.15s ease-in-out 0.36s infinite alternate;
+  will-change: transform;
 }
-.chance-btn.show { display: inline-flex; align-items: center; }
-@keyframes pulse { from { transform: scale(1); } to { transform: scale(1.07); } }
+.support-drop-btn::after {
+  content: ''; position: absolute; inset: -4px; border-radius: 999px;
+  border: 2.5px solid rgba(255, 236, 150, 0.95); pointer-events: none;
+  animation: supportRing 1.35s ease-out infinite;
+}
+.support-drop-btn:active { filter: brightness(1.06); }
+.support-drop-btn.out {
+  opacity: 0 !important; pointer-events: none;
+  transform: translate(-50%, -50%) scale(0.8) !important;
+  transition: opacity 0.42s ease, transform 0.42s ease;
+  animation: none !important;
+}
+.support-drop-btn.out::after { animation: none !important; opacity: 0; }
+@keyframes supportPop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.55); }
+  65% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes supportFloat {
+  from { transform: translate(-50%, -50%) translateY(0) rotate(-1.5deg); }
+  to { transform: translate(-50%, -50%) translateY(-7px) rotate(1.5deg); }
+}
+@keyframes supportRing {
+  0% { transform: scale(0.98); opacity: 0.9; }
+  100% { transform: scale(1.34); opacity: 0; }
+}
 
 /* 레벨별 실제 행동 연출 */
 .fx-tape {
@@ -1308,7 +1337,6 @@ html, body {
 }
 .rebirth-btn:disabled { background: #36415e; color: #95a3c7; cursor: default; }
 
-/* 💸 생활지원금 모달 */
 /* 💬 건물 첫 구매 미니 컷만화 모달 */
 /* 📅 7일 출석 체크 모달 그리드 */
 .att-grid {
@@ -1461,10 +1489,6 @@ html, body {
 .modal h3 { margin: 0 0 6px; font-family: 'Jua', 'Pretendard', sans-serif; font-size: 21px; color: var(--gold); font-weight: 400; }
 .modal p { margin: 0 0 13px; font-size: 13px; line-height: 1.45; color: var(--muted); }
 
-.lotto-ad-gate {
-  padding: 14px; border-radius: 14px; background: rgba(255, 212, 77, 0.1);
-  border: 1px dashed var(--gold); margin-bottom: 12px;
-}
 .ad-btn {
   width: 100%; min-height: 48px; border-radius: 12px; border: none;
   background: linear-gradient(90deg, #ff9900, #ffd44d); color: #241600;
@@ -2175,7 +2199,6 @@ html, body {
         <div class="fever-bar"><div class="fever-fill" id="feverFill"></div></div>
       </div>
       <div class="stage-tap-hint" id="stageTapHint">건물 탭: 박스 테이프 붙이기</div>
-      <button class="chance-btn" id="chanceBtn" type="button">💸 생활지원금 받기!</button>
     </div>
 
     <!-- 초슬림 네이비 상단 상태바 (좌: 금액+루비 / 우: 클릭당·초당·배수) -->
@@ -2253,17 +2276,6 @@ html, body {
   </div>
 </div>
 
-<!-- 💸 생활지원금 수령 결과 모달 (확인 누르기 전까지 유지!) -->
-<div class="modal-backdrop" id="lottoResultModal" role="dialog" aria-modal="true" style="z-index:9999 !important;">
-  <div class="modal" style="background:#f8fafc; color:#0f172a; border:3px solid #1e293b; box-shadow:0 8px 0 #1e293b;">
-    <h3 id="lottoResTitle" style="color:#0f172a;">💸 일괄 수령 결과</h3>
-    <div id="lottoResBody" style="background:#fff9e6; border:2px solid #d97706; border-radius:12px; padding:12px; margin:10px 0; font-family:'Jua','Pretendard',sans-serif; font-size:15px; line-height:1.5; color:#1e293b; text-align:center;"></div>
-    <div class="modal-actions">
-      <button class="ad-btn" id="closeLottoResBtn" type="button" style="width:100%; min-height:42px; font-size:15px;">확인</button>
-    </div>
-  </div>
-</div>
-
 <!-- 📝 닉네임 설정 모달 -->
 <div class="modal-backdrop" id="nickModal" role="dialog" aria-modal="true">
   <div class="modal" style="background:#f8fafc; color:#0f172a; border:3px solid #1e293b; box-shadow:0 8px 0 #1e293b;">
@@ -2302,31 +2314,6 @@ html, body {
     <div id="multDetailBody" style="text-align:left; font-size:13px; line-height:1.65; margin:10px 0 14px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); border-radius:12px; padding:12px;"></div>
     <div class="modal-actions">
       <button class="modal-btn gold" id="closeMultBtn" type="button" style="width:100%;">확인</button>
-    </div>
-  </div>
-</div>
-
-<!-- 💸 생활지원금 모달 (100% 확정 지급 · 랜덤 없음) -->
-<div class="modal-backdrop" id="lottoModal" role="dialog" aria-modal="true">
-  <div class="modal">
-    <h3>💸 생활지원금</h3>
-    <p id="lottoTicketInfo" style="margin-bottom:6px; font-weight:700; color:#ffe88a;">보유 신청권: 0장</p>
-    <div style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin-bottom:8px;">
-      <button class="shop-buy" id="buyLotto1" type="button" style="font-size:11px; padding:6px 4px; min-height:42px; line-height:1.25;">1장<br>💎 30</button>
-      <button class="shop-buy" id="buyLotto10" type="button" style="font-size:11px; padding:6px 4px; min-height:42px; line-height:1.25;">10장 (10%↓)<br>💎 270</button>
-      <button class="shop-buy" id="buyLotto100" type="button" style="font-size:11px; padding:6px 4px; min-height:42px; line-height:1.25;">100장 (30%↓)<br>💎 2,100</button>
-    </div>
-    <div style="font-size:11.5px; line-height:1.45; color:#e2e8f0; background:rgba(15,23,42,0.55); border:1px solid rgba(255,255,255,0.14); border-radius:9px; padding:6px 8px; margin-bottom:8px; text-align:center;">
-      ✨ 신청권 1장당 초당 수익 × 24 확정 지급! (확률·랜덤 없음)
-    </div>
-    <button class="ad-btn" id="openOneBoxBtn" type="button" style="width:100%; min-height:42px; font-size:14px; margin-bottom:8px;">💸 지원금 1회 수령</button>
-    <button class="ad-btn" id="scratchAllLottoBtn" type="button" style="width:100%; min-height:38px; font-size:13px; margin-bottom:8px; background:linear-gradient(90deg,#f59e0b,#ef4444);">⚡ 보유 신청권 일괄 수령</button>
-    <div class="lotto-ad-gate" id="lottoAdGate">
-      <p style="margin-bottom:10px; color:#cbd5e1; font-weight:700;">📺 무료 생활지원금(광고)은 AdMob 연결 예정이에요.</p>
-      <button class="ad-btn" id="watchAdBtn" type="button" disabled style="opacity:0.55; cursor:not-allowed; background:#475569; border-color:#64748b;">준비 중 (AdMob 연결 예정)</button>
-    </div>
-    <div class="modal-actions">
-      <button class="modal-btn" id="closeLottoBtn" type="button">닫기</button>
     </div>
   </div>
 </div>
@@ -2588,7 +2575,7 @@ html, body {
 <div class="toast" id="toast"></div>
 
 <!-- 🌍 3D 회전 지구본 이동 연출 엔진 (외부 에셋: globe-map.jpg · coast-data.b64 · plane-sprite.webp, ?v= 캐시 무효화) -->
-<script src="globe3d.js?v=20261223-1830" data-v="20261223-1830"></script>
+<script src="globe3d.js?v=20261223-1845" data-v="20261223-1845"></script>
 <script>
 (() => {
   // 국가별 전체 데이터 (한국 완성 → 비행기 타고 이동 → 현지 거지부터 다시 시작 + 영구 배수 x2!)
@@ -3619,7 +3606,6 @@ html, body {
     } catch {}
   }, 120);
 
-  const $chanceBtn = document.getElementById('chanceBtn');
   const $mailBtn = document.getElementById('mailBtn');
   const $rubyBtn = document.getElementById('rubyBtn');
   const $rubyModal = document.getElementById('rubyModal');
@@ -3681,8 +3667,6 @@ html, body {
   const $resetModal = document.getElementById('resetModal');
   const $cancelResetBtn = document.getElementById('cancelResetBtn');
   const $confirmResetBtn = document.getElementById('confirmResetBtn');
-  const $lottoModal = document.getElementById('lottoModal');
-  const $closeLottoBtn = document.getElementById('closeLottoBtn');
   const $toast = document.getElementById('toast');
 
   // 100억 미만은 전액 콤마 표기, 100억~1조 미만은 억·천만 단위, 1조 이상은 상위 2단위
@@ -4856,7 +4840,7 @@ html, body {
   // rank 0~6: ①낡은 후드티 ②바람막이+모자 ③편의점 조끼 ④캐주얼 재킷 ⑤네이비 정장 ⑥차콜 3피스 ⑦골드 트림 CEO
   // 반실사 2.5D 페인팅 주인공 스프라이트 (투명 WebP · 7단계 복장 실시간 교체!)
   // 모든 스프라이트가 420×680 동일 캔버스 · 발바닥 기준선 정렬 → 승진 시 위치가 튀지 않음
-  const HERO_SPRITE_VER = '20261223-1830';
+  const HERO_SPRITE_VER = '20261223-1845';
   const heroSpriteUrl = (r) => `assets/hero/hero-rank-${r}.webp?v=${HERO_SPRITE_VER}`;
   const heroPreloaded = {};
   function preloadHeroSprite(rank) {
@@ -5192,11 +5176,6 @@ html, body {
           writeKey('bb_off_extra_h', next);
           showToast(`오프라인 최대시간 ${8 + next}시간으로 확장!`);
         }
-      },
-      {
-        id: 'lotto_ticket', name: '💸 생활지원금', desc: `보유 ${getLottoTickets().toLocaleString('ko-KR')}장 · 1장(30) / 10장(270) / 100장(2,100)`,
-        cost: 0, moneyLabel: '신청하기', isIAP: true, customClick: () => openLottoModal(), owned: false,
-        buy: () => {}
       },
       {
         id: 'cash_pack', name: '💵 긴급 사업자금', desc: '초당 수익의 1,800배(30분치) 즉시 지급',
@@ -7821,7 +7800,7 @@ html, body {
 
   function isBgBlockedTarget(target) {
     if (!target || !target.closest) return false;
-    return !!target.closest('button, input, textarea, select, a, label, .modal-backdrop, .topbar, .board, .tabs, .panel-body, .chance-btn, .depart-banner, .offline-banner, #feverTopRow, #autoTapStatusBadge, #boostBadge, #boost50Badge, #entrySplash');
+    return !!target.closest('button, input, textarea, select, a, label, .modal-backdrop, .topbar, .board, .tabs, .panel-body, .support-drop-btn, .depart-banner, .offline-banner, #feverTopRow, #autoTapStatusBadge, #boostBadge, #boost50Badge, #entrySplash');
   }
 
   function closeDrawerIfOpen() {
@@ -7860,34 +7839,154 @@ html, body {
     performWorkTap(e, true);
   });
 
-  // ====== 💸 생활지원금 (100% 확정 지급 · 랜덤 없음) ======
-  const $lottoTicketInfo = document.getElementById('lottoTicketInfo');
-  const $buyLotto1 = document.getElementById('buyLotto1');
-  const $buyLotto10 = document.getElementById('buyLotto10');
-  const $buyLotto100 = document.getElementById('buyLotto100');
-  const $scratchAllLottoBtn = document.getElementById('scratchAllLottoBtn');
-  const $openOneBoxBtn = document.getElementById('openOneBoxBtn');
-  const BONUS_BOX_MULT = 24;
-  function getLottoTickets() { return Math.floor(readNum('bb_lotto_tickets', 0)); }
-  function getBonusBoxUnitReward() {
-    // 기존 보상과 같은 최소 바닥(500원) 위에 초당 수익 × 24를 확정 지급 (기존 기댓값 21.94 → 24)
-    const base = Math.max(500, getBaseCps() * getPermMult());
-    return Math.max(500, Math.floor(base * BONUS_BOX_MULT));
+  // ====== 💸 생활지원금 (5~8분마다 화면 랜덤 위치에 뜨는 무료 팝업 · 100% 확정 지급) ======
+  const SUPPORT_DROP_MIN_MS = 300000;      // 최소 5분 간격
+  const SUPPORT_DROP_JITTER_MS = 180000;   // +0~3분 → 5~8분
+  const SUPPORT_DROP_SHOW_MS = 25000;      // 화면에 머무는 시간 25초
+  let supportDropTimer = null;             // 다음 등장 예약 타이머
+  let supportDropHideTimer = null;         // 25초 자동 퇴장 타이머
+  let supportDropEl = null;                // 현재 떠 있는 배지
+
+  function getSupportDropReward() {
+    // 확률·랜덤 0%: 초당 수익 1분치 확정 지급 (최소 10,000원)
+    return Math.max(10000, Math.floor(getBaseCps() * getPermMult() * 60));
   }
-  function updateLottoTicketUI() {
-    const cnt = getLottoTickets();
-    if ($lottoTicketInfo) $lottoTicketInfo.textContent = `보유 신청권: ${cnt.toLocaleString('ko-KR')}장`;
-    if ($buyLotto1) $buyLotto1.disabled = state.ruby < 30;
-    if ($buyLotto10) $buyLotto10.disabled = state.ruby < 270;
-    if ($buyLotto100) $buyLotto100.disabled = state.ruby < 2100;
-    if ($openOneBoxBtn) $openOneBoxBtn.disabled = cnt <= 0;
-    if ($scratchAllLottoBtn) $scratchAllLottoBtn.disabled = cnt <= 0;
+
+  function scheduleSupportDrop() {
+    if (supportDropTimer) { clearTimeout(supportDropTimer); supportDropTimer = null; }
+    const delay = SUPPORT_DROP_MIN_MS + Math.random() * SUPPORT_DROP_JITTER_MS; // 5~8분
+    supportDropTimer = setTimeout(() => {
+      supportDropTimer = null;
+      spawnSupportDrop();
+    }, delay);
   }
-  const $lottoResultModal = document.getElementById('lottoResultModal');
-  const $lottoResTitle = document.getElementById('lottoResTitle');
-  const $lottoResBody = document.getElementById('lottoResBody');
-  const $closeLottoResBtn = document.getElementById('closeLottoResBtn');
-  if ($closeLottoResBtn) $closeLottoResBtn.addEventListener('click', () => $lottoResultModal.classList.remove('open'));
+
+  function removeSupportDrop() {
+    if (supportDropHideTimer) { clearTimeout(supportDropHideTimer); supportDropHideTimer = null; }
+    const el = supportDropEl;
+    supportDropEl = null;
+    if (!el) return;
+    el.classList.add('out');
+    setTimeout(() => el.remove(), 460);
+  }
+
+  function spawnSupportDrop() {
+    if (supportDropHideTimer) { clearTimeout(supportDropHideTimer); supportDropHideTimer = null; }
+    supportDropEl = null;
+    // 이전 배지가 페이드아웃 중이면 즉시 정리해 화면에는 항상 배지 하나만 유지
+    $houseStage.querySelectorAll('.support-drop-btn').forEach((e) => e.remove());
+
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'support-drop-btn';
+    el.textContent = '💸 생활지원금';
+    el.setAttribute('aria-label', '💸 생활지원금 받기');
+
+    // 상단 상태바·피버바·하단 탭바를 피한 안전 구역(16~72% × 28~66%) 랜덤 위치
+    el.style.left = '50%';
+    el.style.top = '50%';
+
+    const onCollect = (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      collectSupportDrop(el);
+    };
+    el.addEventListener('click', onCollect);
+    // 무대 탭(박스 테이프 붙이기)으로 이벤트가 번지지 않게 차단
+    el.addEventListener('touchstart', (ev) => ev.stopPropagation(), { passive: true });
+    el.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+
+    $houseStage.appendChild(el);
+
+    // 레이아웃 크기(offsetWidth, 애니메이션 scale 제외)로 화면 밖 8px 안전 마진 보정
+    const stageRect = $houseStage.getBoundingClientRect();
+    const stageW = stageRect.width || window.innerWidth || 390;
+    const stageH = stageRect.height || window.innerHeight || 844;
+    const w = el.offsetWidth || 120;
+    const h = el.offsetHeight || 46;
+    const margin = 8;
+    const halfW = w / 2, halfH = h / 2;
+    let cx = (16 + Math.random() * 56) / 100 * stageW;
+    let cy = (28 + Math.random() * 38) / 100 * stageH;
+    cx = Math.min(Math.max(cx, margin + halfW), Math.max(margin + halfW, stageW - margin - halfW));
+    cy = Math.min(Math.max(cy, margin + halfH), Math.max(margin + halfH, stageH - margin - halfH));
+    el.style.left = (cx / stageW * 100).toFixed(2) + '%';
+    el.style.top = (cy / stageH * 100).toFixed(2) + '%';
+
+    supportDropEl = el;
+
+    // 25초 동안 유지 → 미수령 시 조용히 사라지고 다음 5~8분 예약
+    supportDropHideTimer = setTimeout(() => {
+      supportDropHideTimer = null;
+      if (supportDropEl === el) {
+        removeSupportDrop();
+        scheduleSupportDrop();
+      }
+    }, SUPPORT_DROP_SHOW_MS);
+  }
+
+  function collectSupportDrop(el) {
+    if (!supportDropEl || supportDropEl !== el) return;
+    if (supportDropHideTimer) { clearTimeout(supportDropHideTimer); supportDropHideTimer = null; }
+
+    const reward = getSupportDropReward();
+    state.money += reward;
+    state.total += reward;
+    saveAll();
+    renderHeader();
+    refreshAffordability();
+
+    // 경쾌한 코인/팝 사운드 (state.sound가 false면 playPop 내부에서 재생하지 않음)
+    playPop(880);
+    setTimeout(() => playPop(1240), 110);
+
+    // 수령 위치에서 +금액 플로팅 텍스트
+    const stageRect = $houseStage.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const pop = document.createElement('div');
+    pop.className = 'fx-burst-item';
+    pop.style.left = ((r.left + r.width / 2 - stageRect.left) / (stageRect.width || 1) * 100) + '%';
+    pop.style.top = ((r.top + r.height / 2 - stageRect.top) / (stageRect.height || 1) * 100) + '%';
+    pop.style.zIndex = '21';
+    pop.style.fontSize = '21px';
+    pop.style.color = '#fff082';
+    pop.style.setProperty('--dx', '0px');
+    pop.style.setProperty('--dy', '-64px');
+    pop.textContent = `+${fmtKRW(reward)}`;
+    $houseStage.appendChild(pop);
+    setTimeout(() => pop.remove(), 860);
+
+    showToast(`💸 생활지원금 +${fmtKRW(reward)} 수령!`);
+
+    removeSupportDrop();
+    scheduleSupportDrop();
+  }
+
+  // 🧪 QA 전용: 팝업 즉시 등장 (정상 플레이에서는 호출되지 않음)
+  window.__spawnSupportDrop = function () { spawnSupportDrop(); };
+
+  // 💎 기존 신청권(bb_lotto_tickets) 1회성 루비 환불 마이그레이션 (1장당 💎30)
+  (function migrateLottoTicketsOnce() {
+    try {
+      if (localStorage.getItem('bb_lotto_refund_v1') === '1') return;
+      const tickets = Math.max(0, Math.floor(readNum('bb_lotto_tickets', 0)));
+      if (tickets > 0) {
+        const refund = tickets * 30;
+        state.ruby += refund;
+        writeKey('bb_lotto_tickets', 0);
+        saveAll();
+        writeKey('bb_lotto_refund_v1', 1);
+        $rubyBtn.textContent = `💎 ${state.ruby.toLocaleString('ko-KR')} +`;
+        showToast(`기존 신청권 ${tickets.toLocaleString('ko-KR')}장을 💎${refund.toLocaleString('ko-KR')}로 돌려드렸어요!`);
+      } else {
+        writeKey('bb_lotto_tickets', 0);
+        writeKey('bb_lotto_refund_v1', 1);
+      }
+    } catch (e) {}
+  })();
+
+  // 첫 팝업은 접속 5~8분 후 등장
+  scheduleSupportDrop();
 
   // 📝 닉네임 시스템
   const $nickModal = document.getElementById('nickModal');
@@ -7949,68 +8048,6 @@ html, body {
   refreshNickUI();
   setTimeout(() => { if (!getNickname()) $nickModal.classList.add('open'); }, 350);
 
-  function applyBonusBoxPayout(qty) {
-    const unit = getBonusBoxUnitReward();
-    const totalWon = unit * qty;
-    writeKey('bb_lotto_tickets', Math.max(0, getLottoTickets() - qty));
-    state.money += totalWon;
-    state.total += totalWon;
-    saveAll();
-    renderHeader();
-    updateLottoTicketUI();
-    renderPanel();
-    refreshAffordability();
-    return { unit, totalWon, left: getLottoTickets() };
-  }
-  if ($openOneBoxBtn) {
-    $openOneBoxBtn.addEventListener('click', () => {
-      const cnt = getLottoTickets();
-      if (cnt <= 0) { showToast('보유한 신청권이 없어요!'); return; }
-      const res = applyBonusBoxPayout(1);
-      playPop(860);
-      showToast(`💸 생활지원금 +${fmtKRW(res.totalWon)}`);
-      $lottoResTitle.textContent = '💸 지원금 수령 결과';
-      $lottoResBody.innerHTML =
-        `<div style="font-size:12.5px; color:#475569;">✨ 신청권 1장 · 초당 수익 × 24 확정 지급!</div>` +
-        `<div style="margin-top:8px; font-size:19px; color:#b45309; overflow-wrap:anywhere;">+${fmtKRW(res.totalWon)}</div>` +
-        `<div style="margin-top:6px; font-size:12px; color:#64748b;">남은 신청권: ${res.left.toLocaleString('ko-KR')}장</div>`;
-      $lottoResultModal.classList.add('open');
-    });
-  }
-  if ($scratchAllLottoBtn) {
-    $scratchAllLottoBtn.addEventListener('click', () => {
-      const cnt = getLottoTickets();
-      if (cnt <= 0) return;
-      const res = applyBonusBoxPayout(cnt);
-      playPop(860);
-      $lottoResTitle.textContent = '💸 일괄 수령 결과';
-      $lottoResBody.innerHTML =
-        `<div style="font-size:12.5px; color:#475569;">신청권 ${cnt.toLocaleString('ko-KR')}장 × ${fmtKRW(res.unit)}<br>(초당 수익 × 24 확정)</div>` +
-        `<div style="margin-top:8px; font-size:19px; color:#b45309; overflow-wrap:anywhere;">총 +${fmtKRW(res.totalWon)}</div>`;
-      $lottoResultModal.classList.add('open');
-    });
-  }
-  function buyLottoBundle(qty, cost) {
-    if (state.ruby < cost) { showToast(`루비가 부족해요! (💎 ${cost} 필요)`); return; }
-    state.ruby -= cost;
-    writeKey('bb_lotto_tickets', getLottoTickets() + qty);
-    saveAll();
-    playPop(780);
-    showToast(`💸 생활지원금 신청권 ${qty}장 구매 완료!`);
-    renderHeader();
-    updateLottoTicketUI();
-    renderPanel();
-  }
-  if ($buyLotto1) $buyLotto1.addEventListener('click', () => buyLottoBundle(1, 30));
-  if ($buyLotto10) $buyLotto10.addEventListener('click', () => buyLottoBundle(10, 270));
-  if ($buyLotto100) $buyLotto100.addEventListener('click', () => buyLottoBundle(100, 2100));
-
-  function openLottoModal() {
-    updateLottoTicketUI();
-    $chanceBtn.classList.remove('show');
-    $lottoModal.classList.add('open');
-  }
-
   // ====== 배율 상세 모달 ======
   const $multBtn = document.getElementById('multBtn');
   const $multModal = document.getElementById('multModal');
@@ -8042,9 +8079,6 @@ html, body {
   if ($multBtn) $multBtn.addEventListener('click', () => { renderMultModal(); $multModal.classList.add('open'); playPop(600); });
   if ($closeMultBtn) $closeMultBtn.addEventListener('click', () => $multModal.classList.remove('open'));
   if ($multModal) $multModal.addEventListener('click', (e) => { if (e.target === $multModal) $multModal.classList.remove('open'); });
-
-  $closeLottoBtn.addEventListener('click', () => $lottoModal.classList.remove('open'));
-  $chanceBtn.addEventListener('click', openLottoModal);
 
   let drawerOpen = false;
   function setTab(t) {
@@ -8364,9 +8398,6 @@ html, body {
     requestAnimationFrame(tick);
   }
 
-  // 💸 생활지원금 자동 팝업 중지 (AdMob 연결 전까지 루비 구매 신청권만 이용)
-  $chanceBtn.classList.remove('show');
-
   checkOffline();
   renderHeader();
   pullRemoteMails(); // ☁️ 부팅 시 운영자 원격 우편 확인
@@ -8410,7 +8441,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261223-1830';
+  var APP_VERSION = '20261223-1845';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
