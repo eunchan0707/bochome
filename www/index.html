@@ -3153,8 +3153,10 @@ html, body {
   delete state.aUps.pangyo; delete state.aUps.landmark;
 
   let activeTab = 'click';
-  let feverVal = 0;
+  let feverVal = 0; // 누적 탭 수 (0 ~ 300)
   let feverTimer = 0;
+  const FEVER_MAX = 300;
+  const FEVER_DECAY_PER_SEC = 300 / 23; // 기존 20초 → +3초 느린 23초에 전량 감소
   let pendingOffline = 0;
   let lastImgShown = '';
   let audioCtx = null;
@@ -3378,24 +3380,49 @@ html, body {
   }
   // 🎵 보고 있는 권역(viewRegionIdx → getActiveRegionIdx) 기준 BGM 선택 · 한국은 bb_kr_bgm_mode 설정 반영
   const KR_BGM_MODE_KEY = 'bb_kr_bgm_mode';
+  function isKrBgmUnlocked(mode) {
+    if (mode === 'auto' || mode === '1') return true;
+    const ever = (typeof getEverUnlockedIdx === 'function') ? getEverUnlockedIdx() : 0;
+    if (mode === '2') return ever >= 4; // 원룸 해금 시
+    if (mode === '3') return ever >= 8; // 여의도 해금 시
+    return false;
+  }
   function getKrBgmMode() {
     let m = 'auto';
     try { m = localStorage.getItem(KR_BGM_MODE_KEY) || 'auto'; } catch {}
-    return (m === '1' || m === '2' || m === '3') ? m : 'auto';
+    if (m === '1' || m === '2' || m === '3') {
+      return isKrBgmUnlocked(m) ? m : 'auto';
+    }
+    return 'auto';
   }
   function updateKrBgmSelectorUI() {
     const m = getKrBgmMode();
     const map = { auto: 'krBgmAutoBtn', '1': 'krBgm1Btn', '2': 'krBgm2Btn', '3': 'krBgm3Btn' };
+    const labels = {
+      auto: '자동 (단계별)',
+      '1': '1곡 · 박스집~옥탑방',
+      '2': isKrBgmUnlocked('2') ? '2곡 · 원룸~강남' : '🔒 2곡 · 원룸 해금',
+      '3': isKrBgmUnlocked('3') ? '3곡 · 여의도~인수' : '🔒 3곡 · 여의도 해금',
+    };
     Object.keys(map).forEach((k) => {
       const el = document.getElementById(map[k]);
       if (!el) return;
+      const unlocked = isKrBgmUnlocked(k);
       const on = k === m;
+      el.disabled = !unlocked;
+      el.style.opacity = unlocked ? '' : '0.5';
+      if (el.textContent !== labels[k]) el.textContent = labels[k];
       if (el.classList) el.classList.toggle('active', on);
       if (el.setAttribute) el.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
   }
   function setKrBgmMode(mode) {
     const m = (mode === '1' || mode === '2' || mode === '3') ? mode : 'auto';
+    if (!isKrBgmUnlocked(m)) {
+      try { if (typeof showToast === 'function') showToast(m === '2' ? '🔒 원룸 단계를 해금해야 들을 수 있어요!' : '🔒 여의도 단계를 해금해야 들을 수 있어요!'); } catch {}
+      updateKrBgmSelectorUI();
+      return;
+    }
     try { localStorage.setItem(KR_BGM_MODE_KEY, m); } catch {}
     updateKrBgmSelectorUI();
     syncBgm(); // 한국을 보고 있으면 즉시 새 곡으로 전환
@@ -5160,7 +5187,7 @@ html, body {
     });
   }
   updateStrPotionBtnUI();
-  function getMult() { return getPermMult() * (feverTimer > 0 ? 3 : 1) * (boostSec > 0 ? 2 : 1); }
+  function getMult() { return getPermMult() * (feverTimer > 0 ? 2 : 1) * (boostSec > 0 ? 2 : 1); }
 
   // 💎 루비 충전 모달 (인앱 구매 패키지 — 현재 연동 대기)
   function renderRubyShop() {
@@ -6811,10 +6838,10 @@ html, body {
     $soundBtn.textContent = state.sound ? '소리 켜짐' : '무음';
     $rubyBtn.textContent = `💎 ${state.ruby.toLocaleString('ko-KR')} +`;
 
-    const pct = feverTimer > 0 ? (feverTimer / 10) * 100 : feverVal;
+    const pct = feverTimer > 0 ? (feverTimer / 10) * 100 : (feverVal / FEVER_MAX) * 100;
     $feverFill.style.width = `${Math.min(100, pct)}%`;
     $tapBox.classList.toggle('fever', feverTimer > 0);
-    $feverLabel.textContent = feverTimer > 0 ? `🔥 대박 3배! ${feverTimer.toFixed(1)}초` : `대박 게이지 ${Math.floor(pct)}%`;
+    $feverLabel.textContent = feverTimer > 0 ? `🔥 대박 2배! ${feverTimer.toFixed(1)}초` : `대박 게이지 ${Math.floor(feverVal)} / ${FEVER_MAX}회`;
     if (typeof updateAchBadge === 'function') updateAchBadge();
     if ($tabBuild) {
       const canAnyBuild = canUnlockNextStage() || canFlyNextCountry();
@@ -7871,11 +7898,11 @@ html, body {
     state.clicks += 1;
 
     if (feverTimer <= 0) {
-      feverVal = Math.min(100, feverVal + 1.0);
-      if (feverVal >= 100) {
+      feverVal = Math.min(FEVER_MAX, feverVal + 1);
+      if (feverVal >= FEVER_MAX) {
         feverTimer = 10; feverVal = 0;
         playPop(700);
-        showToast('대박 찬스 3배 발동!');
+        showToast('대박 찬스 2배 발동!');
       } else {
         playPop(380 + Math.random() * 110);
       }
@@ -8573,10 +8600,10 @@ html, body {
     state.total += gain;
     state.clicks += 1;
     if (feverTimer <= 0) {
-      feverVal = Math.min(100, feverVal + 1.0);
-      if (feverVal >= 100) {
+      feverVal = Math.min(FEVER_MAX, feverVal + 1);
+      if (feverVal >= FEVER_MAX) {
         feverTimer = 10; feverVal = 0;
-        showToast('대박 찬스 3배 발동!');
+        showToast('대박 찬스 2배 발동!');
       }
     }
     autoTapSubTick++;
@@ -8600,7 +8627,7 @@ html, body {
     const dt = Math.min(0.25, (now - lastFrame) / 1000);
     lastFrame = now;
     if (feverTimer > 0) feverTimer = Math.max(0, feverTimer - dt);
-    else if (feverVal > 0) feverVal = Math.max(0, feverVal - dt * 5);
+    else if (feverVal > 0) feverVal = Math.max(0, feverVal - dt * FEVER_DECAY_PER_SEC);
     if (!autoTapPerm && autoTapOn && autoTapSec > 0) autoTapSec = Math.max(0, autoTapSec - dt);
     if (boostSec > 0) boostSec = Math.max(0, boostSec - dt);
     if (strPotionSec > 0) strPotionSec = Math.max(0, strPotionSec - dt);
@@ -8810,7 +8837,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261223-2025';
+  var APP_VERSION = '20261223-2030';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
