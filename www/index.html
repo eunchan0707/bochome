@@ -452,9 +452,34 @@ html, body {
   flex: 0 0 auto;
 }
 @media (max-width: 395px) {
-  .topbar { gap: 4px !important; }
+  .topbar { gap: 4px !important; padding-left: 6px !important; padding-right: 6px !important; }
   .topbar-nav-group { gap: 2px !important; }
   #strPotionBtn { padding: 0 5px !important; }
+}
+/* 📱 삼성폰(S/A/Z플립) & 갤럭시 Z 폴드7 커버(접힘 340~374px) 초슬림 정렬 */
+@media (max-width: 375px) {
+  .topbar { gap: 3px !important; padding-left: 5px !important; padding-right: 5px !important; }
+  .topbar-nav-group { gap: 2px !important; }
+  .topbar-nav-group .icon-btn,
+  #settingsBtn.icon-btn {
+    min-height: 27px !important;
+    padding: 0 4px !important;
+    font-size: 9.2px !important;
+    letter-spacing: -0.2px;
+  }
+  #feverTopRow { left: 6px !important; right: 6px !important; }
+  #buffStackWrap { left: 6px !important; right: 6px !important; }
+}
+/* 📱 갤럭시 Z 폴드7 펼침 화면(약 680~900px 정사각형 비율) 안전 여백 */
+@media (min-width: 680px) and (max-width: 900px) {
+  .panel-body { max-height: min(56dvh, 460px) !important; }
+  .modal { max-height: calc(100dvh - 56px) !important; }
+  .topbar-nav-group .icon-btn,
+  #settingsBtn.icon-btn {
+    min-height: 32px !important;
+    padding: 0 8px !important;
+    font-size: 11.5px !important;
+  }
 }
 .tap-box {
   position: fixed;
@@ -8944,15 +8969,35 @@ html, body {
     if (!bar || !fever) return;
     var barRect = bar.getBoundingClientRect();
     if (barRect.bottom > 0) {
-      fever.style.top = Math.round(barRect.bottom + 6) + 'px';
+      var feverTop = Math.round(barRect.bottom + 6);
+      fever.style.top = feverTop + 'px';
       if (buffs) {
-        var fRect = fever.getBoundingClientRect();
-        buffs.style.top = Math.round((fRect.bottom > 0 ? fRect.bottom : barRect.bottom + 32) + 6) + 'px';
+        var fH = Math.max(24, Math.round(fever.offsetHeight || 28));
+        buffs.style.top = (feverTop + fH + 6) + 'px';
       }
     }
   }
-  window.addEventListener('resize', syncTopHudLayout);
-  window.addEventListener('orientationchange', function () { setTimeout(syncTopHudLayout, 120); });
+  var hudRaf = 0;
+  function scheduleHudSync() {
+    if (hudRaf) cancelAnimationFrame(hudRaf);
+    hudRaf = requestAnimationFrame(function () {
+      hudRaf = 0;
+      syncTopHudLayout();
+    });
+  }
+  window.addEventListener('resize', scheduleHudSync);
+  window.addEventListener('orientationchange', function () { setTimeout(syncTopHudLayout, 120); setTimeout(syncTopHudLayout, 320); });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', scheduleHudSync);
+  }
+  if (typeof ResizeObserver !== 'undefined') {
+    var ro = new ResizeObserver(scheduleHudSync);
+    var barEl = document.getElementById('topActionBar');
+    var feverEl = document.getElementById('feverTopRow');
+    if (barEl) ro.observe(barEl);
+    if (feverEl) ro.observe(feverEl);
+    if (document.documentElement) ro.observe(document.documentElement);
+  }
   if (document.fonts && document.fonts.ready) { document.fonts.ready.then(syncTopHudLayout); }
   setTimeout(syncTopHudLayout, 80);
   setTimeout(syncTopHudLayout, 500);
@@ -8960,7 +9005,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261223-2320';
+  var APP_VERSION = '20261223-2330';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
