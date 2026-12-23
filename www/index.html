@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <title>박스집 탈출: 건물주 키우기</title>
-<link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=20261222-2010">
-<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261222-2010">
+<link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=20261223-1519">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261223-1519">
 <style>
 /*
 Look concept (off-the-phone):
@@ -360,6 +360,19 @@ html, body {
 .u-desc { color: #475569 !important; }
 .u-cost { color: #b45309 !important; }
 .u-lv { background: #2f3b54 !important; color: #ffe88a !important; }
+/* 🏆 밸런스 패치 2: MAX Lv.100 달성 카드 (골드 테두리 + 또렷한 MAX 버튼) */
+.up-card.is-max { background: #fff7d6 !important; border: 2.5px solid #f59e0b !important; opacity: 1 !important; cursor: default; }
+.up-card.is-max .u-lv { background: #f59e0b !important; color: #ffffff !important; padding: 1px 6px; border-radius: 6px; }
+.up-card.is-max .u-desc { color: #92400e !important; font-weight: 800; }
+.up-card.is-max .u-cost.max {
+  background: linear-gradient(180deg, #fde047, #f59e0b) !important; color: #1e293b !important;
+  border: 1.5px solid #b45309 !important; font-size: 13px !important; font-weight: 900 !important;
+  letter-spacing: 1.5px; padding: 8px 12px !important; text-align: center;
+  max-width: none !important; min-width: 64px !important; white-space: nowrap !important;
+  overflow-wrap: normal !important; word-break: keep-all !important; line-height: 1.1 !important;
+}
+/* 잠김·MAX 배지가 좁은 오른쪽 칸에서 글자 단위로 쪼개지지 않도록 한 줄 고정 */
+#panelBody .u-right .u-cost { max-width: none !important; white-space: nowrap !important; overflow-wrap: normal !important; word-break: keep-all !important; }
 @keyframes tabGlowPulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.7), inset 0 0 0 2px #facc15; background: linear-gradient(180deg, #fef08a, #f59e0b) !important; color: #451a03 !important; }
   50% { box-shadow: 0 0 12px 2px rgba(250, 204, 21, 0.95), inset 0 0 0 2px #ffffff; background: linear-gradient(180deg, #fef9c3, #facc15) !important; color: #1e293b !important; }
@@ -2446,7 +2459,7 @@ html, body {
 <div class="toast" id="toast"></div>
 
 <!-- 🌍 3D 회전 지구본 이동 연출 엔진 (외부 에셋: globe-map.jpg · coast-data.b64 · plane-sprite.webp, ?v= 캐시 무효화) -->
-<script src="globe3d.js?v=20261222-2010" data-v="20261222-2010"></script>
+<script src="globe3d.js?v=20261223-1519" data-v="20261223-1519"></script>
 <script>
 (() => {
   // 국가별 전체 데이터 (한국 완성 → 비행기 타고 이동 → 현지 거지부터 다시 시작 + 영구 배수 x2!)
@@ -2539,23 +2552,21 @@ html, body {
         { name: '🛰️ 국제우주정거장', min: 6e16, action: '지구 궤도 본부 완성!', img: 'ending-earth-iss.jpg', cls: 'tier-legend', svgId: 'earth_iss', isRegionCap: true, regionId: 'earth', regionTitle: '🛰️ 지구의 주인', rubyReward: 1500 },
       ],
       clicks: [
-        { id: 'bottle', name: '빈 병 줍기', desc: '탭당 +10원', baseCost: 100, growth: 1.4, add: 10 },
-        { id: 'flyer', name: '전단지 돌리기', desc: '탭당 +100원', baseCost: 1e3, growth: 1.42, add: 100 },
-        { id: 'driver', name: '야간 편의점 근무', desc: '탭당 +1,500원', baseCost: 1.5e4, growth: 1.45, add: 1500 },
-        { id: 'gonggu', name: '인스타 공동구매', desc: '탭당 +25,000원', baseCost: 2.5e5, growth: 1.46, add: 2.5e4 },
-        { id: 'angel', name: '엔젤 투자 딜', desc: '탭당 +400,000원', baseCost: 5e6, growth: 1.48, add: 4e5 },
-        { id: 'mna', name: '기업 M&A 자문', desc: '탭당 +12,000,000원', baseCost: 1.5e8, growth: 1.5, add: 1.2e7 },
-        { id: 'fund', name: '글로벌 펀드 운영', desc: '탭당 +500,000,000원', baseCost: 1e10, growth: 1.52, add: 5e8 }
+        { id: 'bottle', name: '빈 병 줍기', desc: '탭당 +10원', baseCost: 100, growth: 1.10, add: 10 },
+        { id: 'flyer', name: '전단지 돌리기', desc: '탭당 +100원', baseCost: 1e3, growth: 1.10, add: 100 },
+        { id: 'driver', name: '야간 편의점 근무', desc: '탭당 +1,500원', baseCost: 1.5e4, growth: 1.10, add: 1500 },
+        { id: 'gonggu', name: '인스타 공동구매', desc: '탭당 +25,000원', baseCost: 2.5e5, growth: 1.10, add: 2.5e4 },
+        { id: 'angel', name: '엔젤 투자 딜', desc: '탭당 +400,000원', baseCost: 5e6, growth: 1.10, add: 4e5 },
+        { id: 'mna', name: '기업 M&A 자문', desc: '탭당 +12,000,000원', baseCost: 1.5e8, growth: 1.10, add: 1.2e7 },
+        { id: 'fund', name: '글로벌 펀드 운영', desc: '탭당 +500,000,000원', baseCost: 1e10, growth: 1.10, add: 5e8 }
       ],
       autos: [
-        { id: 'vending', name: '동네 자판기', desc: '초당 +50원', baseCost: 500, growth: 1.25, add: 50 },
-        { id: 'ice', name: '무인 아이스크림 냉동고', desc: '초당 +600원', baseCost: 6e3, growth: 1.26, add: 600 },
-        { id: 'oneroom', name: '중고 오토바이(배달)', desc: '초당 +8,000원', baseCost: 1e5, growth: 1.28, add: 8e3 },
-        { id: 'cafe', name: '푸드트럭', desc: '초당 +180,000원', baseCost: 2.5e6, growth: 1.3, add: 1.8e5 },
-        { id: 'office', name: '슈퍼카 리스', desc: '초당 +5,000,000원', baseCost: 1e8, growth: 1.32, add: 5e6 },
-        { id: 'gangnam', name: '개인 요트', desc: '초당 +200,000,000원', baseCost: 5e9, growth: 1.34, add: 2e8 },
-        { id: 'pangyo', name: '전용기(프라이빗 제트)', desc: '초당 +6,000,000,000원', baseCost: 1.5e11, growth: 1.36, add: 6e9 },
-        { id: 'landmark', name: '인공위성 지분', desc: '초당 +250,000,000,000원', baseCost: 5e12, growth: 1.38, add: 2.5e11 }
+        { id: 'vending', name: '동네 자판기', desc: '초당 +50원', baseCost: 500, growth: 1.10, add: 50 },
+        { id: 'ice', name: '무인 아이스크림 냉동고', desc: '초당 +600원', baseCost: 6e3, growth: 1.10, add: 600 },
+        { id: 'oneroom', name: '중고 오토바이(배달)', desc: '초당 +8,000원', baseCost: 1e5, growth: 1.10, add: 8e3 },
+        { id: 'cafe', name: '푸드트럭', desc: '초당 +180,000원', baseCost: 2.5e6, growth: 1.10, add: 1.8e5 },
+        { id: 'office', name: '슈퍼카 리스', desc: '초당 +5,000,000원', baseCost: 1e8, growth: 1.10, add: 5e6 },
+        { id: 'gangnam', name: '개인 요트', desc: '초당 +200,000,000원', baseCost: 5e9, growth: 1.10, add: 2e8 }
       ]
     },
     {
@@ -2568,19 +2579,19 @@ html, body {
         { name: '도쿄타워', min: 1e12, action: '도쿄타워 전망대 수금', img: 'world-jp.jpg', cls: 'tier-legend' }
       ],
       clicks: [
-        { id: 'jp_bento', name: '편의점 벤또 마감', desc: '탭당 +20원', baseCost: 100, growth: 1.4, add: 20 },
-        { id: 'jp_ramen', name: '라멘집 설거지', desc: '탭당 +200원', baseCost: 1200, growth: 1.42, add: 200 },
-        { id: 'jp_donki', name: '돈키호테 통역', desc: '탭당 +3,000원', baseCost: 2e4, growth: 1.45, add: 3e3 },
-        { id: 'jp_ginza', name: '긴자 바이어 딜', desc: '탭당 +80,000원', baseCost: 5e5, growth: 1.48, add: 8e4 },
-        { id: 'jp_tokyo_ceo', name: '도쿄 상사 임원', desc: '탭당 +15,000,000원', baseCost: 1e8, growth: 1.5, add: 1.5e7 }
+        { id: 'jp_bento', name: '편의점 벤또 마감', desc: '탭당 +20원', baseCost: 100, growth: 1.10, add: 20 },
+        { id: 'jp_ramen', name: '라멘집 설거지', desc: '탭당 +200원', baseCost: 1200, growth: 1.10, add: 200 },
+        { id: 'jp_donki', name: '돈키호테 통역', desc: '탭당 +3,000원', baseCost: 2e4, growth: 1.10, add: 3e3 },
+        { id: 'jp_ginza', name: '긴자 바이어 딜', desc: '탭당 +80,000원', baseCost: 5e5, growth: 1.10, add: 8e4 },
+        { id: 'jp_tokyo_ceo', name: '도쿄 상사 임원', desc: '탭당 +15,000,000원', baseCost: 1e8, growth: 1.10, add: 1.5e7 }
       ],
       autos: [
-        { id: 'jp_gacha', name: '가챠 뽑기 기계', desc: '초당 +100원', baseCost: 500, growth: 1.25, add: 100 },
-        { id: 'jp_tako', name: '타코야키 포장마차', desc: '초당 +1,200원', baseCost: 8e3, growth: 1.26, add: 1200 },
-        { id: 'jp_izakaya', name: '이자카야 체인', desc: '초당 +35,000원', baseCost: 2e5, growth: 1.28, add: 3.5e4 },
-        { id: 'jp_hotel', name: '신주쿠 비즈니스 호텔', desc: '초당 +3,000,000원', baseCost: 5e7, growth: 1.32, add: 3e6 },
-        { id: 'jp_shibuya', name: '시부야 스크램블 빌딩', desc: '초당 +180,000,000원', baseCost: 2e9, growth: 1.34, add: 1.8e8 },
-        { id: 'jp_tower', name: '도쿄타워 운영권', desc: '초당 +200,000,000,000원', baseCost: 1e12, growth: 1.38, add: 2e11 }
+        { id: 'jp_gacha', name: '가챠 뽑기 기계', desc: '초당 +100원', baseCost: 500, growth: 1.10, add: 100 },
+        { id: 'jp_tako', name: '타코야키 포장마차', desc: '초당 +1,200원', baseCost: 8e3, growth: 1.10, add: 1200 },
+        { id: 'jp_izakaya', name: '이자카야 체인', desc: '초당 +35,000원', baseCost: 2e5, growth: 1.10, add: 3.5e4 },
+        { id: 'jp_hotel', name: '신주쿠 비즈니스 호텔', desc: '초당 +3,000,000원', baseCost: 5e7, growth: 1.10, add: 3e6 },
+        { id: 'jp_shibuya', name: '시부야 스크램블 빌딩', desc: '초당 +180,000,000원', baseCost: 2e9, growth: 1.10, add: 1.8e8 },
+        { id: 'jp_tower', name: '도쿄타워 운영권', desc: '초당 +200,000,000,000원', baseCost: 1e12, growth: 1.10, add: 2e11 }
       ]
     },
     {
@@ -2593,18 +2604,18 @@ html, body {
         { name: '만리장성', min: 1e12, action: '만리장성 입장료 수금', img: 'world-cn.jpg', cls: 'tier-legend' }
       ],
       clicks: [
-        { id: 'cn_flyer', name: '전단지 배달', desc: '탭당 +40원', baseCost: 100, growth: 1.4, add: 40 },
-        { id: 'cn_mara', name: '마라탕 주방 보조', desc: '탭당 +400원', baseCost: 1200, growth: 1.42, add: 400 },
-        { id: 'cn_yiwu', name: '이우 시장 도매', desc: '탭당 +8,000원', baseCost: 2e4, growth: 1.45, add: 8e3 },
-        { id: 'cn_ali', name: '알리 총판 딜', desc: '탭당 +250,000원', baseCost: 5e5, growth: 1.48, add: 2.5e5 },
-        { id: 'cn_big', name: '상하이 펀드 대표', desc: '탭당 +35,000,000원', baseCost: 1e8, growth: 1.5, add: 3.5e7 }
+        { id: 'cn_flyer', name: '전단지 배달', desc: '탭당 +40원', baseCost: 100, growth: 1.10, add: 40 },
+        { id: 'cn_mara', name: '마라탕 주방 보조', desc: '탭당 +400원', baseCost: 1200, growth: 1.10, add: 400 },
+        { id: 'cn_yiwu', name: '이우 시장 도매', desc: '탭당 +8,000원', baseCost: 2e4, growth: 1.10, add: 8e3 },
+        { id: 'cn_ali', name: '알리 총판 딜', desc: '탭당 +250,000원', baseCost: 5e5, growth: 1.10, add: 2.5e5 },
+        { id: 'cn_big', name: '상하이 펀드 대표', desc: '탭당 +35,000,000원', baseCost: 1e8, growth: 1.10, add: 3.5e7 }
       ],
       autos: [
-        { id: 'cn_skewer', name: '양꼬치 노점', desc: '초당 +200원', baseCost: 500, growth: 1.25, add: 200 },
-        { id: 'cn_tea', name: '버블티 체인점', desc: '초당 +3,000원', baseCost: 1e4, growth: 1.26, add: 3e3 },
-        { id: 'cn_factory', name: '광저우 스마트 공장', desc: '초당 +80,000원', baseCost: 3e5, growth: 1.28, add: 8e4 },
-        { id: 'cn_bund', name: '상하이 와이탄 빌딩', desc: '초당 +8,000,000원', baseCost: 5e7, growth: 1.32, add: 8e6 },
-        { id: 'cn_wall', name: '만리장성 관광단지', desc: '초당 +400,000,000,000원', baseCost: 1e12, growth: 1.38, add: 4e11 }
+        { id: 'cn_skewer', name: '양꼬치 노점', desc: '초당 +200원', baseCost: 500, growth: 1.10, add: 200 },
+        { id: 'cn_tea', name: '버블티 체인점', desc: '초당 +3,000원', baseCost: 1e4, growth: 1.10, add: 3e3 },
+        { id: 'cn_factory', name: '광저우 스마트 공장', desc: '초당 +80,000원', baseCost: 3e5, growth: 1.10, add: 8e4 },
+        { id: 'cn_bund', name: '상하이 와이탄 빌딩', desc: '초당 +8,000,000원', baseCost: 5e7, growth: 1.10, add: 8e6 },
+        { id: 'cn_wall', name: '만리장성 관광단지', desc: '초당 +400,000,000,000원', baseCost: 1e12, growth: 1.10, add: 4e11 }
       ]
     },
     {
@@ -2616,17 +2627,17 @@ html, body {
         { name: '마리나 베이 샌즈', min: 1e12, action: '호텔·카지노 배당', img: 'world-sg.jpg', cls: 'tier-legend' }
       ],
       clicks: [
-        { id: 'sg_crab', name: '칠리크랩 서빙', desc: '탭당 +80원', baseCost: 100, growth: 1.4, add: 80 },
-        { id: 'sg_hawker', name: '호커센터 포장', desc: '탭당 +900원', baseCost: 1500, growth: 1.42, add: 900 },
-        { id: 'sg_intern', name: '금융센터 인턴', desc: '탭당 +20,000원', baseCost: 3e4, growth: 1.45, add: 2e4 },
-        { id: 'sg_hedge', name: '아시아 헤지펀드', desc: '탭당 +800,000원', baseCost: 1e6, growth: 1.48, add: 8e5 }
+        { id: 'sg_crab', name: '칠리크랩 서빙', desc: '탭당 +80원', baseCost: 100, growth: 1.10, add: 80 },
+        { id: 'sg_hawker', name: '호커센터 포장', desc: '탭당 +900원', baseCost: 1500, growth: 1.10, add: 900 },
+        { id: 'sg_intern', name: '금융센터 인턴', desc: '탭당 +20,000원', baseCost: 3e4, growth: 1.10, add: 2e4 },
+        { id: 'sg_hedge', name: '아시아 헤지펀드', desc: '탭당 +800,000원', baseCost: 1e6, growth: 1.10, add: 8e5 }
       ],
       autos: [
-        { id: 'sg_kaya', name: '카야토스트 가게', desc: '초당 +400원', baseCost: 600, growth: 1.25, add: 400 },
-        { id: 'sg_satay', name: '사테 거리 부스', desc: '초당 +6,000원', baseCost: 1.2e4, growth: 1.26, add: 6e3 },
-        { id: 'sg_clarke', name: '클락키 라운지 바', desc: '초당 +150,000원', baseCost: 3.5e5, growth: 1.28, add: 1.5e5 },
-        { id: 'sg_mall', name: '오차드 로드 몰', desc: '초당 +15,000,000원', baseCost: 8e7, growth: 1.32, add: 1.5e7 },
-        { id: 'sg_mbs', name: '마리나 베이 샌즈', desc: '초당 +800,000,000,000원', baseCost: 1e12, growth: 1.38, add: 8e11 }
+        { id: 'sg_kaya', name: '카야토스트 가게', desc: '초당 +400원', baseCost: 600, growth: 1.10, add: 400 },
+        { id: 'sg_satay', name: '사테 거리 부스', desc: '초당 +6,000원', baseCost: 1.2e4, growth: 1.10, add: 6e3 },
+        { id: 'sg_clarke', name: '클락키 라운지 바', desc: '초당 +150,000원', baseCost: 3.5e5, growth: 1.10, add: 1.5e5 },
+        { id: 'sg_mall', name: '오차드 로드 몰', desc: '초당 +15,000,000원', baseCost: 8e7, growth: 1.10, add: 1.5e7 },
+        { id: 'sg_mbs', name: '마리나 베이 샌즈', desc: '초당 +800,000,000,000원', baseCost: 1e12, growth: 1.10, add: 8e11 }
       ]
     },
     {
@@ -2638,16 +2649,16 @@ html, body {
         { name: '엠파이어 스테이트', min: 1e12, action: '월스트리트 결재 쾅!', img: 'world-us.jpg', cls: 'tier-legend' }
       ],
       clicks: [
-        { id: 'us_busk', name: '지하철 버스킹', desc: '탭당 +150원', baseCost: 100, growth: 1.4, add: 150 },
-        { id: 'us_ts', name: '타임스퀘어 알바', desc: '탭당 +2,000원', baseCost: 1800, growth: 1.42, add: 2e3 },
-        { id: 'us_sv', name: '실리콘밸리 코딩', desc: '탭당 +50,000원', baseCost: 4e4, growth: 1.45, add: 5e4 },
-        { id: 'us_ib', name: '월스트리트 딜', desc: '탭당 +2,000,000원', baseCost: 1.5e6, growth: 1.48, add: 2e6 }
+        { id: 'us_busk', name: '지하철 버스킹', desc: '탭당 +150원', baseCost: 100, growth: 1.10, add: 150 },
+        { id: 'us_ts', name: '타임스퀘어 알바', desc: '탭당 +2,000원', baseCost: 1800, growth: 1.10, add: 2e3 },
+        { id: 'us_sv', name: '실리콘밸리 코딩', desc: '탭당 +50,000원', baseCost: 4e4, growth: 1.10, add: 5e4 },
+        { id: 'us_ib', name: '월스트리트 딜', desc: '탭당 +2,000,000원', baseCost: 1.5e6, growth: 1.10, add: 2e6 }
       ],
       autos: [
-        { id: 'us_dog', name: '핫도그 푸드트럭', desc: '초당 +800원', baseCost: 700, growth: 1.25, add: 800 },
-        { id: 'us_cafe', name: '브루클린 카페', desc: '초당 +12,000원', baseCost: 1.5e4, growth: 1.26, add: 1.2e4 },
-        { id: 'us_bill', name: '타임스퀘어 전광판', desc: '초당 +500,000원', baseCost: 5e5, growth: 1.28, add: 5e5 },
-        { id: 'us_empire', name: '엠파이어 스테이트', desc: '초당 +1,500,000,000,000원', baseCost: 1e12, growth: 1.38, add: 1.5e12 }
+        { id: 'us_dog', name: '핫도그 푸드트럭', desc: '초당 +800원', baseCost: 700, growth: 1.10, add: 800 },
+        { id: 'us_cafe', name: '브루클린 카페', desc: '초당 +12,000원', baseCost: 1.5e4, growth: 1.10, add: 1.2e4 },
+        { id: 'us_bill', name: '타임스퀘어 전광판', desc: '초당 +500,000원', baseCost: 5e5, growth: 1.10, add: 5e5 },
+        { id: 'us_empire', name: '엠파이어 스테이트', desc: '초당 +1,500,000,000,000원', baseCost: 1e12, growth: 1.10, add: 1.5e12 }
       ]
     },
     {
@@ -2659,176 +2670,196 @@ html, body {
         { name: '부르즈 할리파', min: 1e12, action: '세계 제국 결재 쾅!', img: 'world-ae.jpg', cls: 'tier-legend' }
       ],
       clicks: [
-        { id: 'ae_camel', name: '낙타 투어 가이드', desc: '탭당 +300원', baseCost: 100, growth: 1.4, add: 300 },
-        { id: 'ae_spice', name: '향신료 시장 판매', desc: '탭당 +5,000원', baseCost: 2e3, growth: 1.42, add: 5e3 },
-        { id: 'ae_oil', name: '오일 머니 컨설팅', desc: '탭당 +150,000원', baseCost: 5e4, growth: 1.45, add: 1.5e5 },
-        { id: 'ae_fund', name: '국부펀드 결재', desc: '탭당 +5,000,000원', baseCost: 2e6, growth: 1.48, add: 5e6 }
+        { id: 'ae_camel', name: '낙타 투어 가이드', desc: '탭당 +300원', baseCost: 100, growth: 1.10, add: 300 },
+        { id: 'ae_spice', name: '향신료 시장 판매', desc: '탭당 +5,000원', baseCost: 2e3, growth: 1.10, add: 5e3 },
+        { id: 'ae_oil', name: '오일 머니 컨설팅', desc: '탭당 +150,000원', baseCost: 5e4, growth: 1.10, add: 1.5e5 },
+        { id: 'ae_fund', name: '국부펀드 결재', desc: '탭당 +5,000,000원', baseCost: 2e6, growth: 1.10, add: 5e6 }
       ],
       autos: [
-        { id: 'ae_kebab', name: '케밥 노점', desc: '초당 +1,500원', baseCost: 800, growth: 1.25, add: 1500 },
-        { id: 'ae_gold', name: '두바이 금 상점', desc: '초당 +30,000원', baseCost: 2e4, growth: 1.26, add: 3e4 },
-        { id: 'ae_resort', name: '사막 럭셔리 리조트', desc: '초당 +1,000,000원', baseCost: 6e5, growth: 1.28, add: 1e6 },
-        { id: 'ae_burj', name: '부르즈 할리파 타워', desc: '초당 +5,000,000,000,000원', baseCost: 1e12, growth: 1.38, add: 5e12 }
+        { id: 'ae_kebab', name: '케밥 노점', desc: '초당 +1,500원', baseCost: 800, growth: 1.10, add: 1500 },
+        { id: 'ae_gold', name: '두바이 금 상점', desc: '초당 +30,000원', baseCost: 2e4, growth: 1.10, add: 3e4 },
+        { id: 'ae_resort', name: '사막 럭셔리 리조트', desc: '초당 +1,000,000원', baseCost: 6e5, growth: 1.10, add: 1e6 },
+        { id: 'ae_burj', name: '부르즈 할리파 타워', desc: '초당 +5,000,000,000,000원', baseCost: 1e12, growth: 1.10, add: 5e12 }
       ]
     }
   ];
 
-  // 🌏 나라별 시그니처 자산 (A안 · 한국 8종은 기존 COUNTRIES[0].autos 그대로 유지 → 저장 키 bb_a_* 100% 호환)
-  //    해외 10개 권역 × 4종 = 40종 (총 48종). 수익 공식은 한국과 100% 동일한 순수 단가형(getUpgradeTotalBase) · Lv.10 배수 없음!
-  //    baseCost/add 는 각 권역 첫 단계 구매가(min×10) 기준으로 비례 설계 (JP=2e13 … EARTH=1e17)
+  // 🌏 나라별 시그니처 자산 (밸런스 패치 2 · 한국 6종은 기존 COUNTRIES[0].autos 그대로 유지 → 저장 키 bb_a_* 100% 호환)
+  //    11개 권역 × 6종 = 66종 (한국 6종 + 해외 10개 권역 × 6종). 수익 공식은 한국과 100% 동일한 순수 단가형(getUpgradeTotalBase) · 레벨 배수 없음!
+  //    baseCost/add 는 각 권역 첫 단계 구매가(min×10) 기준으로 비례 설계 (JP=2e13 … EARTH=1e17) · growth 1.10 통일 · 최대 Lv.100
   const REGION_ASSETS = {
     kr: COUNTRIES[0].autos,
     jp: [
-      { id: 'ast_jp_1', name: '가챠 뽑기 기계', icon: '🎰', desc: '초당 +', baseCost: 1600000000000, growth: 1.26, add: 130000000000 },
-      { id: 'ast_jp_2', name: '타코야키 포장마차', icon: '🐙', desc: '초당 +', baseCost: 7000000000000, growth: 1.28, add: 560000000000 },
-      { id: 'ast_jp_3', name: '이자카야 체인', icon: '🏮', desc: '초당 +', baseCost: 28000000000000, growth: 1.32, add: 2200000000000 },
-      { id: 'ast_jp_4', name: '도쿄타워 운영권', icon: '🗼', desc: '초당 +', baseCost: 110000000000000, growth: 1.38, add: 8800000000000 },
+      { id: 'ast_jp_1', name: '가챠 뽑기 기계', icon: '🎰', desc: '초당 +', baseCost: 1600000000000, growth: 1.10, add: 130000000000 },
+      { id: 'ast_jp_2', name: '타코야키 포장마차', icon: '🐙', desc: '초당 +', baseCost: 7000000000000, growth: 1.10, add: 560000000000 },
+      { id: 'ast_jp_3', name: '이자카야 체인', icon: '🏮', desc: '초당 +', baseCost: 28000000000000, growth: 1.10, add: 2200000000000 },
+      { id: 'ast_jp_4', name: '도쿄타워 운영권', icon: '🗼', desc: '초당 +', baseCost: 110000000000000, growth: 1.10, add: 8800000000000 },
+      { id: 'ast_jp_5', name: '신칸센 운영권', icon: '🚄', desc: '초당 +', baseCost: 440000000000000, growth: 1.10, add: 35000000000000 },
+      { id: 'ast_jp_6', name: '후지산 리조트 제국', icon: '🗻', desc: '초당 +', baseCost: 1800000000000000, growth: 1.10, add: 140000000000000 },
     ],
     cn: [
-      { id: 'ast_cn_1', name: '양꼬치 노점', icon: '🍢', desc: '초당 +', baseCost: 13000000000000, growth: 1.26, add: 1000000000000 },
-      { id: 'ast_cn_2', name: '버블티 체인', icon: '🧋', desc: '초당 +', baseCost: 56000000000000, growth: 1.28, add: 4500000000000 },
-      { id: 'ast_cn_3', name: '스마트 공장', icon: '🏭', desc: '초당 +', baseCost: 220000000000000, growth: 1.32, add: 18000000000000 },
-      { id: 'ast_cn_4', name: '상하이 와이탄 빌딩', icon: '🏛️', desc: '초당 +', baseCost: 880000000000000, growth: 1.38, add: 70000000000000 },
+      { id: 'ast_cn_1', name: '양꼬치 노점', icon: '🍢', desc: '초당 +', baseCost: 13000000000000, growth: 1.10, add: 1000000000000 },
+      { id: 'ast_cn_2', name: '버블티 체인', icon: '🧋', desc: '초당 +', baseCost: 56000000000000, growth: 1.10, add: 4500000000000 },
+      { id: 'ast_cn_3', name: '스마트 공장', icon: '🏭', desc: '초당 +', baseCost: 220000000000000, growth: 1.10, add: 18000000000000 },
+      { id: 'ast_cn_4', name: '상하이 와이탄 빌딩', icon: '🏛️', desc: '초당 +', baseCost: 880000000000000, growth: 1.10, add: 70000000000000 },
+      { id: 'ast_cn_5', name: '전국 고속철도망', icon: '🚅', desc: '초당 +', baseCost: 3500000000000000, growth: 1.10, add: 280000000000000 },
+      { id: 'ast_cn_6', name: '홍콩 금융타워', icon: '🏙️', desc: '초당 +', baseCost: 14000000000000000, growth: 1.10, add: 1100000000000000 },
     ],
     sea: [
-      { id: 'ast_sea_1', name: '야시장 망고 노점', icon: '🥭', desc: '초당 +', baseCost: 76000000000000, growth: 1.26, add: 6100000000000 },
-      { id: 'ast_sea_2', name: '툭툭 렌트', icon: '🛺', desc: '초당 +', baseCost: 330000000000000, growth: 1.28, add: 26000000000000 },
-      { id: 'ast_sea_3', name: '해변 풀빌라', icon: '🏝️', desc: '초당 +', baseCost: 1300000000000000, growth: 1.32, add: 100000000000000 },
-      { id: 'ast_sea_4', name: '리조트 체인', icon: '🏨', desc: '초당 +', baseCost: 5200000000000000, growth: 1.38, add: 420000000000000 },
+      { id: 'ast_sea_1', name: '야시장 망고 노점', icon: '🥭', desc: '초당 +', baseCost: 76000000000000, growth: 1.10, add: 6100000000000 },
+      { id: 'ast_sea_2', name: '툭툭 렌트', icon: '🛺', desc: '초당 +', baseCost: 330000000000000, growth: 1.10, add: 26000000000000 },
+      { id: 'ast_sea_3', name: '해변 풀빌라', icon: '🏝️', desc: '초당 +', baseCost: 1300000000000000, growth: 1.10, add: 100000000000000 },
+      { id: 'ast_sea_4', name: '리조트 체인', icon: '🏨', desc: '초당 +', baseCost: 5200000000000000, growth: 1.10, add: 420000000000000 },
+      { id: 'ast_sea_5', name: '열대 크루즈 선단', icon: '🛳️', desc: '초당 +', baseCost: 21000000000000000, growth: 1.10, add: 1700000000000000 },
+      { id: 'ast_sea_6', name: '열대 섬 신도시', icon: '🌴', desc: '초당 +', baseCost: 84000000000000000, growth: 1.10, add: 6800000000000000 },
     ],
     ru: [
-      { id: 'ast_ru_1', name: '보드카 바', icon: '🍸', desc: '초당 +', baseCost: 290000000000000, growth: 1.26, add: 23000000000000 },
-      { id: 'ast_ru_2', name: '모피·방한 부티크', icon: '🧥', desc: '초당 +', baseCost: 1300000000000000, growth: 1.28, add: 100000000000000 },
-      { id: 'ast_ru_3', name: '시베리아 가스관', icon: '🔥', desc: '초당 +', baseCost: 5000000000000000, growth: 1.32, add: 400000000000000 },
-      { id: 'ast_ru_4', name: '쇄빙 크루즈선', icon: '🚢', desc: '초당 +', baseCost: 20000000000000000, growth: 1.38, add: 1600000000000000 },
+      { id: 'ast_ru_1', name: '보드카 바', icon: '🍸', desc: '초당 +', baseCost: 290000000000000, growth: 1.10, add: 23000000000000 },
+      { id: 'ast_ru_2', name: '모피·방한 부티크', icon: '🧥', desc: '초당 +', baseCost: 1300000000000000, growth: 1.10, add: 100000000000000 },
+      { id: 'ast_ru_3', name: '시베리아 가스관', icon: '🔥', desc: '초당 +', baseCost: 5000000000000000, growth: 1.10, add: 400000000000000 },
+      { id: 'ast_ru_4', name: '쇄빙 크루즈선', icon: '🚢', desc: '초당 +', baseCost: 20000000000000000, growth: 1.10, add: 1600000000000000 },
+      { id: 'ast_ru_5', name: '시베리아 횡단철도', icon: '🚂', desc: '초당 +', baseCost: 80000000000000000, growth: 1.10, add: 6400000000000000 },
+      { id: 'ast_ru_6', name: '극동 우주발사장', icon: '🚀', desc: '초당 +', baseCost: 320000000000000000, growth: 1.10, add: 26000000000000000 },
     ],
     me: [
-      { id: 'ast_me_1', name: '케밥 노점', icon: '🌯', desc: '초당 +', baseCost: 800000000000000, growth: 1.26, add: 64000000000000 },
-      { id: 'ast_me_2', name: '금 상점', icon: '🪙', desc: '초당 +', baseCost: 3500000000000000, growth: 1.28, add: 280000000000000 },
-      { id: 'ast_me_3', name: '사막 럭셔리 리조트', icon: '🏜️', desc: '초당 +', baseCost: 14000000000000000, growth: 1.32, add: 1100000000000000 },
-      { id: 'ast_me_4', name: '오일 플랜트 지분', icon: '🛢️', desc: '초당 +', baseCost: 55000000000000000, growth: 1.38, add: 4400000000000000 },
+      { id: 'ast_me_1', name: '케밥 노점', icon: '🌯', desc: '초당 +', baseCost: 800000000000000, growth: 1.10, add: 64000000000000 },
+      { id: 'ast_me_2', name: '금 상점', icon: '🪙', desc: '초당 +', baseCost: 3500000000000000, growth: 1.10, add: 280000000000000 },
+      { id: 'ast_me_3', name: '사막 럭셔리 리조트', icon: '🏜️', desc: '초당 +', baseCost: 14000000000000000, growth: 1.10, add: 1100000000000000 },
+      { id: 'ast_me_4', name: '오일 플랜트 지분', icon: '🛢️', desc: '초당 +', baseCost: 55000000000000000, growth: 1.10, add: 4400000000000000 },
+      { id: 'ast_me_5', name: '사막 태양광 단지', icon: '☀️', desc: '초당 +', baseCost: 220000000000000000, growth: 1.10, add: 18000000000000000 },
+      { id: 'ast_me_6', name: '국제 금융 허브 타워', icon: '🏦', desc: '초당 +', baseCost: 880000000000000000, growth: 1.10, add: 72000000000000000 },
     ],
     au: [
-      { id: 'ast_au_1', name: '서핑보드 렌트', icon: '🏄', desc: '초당 +', baseCost: 2100000000000000, growth: 1.26, add: 170000000000000 },
-      { id: 'ast_au_2', name: '플랫화이트 카페', icon: '☕', desc: '초당 +', baseCost: 9100000000000000, growth: 1.28, add: 730000000000000 },
-      { id: 'ast_au_3', name: '와이너리 농장', icon: '🍇', desc: '초당 +', baseCost: 36000000000000000, growth: 1.32, add: 2900000000000000 },
-      { id: 'ast_au_4', name: '해변 요트 클럽', icon: '🛥️', desc: '초당 +', baseCost: 140000000000000000, growth: 1.38, add: 11000000000000000 },
+      { id: 'ast_au_1', name: '서핑보드 렌트', icon: '🏄', desc: '초당 +', baseCost: 2100000000000000, growth: 1.10, add: 170000000000000 },
+      { id: 'ast_au_2', name: '플랫화이트 카페', icon: '☕', desc: '초당 +', baseCost: 9100000000000000, growth: 1.10, add: 730000000000000 },
+      { id: 'ast_au_3', name: '와이너리 농장', icon: '🍇', desc: '초당 +', baseCost: 36000000000000000, growth: 1.10, add: 2900000000000000 },
+      { id: 'ast_au_4', name: '해변 요트 클럽', icon: '🛥️', desc: '초당 +', baseCost: 140000000000000000, growth: 1.10, add: 11000000000000000 },
+      { id: 'ast_au_5', name: '대보초 해양공원', icon: '🐠', desc: '초당 +', baseCost: 560000000000000000, growth: 1.10, add: 44000000000000000 },
+      { id: 'ast_au_6', name: '시드니 하버 타워', icon: '🌉', desc: '초당 +', baseCost: 2200000000000000000, growth: 1.10, add: 180000000000000000 },
     ],
     eu: [
-      { id: 'ast_eu_1', name: '에스프레소 카페', icon: '☕', desc: '초당 +', baseCost: 3700000000000000, growth: 1.26, add: 300000000000000 },
-      { id: 'ast_eu_2', name: '명품 부티크', icon: '👜', desc: '초당 +', baseCost: 16000000000000000, growth: 1.28, add: 1300000000000000 },
-      { id: 'ast_eu_3', name: '포도원 성(샤토)', icon: '🏰', desc: '초당 +', baseCost: 64000000000000000, growth: 1.32, add: 5100000000000000 },
-      { id: 'ast_eu_4', name: '스위스 프라이빗 뱅크', icon: '🏦', desc: '초당 +', baseCost: 250000000000000000, growth: 1.38, add: 20000000000000000 },
+      { id: 'ast_eu_1', name: '에스프레소 카페', icon: '☕', desc: '초당 +', baseCost: 3700000000000000, growth: 1.10, add: 300000000000000 },
+      { id: 'ast_eu_2', name: '명품 부티크', icon: '👜', desc: '초당 +', baseCost: 16000000000000000, growth: 1.10, add: 1300000000000000 },
+      { id: 'ast_eu_3', name: '포도원 성(샤토)', icon: '🏰', desc: '초당 +', baseCost: 64000000000000000, growth: 1.10, add: 5100000000000000 },
+      { id: 'ast_eu_4', name: '스위스 프라이빗 뱅크', icon: '🏦', desc: '초당 +', baseCost: 250000000000000000, growth: 1.10, add: 20000000000000000 },
+      { id: 'ast_eu_5', name: '유럽 패션 하우스', icon: '👗', desc: '초당 +', baseCost: 1000000000000000000, growth: 1.10, add: 80000000000000000 },
+      { id: 'ast_eu_6', name: '알프스 스키 리조트', icon: '🏔️', desc: '초당 +', baseCost: 4000000000000000000, growth: 1.10, add: 320000000000000000 },
     ],
     us: [
-      { id: 'ast_us_1', name: '핫도그 푸드트럭', icon: '🌭', desc: '초당 +', baseCost: 5100000000000000, growth: 1.26, add: 410000000000000 },
-      { id: 'ast_us_2', name: '브루클린 카페', icon: '☕', desc: '초당 +', baseCost: 22000000000000000, growth: 1.28, add: 1800000000000000 },
-      { id: 'ast_us_3', name: '타임스퀘어 전광판', icon: '📺', desc: '초당 +', baseCost: 89000000000000000, growth: 1.32, add: 7100000000000000 },
-      { id: 'ast_us_4', name: '실리콘밸리 벤처펀드', icon: '🚀', desc: '초당 +', baseCost: 350000000000000000, growth: 1.38, add: 28000000000000000 },
+      { id: 'ast_us_1', name: '핫도그 푸드트럭', icon: '🌭', desc: '초당 +', baseCost: 5100000000000000, growth: 1.10, add: 410000000000000 },
+      { id: 'ast_us_2', name: '브루클린 카페', icon: '☕', desc: '초당 +', baseCost: 22000000000000000, growth: 1.10, add: 1800000000000000 },
+      { id: 'ast_us_3', name: '타임스퀘어 전광판', icon: '📺', desc: '초당 +', baseCost: 89000000000000000, growth: 1.10, add: 7100000000000000 },
+      { id: 'ast_us_4', name: '실리콘밸리 벤처펀드', icon: '🚀', desc: '초당 +', baseCost: 350000000000000000, growth: 1.10, add: 28000000000000000 },
+      { id: 'ast_us_5', name: '할리우드 스튜디오', icon: '🎬', desc: '초당 +', baseCost: 1400000000000000000, growth: 1.10, add: 110000000000000000 },
+      { id: 'ast_us_6', name: '맨해튼 초고층 빌딩', icon: '🏙️', desc: '초당 +', baseCost: 5600000000000000000, growth: 1.10, add: 440000000000000000 },
     ],
     la: [
-      { id: 'ast_la_1', name: '커피 농장', icon: '☕', desc: '초당 +', baseCost: 6200000000000000, growth: 1.26, add: 500000000000000 },
-      { id: 'ast_la_2', name: '타코 푸드트럭', icon: '🌮', desc: '초당 +', baseCost: 27000000000000000, growth: 1.28, add: 2200000000000000 },
-      { id: 'ast_la_3', name: '삼바 클럽', icon: '💃', desc: '초당 +', baseCost: 110000000000000000, growth: 1.32, add: 8800000000000000 },
-      { id: 'ast_la_4', name: '에메랄드 광산', icon: '💎', desc: '초당 +', baseCost: 420000000000000000, growth: 1.38, add: 34000000000000000 },
+      { id: 'ast_la_1', name: '커피 농장', icon: '☕', desc: '초당 +', baseCost: 6200000000000000, growth: 1.10, add: 500000000000000 },
+      { id: 'ast_la_2', name: '타코 푸드트럭', icon: '🌮', desc: '초당 +', baseCost: 27000000000000000, growth: 1.10, add: 2200000000000000 },
+      { id: 'ast_la_3', name: '삼바 클럽', icon: '💃', desc: '초당 +', baseCost: 110000000000000000, growth: 1.10, add: 8800000000000000 },
+      { id: 'ast_la_4', name: '에메랄드 광산', icon: '💎', desc: '초당 +', baseCost: 420000000000000000, growth: 1.10, add: 34000000000000000 },
+      { id: 'ast_la_5', name: '아마존 바이오 농장', icon: '🌿', desc: '초당 +', baseCost: 1700000000000000000, growth: 1.10, add: 140000000000000000 },
+      { id: 'ast_la_6', name: '카리브 해양 리조트', icon: '🏝️', desc: '초당 +', baseCost: 6800000000000000000, growth: 1.10, add: 560000000000000000 },
     ],
     earth: [
-      { id: 'ast_earth_1', name: '해저케이블 지분', icon: '🌐', desc: '초당 +', baseCost: 8000000000000000, growth: 1.26, add: 640000000000000 },
-      { id: 'ast_earth_2', name: '궤도 위성망', icon: '🛰️', desc: '초당 +', baseCost: 35000000000000000, growth: 1.28, add: 2800000000000000 },
-      { id: 'ast_earth_3', name: '국제 우주항 터미널', icon: '🚀', desc: '초당 +', baseCost: 140000000000000000, growth: 1.32, add: 11000000000000000 },
-      { id: 'ast_earth_4', name: '우주 태양광 어레이', icon: '☀️', desc: '초당 +', baseCost: 550000000000000000, growth: 1.38, add: 44000000000000000 },
+      { id: 'ast_earth_1', name: '해저케이블 지분', icon: '🌐', desc: '초당 +', baseCost: 8000000000000000, growth: 1.10, add: 640000000000000 },
+      { id: 'ast_earth_2', name: '궤도 위성망', icon: '🛰️', desc: '초당 +', baseCost: 35000000000000000, growth: 1.10, add: 2800000000000000 },
+      { id: 'ast_earth_3', name: '국제 우주항 터미널', icon: '🚀', desc: '초당 +', baseCost: 140000000000000000, growth: 1.10, add: 11000000000000000 },
+      { id: 'ast_earth_4', name: '우주 태양광 어레이', icon: '☀️', desc: '초당 +', baseCost: 550000000000000000, growth: 1.10, add: 44000000000000000 },
+      { id: 'ast_earth_5', name: '달 자원 채굴기지', icon: '🌕', desc: '초당 +', baseCost: 2200000000000000000, growth: 1.10, add: 180000000000000000 },
+      { id: 'ast_earth_6', name: '궤도 도시 오르빗', icon: '🏙️', desc: '초당 +', baseCost: 8800000000000000000, growth: 1.10, add: 720000000000000000 },
     ],
   };
 
-  // 👥 나라별 친구 NPC (11개 권역 × 6명 = 66명 · 초당 수익 추가 · 한국과 동일한 순수 단가형 · Lv.10 배수 없음)
+  // 👥 나라별 친구 NPC (11개 권역 × 6명 = 66명 · 초당 수익 추가 · 한국과 동일한 순수 단가형 · 레벨 배수 없음)
   const REGION_FRIENDS = {
     kr: [
-      { id: 'fr_kr_1', name: '편의점 알바생', icon: '🏪', desc: '초당 +', baseCost: 60000, growth: 1.25, add: 4800 },
-      { id: 'fr_kr_2', name: '배달 베테랑', icon: '🛵', desc: '초당 +', baseCost: 210000, growth: 1.26, add: 17000 },
-      { id: 'fr_kr_3', name: '공구 셀러', icon: '📦', desc: '초당 +', baseCost: 660000, growth: 1.28, add: 53000 },
-      { id: 'fr_kr_4', name: '부동산 소장', icon: '🏠', desc: '초당 +', baseCost: 2000000, growth: 1.3, add: 160000 },
-      { id: 'fr_kr_5', name: '스타트업 대표', icon: '💡', desc: '초당 +', baseCost: 5400000, growth: 1.34, add: 430000 },
-      { id: 'fr_kr_6', name: '벤처 심사역', icon: '📈', desc: '초당 +', baseCost: 14000000, growth: 1.38, add: 1100000 },
+      { id: 'fr_kr_1', name: '편의점 알바생', icon: '🏪', desc: '초당 +', baseCost: 60000, growth: 1.10, add: 4800 },
+      { id: 'fr_kr_2', name: '배달 베테랑', icon: '🛵', desc: '초당 +', baseCost: 210000, growth: 1.10, add: 17000 },
+      { id: 'fr_kr_3', name: '공구 셀러', icon: '📦', desc: '초당 +', baseCost: 660000, growth: 1.10, add: 53000 },
+      { id: 'fr_kr_4', name: '부동산 소장', icon: '🏠', desc: '초당 +', baseCost: 2000000, growth: 1.10, add: 160000 },
+      { id: 'fr_kr_5', name: '스타트업 대표', icon: '💡', desc: '초당 +', baseCost: 5400000, growth: 1.10, add: 430000 },
+      { id: 'fr_kr_6', name: '벤처 심사역', icon: '📈', desc: '초당 +', baseCost: 14000000, growth: 1.10, add: 1100000 },
     ],
     jp: [
-      { id: 'fr_jp_1', name: '편의점 점장', icon: '🏪', desc: '초당 +', baseCost: 400000000000, growth: 1.25, add: 32000000000 },
-      { id: 'fr_jp_2', name: '라멘 장인', icon: '🍜', desc: '초당 +', baseCost: 1400000000000, growth: 1.26, add: 110000000000 },
-      { id: 'fr_jp_3', name: '아키하바라 바이어', icon: '🎮', desc: '초당 +', baseCost: 4400000000000, growth: 1.28, add: 350000000000 },
-      { id: 'fr_jp_4', name: '긴자 지배인', icon: '🎩', desc: '초당 +', baseCost: 13000000000000, growth: 1.3, add: 1000000000000 },
-      { id: 'fr_jp_5', name: '도쿄 건축가', icon: '🏗️', desc: '초당 +', baseCost: 36000000000000, growth: 1.34, add: 2900000000000 },
-      { id: 'fr_jp_6', name: '상사 전무', icon: '💼', desc: '초당 +', baseCost: 90000000000000, growth: 1.38, add: 7200000000000 },
+      { id: 'fr_jp_1', name: '편의점 점장', icon: '🏪', desc: '초당 +', baseCost: 400000000000, growth: 1.10, add: 32000000000 },
+      { id: 'fr_jp_2', name: '라멘 장인', icon: '🍜', desc: '초당 +', baseCost: 1400000000000, growth: 1.10, add: 110000000000 },
+      { id: 'fr_jp_3', name: '아키하바라 바이어', icon: '🎮', desc: '초당 +', baseCost: 4400000000000, growth: 1.10, add: 350000000000 },
+      { id: 'fr_jp_4', name: '긴자 지배인', icon: '🎩', desc: '초당 +', baseCost: 13000000000000, growth: 1.10, add: 1000000000000 },
+      { id: 'fr_jp_5', name: '도쿄 건축가', icon: '🏗️', desc: '초당 +', baseCost: 36000000000000, growth: 1.10, add: 2900000000000 },
+      { id: 'fr_jp_6', name: '상사 전무', icon: '💼', desc: '초당 +', baseCost: 90000000000000, growth: 1.10, add: 7200000000000 },
     ],
     cn: [
-      { id: 'fr_cn_1', name: '야시장 요리사', icon: '🍳', desc: '초당 +', baseCost: 3200000000000, growth: 1.25, add: 260000000000 },
-      { id: 'fr_cn_2', name: '도매상 사장', icon: '🏬', desc: '초당 +', baseCost: 11000000000000, growth: 1.26, add: 880000000000 },
-      { id: 'fr_cn_3', name: '라이브 커머스 왕', icon: '📱', desc: '초당 +', baseCost: 35000000000000, growth: 1.28, add: 2800000000000 },
-      { id: 'fr_cn_4', name: '스마트공장장', icon: '🏭', desc: '초당 +', baseCost: 100000000000000, growth: 1.3, add: 8000000000000 },
-      { id: 'fr_cn_5', name: '상하이 투자자', icon: '💰', desc: '초당 +', baseCost: 290000000000000, growth: 1.34, add: 23000000000000 },
-      { id: 'fr_cn_6', name: '무역 회장', icon: '🤝', desc: '초당 +', baseCost: 720000000000000, growth: 1.38, add: 58000000000000 },
+      { id: 'fr_cn_1', name: '야시장 요리사', icon: '🍳', desc: '초당 +', baseCost: 3200000000000, growth: 1.10, add: 260000000000 },
+      { id: 'fr_cn_2', name: '도매상 사장', icon: '🏬', desc: '초당 +', baseCost: 11000000000000, growth: 1.10, add: 880000000000 },
+      { id: 'fr_cn_3', name: '라이브 커머스 왕', icon: '📱', desc: '초당 +', baseCost: 35000000000000, growth: 1.10, add: 2800000000000 },
+      { id: 'fr_cn_4', name: '스마트공장장', icon: '🏭', desc: '초당 +', baseCost: 100000000000000, growth: 1.10, add: 8000000000000 },
+      { id: 'fr_cn_5', name: '상하이 투자자', icon: '💰', desc: '초당 +', baseCost: 290000000000000, growth: 1.10, add: 23000000000000 },
+      { id: 'fr_cn_6', name: '무역 회장', icon: '🤝', desc: '초당 +', baseCost: 720000000000000, growth: 1.10, add: 58000000000000 },
     ],
     sea: [
-      { id: 'fr_sea_1', name: '호커센터 셰프', icon: '🍲', desc: '초당 +', baseCost: 19000000000000, growth: 1.25, add: 1500000000000 },
-      { id: 'fr_sea_2', name: '툭툭 기사 반장', icon: '🛺', desc: '초당 +', baseCost: 67000000000000, growth: 1.26, add: 5400000000000 },
-      { id: 'fr_sea_3', name: '투어 가이드', icon: '🗺️', desc: '초당 +', baseCost: 210000000000000, growth: 1.28, add: 17000000000000 },
-      { id: 'fr_sea_4', name: '비치 클럽 오너', icon: '🏖️', desc: '초당 +', baseCost: 620000000000000, growth: 1.3, add: 50000000000000 },
-      { id: 'fr_sea_5', name: '리조트 총지배인', icon: '🏨', desc: '초당 +', baseCost: 1700000000000000, growth: 1.34, add: 140000000000000 },
-      { id: 'fr_sea_6', name: '해운 물류 사장', icon: '🚢', desc: '초당 +', baseCost: 4300000000000000, growth: 1.38, add: 340000000000000 },
+      { id: 'fr_sea_1', name: '호커센터 셰프', icon: '🍲', desc: '초당 +', baseCost: 19000000000000, growth: 1.10, add: 1500000000000 },
+      { id: 'fr_sea_2', name: '툭툭 기사 반장', icon: '🛺', desc: '초당 +', baseCost: 67000000000000, growth: 1.10, add: 5400000000000 },
+      { id: 'fr_sea_3', name: '투어 가이드', icon: '🗺️', desc: '초당 +', baseCost: 210000000000000, growth: 1.10, add: 17000000000000 },
+      { id: 'fr_sea_4', name: '비치 클럽 오너', icon: '🏖️', desc: '초당 +', baseCost: 620000000000000, growth: 1.10, add: 50000000000000 },
+      { id: 'fr_sea_5', name: '리조트 총지배인', icon: '🏨', desc: '초당 +', baseCost: 1700000000000000, growth: 1.10, add: 140000000000000 },
+      { id: 'fr_sea_6', name: '해운 물류 사장', icon: '🚢', desc: '초당 +', baseCost: 4300000000000000, growth: 1.10, add: 340000000000000 },
     ],
     ru: [
-      { id: 'fr_ru_1', name: '카페 바리스타', icon: '☕', desc: '초당 +', baseCost: 72000000000000, growth: 1.25, add: 5800000000000 },
-      { id: 'fr_ru_2', name: '방한 디자이너', icon: '🧥', desc: '초당 +', baseCost: 250000000000000, growth: 1.26, add: 20000000000000 },
-      { id: 'fr_ru_3', name: '철도 기관장', icon: '🚆', desc: '초당 +', baseCost: 790000000000000, growth: 1.28, add: 63000000000000 },
-      { id: 'fr_ru_4', name: '에너지 브로커', icon: '⛽', desc: '초당 +', baseCost: 2300000000000000, growth: 1.3, add: 180000000000000 },
-      { id: 'fr_ru_5', name: '조선소 대표', icon: '⚓', desc: '초당 +', baseCost: 6500000000000000, growth: 1.34, add: 520000000000000 },
-      { id: 'fr_ru_6', name: '북극해 선주', icon: '🧊', desc: '초당 +', baseCost: 16000000000000000, growth: 1.38, add: 1300000000000000 },
+      { id: 'fr_ru_1', name: '카페 바리스타', icon: '☕', desc: '초당 +', baseCost: 72000000000000, growth: 1.10, add: 5800000000000 },
+      { id: 'fr_ru_2', name: '방한 디자이너', icon: '🧥', desc: '초당 +', baseCost: 250000000000000, growth: 1.10, add: 20000000000000 },
+      { id: 'fr_ru_3', name: '철도 기관장', icon: '🚆', desc: '초당 +', baseCost: 790000000000000, growth: 1.10, add: 63000000000000 },
+      { id: 'fr_ru_4', name: '에너지 브로커', icon: '⛽', desc: '초당 +', baseCost: 2300000000000000, growth: 1.10, add: 180000000000000 },
+      { id: 'fr_ru_5', name: '조선소 대표', icon: '⚓', desc: '초당 +', baseCost: 6500000000000000, growth: 1.10, add: 520000000000000 },
+      { id: 'fr_ru_6', name: '북극해 선주', icon: '🧊', desc: '초당 +', baseCost: 16000000000000000, growth: 1.10, add: 1300000000000000 },
     ],
     me: [
-      { id: 'fr_me_1', name: '향신료 상인', icon: '🌿', desc: '초당 +', baseCost: 200000000000000, growth: 1.25, add: 16000000000000 },
-      { id: 'fr_me_2', name: '금세공 장인', icon: '💍', desc: '초당 +', baseCost: 700000000000000, growth: 1.26, add: 56000000000000 },
-      { id: 'fr_me_3', name: '사파리 매니저', icon: '🐪', desc: '초당 +', baseCost: 2200000000000000, growth: 1.28, add: 180000000000000 },
-      { id: 'fr_me_4', name: '럭셔리 호텔장', icon: '🏨', desc: '초당 +', baseCost: 6500000000000000, growth: 1.3, add: 520000000000000 },
-      { id: 'fr_me_5', name: '오일 컨설턴트', icon: '🛢️', desc: '초당 +', baseCost: 18000000000000000, growth: 1.34, add: 1400000000000000 },
-      { id: 'fr_me_6', name: '국부펀드 이사', icon: '🏦', desc: '초당 +', baseCost: 45000000000000000, growth: 1.38, add: 3600000000000000 },
+      { id: 'fr_me_1', name: '향신료 상인', icon: '🌿', desc: '초당 +', baseCost: 200000000000000, growth: 1.10, add: 16000000000000 },
+      { id: 'fr_me_2', name: '금세공 장인', icon: '💍', desc: '초당 +', baseCost: 700000000000000, growth: 1.10, add: 56000000000000 },
+      { id: 'fr_me_3', name: '사파리 매니저', icon: '🐪', desc: '초당 +', baseCost: 2200000000000000, growth: 1.10, add: 180000000000000 },
+      { id: 'fr_me_4', name: '럭셔리 호텔장', icon: '🏨', desc: '초당 +', baseCost: 6500000000000000, growth: 1.10, add: 520000000000000 },
+      { id: 'fr_me_5', name: '오일 컨설턴트', icon: '🛢️', desc: '초당 +', baseCost: 18000000000000000, growth: 1.10, add: 1400000000000000 },
+      { id: 'fr_me_6', name: '국부펀드 이사', icon: '🏦', desc: '초당 +', baseCost: 45000000000000000, growth: 1.10, add: 3600000000000000 },
     ],
     au: [
-      { id: 'fr_au_1', name: '서핑 코치', icon: '🏄', desc: '초당 +', baseCost: 520000000000000, growth: 1.25, add: 42000000000000 },
-      { id: 'fr_au_2', name: '로스터리 카페장', icon: '☕', desc: '초당 +', baseCost: 1800000000000000, growth: 1.26, add: 140000000000000 },
-      { id: 'fr_au_3', name: '목장주', icon: '🐄', desc: '초당 +', baseCost: 5700000000000000, growth: 1.28, add: 460000000000000 },
-      { id: 'fr_au_4', name: '와이너리 소믈리에', icon: '🍷', desc: '초당 +', baseCost: 17000000000000000, growth: 1.3, add: 1400000000000000 },
-      { id: 'fr_au_5', name: '요트 선장', icon: '⛵', desc: '초당 +', baseCost: 47000000000000000, growth: 1.34, add: 3800000000000000 },
-      { id: 'fr_au_6', name: '광물 무역가', icon: '⛏️', desc: '초당 +', baseCost: 120000000000000000, growth: 1.38, add: 9600000000000000 },
+      { id: 'fr_au_1', name: '서핑 코치', icon: '🏄', desc: '초당 +', baseCost: 520000000000000, growth: 1.10, add: 42000000000000 },
+      { id: 'fr_au_2', name: '로스터리 카페장', icon: '☕', desc: '초당 +', baseCost: 1800000000000000, growth: 1.10, add: 140000000000000 },
+      { id: 'fr_au_3', name: '목장주', icon: '🐄', desc: '초당 +', baseCost: 5700000000000000, growth: 1.10, add: 460000000000000 },
+      { id: 'fr_au_4', name: '와이너리 소믈리에', icon: '🍷', desc: '초당 +', baseCost: 17000000000000000, growth: 1.10, add: 1400000000000000 },
+      { id: 'fr_au_5', name: '요트 선장', icon: '⛵', desc: '초당 +', baseCost: 47000000000000000, growth: 1.10, add: 3800000000000000 },
+      { id: 'fr_au_6', name: '광물 무역가', icon: '⛏️', desc: '초당 +', baseCost: 120000000000000000, growth: 1.10, add: 9600000000000000 },
     ],
     eu: [
-      { id: 'fr_eu_1', name: '베이커리 장인', icon: '🥐', desc: '초당 +', baseCost: 920000000000000, growth: 1.25, add: 74000000000000 },
-      { id: 'fr_eu_2', name: '거리 화가', icon: '🎨', desc: '초당 +', baseCost: 3200000000000000, growth: 1.26, add: 260000000000000 },
-      { id: 'fr_eu_3', name: '명품 바이어', icon: '👜', desc: '초당 +', baseCost: 10000000000000000, growth: 1.28, add: 800000000000000 },
-      { id: 'fr_eu_4', name: '와인 샤토 오너', icon: '🍷', desc: '초당 +', baseCost: 30000000000000000, growth: 1.3, add: 2400000000000000 },
-      { id: 'fr_eu_5', name: '건축 디자이너', icon: '📐', desc: '초당 +', baseCost: 83000000000000000, growth: 1.34, add: 6600000000000000 },
-      { id: 'fr_eu_6', name: '프라이빗 뱅커', icon: '🏦', desc: '초당 +', baseCost: 210000000000000000, growth: 1.38, add: 17000000000000000 },
+      { id: 'fr_eu_1', name: '베이커리 장인', icon: '🥐', desc: '초당 +', baseCost: 920000000000000, growth: 1.10, add: 74000000000000 },
+      { id: 'fr_eu_2', name: '거리 화가', icon: '🎨', desc: '초당 +', baseCost: 3200000000000000, growth: 1.10, add: 260000000000000 },
+      { id: 'fr_eu_3', name: '명품 바이어', icon: '👜', desc: '초당 +', baseCost: 10000000000000000, growth: 1.10, add: 800000000000000 },
+      { id: 'fr_eu_4', name: '와인 샤토 오너', icon: '🍷', desc: '초당 +', baseCost: 30000000000000000, growth: 1.10, add: 2400000000000000 },
+      { id: 'fr_eu_5', name: '건축 디자이너', icon: '📐', desc: '초당 +', baseCost: 83000000000000000, growth: 1.10, add: 6600000000000000 },
+      { id: 'fr_eu_6', name: '프라이빗 뱅커', icon: '🏦', desc: '초당 +', baseCost: 210000000000000000, growth: 1.10, add: 17000000000000000 },
     ],
     us: [
-      { id: 'fr_us_1', name: '거리 뮤지션', icon: '🎸', desc: '초당 +', baseCost: 1300000000000000, growth: 1.25, add: 100000000000000 },
-      { id: 'fr_us_2', name: '푸드트럭 셰프', icon: '🌭', desc: '초당 +', baseCost: 4400000000000000, growth: 1.26, add: 350000000000000 },
-      { id: 'fr_us_3', name: '브루클린 디자이너', icon: '🎨', desc: '초당 +', baseCost: 14000000000000000, growth: 1.28, add: 1100000000000000 },
-      { id: 'fr_us_4', name: '월가 트레이더', icon: '📊', desc: '초당 +', baseCost: 41000000000000000, growth: 1.3, add: 3300000000000000 },
-      { id: 'fr_us_5', name: '할리우드 에이전트', icon: '🎬', desc: '초당 +', baseCost: 110000000000000000, growth: 1.34, add: 8800000000000000 },
-      { id: 'fr_us_6', name: '실리콘밸리 엔젤', icon: '😇', desc: '초당 +', baseCost: 290000000000000000, growth: 1.38, add: 23000000000000000 },
+      { id: 'fr_us_1', name: '거리 뮤지션', icon: '🎸', desc: '초당 +', baseCost: 1300000000000000, growth: 1.10, add: 100000000000000 },
+      { id: 'fr_us_2', name: '푸드트럭 셰프', icon: '🌭', desc: '초당 +', baseCost: 4400000000000000, growth: 1.10, add: 350000000000000 },
+      { id: 'fr_us_3', name: '브루클린 디자이너', icon: '🎨', desc: '초당 +', baseCost: 14000000000000000, growth: 1.10, add: 1100000000000000 },
+      { id: 'fr_us_4', name: '월가 트레이더', icon: '📊', desc: '초당 +', baseCost: 41000000000000000, growth: 1.10, add: 3300000000000000 },
+      { id: 'fr_us_5', name: '할리우드 에이전트', icon: '🎬', desc: '초당 +', baseCost: 110000000000000000, growth: 1.10, add: 8800000000000000 },
+      { id: 'fr_us_6', name: '실리콘밸리 엔젤', icon: '😇', desc: '초당 +', baseCost: 290000000000000000, growth: 1.10, add: 23000000000000000 },
     ],
     la: [
-      { id: 'fr_la_1', name: '커피 농부', icon: '☕', desc: '초당 +', baseCost: 1500000000000000, growth: 1.25, add: 120000000000000 },
-      { id: 'fr_la_2', name: '타코 셰프', icon: '🌮', desc: '초당 +', baseCost: 5400000000000000, growth: 1.26, add: 430000000000000 },
-      { id: 'fr_la_3', name: '삼바 댄서', icon: '💃', desc: '초당 +', baseCost: 17000000000000000, growth: 1.28, add: 1400000000000000 },
-      { id: 'fr_la_4', name: '축구 스카우터', icon: '⚽', desc: '초당 +', baseCost: 50000000000000000, growth: 1.3, add: 4000000000000000 },
-      { id: 'fr_la_5', name: '광산 엔지니어', icon: '⛏️', desc: '초당 +', baseCost: 140000000000000000, growth: 1.34, add: 11000000000000000 },
-      { id: 'fr_la_6', name: '무역 거상', icon: '🚢', desc: '초당 +', baseCost: 350000000000000000, growth: 1.38, add: 28000000000000000 },
+      { id: 'fr_la_1', name: '커피 농부', icon: '☕', desc: '초당 +', baseCost: 1500000000000000, growth: 1.10, add: 120000000000000 },
+      { id: 'fr_la_2', name: '타코 셰프', icon: '🌮', desc: '초당 +', baseCost: 5400000000000000, growth: 1.10, add: 430000000000000 },
+      { id: 'fr_la_3', name: '삼바 댄서', icon: '💃', desc: '초당 +', baseCost: 17000000000000000, growth: 1.10, add: 1400000000000000 },
+      { id: 'fr_la_4', name: '축구 스카우터', icon: '⚽', desc: '초당 +', baseCost: 50000000000000000, growth: 1.10, add: 4000000000000000 },
+      { id: 'fr_la_5', name: '광산 엔지니어', icon: '⛏️', desc: '초당 +', baseCost: 140000000000000000, growth: 1.10, add: 11000000000000000 },
+      { id: 'fr_la_6', name: '무역 거상', icon: '🚢', desc: '초당 +', baseCost: 350000000000000000, growth: 1.10, add: 28000000000000000 },
     ],
     earth: [
-      { id: 'fr_earth_1', name: '해저케이블 기사', icon: '🔌', desc: '초당 +', baseCost: 2000000000000000, growth: 1.25, add: 160000000000000 },
-      { id: 'fr_earth_2', name: '위성 관제사', icon: '📡', desc: '초당 +', baseCost: 7000000000000000, growth: 1.26, add: 560000000000000 },
-      { id: 'fr_earth_3', name: '로켓 엔지니어', icon: '🚀', desc: '초당 +', baseCost: 22000000000000000, growth: 1.28, add: 1800000000000000 },
-      { id: 'fr_earth_4', name: '궤도 항만장', icon: '🛰️', desc: '초당 +', baseCost: 65000000000000000, growth: 1.3, add: 5200000000000000 },
-      { id: 'fr_earth_5', name: '글로벌 외교관', icon: '🤝', desc: '초당 +', baseCost: 180000000000000000, growth: 1.34, add: 14000000000000000 },
-      { id: 'fr_earth_6', name: '우주정거장 사령관', icon: '👨‍🚀', desc: '초당 +', baseCost: 450000000000000000, growth: 1.38, add: 36000000000000000 },
+      { id: 'fr_earth_1', name: '해저케이블 기사', icon: '🔌', desc: '초당 +', baseCost: 2000000000000000, growth: 1.10, add: 160000000000000 },
+      { id: 'fr_earth_2', name: '위성 관제사', icon: '📡', desc: '초당 +', baseCost: 7000000000000000, growth: 1.10, add: 560000000000000 },
+      { id: 'fr_earth_3', name: '로켓 엔지니어', icon: '🚀', desc: '초당 +', baseCost: 22000000000000000, growth: 1.10, add: 1800000000000000 },
+      { id: 'fr_earth_4', name: '궤도 항만장', icon: '🛰️', desc: '초당 +', baseCost: 65000000000000000, growth: 1.10, add: 5200000000000000 },
+      { id: 'fr_earth_5', name: '글로벌 외교관', icon: '🤝', desc: '초당 +', baseCost: 180000000000000000, growth: 1.10, add: 14000000000000000 },
+      { id: 'fr_earth_6', name: '우주정거장 사령관', icon: '👨‍🚀', desc: '초당 +', baseCost: 450000000000000000, growth: 1.10, add: 36000000000000000 },
     ],
   };
   const REGION_IDS = ['kr','jp','cn','sea','ru','me','au','eu','us','la','earth'];
@@ -2837,6 +2868,19 @@ html, body {
     try { const v = localStorage.getItem(k); if (v === null) return fb; const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : fb; } catch { return fb; }
   };
   const writeKey = (k, v) => { try { localStorage.setItem(k, String(v)); } catch {} };
+
+  // ⚖️ 밸런스 패치 2 (2026-12-23): 최대 레벨 Lv.100 · 다음 항목 해금 조건 Lv.20 · growth 1.10 통일
+  const MAX_ITEM_LV = 100;
+  const UNLOCK_REQ_LV = 20;
+  // 저장된 레벨을 0~MAX_ITEM_LV 안전 범위로 보정 (100 초과 저장값은 100으로 클램프해 되저장)
+  const readLv = (key) => {
+    const raw = Math.floor(readNum(key, 0));
+    const lv = Math.max(0, Math.min(MAX_ITEM_LV, raw));
+    if (lv !== raw) writeKey(key, lv);
+    return lv;
+  };
+  // 🧹 밸런스 패치 2: 한국에서 삭제된 자산 2종(전용기 pangyo · 인공위성 지분 landmark)의 저장 키만 안전하게 제거
+  ['bb_a_pangyo', 'bb_a_landmark'].forEach(k => { try { localStorage.removeItem(k); } catch {} });
 
   // 출국 제거 → 단일 직진 26단계 월드 건물 제국
   let curCountryIdx = 0;
@@ -2865,14 +2909,16 @@ html, body {
     viewingTitle: null
   };
   COUNTRIES.forEach(c => {
-    c.clicks.forEach(u => state.cUps[u.id] = Math.floor(readNum(`bb_c_${u.id}`, 0)));
-    c.autos.forEach(u => state.aUps[u.id] = Math.floor(readNum(`bb_a_${u.id}`, 0)));
+    c.clicks.forEach(u => state.cUps[u.id] = readLv(`bb_c_${u.id}`));
+    c.autos.forEach(u => state.aUps[u.id] = readLv(`bb_a_${u.id}`));
   });
-  // 🌏 11개 권역 자산(bb_a_<id>)·친구(bb_f_<id>) 저장값 불러오기 (기존 bb_a_* 키 100% 그대로, 없으면 0)
+  // 🌏 11개 권역 자산(bb_a_<id>)·친구(bb_f_<id>) 저장값 불러오기 (기존 bb_a_* 키 100% 그대로, 없으면 0 · Lv.100 상한 클램프)
   REGION_IDS.forEach(rid => {
-    REGION_ASSETS[rid].forEach(u => { state.aUps[u.id] = Math.floor(readNum(`bb_a_${u.id}`, 0)); });
-    REGION_FRIENDS[rid].forEach(u => { state.fUps[u.id] = Math.floor(readNum(`bb_f_${u.id}`, 0)); });
+    REGION_ASSETS[rid].forEach(u => { state.aUps[u.id] = readLv(`bb_a_${u.id}`); });
+    REGION_FRIENDS[rid].forEach(u => { state.fUps[u.id] = readLv(`bb_f_${u.id}`); });
   });
+  // 🧹 삭제된 한국 자산 키가 상태에 남지 않도록 정리 (로컬 저장 키는 위에서 이미 제거)
+  delete state.aUps.pangyo; delete state.aUps.landmark;
 
   let activeTab = 'click';
   let feverVal = 0;
@@ -2935,8 +2981,6 @@ html, body {
     cafe: '줄 서서 사 먹는 내 푸드트럭! 전국 축제가 내 무대다!',
     office: '엔진 소리 미쳤다! 슈퍼카 리스 수익이 매초 굴러온다!',
     gangnam: '바다 위 내 개인 요트! 이제 여유롭게 부를 즐겨볼까?',
-    pangyo: '구름 위 내 전용기! 전 세계 어디든 바로 출장 간다!',
-    landmark: '드디어 우주까지 진출! 인공위성이 매초 돈을 벌어다 준다!',
     jp_gacha: '도쿄 골목 첫 가챠 기계! 동전이 짤랑짤랑 모인다!',
     jp_tako: '지글지글 타코야키 냄새! 퇴근길 직장인들이 몰려온다!',
     jp_izakaya: '일본 밤문화의 성지! 체인점 매출이 쭉쭉 오른다!',
@@ -3538,7 +3582,7 @@ html, body {
     });
     return v + getStageCpsBonus();
   }
-  // 🌏 권역별 자산·친구 수익 헬퍼 (순수 한국 공식 getUpgradeTotalBase — Lv.10 배수 없음)
+  // 🌏 권역별 자산·친구 수익 헬퍼 (순수 한국 공식 getUpgradeTotalBase — 레벨 배수 없음)
   function getRegionAssetList(rid) { return REGION_ASSETS[rid] || []; }
   function getRegionFriendList(rid) { return REGION_FRIENDS[rid] || []; }
   function getRegionAssetCps(rid) {
@@ -3755,7 +3799,7 @@ html, body {
       getRegionFriendList(rid).forEach(u => { state.fUps[u.id] = 0; writeKey(`bb_f_${u.id}`, 0); });
     });
   }
-  // 전 권역 80/80 반실사 투명 누끼 WebP 매핑 (건물 55 + 대륙 10 + 알바 7 + 자산 8 = 80장)
+  // 전 권역 78/78 반실사 투명 누끼 WebP 매핑 (건물 55 + 대륙 10 + 알바 7 + 자산 6 = 78장)
   const STAGE_VISUAL_SRC = (() => {
     const map = {
       // 10개 권역 인수 단계 — 실제 지구 대륙/국토 반실사 누끼 일러스트 (거리순 재배치 반영)
@@ -3769,14 +3813,14 @@ html, body {
     ].forEach(([start, prefix, n]) => { for (let k = 0; k < n; k++) map[start + k] = `${prefix}-${k}.webp`; });
     return map;
   })();
-  // 알바 7종 · 자산 8종 반실사 투명 누끼 WebP 아이콘 매핑 (한국 전용)
+  // 알바 7종 · 자산 6종 반실사 투명 누끼 WebP 아이콘 매핑 (한국 전용 · 밸런스 패치 2로 전용기/인공위성 지분 2종 정리)
   const JOB_ICON_SRC = {
     bottle: 'job-bottle.webp', flyer: 'job-flyer.webp', driver: 'job-driver.webp', gonggu: 'job-gonggu.webp',
     angel: 'job-angel.webp', mna: 'job-mna.webp', fund: 'job-fund.webp'
   };
   const ASSET_ICON_SRC = {
     vending: 'asset-vending.webp', ice: 'asset-ice.webp', oneroom: 'asset-oneroom.webp', cafe: 'asset-cafe.webp',
-    office: 'asset-office.webp', gangnam: 'asset-gangnam.webp', pangyo: 'asset-pangyo.webp', landmark: 'asset-landmark.webp'
+    office: 'asset-office.webp', gangnam: 'asset-gangnam.webp'
   };
 
   // ====== 🖼 일러스트 다시 보기 갤러리 + 🛰️ 지구 통합 전환 연출 ======
@@ -4694,13 +4738,13 @@ html, body {
 
   // 나라별 자산·건물 아이콘 매핑
   const BLDG_ICONS = {
-    vending: '🥤', ice: '🍦', oneroom: '🏍️', cafe: '🚚', office: '🏎️', gangnam: '🛥️', pangyo: '✈️', landmark: '🛰️',
+    vending: '🥤', ice: '🍦', oneroom: '🏍️', cafe: '🚚', office: '🏎️', gangnam: '🛥️',
     jp_gacha: '🎰', jp_tako: '🐙', jp_izakaya: '🏮', jp_hotel: '🏨', jp_shibuya: '🏙️', jp_tower: '🗼',
     cn_skewer: '🍢', cn_tea: '🧋', cn_factory: '🏭', cn_bund: '🏛️', cn_wall: '🧱',
     sg_kaya: '🍞', sg_satay: '🍖', sg_clarke: '🍸', sg_mall: '🛍️', sg_mbs: '🏨',
     us_dog: '🌭', us_cafe: '☕', us_bill: '📺', us_empire: '🗽',
     ae_kebab: '🌯', ae_gold: '🪙', ae_resort: '🏝️', ae_burj: '🏙️',
-    // 🌏 해외 10개 권역 시그니처 자산 40종 (comic fallback 아이콘)
+    // 🌏 해외 10개 권역 시그니처 자산 60종 (comic fallback 아이콘)
     ast_jp_1: '🎰', ast_jp_2: '🐙', ast_jp_3: '🏮', ast_jp_4: '🗼', ast_cn_1: '🍢',
     ast_cn_2: '🧋', ast_cn_3: '🏭', ast_cn_4: '🏛️', ast_sea_1: '🥭', ast_sea_2: '🛺',
     ast_sea_3: '🏝️', ast_sea_4: '🏨', ast_ru_1: '🍸', ast_ru_2: '🧥', ast_ru_3: '🔥',
@@ -4708,7 +4752,12 @@ html, body {
     ast_au_1: '🏄', ast_au_2: '☕', ast_au_3: '🍇', ast_au_4: '🛥️', ast_eu_1: '☕',
     ast_eu_2: '👜', ast_eu_3: '🏰', ast_eu_4: '🏦', ast_us_1: '🌭', ast_us_2: '☕',
     ast_us_3: '📺', ast_us_4: '🚀', ast_la_1: '☕', ast_la_2: '🌮', ast_la_3: '💃',
-    ast_la_4: '💎', ast_earth_1: '🌐', ast_earth_2: '🛰️', ast_earth_3: '🚀', ast_earth_4: '☀️'
+    ast_la_4: '💎', ast_earth_1: '🌐', ast_earth_2: '🛰️', ast_earth_3: '🚀', ast_earth_4: '☀️',
+    // ⚖️ 밸런스 패치 2에서 추가된 해외 10개 권역 후반부 자산 20종 (comic fallback 아이콘)
+    ast_jp_5: '🚄', ast_jp_6: '🗻', ast_cn_5: '🚅', ast_cn_6: '🏙️', ast_sea_5: '🛳️', ast_sea_6: '🌴',
+    ast_ru_5: '🚂', ast_ru_6: '🚀', ast_me_5: '☀️', ast_me_6: '🏦', ast_au_5: '🐠', ast_au_6: '🌉',
+    ast_eu_5: '👗', ast_eu_6: '🏔️', ast_us_5: '🎬', ast_us_6: '🏙️', ast_la_5: '🌿', ast_la_6: '🏝️',
+    ast_earth_5: '🌕', ast_earth_6: '🏙️'
   };
 
   const COUNTRY_BG = {
@@ -7020,12 +7069,13 @@ html, body {
         const lv = store[u.id] || 0;
         const cost = getCost(u, lv);
         const prevItem = idx > 0 ? list[idx - 1] : null;
-        const prevLv = prevItem ? (store[prevItem.id] || 0) : 10;
-        const isLocked = prevItem && prevLv < 10;
-        const ok = !isLocked && state.money >= cost;
+        const prevLv = prevItem ? (store[prevItem.id] || 0) : UNLOCK_REQ_LV;
+        const isLocked = prevItem && prevLv < UNLOCK_REQ_LV;
+        const isMax = lv >= MAX_ITEM_LV;
+        const ok = !isLocked && !isMax && state.money >= cost;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'up-card' + (ok ? ' can-buy' : '');
+        btn.className = 'up-card' + (ok ? ' can-buy' : '') + (isMax ? ' is-max' : '');
         btn.disabled = !ok;
         // 알바·한국자산 반실사 투명 누끼 썸네일 (44×44) · 해외자산·친구 NPC는 이모지 아바타
         const thumbSrc = (activeTab === 'click' ? JOB_ICON_SRC : ASSET_ICON_SRC)[u.id];
@@ -7038,9 +7088,21 @@ html, body {
             ${thumbHTML}
             <div class="u-left">
               <div class="u-top"><span class="u-name">🔒 ${u.name}</span></div>
-              <div class="u-desc">${prevItem.name} Lv.10 달성 시 해금 (${prevLv}/10)</div>
+              <div class="u-desc">${prevItem.name} Lv.${UNLOCK_REQ_LV} 달성 시 해금 (${prevLv}/${UNLOCK_REQ_LV})</div>
             </div>
             <div class="u-right"><div class="u-cost" style="white-space:nowrap;">잠김</div></div>`;
+          $panelBody.appendChild(btn);
+          return;
+        }
+        if (isMax) {
+          // 🏆 MAX Lv.100 달성: 또렷한 MAX 버튼(비활성) + 추가 강화 차단
+          btn.innerHTML = `
+            ${thumbHTML}
+            <div class="u-left">
+              <div class="u-top"><span class="u-name">${u.name}</span><span class="u-lv maxed">Lv.${MAX_ITEM_LV}</span></div>
+              <div class="u-desc">최대 레벨 달성 · 더 이상 강화할 수 없어요</div>
+            </div>
+            <div class="u-right"><div class="u-cost max">MAX</div></div>`;
           $panelBody.appendChild(btn);
           return;
         }
@@ -7057,7 +7119,8 @@ html, body {
         let holdInterval = null;
         const buyOnce = (silent = false) => {
           const curLv = store[u.id] || 0;
-          if (idx > 0 && (store[list[idx - 1].id] || 0) < 10) return false;
+          if (idx > 0 && (store[list[idx - 1].id] || 0) < UNLOCK_REQ_LV) return false;
+          if (curLv >= MAX_ITEM_LV) return false; // 🏆 밸런스 패치 2: MAX Lv.100 상한 (단건·연속 구매 모두 차단)
           const curCost = getCost(u, curLv);
           if (state.money < curCost) return false;
           const wasZero = curLv === 0;
@@ -7066,6 +7129,16 @@ html, body {
           writeKey(prefix + u.id, store[u.id]);
           saveAll();
           if (!silent) playPop(580);
+          // 🏆 Lv.100 달성 → MAX 상태로 즉시 전환 (추가 강화 차단)
+          if (store[u.id] >= MAX_ITEM_LV) {
+            stopHold();
+            showToast(`🏆 [${u.name}] MAX Lv.${MAX_ITEM_LV} 달성!`);
+            renderHeader();
+            updateRetentionBannerLive();
+            if (activeTab === 'auto') renderCityStrip(u.id);
+            renderPanel();
+            return false;
+          }
           btn.querySelector('.u-lv').textContent = `Lv.${store[u.id]}`;
           btn.querySelector('.u-cost').textContent = fmtKRW(getCost(u, store[u.id]));
           const $d = btn.querySelector('.u-desc');
@@ -7078,8 +7151,8 @@ html, body {
           } else if (activeTab === 'friend' && wasZero) {
             playPop(680);
           }
-          // Lv.10 달성 시 다음 항목 잠금 즉시 해제!
-          if (curLv === 9 && idx + 1 < list.length) {
+          // Lv.20 달성 시 다음 항목 잠금 즉시 해제!
+          if (curLv === UNLOCK_REQ_LV - 1 && idx + 1 < list.length) {
             stopHold();
             showToast(`🔓 [${list[idx + 1].name}] 해금 완료!`);
             renderPanel();
@@ -7229,8 +7302,14 @@ html, body {
       list.forEach((u, i) => {
         const btn = btns[i];
         if (!btn) return;
-        const prevLv = i > 0 ? (store[list[i - 1].id] || 0) : 10;
-        if (i > 0 && prevLv < 10) {
+        const prevLv = i > 0 ? (store[list[i - 1].id] || 0) : UNLOCK_REQ_LV;
+        if (i > 0 && prevLv < UNLOCK_REQ_LV) {
+          btn.disabled = true;
+          btn.classList.remove('can-buy');
+          return;
+        }
+        // 🏆 MAX Lv.100 도달 항목은 자금이 충분해도 다시 활성화하지 않음
+        if ((store[u.id] || 0) >= MAX_ITEM_LV) {
           btn.disabled = true;
           btn.classList.remove('can-buy');
           return;
@@ -7933,7 +8012,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261222-2010';
+  var APP_VERSION = '20261223-1519';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
