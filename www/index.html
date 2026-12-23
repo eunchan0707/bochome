@@ -1280,10 +1280,11 @@ html, body {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   width: 100%; min-height: 62px; padding: 9px 11px;
   border-radius: 14px; border: 1px solid var(--line);
-  background: #141c33; color: var(--text); text-align: left; cursor: pointer;
+  background: #141c33; color: var(--text); text-align: left; cursor: default;
 }
 .up-card.can-buy { background: linear-gradient(90deg, #1b3830, #162436); border-color: var(--mint); }
-.up-card.can-buy:active { transform: scale(0.98); }
+.up-card.can-buy .u-cost { cursor: pointer; }
+.up-card.can-buy .u-cost:active { transform: scale(0.94); }
 .up-card:disabled { opacity: 0.54; cursor: default; }
 
 .u-left { min-width: 0; flex: 1; }
@@ -7717,19 +7718,23 @@ html, body {
           clearInterval(holdInterval);
           holdDelay = null; holdInterval = null;
         };
-        btn.addEventListener('pointerdown', (ev) => {
-          if (ev.button !== 0 && ev.pointerType === 'mouse') return;
-          stopHold();
-          if (!buyOnce(false)) return;
-          holdDelay = setTimeout(() => {
-            holdInterval = setInterval(() => {
-              if (!buyOnce(true)) stopHold();
-            }, 90);
-          }, 280);
-        });
-        btn.addEventListener('pointerup', stopHold);
-        btn.addEventListener('pointerleave', stopHold);
-        btn.addEventListener('pointercancel', stopHold);
+        const $costBtn = btn.querySelector('.u-cost');
+        if ($costBtn) {
+          $costBtn.addEventListener('pointerdown', (ev) => {
+            if (ev.button !== 0 && ev.pointerType === 'mouse') return;
+            ev.stopPropagation();
+            stopHold();
+            if (!buyOnce(false)) return;
+            holdDelay = setTimeout(() => {
+              holdInterval = setInterval(() => {
+                if (!buyOnce(true)) stopHold();
+              }, 90);
+            }, 280);
+          });
+          $costBtn.addEventListener('pointerup', stopHold);
+          $costBtn.addEventListener('pointerleave', stopHold);
+          $costBtn.addEventListener('pointercancel', stopHold);
+        }
         $panelBody.appendChild(btn);
       });
       return;
@@ -8897,7 +8902,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261223-2055';
+  var APP_VERSION = '20261223-2100';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
