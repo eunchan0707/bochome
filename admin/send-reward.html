@@ -42,6 +42,11 @@
   .row.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   @media (max-width: 700px) { .row.cols-2, .row.cols-3 { grid-template-columns: 1fr; } }
   label.f { display: grid; gap: 5px; font-size: 12.5px; color: var(--muted); }
+  /* 라벨 문장은 한 줄 흐름으로 두고 입력칸만 아래 줄로 내린다 (code 태그가 grid 행으로 쪼개지지 않게) */
+  label.f > .lbl { display: block; line-height: 1.5; }
+  label.f code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px;
+    color: var(--sky); background: rgba(108, 196, 255, 0.12); border: 1px solid rgba(108, 196, 255, 0.28);
+    border-radius: 5px; padding: 1px 5px; white-space: nowrap; }
   input[type="text"], input[type="number"], input[type="email"], input[type="password"], input[type="datetime-local"], textarea {
     width: 100%;
     background: #0d1529;
@@ -252,7 +257,7 @@
         </label>
       </div>
       <div class="row cols-2">
-        <label class="f">💰 돈 (원) — 숫자 또는 <code>1조</code>, <code>5억</code>, <code>300만</code>
+        <label class="f"><span class="lbl">💰 돈 (원) — 숫자 또는 <code>1조</code>, <code>5억</code>, <code>300만</code></span>
           <input type="text" id="mailAmount" placeholder="예: 1000000 또는 1조" inputmode="numeric" autocomplete="off">
         </label>
         <label class="f">💎 루비
@@ -291,7 +296,7 @@
         · 앱에 박혀 있는 로컬 테스트 쿠폰(<code>은찬</code>·<code>1조</code>)과 겹치지 않는 코드를 쓰세요. (같은 코드면 앱의 로컬 쿠폰이 먼저 처리돼요.)
       </p>
       <div class="row cols-3">
-        <label class="f">쿠폰 코드 (띄어쓰기·<code>/</code> 없이)
+        <label class="f"><span class="lbl">쿠폰 코드 (띄어쓰기·<code>/</code> 없이)</span>
           <input type="text" id="cpCode" placeholder="예: WELCOME2027" autocomplete="off">
         </label>
         <label class="f">제목 (선택)
@@ -305,7 +310,7 @@
         <label class="f">💎 루비
           <input type="number" id="cpRuby" placeholder="0" min="0" step="1">
         </label>
-        <label class="f">💰 돈 (원) — 숫자 또는 <code>1조</code>, <code>5억</code>
+        <label class="f"><span class="lbl">💰 돈 (원) — 숫자 또는 <code>1조</code>, <code>5억</code></span>
           <input type="text" id="cpAmount" placeholder="0 또는 1조" autocomplete="off">
         </label>
         <div class="checkline">
