@@ -2268,6 +2268,7 @@ html, body {
     <!-- 실사 집 / 세계 랜드마크 무대 -->
     <div class="house-stage" id="houseStage" role="button" tabindex="0" aria-label="건물 안에서 일하기">
       <img class="scene-img" id="sceneImg" src="kr-scene-0.jpg" alt="현재 건물 배경">
+      <img class="scene-img sky-fade-img" id="sceneImgDawn" alt="" aria-hidden="true">
       <img class="scene-img sky-fade-img" id="sceneImgSunset" alt="" aria-hidden="true">
       <img class="scene-img sky-fade-img" id="sceneImgNight" alt="" aria-hidden="true">
       <div id="skyUpperAtmo" aria-hidden="true"></div>
@@ -2478,6 +2479,7 @@ html, body {
           <div class="shop-desc" id="skyModeDesc">자동(실시간) · 오전/낮/노을/밤 자연 전환</div>
           <div class="kr-bgm-pills" id="skyModePills" role="radiogroup" aria-label="하늘 시간대">
             <button class="kr-bgm-pill" id="skyAutoBtn" type="button" data-sky="auto" aria-pressed="true">자동 (실시간)</button>
+            <button class="kr-bgm-pill" id="skyDawnBtn" type="button" data-sky="dawn" aria-pressed="false">새벽/아침</button>
             <button class="kr-bgm-pill" id="skyDayBtn" type="button" data-sky="day" aria-pressed="false">낮</button>
             <button class="kr-bgm-pill" id="skySunsetBtn" type="button" data-sky="sunset" aria-pressed="false">노을</button>
             <button class="kr-bgm-pill" id="skyNightBtn" type="button" data-sky="night" aria-pressed="false">밤</button>
@@ -9115,7 +9117,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261224-0855';
+  var APP_VERSION = '20261224-0905';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
@@ -10248,6 +10250,7 @@ html, body {
 (function(){
   const SKY_KEY = 'bb_sky_mode';
   const ALL_REGS = ['kr','jp','cn','sea','ru','me','au','eu','us','la','earth'];
+  let lastDawnSrc = '';
   let lastSunsetSrc = '';
   let lastNightSrc = '';
   let activeSkyReg = '';
@@ -10256,7 +10259,7 @@ html, body {
   function getSkyMode(){
     try {
       const v = localStorage.getItem(SKY_KEY);
-      if (v === 'day' || v === 'sunset' || v === 'night' || v === 'auto') return v;
+      if (v === 'dawn' || v === 'day' || v === 'sunset' || v === 'night' || v === 'auto') return v;
     } catch {}
     return 'auto'; // 기본: 자동 (실시간 24시간 하늘 + 해·달 궤도)
   }
@@ -10267,7 +10270,7 @@ html, body {
   }
   function updateSkyModePills(){
     const m = getSkyMode();
-    const map = { auto: 'skyAutoBtn', day: 'skyDayBtn', sunset: 'skySunsetBtn', night: 'skyNightBtn' };
+    const map = { auto: 'skyAutoBtn', dawn: 'skyDawnBtn', day: 'skyDayBtn', sunset: 'skySunsetBtn', night: 'skyNightBtn' };
     Object.keys(map).forEach(k => {
       const el = document.getElementById(map[k]);
       if (!el) return;
@@ -10288,64 +10291,73 @@ html, body {
 
   function getSkyState(){
     const mode = getSkyMode();
-    if (mode === 'day')    return { sOp: 0, nOp: 0, sunVis: 1, moonVis: 0, t: 0.50 };
-    if (mode === 'sunset') return { sOp: 1, nOp: 0, sunVis: 1, moonVis: 0, t: 0.90 };
-    if (mode === 'night')  return { sOp: 0, nOp: 1, sunVis: 0, moonVis: 1, t: 0.48 };
+    if (mode === 'dawn')   return { dOp: 1, sOp: 0, nOp: 0, sunVis: 1, moonVis: 0, t: 0.14 };
+    if (mode === 'day')    return { dOp: 0, sOp: 0, nOp: 0, sunVis: 1, moonVis: 0, t: 0.50 };
+    if (mode === 'sunset') return { dOp: 0, sOp: 1, nOp: 0, sunVis: 1, moonVis: 0, t: 0.88 };
+    if (mode === 'night')  return { dOp: 0, sOp: 0, nOp: 1, sunVis: 0, moonVis: 1, t: 0.48 };
     const now = new Date();
     const h = now.getHours() + now.getMinutes() / 60;
-    // 필터 0%: 낮(day) ↔ 노을(sunset) ↔ 밤(night) 순수 투명도 크로스페이드
-    let sOp = 0, nOp = 0;
-    if (h >= 5 && h < 7) {
-      const k = (h - 5) / 2; nOp = 1 - k; sOp = k;
-    } else if (h >= 7 && h < 9) {
-      const k = (h - 7) / 2; sOp = 1 - k; nOp = 0;
+    // 필터 0%: 밤 → 새벽/아침(dawn) → 낮(day) → 노을(sunset) → 밤 순수 투명도 크로스페이드
+    let dOp = 0, sOp = 0, nOp = 0;
+    if (h >= 5 && h < 6.5) {
+      const k = (h - 5) / 1.5; nOp = 1 - k; dOp = k;
+    } else if (h >= 6.5 && h < 9) {
+      const k = (h - 6.5) / 2.5; dOp = 1 - k;
     } else if (h >= 9 && h < 17) {
-      sOp = 0; nOp = 0;
+      dOp = 0; sOp = 0; nOp = 0;
     } else if (h >= 17 && h < 18.75) {
-      const k = (h - 17) / 1.75; sOp = k; nOp = 0;
+      const k = (h - 17) / 1.75; sOp = k;
     } else if (h >= 18.75 && h < 20.25) {
       const k = (h - 18.75) / 1.5; sOp = 1 - k; nOp = k;
     } else {
-      sOp = 0; nOp = 1;
+      nOp = 1;
     }
     const isDay = h >= 6 && h < 19.25;
     const t = isDay ? Math.max(0, Math.min(1, (h - 6) / 13.25))
                     : Math.max(0, Math.min(1, ((h < 6 ? h + 24 : h) - 19.25) / 10.75));
-    return { sOp, nOp, sunVis: isDay ? 1 : 0, moonVis: isDay ? 0 : 1, t };
+    return { dOp, sOp, nOp, sunVis: isDay ? 1 : 0, moonVis: isDay ? 0 : 1, t };
   }
 
   window.syncLiveSky = function(regId, all6){
     activeSkyReg = regId || '';
     activeSkyAll6 = !!all6;
+    const $dawnImg = document.getElementById('sceneImgDawn');
     const $sunImg = document.getElementById('sceneImgSunset');
     const $ngtImg = document.getElementById('sceneImgNight');
     const $sunOrb = document.getElementById('skySunSvg');
     const $moonOrb = document.getElementById('skyMoonSvg');
-    if (!$sunImg || !$ngtImg || !$sunOrb || !$moonOrb) return;
+    if (!$dawnImg || !$sunImg || !$ngtImg || !$sunOrb || !$moonOrb) return;
 
     const st = getSkyState();
     const $atmo = document.getElementById('skyUpperAtmo');
     const hasReg = ALL_REGS.includes(activeSkyReg);
     if (hasReg && activeSkyAll6) {
-      // 완성 권역: 해금 여부 상관없이 100% 실제 일러스트 낮/노을/밤 크로스페이드 (필터 0%)
+      // 완성 권역: 해금 여부 상관없이 100% 실제 일러스트 새벽/아침·낮·노을·밤 크로스페이드 (필터 0%)
+      const dSrc = 'scene-full-' + activeSkyReg + '-dawn.jpg';
       const sSrc = 'scene-full-' + activeSkyReg + '-sunset.jpg';
       const nSrc = 'scene-full-' + activeSkyReg + '-night.jpg';
+      if (lastDawnSrc !== dSrc) { lastDawnSrc = dSrc; $dawnImg.src = dSrc; }
       if (lastSunsetSrc !== sSrc) { lastSunsetSrc = sSrc; $sunImg.src = sSrc; }
       if (lastNightSrc !== nSrc) { lastNightSrc = nSrc; $ngtImg.src = nSrc; }
+      $dawnImg.style.opacity = st.dOp.toFixed(3);
       $sunImg.style.opacity = st.sOp.toFixed(3);
       $ngtImg.style.opacity = st.nOp.toFixed(3);
       if ($atmo) $atmo.style.opacity = '0';
     } else {
       // 초반 진행 단계: 실제 건물 그림은 그대로 두고 상단 하늘빛 + 투명 해·달 궤도 실시간 적용
+      $dawnImg.style.opacity = '0';
       $sunImg.style.opacity = '0';
       $ngtImg.style.opacity = '0';
       if ($atmo) {
-        if (st.nOp >= st.sOp && st.nOp > 0.02) {
+        if (st.nOp >= st.sOp && st.nOp >= st.dOp && st.nOp > 0.02) {
           $atmo.style.background = 'linear-gradient(180deg, rgba(12,18,48,0.68) 0%, rgba(28,38,86,0.42) 48%, rgba(16,22,52,0.18) 100%)';
           $atmo.style.opacity = st.nOp.toFixed(3);
-        } else if (st.sOp > 0.02) {
+        } else if (st.sOp >= st.dOp && st.sOp > 0.02) {
           $atmo.style.background = 'linear-gradient(180deg, rgba(255,118,62,0.42) 0%, rgba(255,168,92,0.28) 45%, rgba(130,68,118,0.12) 100%)';
           $atmo.style.opacity = st.sOp.toFixed(3);
+        } else if (st.dOp > 0.02) {
+          $atmo.style.background = 'linear-gradient(180deg, rgba(244,182,196,0.34) 0%, rgba(190,210,245,0.22) 45%, rgba(255,220,198,0.08) 100%)';
+          $atmo.style.opacity = st.dOp.toFixed(3);
         } else {
           $atmo.style.opacity = '0';
         }
@@ -10365,7 +10377,7 @@ html, body {
   };
 
   document.addEventListener('DOMContentLoaded', () => {
-    ['auto','day','sunset','night'].forEach(k => {
+    ['auto','dawn','day','sunset','night'].forEach(k => {
       const id = 'sky' + k.charAt(0).toUpperCase() + k.slice(1) + 'Btn';
       const el = document.getElementById(id);
       if (el) el.addEventListener('click', () => setSkyMode(k));
