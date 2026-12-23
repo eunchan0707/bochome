@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <title>박스집 탈출: 건물주 키우기</title>
-<link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=20261223-1845">
-<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261223-1845">
+<link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=20261223-1920">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261223-1920">
 <style>
 /*
 Look concept (off-the-phone):
@@ -1482,6 +1482,7 @@ html, body {
   align-items: center; justify-content: center; padding: 18px; z-index: 40;
 }
 .modal-backdrop.open { display: flex; }
+#exitConfirmModal.modal-backdrop { z-index: 10010; }
 .modal {
   width: min(350px, 100%); background: #19223b; border: 1.5px solid var(--gold);
   border-radius: 22px; padding: 18px; text-align: center;
@@ -2281,7 +2282,7 @@ html, body {
   <div class="modal" style="background:#f8fafc; color:#0f172a; border:3px solid #1e293b; box-shadow:0 8px 0 #1e293b;">
     <h3 style="color:#0f172a;">📝 닉네임 설정</h3>
     <p style="color:#475569;">우편·보상 지급에 쓰일 내 닉네임을 정해 주세요!</p>
-    <input class="admin-input" id="nickInput" type="text" maxlength="12" placeholder="예: 은찬 (최대 12자)" style="width:100%; margin:8px 0 12px; background:#ffffff; color:#0f172a; border:2px solid #334155;">
+    <input class="admin-input" id="nickInput" type="text" maxlength="12" placeholder="닉네임을 입력하세요 (최대 12자)" style="width:100%; margin:8px 0 12px; background:#ffffff; color:#0f172a; border:2px solid #334155;">
     <div class="modal-actions">
       <button class="ad-btn" id="saveNickBtn" type="button" style="width:100%; min-height:42px; font-size:15px;">저장하고 시작!</button>
     </div>
@@ -2572,10 +2573,22 @@ html, body {
   </div>
 </div>
 
+<!-- 🚪 뒤로가기 게임 종료 확인 모달 -->
+<div class="modal-backdrop" id="exitConfirmModal" role="dialog" aria-modal="true" aria-labelledby="exitConfirmTitle">
+  <div class="modal">
+    <h3 id="exitConfirmTitle">게임을 종료하시겠습니까?</h3>
+    <p>진행 상황은 자동으로 저장됩니다.</p>
+    <div class="modal-actions">
+      <button class="modal-btn" id="exitCancelBtn" type="button">취소</button>
+      <button class="modal-btn danger" id="exitConfirmBtn" type="button">종료</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <!-- 🌍 3D 회전 지구본 이동 연출 엔진 (외부 에셋: globe-map.jpg · coast-data.b64 · plane-sprite.webp, ?v= 캐시 무효화) -->
-<script src="globe3d.js?v=20261223-1845" data-v="20261223-1845"></script>
+<script src="globe3d.js?v=20261223-1920" data-v="20261223-1920"></script>
 <script>
 (() => {
   // 국가별 전체 데이터 (한국 완성 → 비행기 타고 이동 → 현지 거지부터 다시 시작 + 영구 배수 x2!)
@@ -4840,7 +4853,7 @@ html, body {
   // rank 0~6: ①낡은 후드티 ②바람막이+모자 ③편의점 조끼 ④캐주얼 재킷 ⑤네이비 정장 ⑥차콜 3피스 ⑦골드 트림 CEO
   // 반실사 2.5D 페인팅 주인공 스프라이트 (투명 WebP · 7단계 복장 실시간 교체!)
   // 모든 스프라이트가 420×680 동일 캔버스 · 발바닥 기준선 정렬 → 승진 시 위치가 튀지 않음
-  const HERO_SPRITE_VER = '20261223-1845';
+  const HERO_SPRITE_VER = '20261223-1920';
   const heroSpriteUrl = (r) => `assets/hero/hero-rank-${r}.webp?v=${HERO_SPRITE_VER}`;
   const heroPreloaded = {};
   function preloadHeroSprite(rank) {
@@ -8417,6 +8430,145 @@ html, body {
       setTimeout(() => startJourney({ fromId: route.from, toId: route.to, replay: true }), 260);
     } catch (e) {}
   })();
+
+  // ====== 🚪 뒤로가기(안드로이드 백 버튼 · 브라우저 뒤로가기): 열린 모달 닫기 → 메인 화면에서 한 번 더 누르면 종료 확인 ======
+  (function initBackExitGuard() {
+    const $exitConfirmModal = document.getElementById('exitConfirmModal');
+    const $exitCancelBtn = document.getElementById('exitCancelBtn');
+    const $exitConfirmBtn = document.getElementById('exitConfirmBtn');
+    if (!$exitConfirmModal || !$exitCancelBtn || !$exitConfirmBtn) return;
+    let exitGuardLeaving = false;
+
+    // 가드 히스토리 항목은 페이지당 한 번만 유지 (이미 가드 상태면 중복으로 쌓지 않음)
+    function ensureExitGuard() {
+      try {
+        if (history.state && history.state.bbExitGuard) return;
+        history.pushState({ bbExitGuard: 1 }, '', location.href);
+      } catch (e) {}
+    }
+    function getSavedNickname() {
+      try { return (localStorage.getItem('bb_nickname') || '').trim(); } catch (e) { return ''; }
+    }
+    function openExitConfirm() {
+      try { saveAll(); } catch (e) {}
+      $exitConfirmModal.classList.add('open');
+    }
+    function closeExitConfirm() {
+      $exitConfirmModal.classList.remove('open');
+    }
+    function modalCloseButtonId(modal) {
+      switch (modal.id) {
+        case 'attendModal': return 'closeAttendBtn';
+        case 'comicModal': return 'closeComicBtn';
+        case 'multModal': return 'closeMultBtn';
+        case 'settingsModal': return 'closeSettingsBtn';
+        case 'galleryModal': return 'closeGalleryBtn';
+        case 'rubyModal': return 'closeRubyBtn';
+        case 'leaderboardModal': return 'closeLbBtn';
+        case 'achModal': return 'closeAchBtn';
+        case 'mailModal': return 'closeMailBtn';
+        case 'resetModal': return 'cancelResetBtn';
+        case 'chatModal': return 'closeChatBtn';
+        case 'chatReportModal': return 'chatReportCancelBtn';
+        case 'chatBlockModal': return 'chatBlockNoBtn';
+        default: return '';
+      }
+    }
+    function closeModalElement(modal) {
+      // 📝 닉네임 모달: 첫 접속(닉네임 미설정)에는 닉네임을 정해야 시작할 수 있으므로 닫지 않음
+      if (modal.id === 'nickModal' && !getSavedNickname()) {
+        showToast('닉네임을 정하면 시작할 수 있어요!');
+        return;
+      }
+      const btn = document.getElementById(modalCloseButtonId(modal));
+      if (btn) { try { btn.click(); } catch (e) {} }
+      // 버튼 클릭이 무시된 경우(만화 닫기 쿨다운 등)에도 화면은 닫히게 처리
+      if (modal.classList.contains('open')) modal.classList.remove('open');
+    }
+    // 지금 화면에서 가장 위에 떠 있는 모달/연출 하나 찾기 (z-index 기준)
+    function findTopLayer() {
+      let top = null;
+      const consider = (el, z, close) => { if (!top || z >= top.z) top = { el, z, close }; };
+      const zOf = (el) => parseInt(getComputedStyle(el).zIndex, 10) || 0;
+      document.querySelectorAll('.modal-backdrop.open').forEach((el) => {
+        if (el === $exitConfirmModal) return;
+        consider(el, zOf(el), () => closeModalElement(el));
+      });
+      if ($marsTeaserOverlay && $marsTeaserOverlay.classList.contains('show')) consider($marsTeaserOverlay, zOf($marsTeaserOverlay), () => finishMarsTeaser());
+      if ($earthEndingOverlay && $earthEndingOverlay.classList.contains('show')) consider($earthEndingOverlay, zOf($earthEndingOverlay), () => hideEndingOverlay());
+      if ($illustViewer && $illustViewer.classList.contains('show')) consider($illustViewer, zOf($illustViewer), () => closeIllustViewer());
+      if ($rocketLaunchOverlay && $rocketLaunchOverlay.classList.contains('show')) consider($rocketLaunchOverlay, zOf($rocketLaunchOverlay), () => finishRocketLaunchOverlay());
+      if ($earthIntroOverlay && $earthIntroOverlay.classList.contains('show')) consider($earthIntroOverlay, zOf($earthIntroOverlay), () => finishEarthIntro());
+      if ($journeyOverlay && $journeyOverlay.classList.contains('show')) consider($journeyOverlay, zOf($journeyOverlay), () => { if (journeyState) finishJourney(); else $journeyOverlay.classList.remove('show', 'on', 'jr-intro-on', 'jr-globe-on', 'jr-out'); });
+      if ($tripOverlay && $tripOverlay.classList.contains('show')) consider($tripOverlay, zOf($tripOverlay), () => { if (journeyState) finishJourney(); else closeTripOverlay(); });
+      if ($arrivalOverlay && $arrivalOverlay.classList.contains('show')) consider($arrivalOverlay, zOf($arrivalOverlay), () => finishJourney());
+      const $splash = document.getElementById('entrySplash');
+      if ($splash && !$splash.classList.contains('es-gone') && !$splash.classList.contains('es-out')) consider($splash, zOf($splash), () => { try { $splash.click(); } catch (e) {} });
+      return top;
+    }
+    // 닫을 수 없는 차단성 오버레이(정지 계정 · 사람인지 확인 · 환생 연출) — 뒤로가기로 빠져나가면 안 됨
+    function isBlockingOverlayShown() {
+      const ids = ['banOverlay', 'macroQuizModal', 'rebirthFxOverlay'];
+      for (let i = 0; i < ids.length; i++) {
+        const el = document.getElementById(ids[i]);
+        if (el && el.classList.contains('open')) return true;
+      }
+      return false;
+    }
+
+    function handleBackButton() {
+      if (exitGuardLeaving) return; // '종료'를 눌러 나가는 중에는 가로채지 않음
+      // 1) 종료 확인 모달이 이미 열려 있으면 → 닫고 게임 유지
+      if ($exitConfirmModal.classList.contains('open')) {
+        closeExitConfirm();
+        ensureExitGuard();
+        return;
+      }
+      // 2) 차단성 오버레이가 떠 있으면 → 빠져나가지 못하게 유지
+      if (isBlockingOverlayShown()) {
+        ensureExitGuard();
+        return;
+      }
+      // 3) 다른 모달/연출이 열려 있으면 → 가장 위의 것 하나만 닫고 게임 유지
+      const top = findTopLayer();
+      if (top) {
+        top.close();
+        ensureExitGuard();
+        return;
+      }
+      // 4) 메인 화면 → 진행 저장 후 게임 종료 확인 모달
+      openExitConfirm();
+      ensureExitGuard();
+    }
+
+    window.addEventListener('popstate', handleBackButton);
+
+    $exitCancelBtn.addEventListener('click', () => {
+      closeExitConfirm();
+      ensureExitGuard();
+    });
+    $exitConfirmBtn.addEventListener('click', () => {
+      try { saveAll(); } catch (e) {}
+      closeExitConfirm();
+      exitGuardLeaving = true;
+      // 빌드에 @capacitor/app 플러그인이 있으면 네이티브 앱 종료
+      try {
+        const capApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+        if (capApp && typeof capApp.exitApp === 'function') { capApp.exitApp(); return; }
+      } catch (e) {}
+      try {
+        if (navigator.app && typeof navigator.app.exitApp === 'function') { navigator.app.exitApp(); return; }
+      } catch (e) {}
+      // 웹/PWA: 가드 히스토리 항목을 빼고 이전 페이지로 돌아가기 (이전 페이지가 없으면 히스토리 한 칸만 이동)
+      try {
+        if (history.length > 2) { history.go(-2); return; }
+      } catch (e) {}
+      try { history.back(); } catch (e) {}
+    });
+
+    // 뒤로가기 한 번을 받아낼 가드 히스토리 항목을 준비 (이미 있으면 중복 추가 안 함)
+    ensureExitGuard();
+  })();
 })();
 </script>
 <!-- ☁️ Firebase 연동(선택): www/firebase-config.js 가 있으면 읽고, 없으면 조용히 로컬 모드로 동작 -->
@@ -8441,7 +8593,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261223-1845';
+  var APP_VERSION = '20261223-1920';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
