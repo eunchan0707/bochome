@@ -42,7 +42,7 @@
   .row.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   @media (max-width: 700px) { .row.cols-2, .row.cols-3 { grid-template-columns: 1fr; } }
   label.f { display: grid; gap: 5px; font-size: 12.5px; color: var(--muted); }
-  input[type="text"], input[type="number"], input[type="datetime-local"], textarea {
+  input[type="text"], input[type="number"], input[type="email"], input[type="password"], input[type="datetime-local"], textarea {
     width: 100%;
     background: #0d1529;
     color: var(--text);
@@ -121,13 +121,28 @@
     background: rgba(77, 224, 157, 0.15); color: var(--mint); font-size: 12.5px; font-weight: 700; }
   .muted { color: var(--muted); }
   a { color: var(--sky); }
+  /* ── 관리자 로그인 카드 ── */
+  .authDivider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; margin: 12px 0 10px; }
+  .authDivider::before, .authDivider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+  button.google { background: linear-gradient(180deg, #ffffff, #e6ebf7); color: #1f2937; border-color: #c9d2e6; }
+  button.google:hover { border-color: var(--gold); filter: brightness(1.02); }
+  button.google:disabled { filter: grayscale(0.4); }
+  .authSignedRow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .authAvatar { width: 38px; height: 38px; border-radius: 50%; background: var(--panel2); border: 1px solid var(--line);
+    display: inline-flex; align-items: center; justify-content: center; font-size: 18px; flex: 0 0 auto; }
+  .authWho { flex: 1; min-width: 190px; }
+  .authEmail { font-size: 14.5px; font-weight: 800; word-break: break-all; }
+  .authMeta { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.45; word-break: break-all; }
+  .warnbox { background: rgba(255, 107, 107, 0.10); border: 1px solid rgba(255, 107, 107, 0.55); border-radius: 10px;
+    padding: 10px 12px; font-size: 12.5px; color: #ffc2c9; line-height: 1.55; margin-top: 12px; }
+  .authNote { margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
   footer { max-width: 980px; margin: 0 auto; padding: 0 14px 30px; color: var(--muted); font-size: 12px; line-height: 1.6; }
 </style>
 </head>
 <body>
 <header>
   <h1>🏢 운영자 보상 콘솔 <span class="muted" style="font-size:13px; font-weight:400;">· 박스집 탈출: 건물주 키우기</span></h1>
-  <p>PC 브라우저에서 여는 테스트용 도구예요. Firebase 설정을 붙여넣고 연결하면 <b>닉네임 지정 우편(돈·루비) 발송</b>, <b>원격 쿠폰 추가·삭제</b>, <b>실시간 리더보드 순위 미리보기</b>를 할 수 있어요.</p>
+  <p>운영자 전용 도구예요. <b>① Firebase 연결 → 🔐 관리자 로그인</b>(Google 또는 이메일/비밀번호)을 하면 <b>닉네임 지정 우편(돈·루비) 발송</b>, <b>원격 쿠폰 추가·수정·삭제</b>, <b>명부 해제·랭킹 삭제</b>, <b>실시간 리더보드 순위 미리보기</b>를 바로 할 수 있어요. 버튼을 누르면 Firestore에 곧바로 반영돼요.</p>
 </header>
 
 <main>
@@ -155,6 +170,57 @@
       <label class="f">appId <input type="text" id="cfg_appId" autocomplete="off" spellcheck="false"></label>
     </div>
     <div class="msg" id="connMsg"></div>
+  </section>
+
+  <!-- ①-1 관리자 로그인 (Firebase Auth) -->
+  <section class="card" id="secAuth">
+    <h2>🔐 관리자 로그인</h2>
+    <p class="hint">
+      Firestore 보안 규칙의 <code>isAdmin()</code>은 <b>jeong20000707@gmail.com</b>(이메일 인증 완료)으로 로그인했거나 커스텀 클레임 <code>admin: true</code>가 있을 때만 우편 발송·쿠폰 저장·명부 해제·랭킹 삭제 같은 쓰기를 허용해요.
+      로그인 상태는 브라우저에 저장되어 새로고침해도 유지돼요.
+    </p>
+
+    <!-- 로그아웃 상태 -->
+    <div id="authSignedOut">
+      <div class="btnrow">
+        <button type="button" class="google" id="googleLoginBtn">🟢 Google로 관리자 로그인</button>
+        <span class="status" id="authStatus"><span class="dot"></span><span id="authText">Firebase 연결 후 로그인할 수 있어요</span></span>
+      </div>
+
+      <div class="authDivider">또는 이메일 / 비밀번호</div>
+
+      <div class="row cols-2">
+        <label class="f">이메일
+          <input type="email" id="authEmail" value="jeong20000707@gmail.com" placeholder="jeong20000707@gmail.com" autocomplete="username" spellcheck="false">
+        </label>
+        <label class="f">비밀번호 (저장하지 않아요)
+          <input type="password" id="authPassword" placeholder="비밀번호 입력" autocomplete="current-password">
+        </label>
+      </div>
+      <div class="btnrow">
+        <button type="button" class="primary" id="emailLoginBtn">🔑 비밀번호로 로그인</button>
+        <button type="button" id="resetPwBtn">✉️ 비밀번호 설정 / 재설정 메일 보내기</button>
+      </div>
+      <p class="authNote">
+        · <b>처음 비밀번호를 만들 때</b>: 위 <b>[Google로 관리자 로그인]</b>을 한 번 하면 같은 이메일 계정이 연결돼요. 그다음 <b>[비밀번호 설정 / 재설정 메일 보내기]</b>를 누르면 받은 메일의 링크에서 새 비밀번호를 정할 수 있어요.<br>
+        · 사이트에서 공개 회원가입은 만들지 않았어요. 비밀번호는 어디에도 저장되지 않아요.
+      </p>
+    </div>
+
+    <!-- 로그인 상태 -->
+    <div id="authSignedIn" style="display:none;">
+      <div class="authSignedRow">
+        <span class="authAvatar">👤</span>
+        <div class="authWho">
+          <div class="authEmail" id="authWhoEmail">-</div>
+          <div class="authMeta" id="authWhoMeta">-</div>
+        </div>
+        <span class="status" id="authAdminBadge"><span class="dot"></span><span id="authAdminText">확인 중…</span></span>
+        <button type="button" class="danger small" id="logoutBtn">로그아웃</button>
+      </div>
+      <div class="warnbox" id="authWarn" style="display:none;"></div>
+    </div>
+    <div class="msg" id="authMsg"></div>
   </section>
 
   <div id="adminArea" style="display:grid; gap:14px;">
@@ -275,7 +341,7 @@
     </section>
 
     <div class="note">
-      ⚠️ <b>보안 안내</b> — 지금 <code>firestore.rules</code>는 개발·테스트용이라 설정값을 아는 사람이면 누구나 우편·쿠폰을 쓰고 리더보드 점수를 올릴 수 있어요. 이 HTML 파일은 앱에 넣지 말고 PC에만 두세요. 스토어 출시 전에는 반드시 Firebase Auth(익명 로그인 + 운영자 권한) 기반 규칙으로 바꾸고, 테스트용 우편·쿠폰·리더보드 기록은 정리하세요.
+      ⚠️ <b>보안 안내</b> — Firestore 규칙의 <code>isAdmin()</code>은 <b>🔐 관리자 로그인</b>한 계정이 <code>jeong20000707@gmail.com</code>(이메일 인증 완료)이거나 커스텀 클레임 <code>admin: true</code>일 때만 우편·쿠폰·명부·랭킹 쓰기를 허용해요. 로그아웃 상태에서는 조회만 되고 쓰기 버튼은 권한 거부(permission-denied)돼요. 이 HTML 파일은 앱에 넣지 말고 운영자만 쓰세요.
     </div>
   </div>
 </main>
@@ -286,6 +352,7 @@
 
 <script src="https://www.gstatic.com/firebasejs/12.9.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.9.0/firebase-auth-compat.js"></script>
 <script>
 (function () {
   'use strict';
@@ -298,6 +365,13 @@
   var connected = false;
   var selectedNick = '';
   var couponsCache = [];
+
+  // ── 관리자 로그인 (Firebase Auth) 상태 ─────────────────────────────────
+  var ADMIN_EMAIL = 'jeong20000707@gmail.com';
+  var auth = null;          // firebase.auth(app) — 연결 후 생성
+  var authUnsub = null;     // onAuthStateChanged 구독 해제용
+  var currentUser = null;   // 현재 로그인한 사용자 (없으면 null)
+  var adminAllowed = false; // isAdmin() 규칙을 통과하는 계정인지 (토큰 클레임 기준)
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -393,8 +467,27 @@
   function explainError(e) {
     var code = String((e && e.code) || '');
     var msg = String((e && e.message) || e || '알 수 없는 오류');
+    var AUTH_MSG = {
+      'auth/invalid-credential': '비밀번호가 맞지 않거나 아직 비밀번호 계정이 없어요 — 비밀번호를 다시 확인하고, 처음이라면 [비밀번호 설정 / 재설정 메일 보내기]로 먼저 비밀번호를 정해 주세요. (Firebase 는 비밀번호 오류와 없는 계정을 구분해 알려주지 않아요.)',
+      'auth/wrong-password': '비밀번호가 올바르지 않아요. 다시 확인해 주세요.',
+      'auth/user-not-found': '이 이메일의 계정을 찾을 수 없어요. 먼저 [Google로 관리자 로그인]을 한 번 해 계정을 만들거나, Firebase 콘솔 → Authentication → Users 에서 이메일/비밀번호 계정을 추가한 뒤 다시 시도하세요.',
+      'auth/invalid-email': '이메일 형식이 올바르지 않아요.',
+      'auth/missing-password': '비밀번호를 입력해 주세요.',
+      'auth/popup-closed-by-user': '로그인 창을 닫아서 취소됐어요. 다시 시도해 주세요.',
+      'auth/cancelled-popup-request': '로그인 창 요청이 취소됐어요. 잠시 뒤 다시 시도해 주세요.',
+      'auth/popup-blocked': '브라우저가 로그인 팝업을 차단했어요. 다시 누르면 리디렉션 방식으로 시도할게요.',
+      'auth/operation-not-supported-in-this-environment': '이 환경(모바일 앱 내 브라우저 등)에서는 팝업 로그인이 지원되지 않아요. 리디렉션 방식으로 시도할게요.',
+      'auth/unauthorized-domain': '이 페이지 주소가 Firebase Authentication 의 [승인된 도메인]에 없어요 — Firebase 콘솔 → Authentication → 설정 → 승인된 도메인에 현재 사이트 도메인(예: eunchan0707.github.io)을 추가하세요. (file:// 로 열었다면 로컬 웹 서버 주소로 열어야 해요.)',
+      'auth/too-many-requests': '로그인 시도가 너무 많아 잠시 막혔어요. 몇 분 뒤 다시 시도해 주세요.',
+      'auth/network-request-failed': '네트워크 문제로 로그인하지 못했어요. 인터넷 연결을 확인하고 다시 시도하세요.',
+      'auth/user-disabled': '이 계정은 사용 중지됐어요.',
+      'auth/account-exists-with-different-credential': '같은 이메일의 계정이 다른 로그인 방식(Google/비밀번호)으로 이미 있어요. [Google로 관리자 로그인]으로 먼저 로그인해 계정을 연결하세요.',
+      'auth/credential-already-in-use': '이미 다른 계정에 연결된 로그인 정보예요.',
+      'auth/internal-error': 'Firebase 인증 내부 오류예요. 잠시 뒤 다시 시도하세요.'
+    };
+    if (AUTH_MSG[code]) return AUTH_MSG[code];
     if (code.indexOf('permission-denied') >= 0) {
-      return '권한 거부(permission-denied) — Firebase 콘솔 → Firestore Database → 규칙 탭에 firestore.rules 내용을 붙여넣고 [게시]했는지 확인하세요.';
+      return '권한 거부(permission-denied) — 🔐 관리자 로그인 카드에서 운영자 계정(' + ADMIN_EMAIL + ', 이메일 인증 완료)으로 로그인했는지, 그리고 Firestore 규칙에 새 isAdmin() 규칙이 게시됐는지 확인하세요.';
     }
     if (code.indexOf('not-found') >= 0 || msg.indexOf('NOT_FOUND') >= 0 || code.indexOf('404') >= 0) {
       return 'Firestore 데이터베이스를 찾을 수 없어요 — Firebase 콘솔 → Firestore Database → [데이터베이스 만들기]를 먼저 실행하세요.';
@@ -409,6 +502,192 @@
       return '쿼리 인덱스가 필요해요 — 오류 메시지에 나오는 링크로 색인을 만들거나, Firestore 콘솔 > 색인 탭을 확인하세요. (' + msg + ')';
     }
     return msg + (code ? ' [' + code + ']' : '');
+  }
+
+  // ── 🔐 관리자 로그인 (Firebase Auth) ─────────────────────────────────────
+  function authAvailable() {
+    return !!(auth && typeof firebase !== 'undefined' && firebase.auth);
+  }
+
+  function renderAuth() {
+    var outEl = $('authSignedOut'), inEl = $('authSignedIn');
+    if (!outEl || !inEl) return;
+    var user = currentUser;
+    if (user) {
+      outEl.style.display = 'none';
+      inEl.style.display = 'block';
+      $('authWhoEmail').textContent = user.email || '(이메일 없음)';
+      var prov = '';
+      try {
+        var ids = (user.providerData || []).map(function (p) { return p.providerId; });
+        if (ids.indexOf('google.com') >= 0) prov = 'Google';
+        if (ids.indexOf('password') >= 0) prov = prov ? (prov + ' + 이메일/비밀번호') : '이메일/비밀번호';
+      } catch (e) {}
+      $('authWhoMeta').textContent =
+        '이메일 인증: ' + (user.emailVerified ? '완료 ✅' : '미완료 ⚠️') +
+        (prov ? ' · 로그인 방식: ' + prov : '') +
+        ' · uid: ' + user.uid;
+      var badge = $('authAdminBadge'), btxt = $('authAdminText'), warn = $('authWarn');
+      if (adminAllowed) {
+        badge.className = 'status ok';
+        btxt.textContent = '관리자 권한 확인됨';
+        warn.style.display = 'none';
+        warn.textContent = '';
+      } else {
+        badge.className = 'status err';
+        btxt.textContent = '관리자 권한 없음';
+        var sameEmail = String(user.email || '').toLowerCase() === ADMIN_EMAIL.toLowerCase();
+        var reason;
+        if (!sameEmail) {
+          reason = '지금 로그인한 이메일(' + (user.email || '없음') + ')은 운영자 이메일(' + ADMIN_EMAIL + ')이 아니에요.';
+        } else if (!user.emailVerified) {
+          reason = '이메일은 맞지만 이메일 인증(email_verified)이 안 됐어요. 받은 인증 메일의 링크를 누르거나, [로그아웃] 후 Google 로그인으로 다시 로그인해 주세요.';
+        } else {
+          reason = '이메일은 맞지만 아직 관리자 권한이 확인되지 않았어요. [로그아웃] 후 다시 로그인해 보세요.';
+        }
+        warn.textContent = '⚠️ ' + reason + ' 이 상태로는 우편 발송·쿠폰 저장·명부 해제·랭킹 삭제가 Firestore 규칙에서 권한 거부(permission-denied)돼요. [로그아웃] 후 ' + ADMIN_EMAIL + ' 계정으로 다시 로그인하세요.';
+        warn.style.display = 'block';
+      }
+    } else {
+      outEl.style.display = 'block';
+      inEl.style.display = 'none';
+      var st = $('authStatus'), tx = $('authText');
+      if (st && tx) {
+        st.className = 'status' + (adminAllowed ? ' ok' : '');
+        tx.textContent = connected ? '미로그인 — 로그인 필요' : 'Firebase 연결 후 로그인할 수 있어요';
+      }
+    }
+  }
+
+  function attachAuth() {
+    if (authUnsub) { try { authUnsub(); } catch (e) {} authUnsub = null; }
+    currentUser = null;
+    adminAllowed = false;
+    if (!auth) { renderAuth(); return; }
+    authUnsub = auth.onAuthStateChanged(function (user) {
+      currentUser = user || null;
+      if (!user) {
+        adminAllowed = false;
+        renderAuth();
+        return;
+      }
+      // Firestore isAdmin() 규칙과 똑같이 토큰 클레임으로 관리자 여부를 판단
+      user.getIdTokenResult().then(function (tok) {
+        var c = (tok && tok.claims) || {};
+        adminAllowed = (c.admin === true) || (c.email === ADMIN_EMAIL && c.email_verified === true);
+      }).catch(function () {
+        adminAllowed = (user.email === ADMIN_EMAIL && user.emailVerified === true);
+      }).then(function () {
+        if (currentUser === user) renderAuth();
+      });
+    });
+    renderAuth();
+    // 팝업이 막힌 환경(모바일 등)에서 signInWithRedirect 로 돌아온 결과 처리
+    var doRedirect = (typeof auth.getRedirectResult === 'function') ? auth.getRedirectResult() : Promise.resolve(null);
+    doRedirect.then(function (res) {
+      if (res && res.user) {
+        setMsg($('authMsg'), '✅ Google 계정으로 로그인했어요: ' + (res.user.email || '(이메일 없음)'), 'ok');
+      }
+    }).catch(function (e) {
+      setMsg($('authMsg'), '❌ 리디렉션 로그인 실패: ' + explainError(e), 'err');
+    });
+  }
+
+  // 로그인 전이거나 관리자 계정이 아닐 때는 쓰기 버튼을 누르면 규칙 거부 대신 친절하게 안내
+  function canWriteAdmin(msgEl) {
+    if (connected && currentUser && adminAllowed) return true;
+    var why;
+    if (!authAvailable()) why = '먼저 ① Firebase 연결을 해 주세요.';
+    else if (!currentUser) why = '현재 로그인 전이에요. 위 🔐 관리자 로그인 카드에서 ' + ADMIN_EMAIL + ' 계정으로 로그인하면 바로 쓸 수 있어요. (Firestore 규칙이 관리자 로그인만 쓰기를 허용해요.)';
+    else why = '로그인한 계정(' + (currentUser.email || '이메일 없음') + ')에는 관리자 권한이 없어요. [로그아웃] 후 ' + ADMIN_EMAIL + ' 계정으로 다시 로그인해 주세요.';
+    setMsg(msgEl, '🔒 ' + why, 'err');
+    return false;
+  }
+
+  async function loginWithGoogle() {
+    if (!authAvailable()) { setMsg($('authMsg'), '먼저 ① Firebase 연결을 해 주세요.', 'err'); return; }
+    var provider = new firebase.auth.GoogleAuthProvider();
+    try { provider.setCustomParameters({ prompt: 'select_account' }); } catch (e) {}
+    setMsg($('authMsg'), 'Google 로그인 창을 여는 중…', 'info');
+    try {
+      var cred = await auth.signInWithPopup(provider);
+      var u = cred && cred.user;
+      setMsg($('authMsg'), '✅ Google 로그인 성공: ' + ((u && u.email) || '(이메일 없음)'), 'ok');
+      $('authPassword').value = '';
+    } catch (e) {
+      var code = String((e && e.code) || '');
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setMsg($('authMsg'), '로그인 창을 닫아 취소됐어요. 다시 시도해 주세요.', 'info');
+        return;
+      }
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+        setMsg($('authMsg'), '팝업 로그인이 막혀서 구글 리디렉션 로그인으로 전환할게요…', 'info');
+        try {
+          await auth.signInWithRedirect(provider);
+        } catch (e2) {
+          setMsg($('authMsg'), '❌ Google 로그인 실패(리디렉션): ' + explainError(e2), 'err');
+        }
+        return;
+      }
+      setMsg($('authMsg'), '❌ Google 로그인 실패: ' + explainError(e), 'err');
+    }
+  }
+
+  async function loginWithEmail() {
+    if (!authAvailable()) { setMsg($('authMsg'), '먼저 ① Firebase 연결을 해 주세요.', 'err'); return; }
+    var email = String($('authEmail').value || '').trim();
+    var pw = String($('authPassword').value || '');
+    if (!email) { setMsg($('authMsg'), '이메일을 입력해 주세요.', 'err'); $('authEmail').focus(); return; }
+    if (!pw) { setMsg($('authMsg'), '비밀번호를 입력해 주세요. 아직 비밀번호가 없다면 [비밀번호 설정 / 재설정 메일 보내기]를 먼저 눌러 정해 주세요.', 'err'); $('authPassword').focus(); return; }
+    var btn = $('emailLoginBtn');
+    btn.disabled = true;
+    setMsg($('authMsg'), '로그인 중…', 'info');
+    try {
+      var cred = await auth.signInWithEmailAndPassword(email, pw);
+      var u = cred && cred.user;
+      setMsg($('authMsg'), '✅ 비밀번호 로그인 성공: ' + ((u && u.email) || email), 'ok');
+      $('authPassword').value = '';
+    } catch (e) {
+      setMsg($('authMsg'), '❌ 비밀번호 로그인 실패: ' + explainError(e), 'err');
+    }
+    btn.disabled = false;
+  }
+
+  async function sendPasswordReset() {
+    if (!authAvailable()) { setMsg($('authMsg'), '먼저 ① Firebase 연결을 해 주세요.', 'err'); return; }
+    var email = String($('authEmail').value || '').trim();
+    if (!email) { setMsg($('authMsg'), '이메일을 입력해 주세요.', 'err'); $('authEmail').focus(); return; }
+    var btn = $('resetPwBtn');
+    btn.disabled = true;
+    setMsg($('authMsg'), '비밀번호 설정/재설정 메일 보내는 중…', 'info');
+    try {
+      await auth.sendPasswordResetEmail(email);
+      setMsg($('authMsg'),
+        '✅ ' + email + ' 로 비밀번호 설정/재설정 메일을 보냈어요.\n' +
+        '· 받은편지함(스팸함 포함)에서 Firebase 메일을 열고 링크를 눌러 새 비밀번호를 정하세요.\n' +
+        '· 아직 비밀번호 계정이 없다면 메일이 오지 않을 수 있어요 — 먼저 [Google로 관리자 로그인]을 한 번 한 뒤 다시 시도해 주세요.\n' +
+        '· 그다음 위 비밀번호 칸에 새 비밀번호를 넣고 [비밀번호로 로그인]을 누르면 돼요.', 'ok');
+    } catch (e) {
+      if (String((e && e.code) || '') === 'auth/user-not-found') {
+        setMsg($('authMsg'),
+          '❌ 이 이메일로 등록된 계정이 아직 없어요.\n' +
+          '먼저 [Google로 관리자 로그인]을 한 번 하면 같은 이메일 계정이 연결돼요. 또는 Firebase 콘솔 → Authentication → Users → [사용자 추가]에서 이메일/비밀번호 계정을 만든 뒤 다시 시도하세요.', 'err');
+      } else {
+        setMsg($('authMsg'), '❌ 비밀번호 재설정 메일 실패: ' + explainError(e), 'err');
+      }
+    }
+    btn.disabled = false;
+  }
+
+  async function logoutAdmin() {
+    if (!authAvailable()) return;
+    try {
+      await auth.signOut();
+      $('authPassword').value = '';
+      setMsg($('authMsg'), '로그아웃했어요.', 'info');
+    } catch (e) {
+      setMsg($('authMsg'), '❌ 로그아웃 실패: ' + explainError(e), 'err');
+    }
   }
 
   // ── 연결 ────────────────────────────────────────────────────────────────
@@ -434,21 +713,26 @@
           if (firebase.apps[i].name === 'bb-admin') existing = firebase.apps[i];
         }
       } catch (e) {}
+      if (authUnsub) { try { authUnsub(); } catch (e0) {} authUnsub = null; }
       if (existing) { try { await existing.delete(); } catch (e2) {} }
       app = firebase.initializeApp(cfg, 'bb-admin');
       db = firebase.firestore(app);
+      auth = (typeof firebase.auth === 'function') ? firebase.auth(app) : null;
+      attachAuth();
       // 연결 + 규칙 확인용 읽기 1회
       await db.collection('nicknames').limit(1).get();
       connected = true;
       setConnStatus('ok', '연결됨 · ' + cfg.projectId);
-      setMsg($('connMsg'), '✅ Firestore 연결 성공! 이제 아래에서 닉네임 검색·우편 발송·쿠폰 관리를 할 수 있어요.', 'ok');
+      setMsg($('connMsg'), '✅ Firestore 연결 성공! 이제 아래 🔐 관리자 로그인 후 닉네임 검색·우편 발송·쿠폰 관리를 바로 할 수 있어요.', 'ok');
       $('adminArea').style.display = 'grid';
+      renderAuth();
       await Promise.all([loadNicknames(''), loadCoupons(), loadLeaderboard()]);
     } catch (e) {
       connected = false;
       db = null;
       setConnStatus('err', '연결 실패');
       setMsg($('connMsg'), '❌ 연결 실패: ' + explainError(e), 'err');
+      renderAuth();
     }
   }
 
@@ -511,6 +795,7 @@
 
   async function unlockNickname(key, nick) {
     if (!connected) return;
+    if (!canWriteAdmin($('nickMsg'))) return;
     if (!window.confirm("'" + nick + "' 닉네임을 명부에서 해제할까요?\n\n해제하면 그 플레이어(또는 다른 사람)가 같은 닉네임을 다시 등록할 수 있어요. 우편함 내용은 그대로 남습니다.")) return;
     try {
       await db.collection('nicknames').doc(key).delete();
@@ -528,6 +813,7 @@
 
   async function sendMail() {
     if (!connected || !db) return;
+    if (!canWriteAdmin($('mailSendMsg'))) return;
     var nick = normalizeNickname($('mailNick').value);
     if (!nick) { setMsg($('mailSendMsg'), '받는 닉네임을 입력해 주세요.', 'err'); $('mailNick').focus(); return; }
     if (nick.length > 12) { setMsg($('mailSendMsg'), '앱에서 닉네임은 최대 12자까지 저장돼요. 12자 이하로 입력해 주세요.', 'err'); return; }
@@ -621,6 +907,7 @@
 
   async function deleteMail(nick, id) {
     if (!connected) return;
+    if (!canWriteAdmin($('mailboxMsg'))) return;
     if (!window.confirm('이 우편을 삭제할까요? 플레이어가 아직 받지 않았다면 지급되지 않아요.')) return;
     try {
       await mailItemsRef(nick).doc(id).delete();
@@ -666,6 +953,7 @@
 
   async function saveCoupon() {
     if (!connected || !db) return;
+    if (!canWriteAdmin($('couponMsg'))) return;
     var code = String($('cpCode').value || '').trim();
     if (!code) { setMsg($('couponMsg'), '쿠폰 코드를 입력해 주세요.', 'err'); $('cpCode').focus(); return; }
     if (code.indexOf('/') >= 0) { setMsg($('couponMsg'), "쿠폰 코드에는 '/'를 쓸 수 없어요.", 'err'); return; }
@@ -778,6 +1066,7 @@
 
   async function deleteCoupon(code) {
     if (!connected || !db) return;
+    if (!canWriteAdmin($('couponMsg'))) return;
     if (!window.confirm("'" + code + "' 쿠폰을 삭제할까요?\n\n사용 기록(쿠폰을 쓴 닉네임 목록)도 함께 지워져서, 같은 코드를 다시 만들면 다시 쓸 수 있게 됩니다.")) return;
     try {
       var couponRef = db.collection('coupons').doc(code);
@@ -854,6 +1143,7 @@
 
   async function deleteLeaderboardEntry(key, nick) {
     if (!connected) return;
+    if (!canWriteAdmin($('lbMsg'))) return;
     if (!window.confirm("'" + (nick || key) + "' 님의 리더보드 기록을 삭제할까요?")) return;
     try {
       await db.collection('leaderboard').doc(key).delete();
@@ -878,6 +1168,14 @@
   });
 
   $('connectBtn').addEventListener('click', connect);
+
+  // 🔐 관리자 로그인 버튼
+  $('googleLoginBtn').addEventListener('click', loginWithGoogle);
+  $('emailLoginBtn').addEventListener('click', loginWithEmail);
+  $('resetPwBtn').addEventListener('click', sendPasswordReset);
+  $('logoutBtn').addEventListener('click', logoutAdmin);
+  $('authEmail').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('authPassword').focus(); } });
+  $('authPassword').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); loginWithEmail(); } });
 
   $('nickSearch').addEventListener('keydown', function (e) { if (e.key === 'Enter') loadNicknames($('nickSearch').value); });
   $('searchBtn').addEventListener('click', function () { loadNicknames($('nickSearch').value); });
@@ -947,6 +1245,7 @@
 
   // ── 시작: 저장된 설정이 있으면 자동 연결 ─────────────────────────────────
   (function boot() {
+    renderAuth();
     var saved = loadSavedCfg();
     if (saved) {
       writeCfgInputs(saved);
