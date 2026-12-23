@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <title>박스집 탈출: 건물주 키우기</title>
-<link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=20261223-1605">
-<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261223-1605">
+<link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=20261223-1615">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261223-1615">
 <style>
 /*
 Look concept (off-the-phone):
@@ -2267,6 +2267,10 @@ html, body {
         <div><div class="shop-name">🖼 일러스트 다시 보기</div><div class="shop-desc" id="galleryDesc">지금까지 본 풍경 일러스트를 다시 볼 수 있어요</div></div>
         <button class="shop-buy" id="openGalleryBtn" type="button" style="background:#7c3aed;">열기</button>
       </div>
+      <div class="shop-item" id="settingsBlockedItem" style="flex-direction:column; align-items:stretch; gap:6px;">
+        <div><div class="shop-name">🚫 차단한 유저 관리</div><div class="shop-desc" id="settingsBlockedDesc">차단한 유저가 없어요</div></div>
+        <div class="bb-blocked-list" id="settingsBlockedList"></div>
+      </div>
       <div class="shop-item">
         <div><div class="shop-name">🗑️ 게임 초기화</div><div class="shop-desc">현재 진행 데이터를 처음으로 되돌려요</div></div>
         <button class="shop-buy" id="resetBtn" type="button" style="background:#c53030;">초기화</button>
@@ -2490,7 +2494,7 @@ html, body {
 <div class="toast" id="toast"></div>
 
 <!-- 🌍 3D 회전 지구본 이동 연출 엔진 (외부 에셋: globe-map.jpg · coast-data.b64 · plane-sprite.webp, ?v= 캐시 무효화) -->
-<script src="globe3d.js?v=20261223-1605" data-v="20261223-1605"></script>
+<script src="globe3d.js?v=20261223-1615" data-v="20261223-1615"></script>
 <script>
 (() => {
   // 국가별 전체 데이터 (한국 완성 → 비행기 타고 이동 → 현지 거지부터 다시 시작 + 영구 배수 x2!)
@@ -4646,6 +4650,7 @@ html, body {
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => $toast.classList.remove('show'), 2200);
   }
+  window.bbShowToast = showToast;
 
   function playPop(pitch = 420) {
     if (!state.sound) return;
@@ -8136,7 +8141,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261223-1605';
+  var APP_VERSION = '20261223-1615';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
@@ -8480,7 +8485,7 @@ html, body {
     margin:8px 0 10px;
   }
   .bb-chat-msg {
-    display:flex; flex-direction:column; gap:2px;
+    display:flex; flex-direction:column; gap:2px; text-align:left;
     padding:7px 10px; border-radius:10px;
     background:rgba(255,255,255,0.08);
     font-size:13px; color:#f1f5f9; word-break:break-word;
@@ -8506,17 +8511,86 @@ html, body {
     background:#f59e0b; color:#0f172a; font-weight:900; font-size:13.5px; cursor:pointer;
   }
   .bb-chat-send:disabled { opacity:0.45; cursor:default; }
+  .bb-chat-head { flex-wrap:wrap; row-gap:2px; }
+  .bb-chat-meta { display:inline-flex; align-items:center; gap:5px; flex-shrink:0; }
+  .bb-chat-time { font-variant-numeric:tabular-nums; }
+  .bb-chat-actions { display:inline-flex; align-items:center; gap:4px; }
+  .bb-chat-act {
+    border:1px solid rgba(148,163,184,0.32); background:rgba(15,23,42,0.6);
+    color:#cbd5e1; font-family:inherit; font-size:9.5px; font-weight:800; line-height:1;
+    padding:4px 6px; border-radius:999px; cursor:pointer; white-space:nowrap;
+  }
+  .bb-chat-act.report { color:#fca5a5; border-color:rgba(248,113,113,0.4); }
+  .bb-chat-act.block { color:#fcd34d; border-color:rgba(250,204,21,0.4); }
+  .bb-chat-act.done { opacity:0.55; cursor:default; }
+  .bb-blocked-bar {
+    display:none; align-items:center; flex-wrap:wrap; gap:5px;
+    margin-top:6px; padding:5px 7px; border-radius:10px;
+    background:rgba(248,113,113,0.1); border:1px solid rgba(248,113,113,0.3);
+    font-size:10.5px; color:#fecaca;
+  }
+  .bb-blocked-bar.show { display:flex; }
+  .bb-blocked-chip {
+    display:inline-flex; align-items:center; gap:4px; padding:2px 3px 2px 8px;
+    border-radius:999px; background:rgba(15,23,42,0.65); border:1px solid rgba(148,163,184,0.3);
+    color:#f1f5f9; font-size:10.5px; font-weight:700; max-width:100%; overflow-wrap:anywhere;
+  }
+  .bb-unblock-btn {
+    border:0; border-radius:999px; padding:4px 8px; font-family:inherit;
+    font-size:10px; font-weight:800; background:#f59e0b; color:#0f172a; cursor:pointer; flex-shrink:0;
+  }
+  .bb-blocked-list { display:flex; flex-direction:column; gap:5px; width:100%; }
+  .bb-blocked-row {
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    padding:5px 8px; border-radius:9px; background:rgba(15,23,42,0.55);
+    border:1px solid rgba(148,163,184,0.22); font-size:12px; color:#f1f5f9;
+  }
+  .bb-blocked-name { min-width:0; overflow-wrap:anywhere; font-weight:700; }
+  .bb-report-reasons { display:flex; flex-direction:column; gap:6px; margin:10px 0; }
+  .bb-report-reason {
+    min-height:40px; border-radius:10px; border:1px solid rgba(148,163,184,0.3);
+    background:#253257; color:#f1f5f9; font-family:inherit; font-size:13px; font-weight:700; cursor:pointer;
+  }
 </style>
 <div class="modal-backdrop" id="chatModal" role="dialog" aria-modal="true">
   <div class="modal">
     <h3>💬 전체 유저 채팅방</h3>
     <p id="chatStatus" style="font-size:11.5px; color:#94a3b8; margin:2px 0 0;">연결 중...</p>
+    <div class="bb-blocked-bar" id="chatBlockedBar"></div>
     <div class="bb-chat-list" id="chatList"></div>
     <form class="bb-chat-form" id="chatForm">
       <input class="bb-chat-input" id="chatInput" type="text" maxlength="100" placeholder="메시지 입력 (최대 100자)" autocomplete="off">
       <button class="bb-chat-send" id="chatSendBtn" type="submit">전송</button>
     </form>
     <button class="btn-secondary" id="closeChatBtn" type="button" style="width:100%; margin-top:8px;">닫기</button>
+  </div>
+</div>
+<!-- 🚨 채팅 신고 사유 선택 -->
+<div class="modal-backdrop" id="chatReportModal" role="dialog" aria-modal="true" style="z-index:47;">
+  <div class="modal" style="width:min(330px, 100%);">
+    <h3>🚨 신고하기</h3>
+    <p id="chatReportTarget" style="margin-bottom:4px;">신고할 메시지</p>
+    <p id="chatReportPreview" style="font-size:11.5px; color:#cbd5e1; background:rgba(15,23,42,0.55); border:1px solid rgba(148,163,184,0.22); border-radius:9px; padding:7px 9px; word-break:break-word;"></p>
+    <div class="bb-report-reasons" id="chatReportReasons">
+      <button type="button" class="bb-report-reason" data-reason="욕설·비방">욕설·비방</button>
+      <button type="button" class="bb-report-reason" data-reason="도배·스팸">도배·스팸</button>
+      <button type="button" class="bb-report-reason" data-reason="부적절한 내용">부적절한 내용</button>
+      <button type="button" class="bb-report-reason" data-reason="기타">기타</button>
+    </div>
+    <div class="modal-actions">
+      <button class="modal-btn" id="chatReportCancelBtn" type="button">취소</button>
+    </div>
+  </div>
+</div>
+<!-- 🚫 채팅 차단 확인 -->
+<div class="modal-backdrop" id="chatBlockModal" role="dialog" aria-modal="true" style="z-index:47;">
+  <div class="modal" style="width:min(330px, 100%);">
+    <h3>🚫 차단하기</h3>
+    <p id="chatBlockTarget" style="white-space:pre-line; margin-bottom:12px;"></p>
+    <div class="modal-actions">
+      <button class="modal-btn" id="chatBlockNoBtn" type="button">취소</button>
+      <button class="modal-btn danger" id="chatBlockYesBtn" type="button">차단</button>
+    </div>
   </div>
 </div>
 <script>
@@ -8531,6 +8605,11 @@ html, body {
   var sendBtn = document.getElementById('chatSendBtn');
   var unsub = null;
   var lastSent = 0;
+  var BLOCKED_KEY = 'bb_blocked_users';
+  var REPORTED_KEY = 'bb_reported_msgs';
+  var lastRows = [];
+  var reportTarget = null;
+  var blockTarget = null;
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -8555,20 +8634,151 @@ html, body {
     } catch (e) {}
     return null;
   }
+  function normNick(s) {
+    s = String(s == null ? '' : s).trim();
+    try { if (s.normalize) s = s.normalize('NFC'); } catch (e) {}
+    return s.toLowerCase();
+  }
+  function readList(key) {
+    try {
+      var raw = localStorage.getItem(key);
+      if (!raw) return [];
+      var arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr.filter(function (x) { return typeof x === 'string' && x; }) : [];
+    } catch (e) { return []; }
+  }
+  function writeList(key, arr) {
+    try { localStorage.setItem(key, JSON.stringify(arr)); } catch (e) {}
+  }
+  function getBlocked() { return readList(BLOCKED_KEY); }
+  function isBlocked(nick) {
+    var t = normNick(nick);
+    return getBlocked().some(function (n) { return normNick(n) === t; });
+  }
+  function getReported() { return readList(REPORTED_KEY); }
+  var chatToastTimer = null;
+  function chatToast(msg) {
+    if (typeof window.bbShowToast === 'function') { window.bbShowToast(msg); return; }
+    var el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(chatToastTimer);
+    chatToastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+  }
+  function renderBlockedUI() {
+    var blocked = getBlocked();
+    var bar = document.getElementById('chatBlockedBar');
+    if (bar) {
+      if (!blocked.length) { bar.classList.remove('show'); bar.innerHTML = ''; }
+      else {
+        bar.innerHTML = '<span>🚫 차단한 유저</span>' + blocked.map(function (n) {
+          return '<span class="bb-blocked-chip">' + esc(n) + '<button type="button" class="bb-unblock-btn" data-unblock="' + esc(n) + '">해제</button></span>';
+        }).join('');
+        bar.classList.add('show');
+      }
+    }
+    var desc = document.getElementById('settingsBlockedDesc');
+    var list = document.getElementById('settingsBlockedList');
+    if (desc) desc.textContent = blocked.length ? ('차단한 유저 ' + blocked.length + '명 · 해제를 누르면 다시 보여요') : '차단한 유저가 없어요';
+    if (list) {
+      list.innerHTML = blocked.map(function (n) {
+        return '<div class="bb-blocked-row"><span class="bb-blocked-name">' + esc(n) + '</span><button type="button" class="bb-unblock-btn" data-unblock="' + esc(n) + '">해제</button></div>';
+      }).join('');
+    }
+  }
   function renderRows(rows) {
+    lastRows = rows || [];
     var me = getNick();
-    if (!rows.length) {
-      listEl.innerHTML = '<div style="text-align:center; color:#94a3b8; font-size:12.5px; padding:24px 0;">첫 인사를 남겨 보세요!</div>';
+    var visible = lastRows.filter(function (r) { return !isBlocked(r.nick); });
+    if (!visible.length) {
+      listEl.innerHTML = lastRows.length
+        ? '<div style="text-align:center; color:#94a3b8; font-size:12.5px; padding:24px 0;">차단한 유저의 메시지는 숨겨졌어요.<br>설정에서 차단을 해제할 수 있어요.</div>'
+        : '<div style="text-align:center; color:#94a3b8; font-size:12.5px; padding:24px 0;">첫 인사를 남겨 보세요!</div>';
       return;
     }
-    listEl.innerHTML = rows.map(function (r) {
+    var reported = getReported();
+    listEl.innerHTML = visible.map(function (r) {
       var mine = r.nick === me ? ' mine' : '';
+      var id = r._id || '';
+      var actions = '';
+      if (!mine) {
+        var done = reported.indexOf(id) !== -1;
+        actions = '<span class="bb-chat-actions">'
+          + '<button type="button" class="bb-chat-act report' + (done ? ' done' : '') + '" data-act="report" data-id="' + esc(id) + '"' + (done ? ' disabled' : '') + '>' + (done ? '신고됨' : '신고') + '</button>'
+          + '<button type="button" class="bb-chat-act block" data-act="block" data-id="' + esc(id) + '">차단</button>'
+          + '</span>';
+      }
       return '<div class="bb-chat-msg' + mine + '">'
-        + '<div class="bb-chat-head"><span class="bb-chat-nick">' + esc(r.nick || '익명') + '</span><span>' + fmtTime(r.createdAt) + '</span></div>'
+        + '<div class="bb-chat-head"><span class="bb-chat-nick">' + esc(r.nick || '익명') + '</span>'
+        + '<span class="bb-chat-meta"><span class="bb-chat-time">' + fmtTime(r.createdAt) + '</span>' + actions + '</span></div>'
         + '<div>' + esc(r.text || '') + '</div>'
         + '</div>';
     }).join('');
     listEl.scrollTop = listEl.scrollHeight;
+  }
+  function openReport(row) {
+    reportTarget = row;
+    var tEl = document.getElementById('chatReportTarget');
+    var pEl = document.getElementById('chatReportPreview');
+    if (tEl) tEl.textContent = "'" + (row.nick || '익명') + "' 님의 메시지를 신고합니다.";
+    if (pEl) pEl.textContent = '"' + String(row.text || '').slice(0, 80) + '"';
+    var m = document.getElementById('chatReportModal');
+    if (m) m.classList.add('open');
+  }
+  function submitReport(reason) {
+    var row = reportTarget;
+    var m = document.getElementById('chatReportModal');
+    if (m) m.classList.remove('open');
+    reportTarget = null;
+    if (!row) return;
+    var id = row._id || '';
+    var rep = getReported();
+    if (rep.indexOf(id) === -1) { rep.push(id); writeList(REPORTED_KEY, rep); }
+    renderRows(lastRows);
+    chatToast('신고가 접수되었습니다.');
+    try {
+      var db = getDb();
+      var fv = window.firebase && window.firebase.firestore && window.firebase.firestore.FieldValue;
+      if (db && fv && typeof fv.serverTimestamp === 'function') {
+        db.collection('chat_reports').add({
+          reporterNick: getNick(),
+          reportedNick: row.nick || '익명',
+          messageId: id,
+          messageText: String(row.text || '').slice(0, 200),
+          reason: String(reason || '기타'),
+          createdAt: fv.serverTimestamp()
+        }).catch(function () {});
+      }
+    } catch (e) {}
+  }
+  function openBlock(row) {
+    blockTarget = row;
+    var tEl = document.getElementById('chatBlockTarget');
+    if (tEl) tEl.textContent = "'" + (row.nick || '익명') + "' 님을 차단할까요?\n차단하면 이 유저의 메시지가 더 이상 보이지 않아요.";
+    var m = document.getElementById('chatBlockModal');
+    if (m) m.classList.add('open');
+  }
+  function confirmBlock() {
+    var row = blockTarget;
+    var m = document.getElementById('chatBlockModal');
+    if (m) m.classList.remove('open');
+    blockTarget = null;
+    if (!row) return;
+    var nick = row.nick || '익명';
+    var list = getBlocked();
+    var exists = list.some(function (n) { return normNick(n) === normNick(nick); });
+    if (!exists) { list.push(nick); writeList(BLOCKED_KEY, list); }
+    renderBlockedUI();
+    renderRows(lastRows);
+    chatToast("'" + nick + "' 님을 차단했어요. 설정에서 해제할 수 있어요.");
+  }
+  function unblockNick(nick) {
+    var list = getBlocked().filter(function (n) { return normNick(n) !== normNick(nick); });
+    writeList(BLOCKED_KEY, list);
+    renderBlockedUI();
+    renderRows(lastRows);
+    chatToast("'" + nick + "' 님 차단을 해제했어요.");
   }
   function subscribe() {
     var db = getDb();
@@ -8581,7 +8791,7 @@ html, body {
     unsub = db.collection('chats').orderBy('createdAt', 'desc').limit(50)
       .onSnapshot(function (snap) {
         var rows = [];
-        snap.forEach(function (doc) { rows.push(doc.data() || {}); });
+        snap.forEach(function (doc) { var d = doc.data() || {}; d._id = doc.id; rows.push(d); });
         rows.reverse();
         renderRows(rows);
       }, function () {
@@ -8630,6 +8840,7 @@ html, body {
   if (btn) btn.addEventListener('click', function () {
     setChatUnreadCount(0);
     modal.classList.add('open');
+    renderBlockedUI();
     subscribe();
     var db = getDb();
     if (db) {
@@ -8676,6 +8887,51 @@ html, body {
       setTimeout(function () { sendBtn.disabled = false; }, 1200);
     });
   });
+  if (listEl) listEl.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('button[data-act]') : null;
+    if (!b || b.disabled) return;
+    var id = b.getAttribute('data-id') || '';
+    var row = null;
+    for (var i = 0; i < lastRows.length; i++) { if (lastRows[i]._id === id) { row = lastRows[i]; break; } }
+    if (!row) return;
+    if (b.getAttribute('data-act') === 'report') openReport(row);
+    else if (b.getAttribute('data-act') === 'block') openBlock(row);
+  });
+  var reasonsEl = document.getElementById('chatReportReasons');
+  if (reasonsEl) reasonsEl.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('button[data-reason]') : null;
+    if (!b) return;
+    submitReport(b.getAttribute('data-reason'));
+  });
+  var reportCancel = document.getElementById('chatReportCancelBtn');
+  if (reportCancel) reportCancel.addEventListener('click', function () {
+    var m = document.getElementById('chatReportModal');
+    if (m) m.classList.remove('open');
+    reportTarget = null;
+  });
+  var reportModal = document.getElementById('chatReportModal');
+  if (reportModal) reportModal.addEventListener('click', function (e) {
+    if (e.target === reportModal) { reportModal.classList.remove('open'); reportTarget = null; }
+  });
+  var blockYes = document.getElementById('chatBlockYesBtn');
+  if (blockYes) blockYes.addEventListener('click', confirmBlock);
+  var blockNo = document.getElementById('chatBlockNoBtn');
+  if (blockNo) blockNo.addEventListener('click', function () {
+    var m = document.getElementById('chatBlockModal');
+    if (m) m.classList.remove('open');
+    blockTarget = null;
+  });
+  var blockModal = document.getElementById('chatBlockModal');
+  if (blockModal) blockModal.addEventListener('click', function (e) {
+    if (e.target === blockModal) { blockModal.classList.remove('open'); blockTarget = null; }
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-unblock]') : null;
+    if (!b) return;
+    e.preventDefault();
+    unblockNick(b.getAttribute('data-unblock') || '');
+  });
+  renderBlockedUI();
 })();
 </script>
 <!-- 🚫 실시간 정지(bans.json) & 강제 초기화(resets.json) 운영 제어 -->
