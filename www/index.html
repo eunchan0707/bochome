@@ -59,17 +59,27 @@ body {
 }
 
 @media (min-width: 820px) {
+  /* 태블릿·PC에서도 모바일과 같은 풀스크린 하단 5탭·서랍 레이어를 그대로 사용.
+     이전 2단 sticky 레이아웃은 .shop-panel에 stacking context(position: sticky)를 만들어
+     내부의 .tabs(z-index 25)·.panel-body(z-index 22)가 .house-stage(z-index 1) 뒤로 가려졌음. */
   .app {
-    grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
-    align-items: start;
-    padding-top: 8px;
-    gap: 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: stretch;
+    height: 100dvh;
+    padding: 0;
+    gap: 0;
   }
   .shop-panel {
-    position: sticky;
-    top: 12px;
-    max-height: calc(100dvh - 36px);
-    overflow-y: auto;
+    position: static;
+    top: auto;
+    max-height: none;
+    overflow: visible;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
   }
 }
 
@@ -3390,6 +3400,8 @@ html, body {
   let bgmAudio = null;
   let bgmCurrentTrack = '';
   let bgmUnlocked = false;
+  let bgmAppActive = true; // 앱(탭/네이티브)이 포그라운드인지 여부 — 백그라운드에선 BGM을 멈춤
+  let bgmPageHidden = false; // pagehide/freeze 발생 후 pagehide 상태 (재생 루프가 다시 켜지지 않게)
   function ensureBgmAudio() {
     if (bgmAudio) return bgmAudio;
     try {
@@ -3411,7 +3423,7 @@ html, body {
     const a = ensureBgmAudio();
     if (!a) return;
     const track = getBgmTrackForView();
-    const shouldPlay = !!state.sound && !marsTeaserOpen;
+    const shouldPlay = !!state.sound && !marsTeaserOpen && !document.hidden && !bgmPageHidden && bgmAppActive;
     let trackChanged = false;
     if (track !== bgmCurrentTrack) {
       bgmCurrentTrack = track;
@@ -3442,6 +3454,24 @@ html, body {
     try { document.addEventListener(ev, unlockBgmOnGesture, { passive: true, capture: true }); }
     catch { try { document.addEventListener(ev, unlockBgmOnGesture, true); } catch {} }
   });
+  // 📴 앱이 백그라운드로 가면 BGM 정지, 돌아오면 (소리 ON일 때만) 재생 재개
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { bgmPageHidden = true; bgmPause(); }
+    else { bgmPageHidden = false; bgmAppActive = true; syncBgm(); }
+  });
+  window.addEventListener('pagehide', () => { bgmPageHidden = true; bgmPause(); });
+  window.addEventListener('pageshow', () => { bgmPageHidden = false; bgmAppActive = true; syncBgm(); });
+  document.addEventListener('freeze', () => { bgmPageHidden = true; bgmPause(); }, { capture: true });
+  document.addEventListener('resume', () => { bgmPageHidden = false; bgmAppActive = true; syncBgm(); }, { capture: true });
+  try {
+    const capApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+    if (capApp && typeof capApp.addListener === 'function') {
+      capApp.addListener('appStateChange', ({ isActive }) => {
+        bgmAppActive = !!isActive;
+        if (bgmAppActive) syncBgm(); else bgmPause();
+      });
+    }
+  } catch {}
 
   // 🚀 우주선 발사 연출: 70단계(국제우주정거장) 인수 만화가 닫힌 뒤 약 2.8초 재생 → 완료/건너뛰기 시 우주 궤도 배경 + 엔딩
   const ROCKET_LAUNCH_MS = 2800;
@@ -8593,7 +8623,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261223-1920';
+  var APP_VERSION = '20261223-1950';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
