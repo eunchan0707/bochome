@@ -436,6 +436,26 @@ html, body {
   margin: 0 !important;
   backdrop-filter: blur(4px);
 }
+.topbar-nav-group {
+  display: flex; align-items: center; gap: 3px; flex-wrap: nowrap;
+  min-width: 0; flex: 1; overflow-x: auto; scrollbar-width: none;
+  -webkit-overflow-scrolling: touch; padding: 2px 0;
+}
+.topbar-nav-group::-webkit-scrollbar { display: none; }
+.topbar-nav-group .icon-btn,
+#settingsBtn.icon-btn {
+  min-height: clamp(28px, 8vw, 32px) !important;
+  padding: 0 clamp(4px, 1.3vw, 6px) !important;
+  font-size: clamp(9.5px, 2.7vw, 11px) !important;
+  line-height: 1.1 !important;
+  white-space: nowrap !important;
+  flex: 0 0 auto;
+}
+@media (max-width: 395px) {
+  .topbar { gap: 4px !important; }
+  .topbar-nav-group { gap: 2px !important; }
+  #strPotionBtn { padding: 0 5px !important; }
+}
 .tap-box {
   position: fixed;
   left: 10px;
@@ -2177,16 +2197,16 @@ html, body {
 </script>
 <div class="app">
   <section class="stage">
-    <div class="topbar" style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-      <div style="display:flex; align-items:center; gap:3px; flex-wrap:wrap; min-width:0; flex:1;">
-        <button class="icon-btn mail-btn" id="attendBtn" type="button" style="min-height:32px; padding:0 5px; font-size:11px; white-space:nowrap;">📅 출석<span class="mail-dot" id="attDot" style="display:none;">!</span></button>
-        <button class="icon-btn mail-btn" id="achBtn" type="button" style="min-height:32px; padding:0 5px; font-size:11px; white-space:nowrap;">🏆 업적<span class="mail-dot" id="achDot" style="display:none;">0</span></button>
-        <button class="icon-btn mail-btn" id="rankBtn" type="button" style="min-height:32px; padding:0 5px; font-size:11px; white-space:nowrap;">🥇 랭킹</button>
-        <button class="icon-btn mail-btn" id="chatBtn" type="button" style="min-height:32px; padding:0 5px; font-size:11px; white-space:nowrap;">💬 채팅<span class="mail-dot" id="chatDot" style="display:none;">N</span></button>
-        <button class="icon-btn mail-btn" id="mailBtn" type="button" style="min-height:32px; padding:0 5px; font-size:11px; white-space:nowrap;">📬 우편<span class="mail-dot" id="mailDot" style="display:none;">0</span></button>
-        <button class="icon-btn mail-btn" id="strPotionBtn" type="button" title="힘의 포션 사용" style="min-height:32px; padding:0 8px; font-size:11.5px; white-space:nowrap; overflow:visible;">🧪<span class="mail-dot" id="strPotionDot" style="display:none; top:-7px; right:-5px; background:#f59e0b; color:#0f172a; font-size:9.5px; min-width:16px; height:16px;">0</span></button>
+    <div class="topbar" id="topActionBar" style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+      <div class="topbar-nav-group">
+        <button class="icon-btn mail-btn" id="attendBtn" type="button">📅 출석<span class="mail-dot" id="attDot" style="display:none;">!</span></button>
+        <button class="icon-btn mail-btn" id="achBtn" type="button">🏆 업적<span class="mail-dot" id="achDot" style="display:none;">0</span></button>
+        <button class="icon-btn mail-btn" id="rankBtn" type="button">🥇 랭킹</button>
+        <button class="icon-btn mail-btn" id="chatBtn" type="button">💬 채팅<span class="mail-dot" id="chatDot" style="display:none;">N</span></button>
+        <button class="icon-btn mail-btn" id="mailBtn" type="button">📬 우편<span class="mail-dot" id="mailDot" style="display:none;">0</span></button>
+        <button class="icon-btn mail-btn" id="strPotionBtn" type="button" title="힘의 포션 사용" style="overflow:visible;">🧪<span class="mail-dot" id="strPotionDot" style="display:none; top:-7px; right:-5px; background:#f59e0b; color:#0f172a; font-size:9.5px; min-width:16px; height:16px;">0</span></button>
       </div>
-      <button class="icon-btn" id="settingsBtn" type="button" style="min-height:32px; padding:0 7px; font-size:11px; white-space:nowrap; flex-shrink:0;">⚙️ 설정</button>
+      <button class="icon-btn" id="settingsBtn" type="button" style="flex-shrink:0;">⚙️ 설정</button>
     </div>
 
     <!-- 실사 집 / 세계 랜드마크 무대 -->
@@ -8902,7 +8922,30 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261223-2100';
+  function syncTopHudLayout() {
+    var bar = document.getElementById('topActionBar');
+    var fever = document.getElementById('feverTopRow');
+    var buffs = document.getElementById('buffStackWrap');
+    if (!bar || !fever) return;
+    var barRect = bar.getBoundingClientRect();
+    if (barRect.bottom > 0) {
+      fever.style.top = Math.round(barRect.bottom + 6) + 'px';
+      if (buffs) {
+        var fRect = fever.getBoundingClientRect();
+        buffs.style.top = Math.round((fRect.bottom > 0 ? fRect.bottom : barRect.bottom + 32) + 6) + 'px';
+      }
+    }
+  }
+  window.addEventListener('resize', syncTopHudLayout);
+  window.addEventListener('orientationchange', function () { setTimeout(syncTopHudLayout, 120); });
+  if (document.fonts && document.fonts.ready) { document.fonts.ready.then(syncTopHudLayout); }
+  setTimeout(syncTopHudLayout, 80);
+  setTimeout(syncTopHudLayout, 500);
+})();
+</script>
+<script>
+(function () {
+  var APP_VERSION = '20261223-2105';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
