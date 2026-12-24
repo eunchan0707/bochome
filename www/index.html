@@ -1989,11 +1989,12 @@ html, body {
   }
   .sky-orb {
     position: absolute;
-    width: 64px;
-    height: 64px;
+    width: clamp(58px, 11vmin, 88px);
+    height: clamp(58px, 11vmin, 88px);
     transform: translate(-50%, -50%);
     pointer-events: none;
-    transition: opacity 1.2s ease;
+    filter: drop-shadow(0 0 12px rgba(255, 244, 195, 0.45));
+    transition: opacity 1.2s ease, top 0.35s ease, left 0.35s ease;
   }
 </style>
 <style>
@@ -9117,7 +9118,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261224-0905';
+  var APP_VERSION = '20261224-0915';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
@@ -10364,16 +10365,34 @@ html, body {
       }
     }
 
-    // 움직이는 해·달 호(arc) 궤도: x=14%..86%, y=27% → 8% → 27%
-    const xPct = 14 + st.t * 72;
-    const yPct = 27 - Math.sin(st.t * Math.PI) * 18;
+    // 전 기종 반응형 해·달 호(arc) 궤도: 실제 상단 HUD 바닥(px) + 42px 아래 ~ 화면 40% 이내
+    const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 720;
+    let hudBottom = 110;
+    try {
+      ['board','topActionBar','feverTopRow','buffStackWrap'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const r = el.getBoundingClientRect();
+        if (r.height > 0 && r.bottom < vh * 0.45 && r.bottom > hudBottom) hudBottom = r.bottom;
+      });
+      const stHud = document.querySelector('.stage-hud');
+      if (stHud) {
+        const r = stHud.getBoundingClientRect();
+        if (r.height > 0 && r.bottom < vh * 0.45 && r.bottom > hudBottom) hudBottom = r.bottom;
+      }
+    } catch {}
+    const orbHalf = Math.max(29, Math.min(44, Math.min(window.innerWidth || 360, vh) * 0.055));
+    const minY = Math.min(vh * 0.36, hudBottom + Math.max(36, orbHalf + 8));
+    const maxY = Math.min(vh * 0.42, minY + 56);
+    const xPct = 16 + st.t * 68;
+    const yPx = maxY - Math.sin(st.t * Math.PI) * (maxY - minY);
     const hideMoonOnEarth = (activeSkyReg === 'earth' && st.moonVis > 0);
     $sunOrb.style.left = xPct.toFixed(1) + '%';
-    $sunOrb.style.top = yPct.toFixed(1) + '%';
-    $sunOrb.style.opacity = st.sunVis ? '0.92' : '0';
+    $sunOrb.style.top = yPx.toFixed(1) + 'px';
+    $sunOrb.style.opacity = st.sunVis ? '0.96' : '0';
     $moonOrb.style.left = xPct.toFixed(1) + '%';
-    $moonOrb.style.top = yPct.toFixed(1) + '%';
-    $moonOrb.style.opacity = (st.moonVis && !hideMoonOnEarth) ? '0.94' : '0';
+    $moonOrb.style.top = yPx.toFixed(1) + 'px';
+    $moonOrb.style.opacity = (st.moonVis && !hideMoonOnEarth) ? '0.96' : '0';
   };
 
   document.addEventListener('DOMContentLoaded', () => {
@@ -10385,6 +10404,8 @@ html, body {
     updateSkyModePills();
     syncLiveSky(activeSkyReg, activeSkyAll6);
     setInterval(() => syncLiveSky(activeSkyReg, activeSkyAll6), 30000);
+    window.addEventListener('resize', () => syncLiveSky(activeSkyReg, activeSkyAll6));
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', () => syncLiveSky(activeSkyReg, activeSkyAll6));
   });
 })();
 </script>
