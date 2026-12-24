@@ -725,12 +725,14 @@ html, body {
   transition: transform 0.08s ease;
 }
 .hero-wrap.work-hop {
-  animation: heroHop 0.22s ease-out;
+  transform-origin: center bottom !important;
+  animation: heroHop 0.18s ease-out;
 }
 @keyframes heroHop {
-  0% { transform: translateX(-50%) translateY(0) scale(1); }
-  45% { transform: translateX(-50%) translateY(-11%) scale(1.035); }
-  100% { transform: translateX(-50%) translateY(0) scale(1); }
+  0% { transform: translateX(-50%) scale(1, 1); }
+  38% { transform: translateX(-50%) scale(1.035, 0.955); }
+  72% { transform: translateX(-50%) scale(0.99, 1.018); }
+  100% { transform: translateX(-50%) scale(1, 1); }
 }
 
 .ruby-btn {
@@ -8099,11 +8101,15 @@ html, body {
     $moneyVal.classList.add('bump');
     setTimeout(() => $moneyVal.classList.remove('bump'), 80);
 
-    $heroWrap.classList.remove('work-hop');
-    $partnerWrap.classList.remove('partner-act');
-    void $heroWrap.offsetWidth;
-    $heroWrap.classList.add('work-hop');
-    $partnerWrap.classList.add('partner-act');
+    const __hopNow = performance.now();
+    if (!window.__lastHeroHopAt || __hopNow - window.__lastHeroHopAt >= 180) {
+      window.__lastHeroHopAt = __hopNow;
+      $heroWrap.classList.remove('work-hop');
+      $partnerWrap.classList.remove('partner-act');
+      void $heroWrap.offsetWidth;
+      $heroWrap.classList.add('work-hop');
+      $partnerWrap.classList.add('partner-act');
+    }
 
     triggerSceneAction(getTierIdx(), gain, feverTimer > 0);
     if (!fromScene) {
@@ -8871,8 +8877,10 @@ html, body {
     autoTapSubTick++;
     // 💰 자동터치 팝업도 매 타마다 정확히 1회분(gain)만 표시 (3회 묶어 x3 표시하던 것 제거)
     triggerSceneAction(getTierIdx(), gain, feverTimer > 0);
-    // 홉 모션(강제 리플로우)만 3회마다 실행해 모바일 성능 유지
-    if (autoTapSubTick % 3 === 0) {
+    // 발 고정 스쿼시 바운스: 자동터치 중엔 0.9초에 1번만 은은하게 실행해 눈 피로 방지
+    const __autoHopNow = performance.now();
+    if (!window.__lastHeroHopAt || __autoHopNow - window.__lastHeroHopAt >= 900) {
+      window.__lastHeroHopAt = __autoHopNow;
       $heroWrap.classList.remove('work-hop');
       $partnerWrap.classList.remove('partner-act');
       void $heroWrap.offsetWidth;
