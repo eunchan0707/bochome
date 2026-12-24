@@ -8649,47 +8649,41 @@ html, body {
   $cancelResetBtn.addEventListener('click', () => $resetModal.classList.remove('open'));
   $resetModal.addEventListener('click', (e) => { if (e.target === $resetModal) $resetModal.classList.remove('open'); });
   $confirmResetBtn.addEventListener('click', () => {
+    if ($confirmResetBtn.disabled) return;
+    $confirmResetBtn.disabled = true;
+    $confirmResetBtn.textContent = '초기화 중...';
     const __oldNick = getNickname();
-    const __keepUid = getDeviceUid(); // ☁️ Firebase 닉네임 소유자(기기) ID는 초기화해도 유지
+    const __keepUid = getDeviceUid();
     state.money = 0; state.total = 0; state.clicks = 0; state.ruby = 0; state.rebirth = 0; state.heroLv = 0;
     autoTapPerm = false; autoTapOn = true; autoTapSec = 0; boostSec = 0; strPotionSec = 0; feverVal = 0; feverTimer = 0; autoTapLv = 0; autoTapAcc = 0;
     curCountryIdx = 0; curTierIdx = 0;
     leaderboardLastSig = '';
+    let __finished = false;
+    const __finishReset = () => {
+      if (__finished) return;
+      __finished = true;
+      try { window.__bbResetting = true; } catch {}
+      try { localStorage.clear(); } catch {}
+      try { localStorage.setItem('bb_uid', __keepUid); } catch {}
+      try { localStorage.setItem(HERO_LV_KEY, '0'); localStorage.setItem(HERO_MIG_KEY, '1'); } catch {}
+      try { location.reload(); } catch {
+        $confirmResetBtn.disabled = false;
+        $confirmResetBtn.textContent = '초기화';
+      }
+    };
+    // ☁️ Firebase 리더보드·닉네임 삭제 완료 대기(최대 2.5초) 후 로컬 100% 삭제 + 새로고침
     if (__oldNick && cloudReady() && typeof window.BB_CLOUD.deleteOldNicknameRecords === 'function') {
-      window.BB_CLOUD.deleteOldNicknameRecords(__oldNick, __keepUid);
+      setTimeout(__finishReset, 2500);
+      try {
+        Promise.resolve(window.BB_CLOUD.deleteOldNicknameRecords(__oldNick, __keepUid))
+          .then(__finishReset, __finishReset);
+      } catch { __finishReset(); }
+    } else {
+      __finishReset();
     }
-    try { localStorage.clear(); } catch {}
-    try { localStorage.setItem('bb_uid', __keepUid); } catch {}
-    // 🦸 주인공 능력 초기화(Lv.0) + 마이그레이션 완료 표시(다시 옛 bb_c_* 합산하지 않음)
-    try { localStorage.setItem(HERO_LV_KEY, '0'); localStorage.setItem(HERO_MIG_KEY, '1'); } catch {}
-    // 🖼 초기화 후 갤러리 '본 일러스트'도 새 출발에 맞게 다시 계산 (한국 첫 장면만 해금)
-    seenSceneSet = null;
-    try { localStorage.removeItem(SEEN_SCENE_MIG_KEY); localStorage.removeItem(SEEN_SCENE_MIG_KEY_V2); localStorage.removeItem(EARTH_INTRO_SEEN_KEY); localStorage.removeItem(EARTH_INTRO_PENDING_KEY); } catch {}
-    migrateSeenScenesOnce();
-    migrateSeenScenesV2();
-    COUNTRIES.forEach(c => {
-      c.clicks.forEach(u => { state.cUps[u.id] = 0; });
-      c.autos.forEach(u => { state.aUps[u.id] = 0; });
-    });
-    REGION_IDS.forEach(rid => {
-      REGION_ASSETS[rid].forEach(u => { state.aUps[u.id] = 0; });
-      REGION_FRIENDS[rid].forEach(u => { state.fUps[u.id] = 0; });
-    });
-    viewRegionIdx = -1; prevRegionNavOpen = false;
-    lastHeroTier = -1; lastHeroRank = -1; lastImgShown = ''; lastCityKey = '';
-    updateAutoTapUI();
-    saveAll();
-    $resetModal.classList.remove('open');
-    refreshNickUI();
-    if ($nickInput) $nickInput.value = '';
-    const $nb = document.getElementById('nickImportBox');
-    if ($nb) $nb.style.display = 'none';
-    if ($nickModal) $nickModal.classList.add('open');
-    renderHeader();
-    renderPanel();
   });
 
-  window.addEventListener('pagehide', saveAll);
+  window.addEventListener('pagehide', () => { if (!window.__bbResetting) saveAll(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { saveAll(); syncLeaderboard(); } else { pullRemoteMails(); syncLeaderboard(); } });
 
   let autoTapPerm = (() => { try { return localStorage.getItem('bb_autotap_perm') === '1'; } catch { return false; } })();
@@ -9112,7 +9106,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261224-0920';
+  var APP_VERSION = '20261224-0935';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
