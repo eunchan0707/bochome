@@ -1980,13 +1980,7 @@ html, body {
     opacity: 0;
     transition: opacity 1.2s ease, background 1.2s ease;
   }
-  #skyCelestialWrap {
-    position: fixed !important;
-    inset: 0 !important;
-    pointer-events: none !important;
-    z-index: 3 !important;
-    overflow: hidden !important;
-  }
+  #skyCelestialWrap { display: none !important; }
   .sky-orb {
     position: absolute;
     width: clamp(58px, 11vmin, 88px);
@@ -9118,7 +9112,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261224-0915';
+  var APP_VERSION = '20261224-0920';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
@@ -10389,10 +10383,10 @@ html, body {
     const hideMoonOnEarth = (activeSkyReg === 'earth' && st.moonVis > 0);
     $sunOrb.style.left = xPct.toFixed(1) + '%';
     $sunOrb.style.top = yPx.toFixed(1) + 'px';
-    $sunOrb.style.opacity = st.sunVis ? '0.96' : '0';
+    $sunOrb.style.opacity = '0';
     $moonOrb.style.left = xPct.toFixed(1) + '%';
     $moonOrb.style.top = yPx.toFixed(1) + 'px';
-    $moonOrb.style.opacity = (st.moonVis && !hideMoonOnEarth) ? '0.96' : '0';
+    $moonOrb.style.opacity = '0';
   };
 
   document.addEventListener('DOMContentLoaded', () => {
