@@ -2563,6 +2563,23 @@ html, body {
   </div>
 </div>
 
+<!-- 💸 생활지원금 수령 선택 모달 (그냥 받기 1배 / 광고 보고 2배) -->
+<div class="modal-backdrop" id="supportDropModal" role="dialog" aria-modal="true">
+  <div class="modal" style="background:#f8fafc; color:#0f172a; border:3px solid #1e293b; box-shadow:0 8px 0 #1e293b;">
+    <h3 style="color:#0f172a;">💸 생활지원금 도착!</h3>
+    <p id="supportDropSub" style="color:#334155; font-size:14px; font-weight:700; margin:6px 0 12px;">기본 지원금을 바로 받거나, 광고 보고 2배로 받으세요!</p>
+    <div style="background:#ecfdf5; border:2px solid #10b981; border-radius:12px; padding:12px; text-align:center; margin-bottom:12px;">
+      <div style="font-size:11.5px; color:#047857; font-weight:700;">기본 지원금</div>
+      <div id="supportDropBaseAmt" style="font-size:20px; font-weight:900; color:#065f46; margin-top:2px;">+0원</div>
+      <div id="supportDropDoubleAmt" style="font-size:12.5px; font-weight:800; color:#b45309; margin-top:4px;">🎬 2배 수령 시: +0원</div>
+    </div>
+    <div class="modal-actions">
+      <button class="modal-btn" id="supportDropNormalBtn" type="button" style="background:#e2e8f0; color:#0f172a; border-color:#334155; font-weight:800;">그냥 받기</button>
+      <button class="ad-btn" id="supportDropDoubleBtn" type="button" style="flex:1.4; min-height:44px; font-size:14px;">🎬 2배 받기</button>
+    </div>
+  </div>
+</div>
+
 <!-- 우편함 모달 (운영자 보상 수령) -->
 <div class="modal-backdrop" id="achModal" role="dialog" aria-modal="true">
   <div class="modal">
@@ -5622,12 +5639,16 @@ html, body {
     { id: 'earn_1000t', title: '🌐 1,000조원 황제', desc: '누적 수익 1,000조원 달성', ruby: 120, check: () => state.total >= 1e15 }
   ];
 
+  const TAP_CLAIM_MAX_K = 200; // 평생 최대 200회 × 5💎 = 1,000💎 (200,000터치) 상한
+  const TAP_CLAIM_MAX_RUBY = TAP_CLAIM_MAX_K * 5;
   function getTapClaimedK() {
-    try { return Math.max(0, Math.floor(Number(localStorage.getItem('bb_tap_claimed_k')) || 0)); } catch { return 0; }
+    try { return Math.max(0, Math.min(TAP_CLAIM_MAX_K, Math.floor(Number(localStorage.getItem('bb_tap_claimed_k')) || 0))); } catch { return 0; }
   }
   function getTapPendingK() {
-    const totalK = Math.floor(Math.max(0, state.clicks) / 1000);
-    return Math.max(0, totalK - getTapClaimedK());
+    const claimedK = getTapClaimedK();
+    if (claimedK >= TAP_CLAIM_MAX_K) return 0;
+    const totalK = Math.min(TAP_CLAIM_MAX_K, Math.floor(Math.max(0, state.clicks) / 1000));
+    return Math.max(0, totalK - claimedK);
   }
   function isAchClaimed(id) {
     try { return localStorage.getItem(`bb_ach_${id}`) === '1'; } catch { return false; }
@@ -5641,34 +5662,40 @@ html, body {
   function renderAchModal() {
     if (!$achList) return;
     $achList.innerHTML = '';
-    // 👆 누적 터치 반복 업적 (1,000번마다 💎 5 루비 영구 누적 + 일괄 수령)
+    // 👆 누적 터치 반복 업적 (1,000번마다 💎 5 루비 · 평생 최대 200회 = 1,000💎 상한 · 자동터치 포함)
     {
       const totalClicks = Math.floor(Math.max(0, state.clicks));
       const claimedK = getTapClaimedK();
-      const totalK = Math.floor(totalClicks / 1000);
+      const totalK = Math.min(TAP_CLAIM_MAX_K, Math.floor(totalClicks / 1000));
       const pendingK = Math.max(0, totalK - claimedK);
       const pendingRuby = pendingK * 5;
+      const claimedRuby = claimedK * 5;
+      const isCapDone = claimedK >= TAP_CLAIM_MAX_K;
       const curProgress = totalClicks % 1000;
       const row = document.createElement('div');
-      row.className = 'mail-item';
-      row.style.borderColor = pendingK > 0 ? '#fde047' : 'rgba(255,255,255,0.18)';
-      row.innerHTML = `<div style="min-width:0; flex:1;"><div class="mail-title">👆 누적 터치 보상 (반복)</div><div class="mail-sub">1,000번마다 💎 5 루비 · 누적 ${totalClicks.toLocaleString('ko-KR')}번 (${curProgress.toLocaleString('ko-KR')} / 1,000)</div><div class="mail-amt">${pendingK > 0 ? `수령 가능: 💎 +${pendingRuby.toLocaleString('ko-KR')} 루비 (${pendingK.toLocaleString('ko-KR')}회분)` : '다음 1,000번 달성 시 💎 +5 루비'}</div></div>`;
+      row.className = 'mail-item' + (isCapDone ? ' claimed' : '');
+      row.style.borderColor = isCapDone ? 'rgba(255,255,255,0.14)' : (pendingK > 0 ? '#fde047' : 'rgba(255,255,255,0.18)');
+      row.innerHTML = `<div style="min-width:0; flex:1;"><div class="mail-title">👆 누적 터치 보상 (최대 ${TAP_CLAIM_MAX_RUBY.toLocaleString('ko-KR')}💎)</div><div class="mail-sub">${isCapDone ? `평생 상한 달성! · 총 ${claimedRuby.toLocaleString('ko-KR')} / ${TAP_CLAIM_MAX_RUBY.toLocaleString('ko-KR')}💎 수령 완료` : `1,000번마다 💎 5 루비 · ${claimedRuby.toLocaleString('ko-KR')} / ${TAP_CLAIM_MAX_RUBY.toLocaleString('ko-KR')}💎 (${curProgress.toLocaleString('ko-KR')} / 1,000)`}</div><div class="mail-amt">${isCapDone ? `완료 (${TAP_CLAIM_MAX_RUBY.toLocaleString('ko-KR')}/${TAP_CLAIM_MAX_RUBY.toLocaleString('ko-KR')}💎)` : (pendingK > 0 ? `수령 가능: 💎 +${pendingRuby.toLocaleString('ko-KR')} 루비 (${pendingK.toLocaleString('ko-KR')}회분)` : '다음 1,000번 달성 시 💎 +5 루비')}</div></div>`;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'mail-claim';
-      btn.disabled = pendingK <= 0;
-      btn.textContent = pendingK > 0 ? `받기 (${pendingRuby.toLocaleString('ko-KR')})` : '진행중';
-      if (pendingK > 0) btn.style.background = '#16a34a';
+      btn.disabled = isCapDone || pendingK <= 0;
+      btn.textContent = isCapDone ? '완료' : (pendingK > 0 ? `받기 (${pendingRuby.toLocaleString('ko-KR')})` : '진행중');
+      if (!isCapDone && pendingK > 0) btn.style.background = '#16a34a';
       btn.addEventListener('click', () => {
-        const nowK = Math.floor(Math.max(0, state.clicks) / 1000);
-        const claimNow = Math.max(0, nowK - getTapClaimedK());
+        const prevClaimedK = getTapClaimedK();
+        if (prevClaimedK >= TAP_CLAIM_MAX_K) return;
+        const nowK = Math.min(TAP_CLAIM_MAX_K, Math.floor(Math.max(0, state.clicks) / 1000));
+        const claimNow = Math.max(0, nowK - prevClaimedK);
         if (claimNow <= 0) return;
         const gain = claimNow * 5;
         writeKey('bb_tap_claimed_k', String(nowK));
         state.ruby += gain;
         saveAll();
         playPop(840);
-        showToast(`👆 누적 터치 보상 💎 +${gain.toLocaleString('ko-KR')} 루비 (${claimNow.toLocaleString('ko-KR')}회분) 일괄 수령!`);
+        showToast(nowK >= TAP_CLAIM_MAX_K
+          ? `👆 누적 터치 보상 💎 +${gain.toLocaleString('ko-KR')} 루비 수령! (평생 상한 1,000💎 달성!)`
+          : `👆 누적 터치 보상 💎 +${gain.toLocaleString('ko-KR')} 루비 (${claimNow.toLocaleString('ko-KR')}회분) 일괄 수령!`);
         renderHeader();
         renderAchModal();
         updateAchBadge();
@@ -8225,28 +8252,26 @@ html, body {
     }, SUPPORT_DROP_SHOW_MS);
   }
 
-  function collectSupportDrop(el) {
-    if (!supportDropEl || supportDropEl !== el) return;
-    if (supportDropHideTimer) { clearTimeout(supportDropHideTimer); supportDropHideTimer = null; }
+  let supportDropPendingReward = 0;
+  function grantSupportDrop(mult) {
+    const reward = Math.max(10000, Math.round(supportDropPendingReward * (mult || 1)));
+    supportDropPendingReward = 0;
+    const modal = document.getElementById('supportDropModal');
+    if (modal) modal.classList.remove('open');
 
-    const reward = getSupportDropReward();
     state.money += reward;
     state.total += reward;
     saveAll();
     renderHeader();
     refreshAffordability();
 
-    // 경쾌한 코인/팝 사운드 (state.sound가 false면 playPop 내부에서 재생하지 않음)
     playPop(880);
     setTimeout(() => playPop(1240), 110);
 
-    // 수령 위치에서 +금액 플로팅 텍스트
-    const stageRect = $houseStage.getBoundingClientRect();
-    const r = el.getBoundingClientRect();
     const pop = document.createElement('div');
     pop.className = 'fx-burst-item';
-    pop.style.left = ((r.left + r.width / 2 - stageRect.left) / (stageRect.width || 1) * 100) + '%';
-    pop.style.top = ((r.top + r.height / 2 - stageRect.top) / (stageRect.height || 1) * 100) + '%';
+    pop.style.left = '50%';
+    pop.style.top = '48%';
     pop.style.zIndex = '21';
     pop.style.fontSize = '21px';
     pop.style.color = '#fff082';
@@ -8256,11 +8281,44 @@ html, body {
     $houseStage.appendChild(pop);
     setTimeout(() => pop.remove(), 860);
 
-    showToast(`💸 생활지원금 +${fmtKRW(reward)} 수령!`);
+    showToast(mult >= 2
+      ? `💸 생활지원금 2배 +${fmtKRW(reward)} 수령!`
+      : `💸 생활지원금 +${fmtKRW(reward)} 수령!`);
 
     removeSupportDrop();
     scheduleSupportDrop();
   }
+
+  function collectSupportDrop(el) {
+    if (!supportDropEl || supportDropEl !== el) return;
+    if (supportDropHideTimer) { clearTimeout(supportDropHideTimer); supportDropHideTimer = null; }
+
+    const reward = getSupportDropReward();
+    supportDropPendingReward = reward;
+    removeSupportDrop();
+
+    const modal = document.getElementById('supportDropModal');
+    if (!modal) { grantSupportDrop(1); return; }
+
+    const baseEl = document.getElementById('supportDropBaseAmt');
+    const dblEl = document.getElementById('supportDropDoubleAmt');
+    const dblBtn = document.getElementById('supportDropDoubleBtn');
+    const subEl = document.getElementById('supportDropSub');
+    if (baseEl) baseEl.textContent = `+${fmtKRW(reward)}`;
+    if (dblEl) dblEl.textContent = `${autoTapPerm ? '👑 광고 없이 2배' : '🎬 2배 수령 시'}: +${fmtKRW(reward * 2)}`;
+    if (dblBtn) dblBtn.textContent = autoTapPerm ? '👑 즉시 2배 받기' : '🎬 2배 받기 (광고)';
+    if (subEl) subEl.textContent = autoTapPerm
+      ? '광고 제거 보유 중! 광고 없이 바로 2배로 받으세요!'
+      : '기본 지원금을 바로 받거나, 광고 보고 2배로 받으세요!';
+    modal.classList.add('open');
+  }
+
+  (function bindSupportDropModal() {
+    const normalBtn = document.getElementById('supportDropNormalBtn');
+    const doubleBtn = document.getElementById('supportDropDoubleBtn');
+    if (normalBtn) normalBtn.addEventListener('click', () => grantSupportDrop(1));
+    if (doubleBtn) doubleBtn.addEventListener('click', () => grantSupportDrop(2));
+  })();
 
   // 🧪 QA 전용: 팝업 즉시 등장 (정상 플레이에서는 호출되지 않음)
   window.__spawnSupportDrop = function () { spawnSupportDrop(); };
@@ -9106,7 +9164,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261224-0935';
+  var APP_VERSION = '20261224-1105';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
