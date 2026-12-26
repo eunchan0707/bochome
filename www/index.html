@@ -2000,13 +2000,13 @@ html, body {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   padding: 24px;
   background: #070b10;
-  opacity: 1; transition: opacity 0.35s ease;
+  opacity: 1; transition: opacity 0.45s ease;
   cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
 #studioSplash img {
   width: min(72vw, 320px); max-height: 70vh; height: auto; display: block;
   object-fit: contain; border-radius: 18px;
-  animation: esRise 0.45s cubic-bezier(.2, .85, .3, 1) both;
+  opacity: 1;
 }
 #studioSplash.ss-out { opacity: 0; pointer-events: none; }
 #studioSplash.ss-gone { display: none; }
@@ -2066,11 +2066,13 @@ html, body {
 #entrySplash.es-out { opacity: 0; }
 #entrySplash.es-fast { transition-duration: 0.18s; }
 #entrySplash.es-gone { display: none; }
+#entrySplash.es-wait .es-inner { opacity: 0; animation: none; }
+#entrySplash.es-wait .es-bar-fill { animation: none; width: 0%; }
 @keyframes esRise { 0% { opacity: 0; transform: translateY(10px) scale(0.97); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
-@keyframes esBarFill { 0% { width: 6%; } 100% { width: 100%; } }
+@keyframes esBarFill { 0% { width: 0%; } 100% { width: 100%; } }
 @media (prefers-reduced-motion: reduce) {
-  #entrySplash .es-inner { animation: none; }
-  #entrySplash .es-bar-fill { animation: none; width: 100%; }
+  #entrySplash .es-inner, #entrySplash.es-wait .es-inner { animation: none; opacity: 1; }
+  #entrySplash .es-bar-fill, #entrySplash.es-wait .es-bar-fill { animation: none; width: 100%; }
 }
 
 /* ⏱️ 오프라인 보상 배너 — 자리 비운 시간·수령액을 크게 강조 (기존 수식·버튼 ID 그대로) */
@@ -2221,8 +2223,8 @@ html, body {
 <div id="studioSplash" role="dialog" aria-label="CHANCE STUDIO">
   <img src="chs-logo.jpg" alt="CHANCE STUDIO" draggable="false">
 </div>
-<!-- 🚀 진입 스플래시 (약 1.2초 뒤 자동 페이드 · 화면을 탭하면 즉시 닫힘) -->
-<div id="entrySplash" role="dialog" aria-label="박스집 탈출: 건물주 키우기 시작 화면">
+<!-- 🚀 진입 스플래시 (로고 종료 직후 0%→100% 재생 · 탭하면 즉시 닫힘) -->
+<div id="entrySplash" class="es-wait" role="dialog" aria-label="박스집 탈출: 건물주 키우기 시작 화면">
   <div class="es-inner">
     <img class="es-logo" id="entrySplashLogo" src="splash-logo.jpg" alt="박스집 탈출: 건물주 키우기 아이콘" width="512" height="512" draggable="false">
     <div class="es-title"><span class="es-gold">박스집 탈출</span>: 건물주 키우기</div>
@@ -2261,9 +2263,10 @@ html, body {
     }, fadeMs + 10);
   }
   function skip() { finish(SKIP_FADE_MS); }
-  function startEntryTimer() {
+  function startEntryTimer(extraMs) {
+    el.classList.remove('es-wait');
     clearTimeout(holdTimer);
-    holdTimer = setTimeout(function () { finish(AUTO_FADE_MS); }, AUTO_HOLD_MS);
+    holdTimer = setTimeout(function () { finish(AUTO_FADE_MS); }, AUTO_HOLD_MS + (extraMs || 0));
   }
   var ss = document.getElementById('studioSplash');
   if (ss) {
@@ -2272,19 +2275,19 @@ html, body {
       if (ssDone) return;
       ssDone = true;
       clearTimeout(ssTimer);
+      startEntryTimer(fadeMs);
       ss.classList.add('ss-out');
       setTimeout(function () {
         ss.classList.add('ss-gone');
         ss.setAttribute('aria-hidden', 'true');
-        startEntryTimer();
-      }, fadeMs);
+      }, fadeMs + 10);
     }
-    ssTimer = setTimeout(function () { endStudio(350); }, 2000);
+    ssTimer = setTimeout(function () { endStudio(450); }, 2000);
     ['pointerdown', 'touchstart', 'click'].forEach(function (ev) {
-      try { ss.addEventListener(ev, function () { endStudio(160); }, { passive: true }); } catch (e) { ss.addEventListener(ev, function () { endStudio(160); }); }
+      try { ss.addEventListener(ev, function () { endStudio(180); }, { passive: true }); } catch (e) { ss.addEventListener(ev, function () { endStudio(180); }); }
     });
   } else {
-    startEntryTimer();
+    startEntryTimer(0);
   }
   ['pointerdown', 'touchstart', 'click'].forEach(function (ev) {
     try { el.addEventListener(ev, skip, { passive: true }); } catch (e) { el.addEventListener(ev, skip); }
