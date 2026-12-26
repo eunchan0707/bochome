@@ -2217,7 +2217,7 @@ html, body {
 </style>
 </head>
 <body>
-<!-- 🏢 CHANCE STUDIO 웹 로고 스플래시 (약 1.2초 · 탭하면 즉시 스킵) -->
+<!-- 🏢 CHANCE STUDIO 웹 로고 스플래시 (약 2.0초 · 탭하면 즉시 스킵) -->
 <div id="studioSplash" role="dialog" aria-label="CHANCE STUDIO">
   <img src="chs-logo.jpg" alt="CHANCE STUDIO" draggable="false">
 </div>
@@ -2279,7 +2279,7 @@ html, body {
         startEntryTimer();
       }, fadeMs);
     }
-    ssTimer = setTimeout(function () { endStudio(350); }, 850);
+    ssTimer = setTimeout(function () { endStudio(350); }, 2000);
     ['pointerdown', 'touchstart', 'click'].forEach(function (ev) {
       try { ss.addEventListener(ev, function () { endStudio(160); }, { passive: true }); } catch (e) { ss.addEventListener(ev, function () { endStudio(160); }); }
     });
