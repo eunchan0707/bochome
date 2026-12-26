@@ -1994,6 +1994,22 @@ html, body {
   }
 </style>
 <style>
+/* 🏢 CHANCE STUDIO 웹 로고 스플래시 */
+#studioSplash {
+  position: fixed; inset: 0; z-index: 100001;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 24px;
+  background: #070b10;
+  opacity: 1; transition: opacity 0.35s ease;
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+#studioSplash img {
+  width: min(72vw, 320px); max-height: 70vh; height: auto; display: block;
+  object-fit: contain; border-radius: 18px;
+  animation: esRise 0.45s cubic-bezier(.2, .85, .3, 1) both;
+}
+#studioSplash.ss-out { opacity: 0; pointer-events: none; }
+#studioSplash.ss-gone { display: none; }
 /* 🚀 진입 스플래시(엔트리 로고) — 게임 초기화는 뒤에서 그대로 진행 */
 #entrySplash {
   position: fixed; inset: 0; z-index: 100000;
@@ -2201,6 +2217,10 @@ html, body {
 </style>
 </head>
 <body>
+<!-- 🏢 CHANCE STUDIO 웹 로고 스플래시 (약 1.2초 · 탭하면 즉시 스킵) -->
+<div id="studioSplash" role="dialog" aria-label="CHANCE STUDIO">
+  <img src="chs-logo.jpg" alt="CHANCE STUDIO" draggable="false">
+</div>
 <!-- 🚀 진입 스플래시 (약 1.2초 뒤 자동 페이드 · 화면을 탭하면 즉시 닫힘) -->
 <div id="entrySplash" role="dialog" aria-label="박스집 탈출: 건물주 키우기 시작 화면">
   <div class="es-inner">
@@ -2241,7 +2261,31 @@ html, body {
     }, fadeMs + 10);
   }
   function skip() { finish(SKIP_FADE_MS); }
-  holdTimer = setTimeout(function () { finish(AUTO_FADE_MS); }, AUTO_HOLD_MS);
+  function startEntryTimer() {
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(function () { finish(AUTO_FADE_MS); }, AUTO_HOLD_MS);
+  }
+  var ss = document.getElementById('studioSplash');
+  if (ss) {
+    var ssDone = false, ssTimer = null;
+    function endStudio(fadeMs) {
+      if (ssDone) return;
+      ssDone = true;
+      clearTimeout(ssTimer);
+      ss.classList.add('ss-out');
+      setTimeout(function () {
+        ss.classList.add('ss-gone');
+        ss.setAttribute('aria-hidden', 'true');
+        startEntryTimer();
+      }, fadeMs);
+    }
+    ssTimer = setTimeout(function () { endStudio(350); }, 850);
+    ['pointerdown', 'touchstart', 'click'].forEach(function (ev) {
+      try { ss.addEventListener(ev, function () { endStudio(160); }, { passive: true }); } catch (e) { ss.addEventListener(ev, function () { endStudio(160); }); }
+    });
+  } else {
+    startEntryTimer();
+  }
   ['pointerdown', 'touchstart', 'click'].forEach(function (ev) {
     try { el.addEventListener(ev, skip, { passive: true }); } catch (e) { el.addEventListener(ev, skip); }
   });
@@ -2457,6 +2501,10 @@ html, body {
       <div class="shop-item">
         <div><div class="shop-name">🔊 효과음</div><div class="shop-desc">터치·업그레이드·보상 소리</div></div>
         <button class="shop-buy" id="soundBtn" type="button" style="background:#2c7a7b;">소리 켜짐</button>
+      </div>
+      <div class="shop-item">
+        <div><div class="shop-name">🔔 매일 알림 (12시 · 18시)</div><div class="shop-desc" id="dailyNotifDesc">점심·퇴근길 수익 확인 알림 (동의 시 발송)</div></div>
+        <button class="shop-buy" id="dailyNotifBtn" type="button" style="background:#475569;">꺼짐</button>
       </div>
       <div class="shop-item kr-bgm-item">
         <div>
@@ -5401,6 +5449,13 @@ html, body {
         cost: 0, moneyLabel: '9,900원', isIAP: true, owned: getPerm2x(),
         buy: () => {},
         customClick: () => showToast('스토어 출시 후 9,900원 인앱 결제로 열려요!')
+      },
+      {
+        id: 'asia_perm_pack', name: '🌏 아시아 영구 성장 패키지',
+        desc: '한·중·일 23단계 해금마다 루비 지급 · 즉시 힘의 포션 10개 + 500💎 · 건물 20곳×150💎 · 한/중/일 인수 3곳×500💎 (총 6,000💎 가치 · 인앱 결제)',
+        cost: 0, moneyLabel: '9,900원', isIAP: true, owned: false,
+        buy: () => {},
+        customClick: () => showToast('스토어 결제 연동 후 9,900원에 구매할 수 있어요!')
       },
       {
         id: 'cost_disc', name: '🏷️ 강화 비용 할인',
@@ -10460,6 +10515,109 @@ html, body {
     setInterval(() => syncLiveSky(activeSkyReg, activeSkyAll6), 30000);
     window.addEventListener('resize', () => syncLiveSky(activeSkyReg, activeSkyAll6));
     if (window.visualViewport) window.visualViewport.addEventListener('resize', () => syncLiveSky(activeSkyReg, activeSkyAll6));
+  });
+})();
+</script>
+<script>
+/* 🔔 매일 오후 12시 · 오후 6시 로컬 알림 (Capacitor LocalNotifications · 동의한 사용자 한정 · 서버비 0원) */
+(function () {
+  var KEY = 'bb_daily_notif';
+  var IDS = [{ id: 1200 }, { id: 1800 }];
+  function getPlugin() {
+    try { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) || null; } catch (e) { return null; }
+  }
+  function isOn() {
+    try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; }
+  }
+  function setOn(v) {
+    try { localStorage.setItem(KEY, v ? '1' : '0'); } catch (e) {}
+  }
+  function updateUI() {
+    var btn = document.getElementById('dailyNotifBtn');
+    var desc = document.getElementById('dailyNotifDesc');
+    var on = isOn();
+    if (btn) {
+      btn.textContent = on ? '켜짐' : '꺼짐';
+      btn.style.background = on ? '#2c7a7b' : '#475569';
+    }
+    if (desc) {
+      desc.textContent = on
+        ? '매일 오후 12:00 · 18:00에 알림이 울려요'
+        : '점심·퇴근길 수익 확인 알림 (동의 시 발송)';
+    }
+  }
+  async function syncSchedule(enabled, askPerm) {
+    var LN = getPlugin();
+    if (!LN) return { ok: false, reason: 'web' };
+    try {
+      if (!enabled) {
+        try { await LN.cancel({ notifications: IDS }); } catch (e) {}
+        return { ok: true };
+      }
+      var perm = await LN.checkPermissions();
+      if (perm.display !== 'granted') {
+        if (!askPerm) return { ok: false, reason: 'denied' };
+        perm = await LN.requestPermissions();
+      }
+      if (perm.display !== 'granted') return { ok: false, reason: 'denied' };
+      try { await LN.cancel({ notifications: IDS }); } catch (e) {}
+      await LN.schedule({
+        notifications: [
+          {
+            id: 1200,
+            title: '💰 점심 오프라인 수익이 쌓였어요!',
+            body: '잠깐 들러서 수금하고 건물 키워 보세요.',
+            schedule: { on: { hour: 12, minute: 0 }, repeats: true, allowWhileIdle: true }
+          },
+          {
+            id: 1800,
+            title: '🏙️ 퇴근길 박스집 확인 시간!',
+            body: '오늘 쌓인 수익으로 다음 건물을 노려 보세요.',
+            schedule: { on: { hour: 18, minute: 0 }, repeats: true, allowWhileIdle: true }
+          }
+        ]
+      });
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, reason: 'error' };
+    }
+  }
+  function notify(msg) {
+    try { if (typeof showToast === 'function') { showToast(msg); return; } } catch (e) {}
+    try { console.log(msg); } catch (e) {}
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    updateUI();
+    var btn = document.getElementById('dailyNotifBtn');
+    if (btn) {
+      btn.addEventListener('click', async function () {
+        var next = !isOn();
+        if (!next) {
+          setOn(false);
+          updateUI();
+          await syncSchedule(false, false);
+          notify('🔕 매일 12시·18시 알림을 껐어요.');
+          return;
+        }
+        var res = await syncSchedule(true, true);
+        if (res.ok) {
+          setOn(true);
+          updateUI();
+          notify('🔔 매일 오후 12시·18시 알림이 켜졌어요!');
+        } else if (res.reason === 'web') {
+          notify('알림 기능은 플레이스토어 앱에서 쓸 수 있어요!');
+        } else if (res.reason === 'denied') {
+          setOn(false);
+          updateUI();
+          notify('기기 설정에서 알림 권한을 허용해 주세요.');
+        } else {
+          notify('알림 설정 중 문제가 생겼어요. 다시 눌러 주세요.');
+        }
+      });
+    }
+    if (isOn() && getPlugin()) {
+      syncSchedule(true, false);
+    }
   });
 })();
 </script>
