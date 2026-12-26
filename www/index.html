@@ -10621,5 +10621,64 @@ html, body {
   });
 })();
 </script>
+<script>
+/* 🔄 인앱 업데이트 안내 팝업 (Capacitor App.getInfo().build vs version.json latestAppCode) */
+(function () {
+  var DEFAULT_STORE_URL = 'https://play.google.com/store/apps/details?id=com.chancestudio.boxtobillionaire';
+  function getAppPlugin() {
+    try { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) || null; } catch (e) { return null; }
+  }
+  function showUpdatePopup(info) {
+    if (document.getElementById('appUpdateModal')) return;
+    var url = (info && info.storeUrl) ? info.storeUrl : DEFAULT_STORE_URL;
+    var note = (info && info.updateNote) ? String(info.updateNote) : '새로운 기능과 개선 사항이 반영된 버전이 준비됐어요.';
+    var backdrop = document.createElement('div');
+    backdrop.id = 'appUpdateModal';
+    backdrop.setAttribute('role', 'dialog');
+    backdrop.setAttribute('aria-modal', 'true');
+    backdrop.style.cssText = 'position:fixed;inset:0;z-index:100050;background:rgba(4,10,22,0.72);display:flex;align-items:center;justify-content:center;padding:20px;';
+    var box = document.createElement('div');
+    box.style.cssText = 'width:100%;max-width:340px;background:#0f172a;border:1px solid rgba(255,216,108,0.45);border-radius:18px;padding:20px 18px 16px;color:#f8fafc;box-shadow:0 20px 50px rgba(0,0,0,0.55);text-align:center;';
+    box.innerHTML =
+      '<div style="font-size:28px;margin-bottom:6px;">🔄</div>' +
+      '<div style="font-size:17px;font-weight:900;color:#ffe066;margin-bottom:8px;">새 버전 업데이트가 나왔어요!</div>' +
+      '<div style="font-size:13px;line-height:1.5;color:#cbd5e1;margin-bottom:16px;word-break:keep-all;" id="appUpdateNoteText"></div>' +
+      '<div style="display:flex;gap:8px;">' +
+        '<button type="button" id="appUpdateLaterBtn" style="flex:1;padding:11px 8px;border-radius:12px;border:1px solid #334155;background:#1e293b;color:#cbd5e1;font-weight:700;font-size:13.5px;">나중에</button>' +
+        '<button type="button" id="appUpdateGoBtn" style="flex:1.4;padding:11px 8px;border-radius:12px;border:none;background:#2563eb;color:#ffffff;font-weight:800;font-size:13.5px;">업데이트하러 가기</button>' +
+      '</div>';
+    backdrop.appendChild(box);
+    document.body.appendChild(backdrop);
+    var noteEl = document.getElementById('appUpdateNoteText');
+    if (noteEl) noteEl.textContent = note;
+    document.getElementById('appUpdateLaterBtn').addEventListener('click', function () {
+      backdrop.remove();
+    });
+    document.getElementById('appUpdateGoBtn').addEventListener('click', function () {
+      try { window.open(url, '_system'); } catch (e) { window.location.href = url; }
+    });
+  }
+  async function checkAppUpdate() {
+    var App = getAppPlugin();
+    if (!App || typeof App.getInfo !== 'function') return;
+    try {
+      var info = await App.getInfo();
+      var installed = parseInt(info && info.build, 10);
+      if (!installed || isNaN(installed)) return;
+      var res = await fetch('https://eunchan0707.github.io/bochome/version.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) return;
+      var data = await res.json();
+      var latest = parseInt(data && data.latestAppCode, 10);
+      if (!latest || isNaN(latest)) return;
+      if (installed < latest) {
+        showUpdatePopup(data);
+      }
+    } catch (e) {}
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    setTimeout(checkAppUpdate, 2800);
+  });
+})();
+</script>
 </body>
 </html>
