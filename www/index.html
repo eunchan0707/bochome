@@ -5853,7 +5853,7 @@ html, body {
       $lbList.appendChild(row);
     });
     $lbStatus.textContent = isCloud
-      ? `🌐 실시간 TOP ${entries.length} · 환생 수 → 돈 순`
+      ? `🌐 실시간 TOP ${entries.length} · 환생 수 → 보유 금액 순`
       : '📱 현재 로컬 모드 (Firebase 연결된 APK에서 전체 유저 실시간 랭킹 표시)';
   }
   async function renderLeaderboardModal() {
@@ -5862,7 +5862,7 @@ html, body {
     const localMe = [{
       rank: 1,
       nickname: getMyNicknameSafe(),
-      totalMoney: state.total,
+      totalMoney: Math.floor(state.money),
       tierIdx: getTierIdx(),
       bestTierIdx: Math.max(getTierIdx(), typeof getEverUnlockedIdx === 'function' ? getEverUnlockedIdx() : 0),
       rebirth: state.rebirth
@@ -6069,7 +6069,7 @@ html, body {
     if (!nick) return;
     const curTIdx = getTierIdx();
     const bestTIdx = Math.max(curTIdx, typeof getEverUnlockedIdx === 'function' ? getEverUnlockedIdx() : 0);
-    const payload = { nickname: nick, totalMoney: Math.floor(state.total), tierIdx: curTIdx, bestTierIdx: bestTIdx, rebirth: state.rebirth, uid: getDeviceUid() };
+    const payload = { nickname: nick, totalMoney: Math.floor(state.money), tierIdx: curTIdx, bestTierIdx: bestTIdx, rebirth: state.rebirth, uid: getDeviceUid() };
     const sig = [payload.nickname, payload.totalMoney, payload.tierIdx, payload.bestTierIdx, payload.rebirth].join('|');
     if (sig === leaderboardLastSig) return;
     leaderboardBusy = true;
