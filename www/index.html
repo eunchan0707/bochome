@@ -3581,6 +3581,57 @@ html, body {
     if ($marsDevMoney) $marsDevMoney.textContent = marsDevVal.toLocaleString('ko-KR');
   }
   renderMarsDevMoney();
+  function positionMarsHotspot() {
+    if (!$marsHotspot || !document.body.classList.contains('in-orbit')) return;
+    const imgEl = document.getElementById('sceneImg');
+    const stageEl = document.getElementById('houseStage') || imgEl;
+    if (!stageEl) return;
+    const r = stageEl.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    // ending-iss-clean.jpg natural size: 756 x 1344 (9:16), object-fit: cover, object-position: 50% 20%
+    const natW = (imgEl && imgEl.naturalWidth) ? imgEl.naturalWidth : 756;
+    const natH = (imgEl && imgEl.naturalHeight) ? imgEl.naturalHeight : 1344;
+    const imgAR = natW / natH;
+    const boxAR = r.width / r.height;
+    let rw, rh, ox, oy;
+    if (boxAR > imgAR) {
+      rw = r.width;
+      rh = r.width / imgAR;
+      ox = r.left;
+      oy = r.top + (r.height - rh) * 0.20;
+    } else {
+      rh = r.height;
+      rw = r.height * imgAR;
+      ox = r.left + (r.width - rw) * 0.50;
+      oy = r.top;
+    }
+    // Mars center inside ending-iss-clean.jpg: (0.834, 0.228), radius ~0.056 of width
+    const mx = ox + rw * 0.834;
+    const my = oy + rh * 0.228;
+    const diam = Math.max(48, Math.min(92, rw * 0.145));
+    const ringEl = $marsHotspot.querySelector('.mars-ring');
+    const lblEl = $marsHotspot.querySelector('.mars-label');
+    if (ringEl) {
+      ringEl.style.width = `${Math.round(diam)}px`;
+      ringEl.style.height = `${Math.round(diam)}px`;
+    }
+    // Clamp inside safe screen bounds so never clipped off right/top edge on any device
+    const half = diam * 0.5;
+    const safeTop = Math.max(half + 12, Math.min(r.bottom - half - 36, my));
+    const safeLeft = Math.max(half + 12, Math.min(window.innerWidth - half - 12, mx));
+    $marsHotspot.style.left = `${Math.round(safeLeft)}px`;
+    $marsHotspot.style.top = `${Math.round(safeTop)}px`;
+    if (lblEl) {
+      const overflowRight = safeLeft + 52 > window.innerWidth - 10;
+      lblEl.style.left = overflowRight ? 'auto' : '50%';
+      lblEl.style.right = overflowRight ? '0px' : 'auto';
+      lblEl.style.transform = overflowRight ? 'none' : 'translateX(-50%)';
+    }
+  }
+  window.addEventListener('resize', positionMarsHotspot);
+  window.addEventListener('orientationchange', () => setTimeout(positionMarsHotspot, 120));
+  const _sceneImgForMars = document.getElementById('sceneImg');
+  if (_sceneImgForMars) _sceneImgForMars.addEventListener('load', positionMarsHotspot);
   function openMarsTerraform() {
     if ($marsTerraformOverlay) {
       $marsTerraformOverlay.classList.add('show');
@@ -7213,7 +7264,13 @@ html, body {
       $partnerWrap.style.setProperty('display', 'none', 'important');
     }
     const _mh = document.getElementById('marsHotspot');
-    if (_mh) _mh.style.display = inOrbit ? 'flex' : 'none';
+    if (_mh) {
+      _mh.style.display = inOrbit ? 'flex' : 'none';
+      if (inOrbit && typeof positionMarsHotspot === 'function') {
+        positionMarsHotspot();
+        setTimeout(positionMarsHotspot, 80);
+      }
+    }
     const targetImg = state.viewingImg || fullSceneImg || COUNTRY_BG[country.id] || tier.img;
     // 🌅 전 권역 11곳 완성 단계: 실제로 해당 권역 자산 6종을 모두 구매해야만 완전체 배경 노출! (우주정거장 궤도 뷰에선 절대 덮어쓰지 않음)
     let skyRegId = '';
@@ -9418,7 +9475,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261228-2241';
+  var APP_VERSION = '20261228-2245';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
@@ -9455,19 +9512,23 @@ html, body {
     opacity: 0 !important;
     pointer-events: none !important;
   }
+  body.in-orbit #sceneImg {
+    object-fit: cover !important;
+    object-position: 50% 20% !important;
+  }
   body.in-orbit #marsHotspot {
     display: flex !important;
   }
   #marsHotspot {
     position: fixed;
-    left: 77%;
-    top: 22.5%;
+    left: 0;
+    top: 0;
     transform: translate(-50%, -50%);
-    z-index: 25;
+    z-index: 35;
     display: none;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     background: transparent;
     border: none;
     padding: 0;
@@ -9476,8 +9537,8 @@ html, body {
     -webkit-tap-highlight-color: transparent;
   }
   #marsHotspot .mars-ring {
-    width: 82px;
-    height: 82px;
+    width: clamp(54px, 14vw, 84px);
+    height: clamp(54px, 14vw, 84px);
     border-radius: 50%;
     border: 2.5px solid rgba(255, 145, 70, 0.95);
     box-shadow: 0 0 18px rgba(255, 115, 40, 0.85), inset 0 0 14px rgba(255, 130, 50, 0.45);
@@ -9487,21 +9548,25 @@ html, body {
   #marsHotspot .mars-ring::after {
     content: "";
     position: absolute;
-    inset: -10px;
+    inset: -9px;
     border-radius: 50%;
     border: 2px solid rgba(255, 180, 110, 0.55);
     animation: marsRipple 1.7s ease-out infinite;
   }
   #marsHotspot .mars-label {
-    background: rgba(15, 23, 42, 0.9);
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    background: rgba(15, 23, 42, 0.92);
     border: 1.5px solid rgba(255, 145, 70, 0.95);
     color: #fff3e6;
-    font-size: 12px;
+    font-size: clamp(10.5px, 3vw, 12.5px);
     font-weight: 800;
     padding: 4px 10px;
     border-radius: 999px;
     white-space: nowrap;
     box-shadow: 0 4px 14px rgba(255, 115, 40, 0.45);
+    pointer-events: none;
   }
   @keyframes marsPulseRing {
     0%, 100% { transform: scale(0.96); opacity: 0.9; }
