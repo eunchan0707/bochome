@@ -9639,7 +9639,7 @@ html, body {
     }
     // 닫을 수 없는 차단성 오버레이(정지 계정 · 사람인지 확인 · 환생 연출) — 뒤로가기로 빠져나가면 안 됨
     function isBlockingOverlayShown() {
-      const ids = ['banOverlay', 'macroQuizModal', 'rebirthFxOverlay'];
+      const ids = ['banOverlay', 'rebirthFxOverlay'];
       for (let i = 0; i < ids.length; i++) {
         const el = document.getElementById(ids[i]);
         if (el && el.classList.contains('open')) return true;
@@ -9789,7 +9789,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261229-0033';
+  var APP_VERSION = '20261229-0038';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
@@ -10948,207 +10948,7 @@ html, body {
   });
 })();
 </script>
-<!-- 🤖 오토클리커(매크로) 방지: 초당 최대 20회 + 기계적 터치 시 한 자리 덧셈 퀴즈 -->
-<style>
-  #macroQuizModal {
-    position: fixed;
-    inset: 0;
-    z-index: 99990;
-    background: rgba(9, 11, 24, 0.88);
-    display: none;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-  }
-  #macroQuizModal.open { display: flex; }
-  .mq-card {
-    width: min(86vw, 310px);
-    padding: 24px 20px;
-    border-radius: 20px;
-    background: #1e293b;
-    border: 2px solid #f59e0b;
-    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.6);
-    text-align: center;
-    color: #f8fafc;
-  }
-  .mq-card h3 { margin: 0 0 6px; font-size: 18px; font-weight: 900; color: #fde047; }
-  .mq-q { font-size: 30px; font-weight: 900; margin: 14px 0; color: #fff; letter-spacing: 0.04em; }
-  .mq-form { display: flex; gap: 8px; }
-  .mq-input {
-    flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px;
-    border: 1.5px solid #475569; background: #0f172a; color: #fff;
-    font-size: 18px; font-weight: 800; text-align: center;
-  }
-  .mq-submit {
-    padding: 0 16px; border: 0; border-radius: 10px;
-    background: #f59e0b; color: #0f172a; font-weight: 900; font-size: 15px; cursor: pointer;
-  }
-  .mq-err { min-height: 18px; font-size: 12px; color: #fca5a5; margin-top: 8px; font-weight: 700; }
-</style>
-<div id="macroQuizModal" aria-modal="true" role="dialog">
-  <div class="mq-card">
-    <h3>🤖 사람인지 확인해요!</h3>
-    <p style="margin:0; font-size:12px; color:#cbd5e1;">너무 빠르거나 일정한 터치가 감지됐어요.</p>
-    <div style="width:100%; height:6px; background:#334155; border-radius:99px; overflow:hidden; margin-top:4px;">
-      <div id="mqTimerBar" style="height:100%; width:100%; background:#f59e0b; transition:width 0.1s linear;"></div>
-    </div>
-    <div id="mqTimerText" style="font-size:12px; font-weight:800; color:#fde047;">남은 시간: 15초</div>
-    <div class="mq-q" id="mqQuestion">3 + 7 = ?</div>
-    <form class="mq-form" id="mqForm">
-      <input class="mq-input" id="mqInput" type="number" inputmode="numeric" placeholder="정답" autocomplete="off">
-      <button class="mq-submit" type="submit">확인</button>
-    </form>
-    <div class="mq-err" id="mqErr"></div>
-  </div>
-</div>
-<script>
-(function () {
-  var modal = document.getElementById('macroQuizModal');
-  var qEl = document.getElementById('mqQuestion');
-  var form = document.getElementById('mqForm');
-  var input = document.getElementById('mqInput');
-  var errEl = document.getElementById('mqErr');
-  var timerBar = document.getElementById('mqTimerBar');
-  var timerText = document.getElementById('mqTimerText');
-
-  var LOCK_KEY = 'bb_mq_lock_until';
-  var QUIZ_LIMIT_MS = 15000;
-  var LOCK_DURATION_MS = 60000;
-
-  var blocked = false;
-  var answer = 0;
-  var graceUntil = 0;
-  var lastAccepted = 0;
-  var intervals = [];
-  var recentTaps = [];
-  var highRateSince = 0;
-  var quizDeadline = 0;
-  var quizTimer = null;
-  var lastLockToastAt = 0;
-
-  function getLockUntil() {
-    try { return Number(localStorage.getItem(LOCK_KEY) || 0) || 0; } catch { return 0; }
-  }
-  function setLockUntil(ts) {
-    try { if (ts > 0) localStorage.setItem(LOCK_KEY, String(ts)); else localStorage.removeItem(LOCK_KEY); } catch {}
-  }
-  function stopQuizTimer() {
-    if (quizTimer) { clearInterval(quizTimer); quizTimer = null; }
-  }
-  function updateTimerUI() {
-    var remMs = Math.max(0, quizDeadline - Date.now());
-    var remSec = Math.ceil(remMs / 1000);
-    if (timerBar) timerBar.style.width = Math.max(0, Math.min(100, (remMs / QUIZ_LIMIT_MS) * 100)).toFixed(1) + '%';
-    if (timerText) timerText.textContent = '남은 시간: ' + remSec + '초';
-    if (remMs <= 0) {
-      stopQuizTimer();
-      blocked = false;
-      if (modal) modal.classList.remove('open');
-      var until = Date.now() + LOCK_DURATION_MS;
-      setLockUntil(until);
-      lastLockToastAt = Date.now();
-      try { if (typeof showToast === 'function') showToast('⏱️ 시간 초과! 1분간 수동 탭이 잠깁니다. (방치 수익 유지)'); } catch {}
-    }
-  }
-  function makeProblem() {
-    var a = 1 + Math.floor(Math.random() * 9);
-    var b = 1 + Math.floor(Math.random() * 9);
-    answer = a + b;
-    if (qEl) qEl.textContent = a + ' + ' + b + ' = ?';
-    if (input) input.value = '';
-    if (errEl) errEl.textContent = '';
-  }
-  function openQuiz() {
-    if (blocked) return;
-    blocked = true;
-    intervals = [];
-    recentTaps = [];
-    highRateSince = 0;
-    makeProblem();
-    quizDeadline = Date.now() + QUIZ_LIMIT_MS;
-    stopQuizTimer();
-    updateTimerUI();
-    quizTimer = setInterval(updateTimerUI, 100);
-    if (modal) modal.classList.add('open');
-    setTimeout(function () { if (input) input.focus(); }, 60);
-  }
-  if (form) form.addEventListener('submit', function (e) {
-    e.preventDefault();
-    if (!blocked) return;
-    if (Date.now() >= quizDeadline) { updateTimerUI(); return; }
-    var val = parseInt(input.value, 10);
-    if (val === answer) {
-      stopQuizTimer();
-      blocked = false;
-      graceUntil = Date.now() + 30000;
-      if (modal) modal.classList.remove('open');
-    } else {
-      makeProblem();
-      if (errEl) errEl.textContent = '틀렸어요! 새 문제를 풀어 주세요.';
-    }
-  });
-
-  window.bbCheckManualTap = function () {
-    if (blocked) return false;
-    var lockUntil = getLockUntil();
-    if (lockUntil > Date.now()) {
-      if (Date.now() - lastLockToastAt >= 2000) {
-        lastLockToastAt = Date.now();
-        var remS = Math.max(1, Math.ceil((lockUntil - Date.now()) / 1000));
-        try { if (typeof showToast === 'function') showToast('⏳ 수동 탭 잠금 중 (' + remS + '초 남음)'); } catch {}
-      }
-      return false;
-    } else if (lockUntil > 0) {
-      setLockUntil(0);
-    }
-    var now = performance.now();
-    // 1) 초당 최대 약 35회 제한 (최소 28ms 간격)
-    if (lastAccepted && (now - lastAccepted) < 28) return false;
-    if (lastAccepted) {
-      var dt = now - lastAccepted;
-      if (dt < 1000) {
-        intervals.push(dt);
-        if (intervals.length > 20) intervals.shift();
-      } else {
-        intervals = [];
-      }
-    }
-    lastAccepted = now;
-
-    // 2) 최근 1초 터치 수 집계
-    recentTaps.push(now);
-    while (recentTaps.length && (now - recentTaps[0]) > 1000) recentTaps.shift();
-
-    if (Date.now() < graceUntil) return true;
-
-    // 3) 기계적 균일 간격 감지 (최근 20회, 평균 < 180ms & 표준편차 < 5ms)
-    if (intervals.length === 20) {
-      var sum = 0;
-      for (var i = 0; i < 20; i++) sum += intervals[i];
-      var avg = sum / 20;
-      var varSum = 0;
-      for (var j = 0; j < 20; j++) varSum += Math.pow(intervals[j] - avg, 2);
-      var stdDev = Math.sqrt(varSum / 20);
-      if (avg < 180 && stdDev < 5) {
-        openQuiz();
-        return false;
-      }
-    }
-
-    // 4) 초당 30회 이상 3초 연속 입력 시 감지
-    if (recentTaps.length >= 30) {
-      if (!highRateSince) highRateSince = now;
-      else if ((now - highRateSince) >= 3000) {
-        openQuiz();
-        return false;
-      }
-    } else {
-      highRateSince = 0;
-    }
-    return true;
-  };
-})();
-</script>
+<script>window.bbCheckManualTap = function () { return true; };</script>
 
 <script>
 (function(){
