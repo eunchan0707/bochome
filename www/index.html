@@ -5597,7 +5597,7 @@ html, body {
     if (!btn || !dot) return;
     const cnt = getStrPotionCount();
     const rem = Math.max(0, Math.floor(strPotionSec));
-    btn.childNodes[0].textContent = rem > 0 ? `🧪 ${fmtMmSs(rem)}` : '🧪 버프';
+    btn.childNodes[0].textContent = '🧪 버프';
     dot.textContent = String(cnt);
     dot.style.display = cnt > 0 ? 'inline-flex' : 'none';
     btn.style.opacity = (cnt > 0 || rem > 0) ? '1' : '0.45';
@@ -5686,8 +5686,7 @@ html, body {
       b2.textContent = '상점';
       b2.style.cssText = 'flex-shrink:0; white-space:nowrap; background:#475569; color:#fff;';
       b2.addEventListener('click', () => {
-        closeBuffModal();
-        if (typeof curTab !== 'undefined') { curTab = 'shop'; if (typeof renderPanel === 'function') renderPanel(); }
+        goShopFromBuff();
       });
     }
     r2.appendChild(b2);
@@ -5703,8 +5702,7 @@ html, body {
     b3.textContent = '상점';
     b3.style.cssText = 'flex-shrink:0; white-space:nowrap; background:#475569; color:#fff;';
     b3.addEventListener('click', () => {
-      closeBuffModal();
-      if (typeof curTab !== 'undefined') { curTab = 'shop'; if (typeof renderPanel === 'function') renderPanel(); }
+      goShopFromBuff();
     });
     r3.appendChild(b3);
     _buffModalList.appendChild(r3);
@@ -5739,12 +5737,19 @@ html, body {
     _buffModal.setAttribute('aria-hidden', 'true');
     if (_buffRefreshTimer) { clearInterval(_buffRefreshTimer); _buffRefreshTimer = null; }
   }
+  function goShopFromBuff() {
+    closeBuffModal();
+    const shopTabBtn = document.querySelector('.tab[data-tab="shop"], [data-tab="shop"]');
+    if (shopTabBtn) {
+      shopTabBtn.click();
+    } else if (typeof activeTab !== 'undefined') {
+      activeTab = 'shop';
+      if (typeof renderPanel === 'function') renderPanel();
+    }
+  }
   if (_strBtnEl) _strBtnEl.addEventListener('click', openBuffModal);
   if (_closeBuffModalBtn) _closeBuffModalBtn.addEventListener('click', closeBuffModal);
-  if (_buffGoShopBtn) _buffGoShopBtn.addEventListener('click', () => {
-    closeBuffModal();
-    if (typeof curTab !== 'undefined') { curTab = 'shop'; if (typeof renderPanel === 'function') renderPanel(); }
-  });
+  if (_buffGoShopBtn) _buffGoShopBtn.addEventListener('click', goShopFromBuff);
   if (_buffModal) _buffModal.addEventListener('click', (e) => { if (e.target === _buffModal) closeBuffModal(); });
   updateStrPotionBtnUI();
   function getMult() { return getPermMult() * (feverTimer > 0 ? 2 : 1) * (boostSec > 0 ? 2 : 1); }
@@ -9638,7 +9643,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261228-2258';
+  var APP_VERSION = '20261228-2302';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
@@ -9666,6 +9671,7 @@ html, body {
 })();
 </script>
 <style>
+  #buffStackWrap { display: none !important; }
   body.in-orbit #heroWrap,
   body.in-orbit #partnerWrap,
   body.in-orbit #stageHouseWrap,
