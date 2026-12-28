@@ -2363,18 +2363,20 @@ html, body {
         <div class="tier-chip" id="boostBadge" style="display:none; position:static !important; font-size:10.5px; padding:3px 7px; background:#b45309 !important; border-color:#fef08a !important; color:#fff8dc !important;">🔥 2배 00:00</div>
         <div class="tier-chip" id="boost50Badge" style="display:none; position:static !important; font-size:10.5px; padding:3px 7px; background:#6d28d9 !important; border-color:#e9d5ff !important; color:#f5f3ff !important;">👑 +50% 00:00</div>
       </div>
-      <div class="fever-row" id="feverTopRow">
-        <span class="fever-text" id="feverLabel">대박 게이지 0%</span>
-        <div class="fever-bar"><div class="fever-fill" id="feverFill"></div></div>
-      </div>
       <div class="stage-tap-hint" id="stageTapHint">건물 탭: 박스 테이프 붙이기</div>
     </div>
 
-    <!-- 초슬림 네이비 상단 상태바 (좌: 금액+루비 / 우: 클릭당·초당·배수) -->
+    <!-- 초슬림 네이비 상단 상태바 (좌: 금액+루비+대박게이지 / 우: 클릭당·초당·배수) -->
     <div class="board" style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-      <div style="display:flex; flex-direction:column; align-items:flex-start; gap:2px; min-width:0; flex:1;">
+      <div style="display:flex; flex-direction:column; align-items:flex-start; gap:3px; min-width:0; flex:1;">
         <div class="money-val" id="moneyVal" style="font-size:15.5px !important; line-height:1.15; text-align:left; color:#ffe680 !important;">0원</div>
-        <button id="rubyBtn" type="button" style="padding:1px 7px; border-radius:99px; border:1px solid #ff85b3; background:rgba(255,79,139,0.25); color:#ffe0ed; font-family:'Jua','Pretendard',sans-serif; font-size:11px; cursor:pointer; white-space:nowrap;">💎 0 +</button>
+        <div style="display:flex; align-items:center; gap:6px; width:100%; min-width:0; flex-wrap:nowrap;">
+          <button id="rubyBtn" type="button" style="flex-shrink:0; padding:1px 7px; border-radius:99px; border:1px solid #ff85b3; background:rgba(255,79,139,0.25); color:#ffe0ed; font-family:'Jua','Pretendard',sans-serif; font-size:11px; cursor:pointer; white-space:nowrap;">💎 0 +</button>
+          <div class="fever-row fever-inline" id="feverTopRow" style="position:static !important; flex:1; min-width:64px; max-width:170px; margin:0 !important; padding:2px 6px !important; background:rgba(15,23,42,0.55) !important; border:1px solid rgba(251,191,36,0.45) !important; border-radius:999px !important; gap:5px !important; left:auto !important; right:auto !important; top:auto !important;">
+            <span class="fever-text" id="feverLabel" style="font-size:9.5px !important; white-space:nowrap;">대박 0%</span>
+            <div class="fever-bar" style="height:6px !important; min-width:26px;"><div class="fever-fill" id="feverFill"></div></div>
+          </div>
+        </div>
       </div>
       <div style="display:flex; flex-direction:column; align-items:flex-end; gap:1px; font-size:10.5px; line-height:1.22; flex-shrink:0; font-weight:700;">
         <div style="color:#ffffff;" id="cpcVal">10원/탭</div>
@@ -9427,7 +9429,7 @@ html, body {
       var barH = Math.max(28, Math.round(bar.offsetHeight || bar.getBoundingClientRect().height || 34));
       curBottom = barTop + barH;
     }
-    if (fever) {
+    if (fever && !fever.classList.contains('fever-inline')) {
       var feverTop = curBottom + 6;
       fever.style.setProperty('top', feverTop + 'px', 'important');
       var fH = Math.max(24, Math.round(fever.offsetHeight || fever.getBoundingClientRect().height || 28));
@@ -9475,7 +9477,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261228-2248';
+  var APP_VERSION = '20261228-2249';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
@@ -9506,11 +9508,7 @@ html, body {
   body.in-orbit #heroWrap,
   body.in-orbit #partnerWrap,
   body.in-orbit #stageHouseWrap,
-  body.in-orbit #cityStrip,
-  body.in-orbit #feverTopRow,
-  body.in-orbit #buffStackWrap,
-  body.in-orbit #tierChip,
-  body.in-orbit #nextTierChip {
+  body.in-orbit #cityStrip {
     display: none !important;
     visibility: hidden !important;
     opacity: 0 !important;
