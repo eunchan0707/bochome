@@ -2734,7 +2734,7 @@ html, body {
     <div class="ending-title">🛰️ 드디어 이 세상의 주인이 되었다!</div>
     <div class="ending-sub">지구를 사는 동안 인류의 기술이 폭발적으로 발전했다. 이제 다른 행성 테라포밍을 시작할 시간이다.</div>
     <button class="ending-main-btn" id="earthEndingNextBtn" type="button">🚀 화성 테라포밍 떠나기 (2부 예고)</button>
-    <button class="ending-sub-btn" id="earthEndingCloseBtn" type="button">🌍 지구로 복귀</button>
+    <button class="ending-sub-btn" id="earthEndingCloseBtn" type="button">🌍 다시 지구로 귀환</button>
   </div>
 </div>
 
@@ -3496,7 +3496,11 @@ html, body {
     earthOrbitView = false;
     lastImgShown = '';
     lastHouseKey = '';
-    if ($heroWrap) $heroWrap.style.display = '';
+    if ($heroWrap) {
+      $heroWrap.style.removeProperty('display');
+      $heroWrap.style.removeProperty('visibility');
+      $heroWrap.style.removeProperty('opacity');
+    }
     if (typeof renderHeader === 'function') renderHeader();
     if (typeof renderPanel === 'function') renderPanel();
   }
@@ -7081,20 +7085,31 @@ html, body {
     }
     // 🖼 실제로 화면에 뜨는 풍경을 '본 일러스트'로 기록 (갤러리 잠금 해제)
     if (fullGallerySceneId) markSceneSeen(fullGallerySceneId);
+    const inOrbit = activeReg.id === 'earth' && tierNow >= 70 && earthOrbitView;
     if ($stageHouseWrap) $stageHouseWrap.style.display = fullSceneImg ? 'none' : 'flex';
-    // 🚀 우주정거장(궤도) 뷰일 때는 가운데 캐릭터 숨김
-    if ($heroWrap) $heroWrap.style.display = (activeReg.id === 'earth' && tierNow >= 70 && earthOrbitView) ? 'none' : '';
+    // 🚀 우주정거장(궤도) 뷰일 때는 가운데 캐릭터 강제 완전 숨김
+    if ($heroWrap) {
+      if (inOrbit) {
+        $heroWrap.style.setProperty('display', 'none', 'important');
+        $heroWrap.style.setProperty('visibility', 'hidden', 'important');
+        $heroWrap.style.setProperty('opacity', '0', 'important');
+      } else {
+        $heroWrap.style.removeProperty('display');
+        $heroWrap.style.removeProperty('visibility');
+        $heroWrap.style.removeProperty('opacity');
+      }
+    }
     const targetImg = state.viewingImg || fullSceneImg || COUNTRY_BG[country.id] || tier.img;
-    // 🌅 전 권역 11곳 완성 단계: 실제로 해당 권역 자산 6종을 모두 구매해야만 완전체(DAY/SUNSET/NIGHT) 배경 노출!
+    // 🌅 전 권역 11곳 완성 단계: 실제로 해당 권역 자산 6종을 모두 구매해야만 완전체 배경 노출! (우주정거장 궤도 뷰에선 절대 덮어쓰지 않음)
     let skyRegId = '';
     let skyIsCompleted = false;
-    if (!state.viewingImg && typeof activeReg !== 'undefined' && activeReg && activeReg.id) {
+    if (!inOrbit && !state.viewingImg && typeof activeReg !== 'undefined' && activeReg && activeReg.id) {
       skyRegId = activeReg.id;
       skyIsCompleted = typeof window.isRegionAll6Owned === 'function' && window.isRegionAll6Owned(activeReg.id);
     }
-    const finalTargetImg = (skyRegId && skyIsCompleted)
-      ? `scene-full-${skyRegId}-day.jpg`
-      : targetImg;
+    const finalTargetImg = inOrbit
+      ? 'ending-earth-iss.jpg'
+      : ((skyRegId && skyIsCompleted) ? `scene-full-${skyRegId}-day.jpg` : targetImg);
     if (finalTargetImg !== lastImgShown) {
       lastImgShown = finalTargetImg;
       $sceneImg.src = finalTargetImg;
@@ -7626,7 +7641,7 @@ html, body {
           issBtn.type = 'button';
           issBtn.className = 'shop-buy tab-glow';
           issBtn.id = 'goSpaceStationBtn';
-          issBtn.textContent = earthOrbitView ? '🌍 지구로 복귀' : '🚀 우주정거장 가기';
+          issBtn.textContent = earthOrbitView ? '🌍 다시 지구로 귀환' : '🚀 우주정거장으로';
           issBtn.style.cssText = `background:${earthOrbitView ? '#0284c7' : '#4f46e5'}; color:#fff; margin-left:6px; white-space:nowrap;`;
           issBtn.addEventListener('click', () => {
             playPop(820);
@@ -7634,6 +7649,9 @@ html, body {
               returnToEarthFromOrbit();
             } else {
               earthOrbitView = true;
+              lastImgShown = '';
+              renderHeader();
+              renderPanel();
               showRocketLaunchOverlay(false, showEndingOverlay);
             }
           });
