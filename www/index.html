@@ -2349,6 +2349,10 @@ html, body {
       <div class="road-stripes" aria-hidden="true"></div>
       <div id="stageHouseWrap" aria-hidden="true" style="position:fixed; left:4px; right:4px; top:auto !important; bottom:24.5vh !important; height:36vh !important; z-index:4; pointer-events:none; display:flex; flex-wrap:nowrap; align-items:flex-end; justify-content:center; gap:0; overflow:hidden; filter:drop-shadow(0 6px 4px rgba(15,23,42,0.34));"></div>
       <div class="hero-wrap" id="heroWrap" aria-hidden="true"></div>
+      <button type="button" id="marsHotspot" aria-label="화성 테라포밍 시작">
+        <span class="mars-ring" aria-hidden="true"></span>
+        <span class="mars-label">화성 테라포밍</span>
+      </button>
       <div class="partner-wrap" id="partnerWrap" aria-hidden="true" style="display:none;"></div>
       <div class="city-strip" id="cityStrip" aria-label="내가 세운 건물 부지"></div>
       <div class="scene-action-layer" id="sceneActionLayer"></div>
@@ -2727,14 +2731,56 @@ html, body {
 
 <!-- 🛰️ 지구 통합 엔딩 오버레이 (70단계 국제우주정거장 인수 완료 시) -->
 <div class="earth-ending-overlay" id="earthEndingOverlay" role="dialog" aria-modal="true" aria-hidden="true">
-  <img class="ending-bg" src="ending-earth-iss.jpg" alt="지구 궤도 전망대">
+  <img class="ending-bg" src="ending-iss-clean.jpg" alt="지구 궤도 전망대">
   <div class="ending-shade" aria-hidden="true"></div>
   <div class="ending-card">
     <div class="ending-kicker">ENDING · 지구 통합</div>
     <div class="ending-title">🛰️ 드디어 이 세상의 주인이 되었다!</div>
     <div class="ending-sub">지구를 사는 동안 인류의 기술이 폭발적으로 발전했다. 이제 다른 행성 테라포밍을 시작할 시간이다.</div>
     <button class="ending-main-btn" id="earthEndingNextBtn" type="button">🚀 화성 테라포밍 떠나기 (2부 예고)</button>
-    <button class="ending-sub-btn" id="earthEndingCloseBtn" type="button">🌍 다시 지구로 귀환</button>
+    <button class="ending-sub-btn" id="earthEndingCloseBtn" type="button">🛸 우주정거장 입장</button>
+  </div>
+</div>
+
+<!-- 🔴 화성 테라포밍 진입 씬 오버레이 (우주정거장에서 화성 클릭 시) -->
+<div class="mars-tf-overlay" id="marsTerraformOverlay" role="dialog" aria-modal="true" aria-hidden="true">
+  <img class="tf-bg" src="mars-dome-stage0.jpg" alt="화성 착륙 예정지">
+  <div class="tf-card">
+    <div style="font-size:11px; font-weight:800; color:#fb923c; letter-spacing:0.12em;">PART 2 · MARS TERRAFORMING</div>
+    <div style="font-size:20px; font-weight:900; margin-top:4px;">🔴 화성 테라포밍 개시</div>
+    <div style="font-size:12.5px; color:#cbd5e1; margin-top:6px; line-height:1.45;">우주선 착륙부터 거대한 투명 메가 돔 신도시까지.<br>0부터 새로 시작해 화성을 제2의 지구로 완성하세요!</div>
+    <img class="tf-preview" src="mars-dome-stage6.jpg" alt="화성 메가 돔 완공 예상도">
+    <button class="tf-btn-main" id="marsTerraformStartBtn" type="button">🚀 테라포밍하기</button>
+    <button class="tf-btn-sub" id="marsTerraformCloseBtn" type="button">← 우주정거장으로 돌아가기</button>
+  </div>
+</div>
+
+<!-- 🪐 2부 화성 개발 화면 (테라포밍하기 클릭 시 진입 · 돈 단위는 추후 확정 교체) -->
+<div class="mars-dev-overlay" id="marsDevOverlay" aria-hidden="true">
+  <div class="mars-dev-top">
+    <button type="button" id="marsDevBackBtn" style="background:rgba(41,37,36,0.9); color:#fed7aa; border:1px solid rgba(251,146,60,0.4); border-radius:10px; padding:6px 10px; font-size:12px; font-weight:700; cursor:pointer;">← 우주정거장</button>
+    <div style="text-align:right;">
+      <div style="font-size:10px; color:#fdba74; font-weight:700;">화성 0단계 · 거대 정착 우주선 착륙</div>
+      <div id="marsDevMoney" style="font-size:18px; font-weight:900; color:#fff;">0</div>
+    </div>
+  </div>
+  <div class="mars-dev-stage" id="marsDevStage" role="button" tabindex="0" aria-label="화성 개발 터치">
+    <img src="mars-dome-stage0.jpg" alt="화성 메가 돔 0단계">
+    <div id="marsDevTapHint" style="position:relative; z-index:2; background:rgba(12,10,9,0.72); border:1.5px solid rgba(251,146,60,0.75); border-radius:999px; padding:8px 16px; font-size:13px; font-weight:800; color:#fff7ed;">👆 화면을 터치해 화성 개척 시작</div>
+  </div>
+  <div class="mars-dev-hud">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span style="font-size:12px; font-weight:800; color:#fb923c;">메가 돔 6단계 로드맵</span>
+      <span style="font-size:11px; color:#d6d3d1;">돈 단위: 추후 확정</span>
+    </div>
+    <div class="mars-dev-steps">
+      <div class="mars-dev-step active">1. 유리돔</div>
+      <div class="mars-dev-step">2. 태양광</div>
+      <div class="mars-dev-step">3. 중력유지</div>
+      <div class="mars-dev-step">4. 산소</div>
+      <div class="mars-dev-step">5. 지하수</div>
+      <div class="mars-dev-step">6. 메가 돔 도시</div>
+    </div>
   </div>
 </div>
 
@@ -3511,8 +3557,69 @@ html, body {
   });
   if ($earthEndingCloseBtn) $earthEndingCloseBtn.addEventListener('click', () => {
     hideEndingOverlay();
-    returnToEarthFromOrbit();
-    playPop(420);
+    earthOrbitView = true;
+    lastImgShown = '';
+    if (typeof renderHeader === 'function') renderHeader();
+    if (typeof renderPanel === 'function') renderPanel();
+    playPop(680);
+  });
+
+  // 🔴 우주정거장 화성 타깃 링 · 테라포밍 씬 · 2부 화성 개발 화면 연결
+  const $marsHotspot = document.getElementById('marsHotspot');
+  const $marsTerraformOverlay = document.getElementById('marsTerraformOverlay');
+  const $marsTerraformStartBtn = document.getElementById('marsTerraformStartBtn');
+  const $marsTerraformCloseBtn = document.getElementById('marsTerraformCloseBtn');
+  const $marsDevOverlay = document.getElementById('marsDevOverlay');
+  const $marsDevBackBtn = document.getElementById('marsDevBackBtn');
+  const $marsDevStage = document.getElementById('marsDevStage');
+  const $marsDevMoney = document.getElementById('marsDevMoney');
+  let marsDevVal = 0;
+  try { marsDevVal = Number(localStorage.getItem('bb_mars_val') || '0') || 0; } catch (e) {}
+  function renderMarsDevMoney() {
+    if ($marsDevMoney) $marsDevMoney.textContent = marsDevVal.toLocaleString('ko-KR');
+  }
+  renderMarsDevMoney();
+  function openMarsTerraform() {
+    if ($marsTerraformOverlay) {
+      $marsTerraformOverlay.classList.add('show');
+      $marsTerraformOverlay.setAttribute('aria-hidden', 'false');
+    }
+    playPop(780);
+  }
+  function closeMarsTerraform() {
+    if ($marsTerraformOverlay) {
+      $marsTerraformOverlay.classList.remove('show');
+      $marsTerraformOverlay.setAttribute('aria-hidden', 'true');
+    }
+  }
+  function openMarsDev() {
+    closeMarsTerraform();
+    if ($marsDevOverlay) {
+      $marsDevOverlay.classList.add('show');
+      $marsDevOverlay.setAttribute('aria-hidden', 'false');
+    }
+    renderMarsDevMoney();
+    playPop(980);
+  }
+  function closeMarsDev() {
+    if ($marsDevOverlay) {
+      $marsDevOverlay.classList.remove('show');
+      $marsDevOverlay.setAttribute('aria-hidden', 'true');
+    }
+    playPop(460);
+  }
+  if ($marsHotspot) $marsHotspot.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openMarsTerraform();
+  });
+  if ($marsTerraformCloseBtn) $marsTerraformCloseBtn.addEventListener('click', closeMarsTerraform);
+  if ($marsTerraformStartBtn) $marsTerraformStartBtn.addEventListener('click', openMarsDev);
+  if ($marsDevBackBtn) $marsDevBackBtn.addEventListener('click', closeMarsDev);
+  if ($marsDevStage) $marsDevStage.addEventListener('click', () => {
+    marsDevVal += 1000;
+    try { localStorage.setItem('bb_mars_val', String(marsDevVal)); } catch (e) {}
+    renderMarsDevMoney();
+    playPop(620);
   });
 
   // 🚀 2부 '화성 테라포밍' 예고편 영상 오버레이 (엔딩 버튼 · 갤러리에서 재생)
@@ -7066,9 +7173,9 @@ html, body {
         fullSceneImg = `kr-scene-${krSceneIdx}.jpg`;
         fullGallerySceneId = `kr:${krSceneIdx}`;
       } else if (activeReg.id === 'earth') {
-        // 🛰️ 지구 통합: 기본은 지구 광장 배경, '우주정거장 가기'를 눌렀을 때(earthOrbitView)만 궤도 배경 + 캐릭터 숨김
+        // 🛰️ 지구 통합: 기본은 지구 광장 배경, '우주정거장 입장'을 눌렀을 때(earthOrbitView)만 궤도 배경 + 캐릭터 숨김 + 화성 타깃 링
         if (tierNow >= 70 && earthOrbitView) {
-          fullSceneImg = 'ending-earth-iss.jpg';
+          fullSceneImg = 'ending-iss-clean.jpg';
           fullGallerySceneId = 'earth:70';
         } else if (tierNow < 65) {
           fullSceneImg = 'scene-earth-0.jpg';
@@ -7087,7 +7194,7 @@ html, body {
     if (fullGallerySceneId) markSceneSeen(fullGallerySceneId);
     const inOrbit = activeReg.id === 'earth' && tierNow >= 70 && earthOrbitView;
     if ($stageHouseWrap) $stageHouseWrap.style.display = fullSceneImg ? 'none' : 'flex';
-    // 🚀 우주정거장(궤도) 뷰일 때는 가운데 캐릭터 강제 완전 숨김
+    // 🚀 우주정거장(궤도) 뷰일 때는 가운데 캐릭터 강제 완전 숨김 + 화성 클릭 타깃 링 표시
     if ($heroWrap) {
       if (inOrbit) {
         $heroWrap.style.setProperty('display', 'none', 'important');
@@ -7099,6 +7206,8 @@ html, body {
         $heroWrap.style.removeProperty('opacity');
       }
     }
+    const _mh = document.getElementById('marsHotspot');
+    if (_mh) _mh.style.display = inOrbit ? 'flex' : 'none';
     const targetImg = state.viewingImg || fullSceneImg || COUNTRY_BG[country.id] || tier.img;
     // 🌅 전 권역 11곳 완성 단계: 실제로 해당 권역 자산 6종을 모두 구매해야만 완전체 배경 노출! (우주정거장 궤도 뷰에선 절대 덮어쓰지 않음)
     let skyRegId = '';
@@ -7108,7 +7217,7 @@ html, body {
       skyIsCompleted = typeof window.isRegionAll6Owned === 'function' && window.isRegionAll6Owned(activeReg.id);
     }
     const finalTargetImg = inOrbit
-      ? 'ending-earth-iss.jpg'
+      ? 'ending-iss-clean.jpg'
       : ((skyRegId && skyIsCompleted) ? `scene-full-${skyRegId}-day.jpg` : targetImg);
     if (finalTargetImg !== lastImgShown) {
       lastImgShown = finalTargetImg;
@@ -9303,7 +9412,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261228-2201';
+  var APP_VERSION = '20261228-2233';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
@@ -9330,6 +9439,190 @@ html, body {
   });
 })();
 </script>
+<style>
+  #marsHotspot {
+    position: fixed;
+    left: 77%;
+    top: 22.5%;
+    transform: translate(-50%, -50%);
+    z-index: 25;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    background: transparent;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #marsHotspot .mars-ring {
+    width: 82px;
+    height: 82px;
+    border-radius: 50%;
+    border: 2.5px solid rgba(255, 145, 70, 0.95);
+    box-shadow: 0 0 18px rgba(255, 115, 40, 0.85), inset 0 0 14px rgba(255, 130, 50, 0.45);
+    animation: marsPulseRing 1.7s ease-in-out infinite;
+    position: relative;
+  }
+  #marsHotspot .mars-ring::after {
+    content: "";
+    position: absolute;
+    inset: -10px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 180, 110, 0.55);
+    animation: marsRipple 1.7s ease-out infinite;
+  }
+  #marsHotspot .mars-label {
+    background: rgba(15, 23, 42, 0.9);
+    border: 1.5px solid rgba(255, 145, 70, 0.95);
+    color: #fff3e6;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 4px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(255, 115, 40, 0.45);
+  }
+  @keyframes marsPulseRing {
+    0%, 100% { transform: scale(0.96); opacity: 0.9; }
+    50% { transform: scale(1.06); opacity: 1; }
+  }
+  @keyframes marsRipple {
+    0% { transform: scale(0.9); opacity: 0.85; }
+    100% { transform: scale(1.38); opacity: 0; }
+  }
+  .mars-tf-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10050;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: #020617;
+    color: #f8fafc;
+    overflow: hidden;
+  }
+  .mars-tf-overlay.show { display: flex; }
+  .mars-tf-overlay .tf-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: brightness(0.65);
+  }
+  .mars-tf-overlay .tf-card {
+    position: relative;
+    z-index: 2;
+    width: min(92vw, 390px);
+    background: rgba(15, 23, 42, 0.84);
+    border: 1.5px solid rgba(255, 145, 70, 0.65);
+    border-radius: 20px;
+    padding: 18px;
+    text-align: center;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+  }
+  .mars-tf-overlay .tf-preview {
+    width: 100%;
+    border-radius: 12px;
+    margin: 10px 0 12px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    display: block;
+  }
+  .mars-tf-overlay .tf-btn-main {
+    width: 100%;
+    border: none;
+    border-radius: 14px;
+    padding: 13px 16px;
+    font-size: 15px;
+    font-weight: 900;
+    color: #fff;
+    background: linear-gradient(135deg, #ea580c, #f97316);
+    box-shadow: 0 8px 24px rgba(234, 88, 12, 0.45);
+    cursor: pointer;
+    margin-bottom: 8px;
+  }
+  .mars-tf-overlay .tf-btn-sub {
+    width: 100%;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #e2e8f0;
+    background: rgba(30, 41, 59, 0.72);
+    cursor: pointer;
+  }
+  .mars-dev-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10060;
+    display: none;
+    flex-direction: column;
+    background: #0c0a09;
+    color: #fef3c7;
+    touch-action: manipulation;
+    user-select: none;
+  }
+  .mars-dev-overlay.show { display: flex; }
+  .mars-dev-top {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+    background: rgba(12, 10, 9, 0.78);
+    border-bottom: 1px solid rgba(251, 146, 60, 0.35);
+  }
+  .mars-dev-stage {
+    position: relative;
+    flex: 1;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .mars-dev-stage img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .mars-dev-hud {
+    position: relative;
+    z-index: 3;
+    padding: 12px 14px calc(14px + env(safe-area-inset-bottom));
+    background: rgba(12, 10, 9, 0.9);
+    border-top: 1px solid rgba(251, 146, 60, 0.35);
+  }
+  .mars-dev-steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .mars-dev-step {
+    background: rgba(28, 25, 23, 0.9);
+    border: 1px solid rgba(251, 146, 60, 0.3);
+    border-radius: 10px;
+    padding: 7px 6px;
+    font-size: 11px;
+    text-align: center;
+    color: #fed7aa;
+  }
+  .mars-dev-step.active {
+    border-color: #fb923c;
+    background: rgba(124, 45, 18, 0.65);
+    color: #fff;
+    font-weight: 800;
+  }
+</style>
 <style>
   #rebirthFxOverlay {
     position: fixed;
