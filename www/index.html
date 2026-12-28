@@ -2781,32 +2781,29 @@ html, body {
   <button type="button" id="marsLandingSkipBtn" style="position:fixed; right:16px; bottom:26px; z-index:10051; padding:9px 16px; border-radius:999px; border:1.5px solid rgba(255,255,255,0.65); background:rgba(15,23,42,0.72); color:#fff; font-size:13px; font-weight:800; cursor:pointer;">건너뛰기 ▸</button>
 </div>
 
-<!-- 🪐 2부 화성 개발 화면 (테라포밍하기 클릭 시 진입 · 돈 단위는 추후 확정 교체) -->
-<div class="mars-dev-overlay" id="marsDevOverlay" aria-hidden="true">
-  <div class="mars-dev-top">
-    <button type="button" id="marsDevBackBtn" style="background:rgba(41,37,36,0.9); color:#fed7aa; border:1px solid rgba(251,146,60,0.4); border-radius:10px; padding:6px 10px; font-size:12px; font-weight:700; cursor:pointer;">← 우주정거장</button>
-    <div style="text-align:right;">
-      <div style="font-size:10px; color:#fdba74; font-weight:700;">화성 0단계 · 거대 정착 우주선 착륙</div>
-      <div id="marsDevMoney" style="font-size:18px; font-weight:900; color:#fff;">0</div>
+<!-- 🪐 2부 화성 개발 화면 (테라포밍하기 → 착륙 영상 → 진입 · 마스 코인 MARS) -->
+<div class="mars-dev-overlay" id="marsDevOverlay" aria-hidden="true" style="flex-direction:column;">
+  <div class="mars-dev-top" style="padding:10px 12px; gap:8px; align-items:center;">
+    <button type="button" id="marsDevBackBtn" style="background:rgba(41,37,36,0.92); color:#fed7aa; border:1px solid rgba(251,146,60,0.45); border-radius:10px; padding:7px 11px; font-size:12px; font-weight:800; cursor:pointer; flex-shrink:0;">← 우주정거장</button>
+    <div style="text-align:right; min-width:0;">
+      <div id="marsStageTitle" style="font-size:10.5px; color:#fdba74; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">화성 0단계 · 거대 정착 우주선 착륙</div>
+      <div id="marsDevMoney" style="font-size:17px; font-weight:900; color:#fff;">0 MARS</div>
+      <div id="marsRateLine" style="font-size:10px; color:#cbd5e1; font-weight:700;">탭 +1 · 초당 +0 MARS</div>
     </div>
   </div>
-  <div class="mars-dev-stage" id="marsDevStage" role="button" tabindex="0" aria-label="화성 개발 터치">
-    <img src="mars-dome-stage0.jpg" alt="화성 메가 돔 0단계">
-    <div id="marsDevTapHint" style="position:relative; z-index:2; background:rgba(12,10,9,0.72); border:1.5px solid rgba(251,146,60,0.75); border-radius:999px; padding:8px 16px; font-size:13px; font-weight:800; color:#fff7ed;">👆 화면을 터치해 화성 개척 시작</div>
+  <div class="mars-dev-stage" id="marsDevStage" role="button" tabindex="0" aria-label="화성 개발 터치" style="position:relative; flex:1 1 auto; min-height:220px; overflow:hidden;">
+    <img id="marsBgImg" src="mars-dome-stage0.jpg" alt="화성 메가 돔" style="width:100%; height:100%; object-fit:cover; object-position:center center; transition:opacity 0.25s ease;">
+    <div id="marsFloatLayer" style="position:absolute; inset:0; pointer-events:none; overflow:hidden;"></div>
+    <button type="button" id="marsShuttleBtn" style="position:absolute; top:10px; right:10px; z-index:4; padding:6px 11px; border-radius:999px; border:1.5px solid #fbbf24; background:rgba(15,23,42,0.82); color:#fde68a; font-size:11px; font-weight:900; cursor:pointer;">🚀 지구 보급 셔틀</button>
+    <div id="marsDevTapHint" style="position:absolute; left:50%; bottom:12px; transform:translateX(-50%); z-index:2; background:rgba(12,10,9,0.72); border:1.5px solid rgba(251,146,60,0.75); border-radius:999px; padding:6px 14px; font-size:12px; font-weight:800; color:#fff7ed; white-space:nowrap;">👆 화면 터치 → MARS 채굴!</div>
   </div>
-  <div class="mars-dev-hud">
-    <div style="display:flex; justify-content:space-between; align-items:center;">
-      <span style="font-size:12px; font-weight:800; color:#fb923c;">메가 돔 6단계 로드맵</span>
-      <span style="font-size:11px; color:#d6d3d1;">돈 단위: 추후 확정</span>
+  <div class="mars-dev-hud" style="padding:8px 10px calc(10px + env(safe-area-inset-bottom)); max-height:42vh; display:flex; flex-direction:column; gap:7px; background:rgba(12,10,9,0.96); border-top:1px solid rgba(251,146,60,0.35);">
+    <div style="display:flex; gap:6px;">
+      <button type="button" class="mars-tab-btn" data-mars-tab="stage" style="flex:1; padding:8px 6px; border-radius:10px; border:1.5px solid #f97316; background:#f97316; color:#0f172a; font-size:12px; font-weight:900; cursor:pointer;">🏗️ 단계</button>
+      <button type="button" class="mars-tab-btn" data-mars-tab="power" style="flex:1; padding:8px 6px; border-radius:10px; border:1.5px solid #44403c; background:#292524; color:#e7e5e4; font-size:12px; font-weight:900; cursor:pointer;">⚡ 능력</button>
+      <button type="button" class="mars-tab-btn" data-mars-tab="asset" style="flex:1; padding:8px 6px; border-radius:10px; border:1.5px solid #44403c; background:#292524; color:#e7e5e4; font-size:12px; font-weight:900; cursor:pointer;">🤖 자산</button>
     </div>
-    <div class="mars-dev-steps">
-      <div class="mars-dev-step active">1. 유리돔</div>
-      <div class="mars-dev-step">2. 태양광</div>
-      <div class="mars-dev-step">3. 중력유지</div>
-      <div class="mars-dev-step">4. 산소</div>
-      <div class="mars-dev-step">5. 지하수</div>
-      <div class="mars-dev-step">6. 메가 돔 도시</div>
-    </div>
+    <div id="marsPanelList" style="flex:1 1 auto; overflow-y:auto; display:flex; flex-direction:column; gap:6px; -webkit-overflow-scrolling:touch;"></div>
   </div>
 </div>
 
@@ -3601,11 +3598,209 @@ html, body {
   const $marsDevBackBtn = document.getElementById('marsDevBackBtn');
   const $marsDevStage = document.getElementById('marsDevStage');
   const $marsDevMoney = document.getElementById('marsDevMoney');
-  let marsDevVal = 0;
-  try { marsDevVal = Number(localStorage.getItem('bb_mars_val') || '0') || 0; } catch (e) {}
-  function renderMarsDevMoney() {
-    if ($marsDevMoney) $marsDevMoney.textContent = marsDevVal.toLocaleString('ko-KR');
+  const $marsStageTitle = document.getElementById('marsStageTitle');
+  const $marsRateLine = document.getElementById('marsRateLine');
+  const $marsBgImg = document.getElementById('marsBgImg');
+  const $marsFloatLayer = document.getElementById('marsFloatLayer');
+  const $marsPanelList = document.getElementById('marsPanelList');
+  const $marsShuttleBtn = document.getElementById('marsShuttleBtn');
+  const $marsTapHint = document.getElementById('marsDevTapHint');
+
+  const MARS_STAGES = [
+    { name: '거대 정착 우주선 착륙', cost: 0, img: 'mars-dome-stage0.jpg', desc: '화성 개척의 첫 시작' },
+    { name: '투명 메가 유리돔', cost: 5e5, img: 'mars-dome-stage1.jpg', desc: '지구 강화유리 자재 조립' },
+    { name: '외부 태양광 발전 단지', cost: 2e7, img: 'mars-dome-stage2.jpg', desc: '돔 바깥 태양광 + 에어록 케이블' },
+    { name: '중앙 1G 중력유지 코어', cost: 1e9, img: 'mars-dome-stage3.jpg', desc: '지구 중력 코어 부품 가동' },
+    { name: '산소 정화 · 대기 순환기', cost: 5e10, img: 'mars-dome-stage4.jpg', desc: '쾌적한 실내 공기 순환' },
+    { name: '지하수 시추 · 수경 농장', cost: 3e12, img: 'mars-dome-stage5.jpg', desc: '수로와 식량 자급 완성' },
+    { name: '화성 메가 돔 신도시', cost: 2e14, img: 'mars-dome-stage6.jpg', desc: '제2의 지구 완공!' },
+  ];
+  const MARS_ASSETS = [
+    { id: 'rover', name: '로버 먼지 청소 드론', icon: '🧹', baseCost: 150, growth: 1.15, add: 4 },
+    { id: 'pod', name: '돔 내 캡슐 숙소', icon: '🛏️', baseCost: 2500, growth: 1.15, add: 45 },
+    { id: 'tomato', name: '수경 방울토마토 농장', icon: '🍅', baseCost: 45000, growth: 1.15, add: 550 },
+    { id: 'drill', name: '화성 광물 시추기', icon: '⛏️', baseCost: 900000, growth: 1.15, add: 7500 },
+    { id: 'shuttle', name: '궤도 셔틀 정기편', icon: '🚀', baseCost: 2.5e7, growth: 1.15, add: 1.4e5 },
+    { id: 'hotel', name: '올림푸스 산 전망 호텔', icon: '🏨', baseCost: 8e8, growth: 1.15, add: 3.2e6 },
+  ];
+  let marsTab = 'stage';
+  let marsState = { coin: 0, stage: 0, powerLv: 0, assets: {}, shuttleUntil: 0 };
+  try {
+    const rawM = localStorage.getItem('bb_mars_state_v1');
+    if (rawM) {
+      const pM = JSON.parse(rawM);
+      if (pM && typeof pM === 'object') marsState = Object.assign(marsState, pM);
+    }
+  } catch (e) {}
+  function saveMarsState() {
+    try { localStorage.setItem('bb_mars_state_v1', JSON.stringify(marsState)); } catch (e) {}
   }
+  function fmtMars(n) {
+    if (n >= 1e12) return (n / 1e12).toFixed(n >= 1e13 ? 1 : 2) + '조';
+    if (n >= 1e8) return (n / 1e8).toFixed(n >= 1e9 ? 1 : 2) + '억';
+    if (n >= 1e4) return (n / 1e4).toFixed(n >= 1e5 ? 1 : 2) + '만';
+    return Math.floor(n).toLocaleString('ko-KR');
+  }
+  function getMarsMult() {
+    let m = 1;
+    if (typeof getTierIdx === 'function' && getTierIdx() >= 70) m *= 2; // 1부 지구 통합 완료 본사 지원 ×2!
+    if (Date.now() < (marsState.shuttleUntil || 0)) m *= 2; // 지구 보급 셔틀 1시간 ×2!
+    return m;
+  }
+  function getMarsCpc() {
+    const lv = marsState.powerLv || 0;
+    return (1 + (lv * (lv + 1) / 2) * 1.4) * getMarsMult();
+  }
+  function getMarsPowerCost() {
+    return Math.floor(15 * Math.pow(1.031, marsState.powerLv || 0));
+  }
+  function getMarsCps() {
+    let s = 0;
+    MARS_ASSETS.forEach((a) => {
+      const lv = Number((marsState.assets && marsState.assets[a.id]) || 0);
+      s += a.add * lv;
+    });
+    return s * getMarsMult();
+  }
+  function renderMarsDevMoney() {
+    const stIdx = Math.max(0, Math.min(MARS_STAGES.length - 1, marsState.stage || 0));
+    const st = MARS_STAGES[stIdx];
+    if ($marsStageTitle) $marsStageTitle.textContent = `화성 ${stIdx}단계 · ${st.name}`;
+    if ($marsBgImg && $marsBgImg.getAttribute('src') !== st.img) $marsBgImg.src = st.img;
+    if ($marsDevMoney) $marsDevMoney.textContent = `${fmtMars(marsState.coin)} MARS`;
+    if ($marsRateLine) {
+      const mult = getMarsMult();
+      $marsRateLine.textContent = `탭 +${fmtMars(getMarsCpc())} · 초당 +${fmtMars(getMarsCps())}${mult > 1 ? ` · ×${mult}` : ''}`;
+    }
+    if ($marsShuttleBtn) {
+      const remS = Math.max(0, Math.floor(((marsState.shuttleUntil || 0) - Date.now()) / 1000));
+      $marsShuttleBtn.textContent = remS > 0 ? `🚀 보급 ×2 (${Math.ceil(remS / 60)}분)` : '🚀 지구 보급 셔틀 (×2)';
+    }
+    if ($marsTapHint) $marsTapHint.style.display = marsState.coin > 0 ? 'none' : 'block';
+  }
+  function renderMarsPanel() {
+    if (!$marsPanelList) return;
+    $marsPanelList.innerHTML = '';
+    document.querySelectorAll('.mars-tab-btn').forEach((bt) => {
+      const on = bt.dataset.marsTab === marsTab;
+      bt.style.background = on ? '#f97316' : '#292524';
+      bt.style.borderColor = on ? '#f97316' : '#44403c';
+      bt.style.color = on ? '#0f172a' : '#e7e5e4';
+    });
+    if (marsTab === 'stage') {
+      MARS_STAGES.forEach((st, idx) => {
+        if (idx === 0) return;
+        const owned = (marsState.stage || 0) >= idx;
+        const isNext = (marsState.stage || 0) + 1 === idx;
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:11px; background:#1c1917; border:1px solid #44403c;';
+        row.innerHTML = `<div style="min-width:0;"><div style="font-size:12.5px; font-weight:800; color:#fff;">${idx}단계 · ${st.name}</div><div style="font-size:10.5px; color:#a8a29e;">${owned ? '완공 ✅' : `${fmtMars(st.cost)} MARS · ${st.desc}`}</div></div>`;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.disabled = !isNext || marsState.coin < st.cost;
+        b.textContent = owned ? '완료' : (isNext ? '건설' : '잠김');
+        b.style.cssText = `flex-shrink:0; padding:7px 12px; border-radius:9px; border:0; font-size:12px; font-weight:900; cursor:${b.disabled ? 'not-allowed' : 'pointer'}; background:${owned ? '#16a34a' : (isNext && marsState.coin >= st.cost ? '#f97316' : '#44403c')}; color:${owned || (isNext && marsState.coin >= st.cost) ? '#fff' : '#a8a29e'};`;
+        b.addEventListener('click', () => {
+          if (!isNext || marsState.coin < st.cost) return;
+          marsState.coin -= st.cost;
+          marsState.stage = idx;
+          saveMarsState();
+          renderMarsDevMoney();
+          renderMarsPanel();
+          playPop(880);
+          showToast(`🪐 화성 ${idx}단계 [${st.name}] 완공!`);
+        });
+        row.appendChild(b);
+        $marsPanelList.appendChild(row);
+      });
+    } else if (marsTab === 'power') {
+      const lv = marsState.powerLv || 0;
+      const cost = getMarsPowerCost();
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; border-radius:11px; background:#1c1917; border:1px solid #44403c;';
+      row.innerHTML = `<div style="min-width:0;"><div style="font-size:13px; font-weight:900; color:#fde68a;">⚡ 개척자 채굴 능력 Lv.${lv}</div><div style="font-size:11px; color:#cbd5e1; margin-top:2px;">현재 탭당 +${fmtMars(getMarsCpc())} MARS (무한 강화)</div></div>`;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.disabled = marsState.coin < cost;
+      b.textContent = `강화 ${fmtMars(cost)}`;
+      b.style.cssText = `flex-shrink:0; padding:8px 12px; border-radius:9px; border:0; font-size:12px; font-weight:900; cursor:${b.disabled ? 'not-allowed' : 'pointer'}; background:${b.disabled ? '#44403c' : '#22c55e'}; color:${b.disabled ? '#a8a29e' : '#052e16'};`;
+      b.addEventListener('click', () => {
+        const cNow = getMarsPowerCost();
+        if (marsState.coin < cNow) return;
+        marsState.coin -= cNow;
+        marsState.powerLv = (marsState.powerLv || 0) + 1;
+        saveMarsState();
+        renderMarsDevMoney();
+        renderMarsPanel();
+        playPop(740);
+      });
+      row.appendChild(b);
+      $marsPanelList.appendChild(row);
+    } else {
+      MARS_ASSETS.forEach((a) => {
+        const lv = Number((marsState.assets && marsState.assets[a.id]) || 0);
+        const cost = Math.floor(a.baseCost * Math.pow(a.growth, lv));
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:11px; background:#1c1917; border:1px solid #44403c;';
+        row.innerHTML = `<div style="min-width:0;"><div style="font-size:12.5px; font-weight:800; color:#fff;">${a.icon} ${a.name} <span style="color:#fb923c;">Lv.${lv}</span></div><div style="font-size:10.5px; color:#cbd5e1;">초당 +${fmtMars(a.add * getMarsMult())} MARS</div></div>`;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.disabled = marsState.coin < cost;
+        b.textContent = fmtMars(cost);
+        b.style.cssText = `flex-shrink:0; padding:7px 11px; border-radius:9px; border:0; font-size:11.5px; font-weight:900; cursor:${b.disabled ? 'not-allowed' : 'pointer'}; background:${b.disabled ? '#44403c' : '#38bdf8'}; color:${b.disabled ? '#a8a29e' : '#082f49'};`;
+        b.addEventListener('click', () => {
+          const cNow = Math.floor(a.baseCost * Math.pow(a.growth, Number((marsState.assets && marsState.assets[a.id]) || 0)));
+          if (marsState.coin < cNow) return;
+          marsState.coin -= cNow;
+          if (!marsState.assets) marsState.assets = {};
+          marsState.assets[a.id] = Number(marsState.assets[a.id] || 0) + 1;
+          saveMarsState();
+          renderMarsDevMoney();
+          renderMarsPanel();
+          playPop(700);
+        });
+        row.appendChild(b);
+        $marsPanelList.appendChild(row);
+      });
+    }
+  }
+  document.querySelectorAll('.mars-tab-btn').forEach((bt) => {
+    bt.addEventListener('click', () => {
+      marsTab = bt.dataset.marsTab || 'stage';
+      renderMarsPanel();
+      playPop(620);
+    });
+  });
+  if ($marsShuttleBtn) $marsShuttleBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const shuttleCost = 1e18; // 지구 100경 원으로 1시간 화성 수익 ×2 보급 셔틀 발송!
+    if (Date.now() < (marsState.shuttleUntil || 0)) {
+      showToast('🚀 이미 지구 보급 셔틀 ×2 효과가 적용 중이에요!');
+      return;
+    }
+    if (state.money < shuttleCost) {
+      showToast('🛰️ 지구 현금이 100경 원 이상 필요해요!');
+      return;
+    }
+    state.money -= shuttleCost;
+    marsState.shuttleUntil = Date.now() + 3600 * 1000;
+    saveAll();
+    saveMarsState();
+    renderHeader();
+    renderMarsDevMoney();
+    renderMarsPanel();
+    playPop(940);
+    showToast('🚀 지구 본사 보급 셔틀 도착! 1시간 동안 화성 수익 ×2배!');
+  });
+  setInterval(() => {
+    if (!$marsDevOverlay || !$marsDevOverlay.classList.contains('show')) return;
+    const cps = getMarsCps();
+    if (cps > 0) {
+      marsState.coin += cps;
+      if ((Math.floor(Date.now() / 1000) % 4) === 0) saveMarsState();
+    }
+    renderMarsDevMoney();
+  }, 1000);
   renderMarsDevMoney();
   function positionMarsHotspot() {
     if (!$marsHotspot || !document.body.classList.contains('in-orbit')) return;
@@ -3685,6 +3880,7 @@ html, body {
       $marsDevOverlay.setAttribute('aria-hidden', 'false');
     }
     renderMarsDevMoney();
+    renderMarsPanel();
     playPop(980);
   }
   function closeMarsDev() {
@@ -3747,11 +3943,21 @@ html, body {
   if ($marsTerraformCloseBtn) $marsTerraformCloseBtn.addEventListener('click', closeMarsTerraform);
   if ($marsTerraformStartBtn) $marsTerraformStartBtn.addEventListener('click', playMarsLanding);
   if ($marsDevBackBtn) $marsDevBackBtn.addEventListener('click', closeMarsDev);
-  if ($marsDevStage) $marsDevStage.addEventListener('click', () => {
-    marsDevVal += 1000;
-    try { localStorage.setItem('bb_mars_val', String(marsDevVal)); } catch (e) {}
+  if ($marsDevStage) $marsDevStage.addEventListener('click', (ev) => {
+    const gain = getMarsCpc();
+    marsState.coin += gain;
+    saveMarsState();
     renderMarsDevMoney();
     playPop(620);
+    if ($marsFloatLayer) {
+      const r = $marsDevStage.getBoundingClientRect();
+      const el = document.createElement('div');
+      el.textContent = `+${fmtMars(gain)} MARS`;
+      el.style.cssText = `position:absolute; left:${Math.max(30, Math.min(r.width - 90, (ev.clientX - r.left) - 24))}px; top:${Math.max(20, (ev.clientY - r.top) - 18)}px; font-size:14px; font-weight:900; color:#fde047; text-shadow:0 2px 6px rgba(0,0,0,0.85); transition:all 0.55s ease-out; opacity:1;`;
+      $marsFloatLayer.appendChild(el);
+      requestAnimationFrame(() => { el.style.transform = 'translateY(-44px)'; el.style.opacity = '0'; });
+      setTimeout(() => el.remove(), 580);
+    }
   });
 
   // 🚀 2부 '화성 테라포밍' 예고편 영상 오버레이 (엔딩 버튼 · 갤러리에서 재생)
@@ -9842,7 +10048,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261229-0147';
+  var APP_VERSION = '20261229-0153';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
