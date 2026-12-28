@@ -1541,6 +1541,7 @@ html, body {
 }
 .modal-backdrop.open { display: flex; }
 #exitConfirmModal.modal-backdrop { z-index: 10010; }
+#buffModal.modal-backdrop { z-index: 10020; }
 .modal {
   width: min(350px, 100%); background: #19223b; border: 1.5px solid var(--gold);
   border-radius: 22px; padding: 18px; text-align: center;
@@ -5724,6 +5725,7 @@ html, body {
   function openBuffModal() {
     if (!_buffModal) return;
     renderBuffModal();
+    _buffModal.classList.add('open');
     _buffModal.classList.add('show');
     _buffModal.setAttribute('aria-hidden', 'false');
     if (_buffRefreshTimer) clearInterval(_buffRefreshTimer);
@@ -5732,6 +5734,7 @@ html, body {
   }
   function closeBuffModal() {
     if (!_buffModal) return;
+    _buffModal.classList.remove('open');
     _buffModal.classList.remove('show');
     _buffModal.setAttribute('aria-hidden', 'true');
     if (_buffRefreshTimer) { clearInterval(_buffRefreshTimer); _buffRefreshTimer = null; }
@@ -9635,7 +9638,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261228-2256';
+  var APP_VERSION = '20261228-2258';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
