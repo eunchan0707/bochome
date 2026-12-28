@@ -4277,6 +4277,18 @@ html, body {
       getRegionAssetList(rid).forEach(u => { state.aUps[u.id] = 0; writeKey(`bb_a_${u.id}`, 0); });
       getRegionFriendList(rid).forEach(u => { state.fUps[u.id] = 0; writeKey(`bb_f_${u.id}`, 0); });
     });
+    // 🔁 구버전 자산·친구·랜드마크(건물) 잔여 키까지 100% 완전 초기화
+    try {
+      const rmKeys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && (k.startsWith('bb_a_') || k.startsWith('bb_f_') || k.startsWith('bb_lm_'))) rmKeys.push(k);
+      }
+      rmKeys.forEach(k => localStorage.removeItem(k));
+    } catch {}
+    state.aUps = {};
+    state.fUps = {};
+    if (state.ownedLm && typeof state.ownedLm === 'object') state.ownedLm = {};
   }
   // 전 권역 78/78 반실사 투명 누끼 WebP 매핑 (건물 55 + 대륙 10 + 주인공 능력 7 + 자산 6 = 78장)
   const STAGE_VISUAL_SRC = (() => {
@@ -4934,8 +4946,8 @@ html, body {
     } else {
       pendingEarthIntro = false;
     }
-    // 최종 단계(70 국제우주정거장) 완료 → 만화를 닫으면 풀스크린 지구 통합 엔딩 오버레이
-    pendingEnding = !!stage.isRegionCap && tIdx === getCurStages().length - 1;
+    // 🚀 최종 단계(70 국제우주정거장) 완료 시 자동 발사 제거 → 카드 '보유' 옆 '우주정거장 가기' 버튼으로 출발!
+    pendingEnding = false;
     comicCanCloseAt = Date.now() + 500;
     try { localStorage.setItem('bb_pending_comic', `stage_${tIdx}`); } catch {}
     $comicModal.classList.add('open');
@@ -5056,6 +5068,7 @@ html, body {
       curCountryIdx = nextIdx;
       curTierIdx = 0;
       state.rebirth += 1; // 나라 넘어갈 때마다 환생 적용 -> 영구 배수 x2 누적!
+      resetAllRegionUps();
       writeKey('bb_country_idx', curCountryIdx);
       writeKey('bb_tier_idx', 0);
       writeKey('bb_rebirth', state.rebirth);
@@ -7056,14 +7069,12 @@ html, body {
     if (fullGallerySceneId) markSceneSeen(fullGallerySceneId);
     if ($stageHouseWrap) $stageHouseWrap.style.display = fullSceneImg ? 'none' : 'flex';
     const targetImg = state.viewingImg || fullSceneImg || COUNTRY_BG[country.id] || tier.img;
-    // 🌅 전 권역 11곳 완성 단계: 빈 무대(BEFORE) / 6종 전부 보유 시 완전체(DAY/SUNSET/NIGHT) + 24시간 실시간 하늘
+    // 🌅 전 권역 11곳 완성 단계: 실제로 해당 권역 자산 6종을 모두 구매해야만 완전체(DAY/SUNSET/NIGHT) 배경 노출!
     let skyRegId = '';
     let skyIsCompleted = false;
     if (!state.viewingImg && typeof activeReg !== 'undefined' && activeReg && activeReg.id) {
       skyRegId = activeReg.id;
-      skyIsCompleted = (activeReg.id === 'kr' && tierNow >= 9)
-        || (activeReg.id === 'earth' && tierNow >= 69)
-        || (activeReg.id !== 'kr' && activeReg.id !== 'earth' && overseasStep >= 5);
+      skyIsCompleted = typeof window.isRegionAll6Owned === 'function' && window.isRegionAll6Owned(activeReg.id);
     }
     const finalTargetImg = (skyRegId && skyIsCompleted)
       ? `scene-full-${skyRegId}-day.jpg`
@@ -7592,6 +7603,19 @@ html, body {
           $panelBody.scrollTop = 0;
         });
         card.appendChild(b);
+        if (owned && i === stages.length - 1) {
+          const issBtn = document.createElement('button');
+          issBtn.type = 'button';
+          issBtn.className = 'shop-buy tab-glow';
+          issBtn.id = 'goSpaceStationBtn';
+          issBtn.textContent = '🚀 우주정거장 가기';
+          issBtn.style.cssText = 'background:#4f46e5; color:#fff; margin-left:6px; white-space:nowrap;';
+          issBtn.addEventListener('click', () => {
+            playPop(820);
+            showRocketLaunchOverlay(false, showEndingOverlay);
+          });
+          card.appendChild(issBtn);
+        }
         $panelBody.appendChild(card);
       }
       if (curT >= stages.length - 1) {
