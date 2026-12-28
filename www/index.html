@@ -3791,11 +3791,10 @@ html, body {
   let pendingJourneyLaunch = null;
   function showTripOverlay(curReg, nextReg) {
     if (!$tripOverlay || !nextReg) return;
-    // ✈️ 마지막 건물 완료 후: 먼저 '여행 가기 / 출발!'을 띄우고, 누르면 지구본 출발 → 도착 컷씬 재생!
+    // ✈️ 모든 권역 공통: 비행기 컷('OO 해외 출장!') → 지구본 출발·이동 → 도착 컷 → 새 나라 빈 광장!
     if (nextReg.id !== 'earth' && curReg && GLOBE_POINTS[curReg.id] && GLOBE_POINTS[nextReg.id] && document.getElementById('journeyOverlay')) {
-      pendingJourneyLaunch = { fromId: curReg.id, toId: nextReg.id, nextReg, replay: false };
-    } else {
       pendingJourneyLaunch = null;
+      if (startJourney({ fromId: curReg.id, toId: nextReg.id, nextReg, replay: false })) return;
     }
     showTripOverlayPlain(curReg, nextReg);
   }
@@ -3829,18 +3828,9 @@ html, body {
   if ($tripGoBtn) $tripGoBtn.addEventListener('click', (e) => {
     if (e && e.stopPropagation) e.stopPropagation();
     if (journeyState) {
-      if (journeyState.phase === 'plane') enterPlazaPhase();
+      if (journeyState.phase === 'plane') enterGlobePhase();
       else if (journeyState.phase === 'plaza') finishJourney();
       return;
-    }
-    if (pendingJourneyLaunch) {
-      const opts = pendingJourneyLaunch;
-      pendingJourneyLaunch = null;
-      if ($tripOverlay) {
-        $tripOverlay.classList.remove('show');
-        $tripOverlay.setAttribute('aria-hidden', 'true');
-      }
-      if (startJourney(opts)) return;
     }
     closeTripOverlay();
   });
@@ -4631,37 +4621,34 @@ html, body {
     if (!replay) markSceneSeen(key); // 실제 재생 시 해금 기록 (갤러리 재생은 저장키 무변경)
     journeyState = {
       fromId: opts.fromId, toId: opts.toId, fromReg, toReg, replay,
-      reduce, quick: already, phase: 'intro', phaseAt: Date.now()
+      reduce, quick: already, phase: 'plane', phaseAt: Date.now()
     };
     if ($jrIntroTitle) $jrIntroTitle.textContent = `다음 목적지, ${toReg.label}`;
     if ($jrIntroRoute) $jrIntroRoute.textContent = `${fromReg.label} → ${toReg.label}`;
     if ($jrCaptionTitle) $jrCaptionTitle.textContent = `${fromReg.label} → ${toReg.label}`;
     if ($jrCaptionSub) $jrCaptionSub.textContent = '지구본을 가로질러 이동 중…';
-    $journeyOverlay.classList.remove('jr-out', 'jr-globe-on', 'jr-intro-on', 'on');
-    $journeyOverlay.classList.add('show');
-    $journeyOverlay.setAttribute('aria-hidden', 'false');
-    void $journeyOverlay.offsetWidth;
-    $journeyOverlay.classList.add('on', 'jr-intro-on');
-    playPop(660);
-    if (already) {
-      // 이미 본 이동 연출 → 안내 컷만 짧게(0.42초) 보고 바로 비행기 컷
-      jrLater(() => enterPlanePhase(), 420);
-    } else {
-      // 안내 컷(1.25초) 동안 3D 지구본 엔진이 텍스처·클로즈업 타일을 미리 준비한다
-      try {
-        if (window.Globe3D && typeof window.Globe3D.prepare === 'function') {
-          window.Globe3D.prepare(opts.fromId, opts.toId, { fromLabel: fromReg.label, toLabel: toReg.label, reduce });
-        }
-      } catch {}
-      jrLater(() => enterGlobePhase(), reduce ? 480 : 1250);
-    }
+    // ✈️ 비행기 컷이 떠 있는 동안 3D 지구본 엔진이 텍스처·타일을 미리 준비
+    try {
+      if (window.Globe3D && typeof window.Globe3D.prepare === 'function') {
+        window.Globe3D.prepare(opts.fromId, opts.toId, { fromLabel: fromReg.label, toLabel: toReg.label, reduce });
+      }
+    } catch {}
+    enterPlanePhase();
     return true;
   }
   function enterGlobePhase() {
     const st = journeyState; if (!st) return;
     st.phase = 'globe'; st.phaseAt = Date.now();
-    $journeyOverlay.classList.remove('jr-intro-on');
-    $journeyOverlay.classList.add('jr-globe-on');
+    jrClearTimers();
+    if ($tripOverlay) {
+      $tripOverlay.classList.remove('show');
+      $tripOverlay.setAttribute('aria-hidden', 'true');
+    }
+    $journeyOverlay.classList.remove('jr-out', 'jr-intro-on', 'on');
+    $journeyOverlay.classList.add('show');
+    $journeyOverlay.setAttribute('aria-hidden', 'false');
+    void $journeyOverlay.offsetWidth;
+    $journeyOverlay.classList.add('on', 'jr-globe-on');
     const G = window.Globe3D;
     let started = false;
     if (G && typeof G.start === 'function') {
@@ -4671,28 +4658,27 @@ html, body {
           fromLabel: st.fromReg.label,
           toLabel: st.toReg.label,
           onDone: () => {
-            if (journeyState && journeyState.phase === 'globe') jrFadeThenPlane();
+            if (journeyState && journeyState.phase === 'globe') jrFadeThenPlaza();
           }
         });
       } catch (e) { started = false; }
     }
-    if (!started) { jrFadeThenPlane(); return; } // 엔진을 못 쓰면 안내 컷 → 비행기 컷으로 안전하게
-    // 안전망: 어떤 이유로든 지구본 엔진이 끝나지 않으면 비행기 컷으로 넘어간다
+    if (!started) { jrFadeThenPlaza(); return; }
     jrLater(() => {
-      if (journeyState && journeyState.phase === 'globe') { jrGlobeStop(); jrFadeThenPlane(); }
+      if (journeyState && journeyState.phase === 'globe') { jrGlobeStop(); jrFadeThenPlaza(); }
     }, st.reduce ? 10000 : 20000);
   }
-  function jrFadeThenPlane() {
+  function jrFadeThenPlaza() {
     const st = journeyState; if (!st || st.phase !== 'globe') return;
     st.phase = 'fade'; st.phaseAt = Date.now();
     if ($journeyOverlay) $journeyOverlay.classList.add('jr-out');
-    jrLater(() => enterPlanePhase(), 300);
+    jrLater(() => enterPlazaPhase(), 300);
   }
   function enterPlanePhase() {
     const st = journeyState; if (!st) return;
     st.phase = 'plane'; st.phaseAt = Date.now();
     jrClearTimers();
-    jrGlobeStop(); // 지구본 rAF·타이머·타일 작업 정리
+    jrGlobeStop();
     if ($journeyOverlay) {
       $journeyOverlay.classList.remove('show', 'on', 'jr-intro-on', 'jr-globe-on', 'jr-out');
       $journeyOverlay.setAttribute('aria-hidden', 'true');
@@ -4707,7 +4693,7 @@ html, body {
     }
     playPop(880);
     jrLater(() => playPop(1180), 120);
-    jrLater(() => enterPlazaPhase(), st.quick ? 900 : 2100);
+    jrLater(() => enterGlobePhase(), st.quick ? 900 : 2100);
   }
   function enterPlazaPhase() {
     const st = journeyState; if (!st) return;
@@ -4715,6 +4701,10 @@ html, body {
     st.phase = 'plaza'; st.phaseAt = Date.now();
     jrClearTimers();
     jrGlobeStop();
+    if ($journeyOverlay) {
+      $journeyOverlay.classList.remove('show', 'on', 'jr-intro-on', 'jr-globe-on', 'jr-out');
+      $journeyOverlay.setAttribute('aria-hidden', 'true');
+    }
     if ($tripOverlay) {
       $tripOverlay.classList.remove('show');
       $tripOverlay.setAttribute('aria-hidden', 'true');
@@ -4732,9 +4722,10 @@ html, body {
   function skipJourneyToPlane() {
     const st = journeyState; if (!st) return;
     jrGlobeStop();
-    if (st.phase === 'plane') { enterPlazaPhase(); return; }
+    if (st.phase === 'plane') { enterGlobePhase(); return; }
+    if (st.phase === 'globe' || st.phase === 'fade') { enterPlazaPhase(); return; }
     if (st.phase === 'plaza') { finishJourney(); return; }
-    enterPlanePhase();
+    enterPlazaPhase();
   }
   function finishJourney() {
     const st = journeyState; if (!st) return;
