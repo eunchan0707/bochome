@@ -2801,6 +2801,7 @@ html, body {
     <div style="display:flex; gap:6px;">
       <button type="button" class="mars-tab-btn" data-mars-tab="stage" style="flex:1; padding:8px 6px; border-radius:10px; border:1.5px solid #f97316; background:#f97316; color:#0f172a; font-size:12px; font-weight:900; cursor:pointer;">🏗️ 단계</button>
       <button type="button" class="mars-tab-btn" data-mars-tab="power" style="flex:1; padding:8px 6px; border-radius:10px; border:1.5px solid #44403c; background:#292524; color:#e7e5e4; font-size:12px; font-weight:900; cursor:pointer;">⚡ 능력</button>
+      <button type="button" class="mars-tab-btn" data-mars-tab="locked" style="flex:1; padding:8px 6px; border-radius:10px; border:1.5px dashed #78716c; background:#1c1917; color:#a8a29e; font-size:11.5px; font-weight:900; cursor:pointer;">🔒 ??? (준비중)</button>
       <button type="button" class="mars-tab-btn" data-mars-tab="asset" style="flex:1; padding:8px 6px; border-radius:10px; border:1.5px solid #44403c; background:#292524; color:#e7e5e4; font-size:12px; font-weight:900; cursor:pointer;">🤖 자산</button>
     </div>
     <div id="marsPanelList" style="flex:1 1 auto; overflow-y:auto; display:flex; flex-direction:column; gap:6px; -webkit-overflow-scrolling:touch;"></div>
@@ -3766,6 +3767,11 @@ html, body {
   }
   document.querySelectorAll('.mars-tab-btn').forEach((bt) => {
     bt.addEventListener('click', () => {
+      if (bt.dataset.marsTab === 'locked') {
+        playPop(420);
+        showToast('🔒 화성 신비 자재 · 메가 돔 6단계 이후 공개 예정!');
+        return;
+      }
       marsTab = bt.dataset.marsTab || 'stage';
       renderMarsPanel();
       playPop(620);
@@ -10048,7 +10054,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261229-0153';
+  var APP_VERSION = '20261229-0155';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
