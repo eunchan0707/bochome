@@ -4685,15 +4685,14 @@ html, body {
     }
     if (!st.replay) markSceneSeen('trip-jet');
     if ($tripTitle) $tripTitle.textContent = `✈️ ${st.toReg.label} 해외 출장!`;
-    if ($tripSub) $tripSub.textContent = `${st.toReg.label}(으)로 이동 중이에요!`;
-    if ($tripGoBtn) $tripGoBtn.textContent = '건너뛰기';
+    if ($tripSub) $tripSub.textContent = `${st.toReg.label}(으)로 출발할 준비 완료!`;
+    if ($tripGoBtn) $tripGoBtn.textContent = '여행하기';
     if ($tripOverlay) {
       $tripOverlay.classList.add('show');
       $tripOverlay.setAttribute('aria-hidden', 'false');
     }
     playPop(880);
     jrLater(() => playPop(1180), 120);
-    jrLater(() => enterGlobePhase(), st.quick ? 900 : 2100);
   }
   function enterPlazaPhase() {
     const st = journeyState; if (!st) return;
