@@ -8472,15 +8472,19 @@ html, body {
       const rbItem = document.createElement('div');
       rbItem.className = 'shop-item';
       rbItem.id = 'shopRebirthItem';
-      const rbReady = state.total >= rebirthReq();
-      rbItem.innerHTML = `<div><div class="shop-name">♻️ 인생 역전 환생 (${state.rebirth}회차)</div><div class="shop-desc">영구 배수 x${getRebirthMult(state.rebirth).toFixed(1)} → 환생 시 x${getRebirthMult(state.rebirth + 1).toFixed(1)} · 누적 ${fmtKRW(state.total)} / ${fmtKRW(rebirthReq())}</div></div>`;
+      const earthDoneLock = (typeof getTierIdx === 'function' && getTierIdx() >= 70) || (typeof getEverUnlockedIdx === 'function' && getEverUnlockedIdx() >= 70);
+      const rbReady = !earthDoneLock && state.total >= rebirthReq();
+      rbItem.innerHTML = `<div><div class="shop-name">♻️ 인생 역전 환생 (${state.rebirth}회차)</div><div class="shop-desc">${earthDoneLock ? '🛰️ 지구 통합 완료 · 환생 잠김 (화성으로 계속!)' : `영구 배수 x${getRebirthMult(state.rebirth).toFixed(1)} → 환생 시 x${getRebirthMult(state.rebirth + 1).toFixed(1)} · 누적 ${fmtKRW(state.total)} / ${fmtKRW(rebirthReq())}`}</div></div>`;
       const rbGoBtn = document.createElement('button');
       rbGoBtn.type = 'button';
       rbGoBtn.className = 'shop-buy';
       rbGoBtn.id = 'openRebirthBtn';
-      rbGoBtn.textContent = rbReady ? '환생 가능!' : '환생';
-      rbGoBtn.style.background = rbReady ? '#7c3aed' : '#475569';
-      rbGoBtn.addEventListener('click', () => { playPop(620); setTab('rebirth'); });
+      rbGoBtn.textContent = earthDoneLock ? '잠김' : (rbReady ? '환생 가능!' : '환생');
+      rbGoBtn.style.background = earthDoneLock ? '#334155' : (rbReady ? '#7c3aed' : '#475569');
+      rbGoBtn.addEventListener('click', () => {
+        if (earthDoneLock) { showToast('🛰️ 지구 통합 달성 후에는 환생할 수 없어요!'); playPop(420); return; }
+        playPop(620); setTab('rebirth');
+      });
       rbItem.appendChild(rbGoBtn);
       $panelBody.appendChild(rbItem);
       const adAutoItem = document.createElement('div');
@@ -8923,6 +8927,10 @@ html, body {
     $panelBody.appendChild(card);
     card.querySelector('#backToShopBtn').addEventListener('click', () => { playPop(420); setTab('shop'); });
     card.querySelector('#rebirthBtn').addEventListener('click', () => {
+      if ((typeof getTierIdx === 'function' && getTierIdx() >= 70) || (typeof getEverUnlockedIdx === 'function' && getEverUnlockedIdx() >= 70)) {
+        showToast('🛰️ 지구 통합 달성 후에는 환생할 수 없어요!');
+        return;
+      }
       if (state.total < req) return;
       state.rebirth += 1;
       state.money = 10000000; state.total = 0;
@@ -10096,7 +10104,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261229-0207';
+  var APP_VERSION = '20261229-0208';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
