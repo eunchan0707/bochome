@@ -2430,7 +2430,7 @@ html, body {
       <button class="tab active" id="tabClick" type="button" role="tab">능력</button>
       <button class="tab" id="tabAuto" type="button" role="tab">자산</button>
       <button class="tab" id="tabShop" type="button" role="tab">상점</button>
-      <button class="tab" id="tabMarsLock" type="button" role="tab" style="color:#fb923c; font-weight:800;">🔒화성</button>
+      <button class="tab" id="tabMarsLock" type="button" role="tab" style="color:#94a3b8; font-weight:900;">🔒 ???</button>
     </div>
     <div class="panel-body" id="panelBody"></div>
   </section>
@@ -2439,9 +2439,9 @@ html, body {
 <!-- 🔒 화성 잠금 중앙 팝업 -->
 <div class="modal-backdrop" id="marsLockModal" role="dialog" aria-modal="true" style="z-index:10040;">
   <div class="modal" style="max-width:300px; text-align:center; background:#0f172a; color:#f8fafc; border:2px solid #f97316; box-shadow:0 12px 32px rgba(0,0,0,0.65); border-radius:18px; padding:22px 18px;">
-    <div style="font-size:34px; margin-bottom:6px;">🔒🪐</div>
+    <div style="font-size:34px; margin-bottom:6px;">🔒❓</div>
     <div style="font-size:16.5px; font-weight:900; color:#fff7ed; line-height:1.4;">지구 통합을 이루면 풀려요!</div>
-    <div style="font-size:12px; color:#cbd5e1; margin-top:8px; line-height:1.45;">1부 마지막 70단계 · 국제우주정거장을<br>달성하면 화성 테라포밍이 열립니다.</div>
+    <div style="font-size:12px; color:#cbd5e1; margin-top:8px; line-height:1.45;">1부 마지막 70단계를 달성하면<br>숨겨진 다음 세계가 열립니다.</div>
     <button type="button" id="marsLockCloseBtn" style="margin-top:16px; width:100%; padding:10px 0; border:0; border-radius:11px; background:#f97316; color:#fff; font-size:13.5px; font-weight:900; cursor:pointer;">확인</button>
   </div>
 </div>
@@ -3785,11 +3785,26 @@ html, body {
   const _tabMarsLock = document.getElementById('tabMarsLock');
   const _marsLockModal = document.getElementById('marsLockModal');
   const _marsLockCloseBtn = document.getElementById('marsLockCloseBtn');
+  function isMarsUnlocked() {
+    try { if (typeof getTierIdx === 'function' && getTierIdx() >= 70) return true; } catch (e) {}
+    try { if (typeof getEverUnlockedIdx === 'function' && getEverUnlockedIdx() >= 70) return true; } catch (e) {}
+    try { if (localStorage.getItem('bb_mars_unlocked') === '1') return true; } catch (e) {}
+    try { if ((marsState && ((marsState.coin || 0) > 0 || (marsState.stage || 0) > 0))) return true; } catch (e) {}
+    return false;
+  }
+  function syncMarsTabLabel() {
+    if (!_tabMarsLock) return;
+    const on = isMarsUnlocked();
+    _tabMarsLock.textContent = on ? '🪐 화성물품' : '🔒 ???';
+    _tabMarsLock.style.color = on ? '#fb923c' : '#94a3b8';
+  }
+  setTimeout(syncMarsTabLabel, 0);
+  setInterval(syncMarsTabLabel, 2500);
   if (_tabMarsLock) _tabMarsLock.addEventListener('click', (e) => {
     e.stopPropagation();
-    let unlockedEarth = false;
-    try { unlockedEarth = typeof getTierIdx === 'function' && getTierIdx() >= 70; } catch (err) {}
-    if (unlockedEarth) {
+    if (isMarsUnlocked()) {
+      try { localStorage.setItem('bb_mars_unlocked', '1'); } catch (err) {}
+      syncMarsTabLabel();
       openMarsTerraform();
       return;
     }
@@ -10080,7 +10095,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261229-0201';
+  var APP_VERSION = '20261229-0205';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
