@@ -2304,7 +2304,7 @@ html, body {
         <button class="icon-btn mail-btn" id="rankBtn" type="button">🥇 랭킹</button>
         <button class="icon-btn mail-btn" id="chatBtn" type="button">💬 채팅<span class="mail-dot" id="chatDot" style="display:none;">N</span></button>
         <button class="icon-btn mail-btn" id="mailBtn" type="button">📬 우편<span class="mail-dot" id="mailDot" style="display:none;">0</span></button>
-        <button class="icon-btn mail-btn" id="strPotionBtn" type="button" title="힘의 포션 사용" style="overflow:visible;">🧪<span class="mail-dot" id="strPotionDot" style="display:none; top:-7px; right:-5px; background:#f59e0b; color:#0f172a; font-size:9.5px; min-width:16px; height:16px;">0</span></button>
+        <button class="icon-btn mail-btn" id="strPotionBtn" type="button" title="버프 · 포션" style="overflow:visible;">🧪<span class="mail-dot" id="strPotionDot" style="display:none; top:-7px; right:-5px; background:#f59e0b; color:#0f172a; font-size:9.5px; min-width:16px; height:16px;">0</span></button>
       </div>
       <button class="icon-btn" id="settingsBtn" type="button" style="flex-shrink:0;">⚙️ 설정</button>
     </div>
@@ -2598,6 +2598,22 @@ html, body {
 </div>
 
 <!-- 💎 루비 충전(인앱 구매 예정) 모달 -->
+<!-- 🧪 버프 · 포션 통합 창 (우편 옆 버튼) -->
+<div class="modal-backdrop" id="buffModal" role="dialog" aria-modal="true" aria-hidden="true">
+  <div class="modal" style="max-width:380px;">
+    <h2 style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+      <span>🧪 버프 · 포션</span>
+      <span id="buffModalActiveCount" style="font-size:11px; padding:2px 8px; border-radius:999px; background:#0f172a; border:1px solid #38bdf8; color:#7dd3fc;">활성 0개</span>
+    </h2>
+    <p id="buffModalSummary" style="margin-bottom:10px; font-size:12px; color:#cbd5e1;">현재 적용 중인 버프와 보유 포션을 한눈에 관리해요.</p>
+    <div id="buffModalList" style="display:flex; flex-direction:column; gap:8px; max-height:54vh; overflow-y:auto;"></div>
+    <div style="display:flex; gap:8px; margin-top:12px;">
+      <button class="shop-buy" id="buffGoShopBtn" type="button" style="flex:1; background:#4f46e5; color:#fff;">🛒 상점 열기</button>
+      <button class="close-btn" id="closeBuffModalBtn" type="button" style="flex:1; margin:0;">닫기</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="rubyModal" role="dialog" aria-modal="true">
   <div class="modal">
     <h3>💎 루비 충전</h3>
@@ -5587,17 +5603,146 @@ html, body {
     btn.style.borderColor = rem > 0 ? '#22c55e' : (cnt > 0 ? '#f59e0b' : '');
   }
   const _strBtnEl = document.getElementById('strPotionBtn');
-  if (_strBtnEl) {
-    _strBtnEl.addEventListener('click', () => {
-      const cnt = getStrPotionCount();
-      if (cnt <= 0) { showToast('보유한 힘의 포션이 없어요! 상점에서 구매해 주세요.'); return; }
-      setStrPotionCount(cnt - 1);
+  const _buffModal = document.getElementById('buffModal');
+  const _buffModalList = document.getElementById('buffModalList');
+  const _buffModalSummary = document.getElementById('buffModalSummary');
+  const _buffModalActiveCount = document.getElementById('buffModalActiveCount');
+  const _closeBuffModalBtn = document.getElementById('closeBuffModalBtn');
+  const _buffGoShopBtn = document.getElementById('buffGoShopBtn');
+  let _buffRefreshTimer = null;
+
+  function renderBuffModal() {
+    if (!_buffModalList) return;
+    const cnt = getStrPotionCount();
+    const strRem = Math.max(0, Math.floor(strPotionSec || 0));
+    const b2Rem = Math.max(0, Math.floor(typeof boostSec === 'number' ? boostSec : 0));
+    const atRem = Math.max(0, Math.floor(typeof autoTapSec === 'number' ? autoTapSec : 0));
+    const atPerm = (typeof autoTapPerm === 'boolean') && autoTapPerm;
+    const atOn = (typeof autoTapOn === 'boolean') ? autoTapOn : true;
+    const fevRem = Math.max(0, Math.floor(typeof feverTimer === 'number' ? feverTimer : 0));
+    const fevPct = Math.min(100, Math.round(typeof feverVal === 'number' ? feverVal : 0));
+    const pMult = (typeof getPermMult === 'function') ? getPermMult() : 1;
+
+    const activeNames = [];
+    if (strRem > 0) activeNames.push(`💪 힘 (${fmtMmSs(strRem)})`);
+    if (b2Rem > 0) activeNames.push(`🔥 2배 (${fmtMmSs(b2Rem)})`);
+    if (atPerm && atOn) activeNames.push('⚡ 자동터치 (영구)');
+    else if (atRem > 0 && atOn) activeNames.push(`⚡ 자동터치 (${fmtMmSs(atRem)})`);
+    if (fevRem > 0) activeNames.push(`🎉 대박 (${fmtMmSs(fevRem)})`);
+
+    if (_buffModalActiveCount) _buffModalActiveCount.textContent = `활성 ${activeNames.length}개`;
+    if (_buffModalSummary) {
+      _buffModalSummary.textContent = activeNames.length > 0
+        ? `적용 중: ${activeNames.join(' · ')}`
+        : '현재 켜진 기간제 버프가 없어요. 아래에서 바로 사용할 수 있어요!';
+    }
+
+    const rowStyle = (on) => `display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px; border-radius:12px; background:${on ? 'rgba(22,163,74,0.16)' : 'rgba(15,23,42,0.72)'}; border:1.5px solid ${on ? '#22c55e' : 'rgba(148,163,184,0.28)'};`;
+    _buffModalList.innerHTML = '';
+
+    // 1. 힘의 포션
+    const r1 = document.createElement('div');
+    r1.style.cssText = rowStyle(strRem > 0);
+    r1.innerHTML = `<div style="min-width:0;"><div style="font-size:13px; font-weight:800; color:#fff;">💪 힘의 포션 <span style="font-size:11px; color:#fbbf24;">보유 ${cnt}개</span></div><div style="font-size:11px; color:#cbd5e1; margin-top:2px;">탭 기본 수익 +14배 보너스 · ${strRem > 0 ? `남은 ${fmtMmSs(strRem)}` : '대기 중'}</div></div>`;
+    const b1 = document.createElement('button');
+    b1.type = 'button';
+    b1.className = 'shop-buy';
+    b1.textContent = cnt > 0 ? '사용 +5분' : '없음';
+    b1.disabled = cnt <= 0;
+    b1.style.cssText = `flex-shrink:0; white-space:nowrap; background:${cnt > 0 ? '#f59e0b' : '#334155'}; color:${cnt > 0 ? '#0f172a' : '#94a3b8'};`;
+    b1.addEventListener('click', () => {
+      const c = getStrPotionCount();
+      if (c <= 0) return;
+      setStrPotionCount(c - 1);
       strPotionSec += 300;
       updateStrPotionBtnUI();
       renderHeader();
-      showToast(`💪 힘의 포션 사용! +5분 발동 (남은 ${cnt - 1}개)`);
+      renderBuffModal();
+      showToast(`💪 힘의 포션 사용! +5분 발동 (남은 ${c - 1}개)`);
     });
+    r1.appendChild(b1);
+    _buffModalList.appendChild(r1);
+
+    // 2. 자동터치
+    const atActive = (atPerm || atRem > 0) && atOn;
+    const r2 = document.createElement('div');
+    r2.style.cssText = rowStyle(atActive);
+    const atStatus = atPerm ? (atOn ? '영구 켜짐' : '영구 꺼짐') : (atRem > 0 ? `${atOn ? '남은' : '일시정지'} ${fmtMmSs(atRem)}` : '미적용');
+    r2.innerHTML = `<div style="min-width:0;"><div style="font-size:13px; font-weight:800; color:#fff;">⚡ 자동터치</div><div style="font-size:11px; color:#cbd5e1; margin-top:2px;">자동으로 화면 클릭 · ${atStatus}</div></div>`;
+    const b2 = document.createElement('button');
+    b2.type = 'button';
+    b2.className = 'shop-buy';
+    if (atPerm || atRem > 0) {
+      b2.textContent = atOn ? '끄기' : '켜기';
+      b2.style.cssText = `flex-shrink:0; white-space:nowrap; background:${atOn ? '#0284c7' : '#22c55e'}; color:#fff;`;
+      b2.addEventListener('click', () => {
+        autoTapOn = !autoTapOn;
+        renderBuffModal();
+        renderHeader();
+        showToast(autoTapOn ? '⚡ 자동터치 켜짐!' : '⏸️ 자동터치 일시정지');
+      });
+    } else {
+      b2.textContent = '상점';
+      b2.style.cssText = 'flex-shrink:0; white-space:nowrap; background:#475569; color:#fff;';
+      b2.addEventListener('click', () => {
+        closeBuffModal();
+        if (typeof curTab !== 'undefined') { curTab = 'shop'; if (typeof renderPanel === 'function') renderPanel(); }
+      });
+    }
+    r2.appendChild(b2);
+    _buffModalList.appendChild(r2);
+
+    // 3. 수익 2배 부스터
+    const r3 = document.createElement('div');
+    r3.style.cssText = rowStyle(b2Rem > 0);
+    r3.innerHTML = `<div style="min-width:0;"><div style="font-size:13px; font-weight:800; color:#fff;">🔥 수익 2배 부스터</div><div style="font-size:11px; color:#cbd5e1; margin-top:2px;">모든 수익 x2 · ${b2Rem > 0 ? `남은 ${fmtMmSs(b2Rem)}` : '대기 중'}</div></div>`;
+    const b3 = document.createElement('button');
+    b3.type = 'button';
+    b3.className = 'shop-buy';
+    b3.textContent = '상점';
+    b3.style.cssText = 'flex-shrink:0; white-space:nowrap; background:#475569; color:#fff;';
+    b3.addEventListener('click', () => {
+      closeBuffModal();
+      if (typeof curTab !== 'undefined') { curTab = 'shop'; if (typeof renderPanel === 'function') renderPanel(); }
+    });
+    r3.appendChild(b3);
+    _buffModalList.appendChild(r3);
+
+    // 4. 대박 피버
+    const r4 = document.createElement('div');
+    r4.style.cssText = rowStyle(fevRem > 0);
+    r4.innerHTML = `<div style="min-width:0;"><div style="font-size:13px; font-weight:800; color:#fff;">🎉 대박 피버</div><div style="font-size:11px; color:#cbd5e1; margin-top:2px;">게이지 100% 시 수익 x2 · ${fevRem > 0 ? `발동 중 ${fmtMmSs(fevRem)}` : `게이지 ${fevPct}%`}</div></div>`;
+    _buffModalList.appendChild(r4);
+
+    // 5. 영구 배수
+    const r5 = document.createElement('div');
+    r5.style.cssText = rowStyle(pMult > 1);
+    r5.innerHTML = `<div style="min-width:0;"><div style="font-size:13px; font-weight:800; color:#fff;">👑 영구 수익 배수</div><div style="font-size:11px; color:#cbd5e1; margin-top:2px;">환생·패키지 누적 영구 적용</div></div><span style="font-size:14px; font-weight:900; color:#4ade80; flex-shrink:0;">x${pMult}</span>`;
+    _buffModalList.appendChild(r5);
   }
+
+  function openBuffModal() {
+    if (!_buffModal) return;
+    renderBuffModal();
+    _buffModal.classList.add('show');
+    _buffModal.setAttribute('aria-hidden', 'false');
+    if (_buffRefreshTimer) clearInterval(_buffRefreshTimer);
+    _buffRefreshTimer = setInterval(renderBuffModal, 1000);
+    playPop(680);
+  }
+  function closeBuffModal() {
+    if (!_buffModal) return;
+    _buffModal.classList.remove('show');
+    _buffModal.setAttribute('aria-hidden', 'true');
+    if (_buffRefreshTimer) { clearInterval(_buffRefreshTimer); _buffRefreshTimer = null; }
+  }
+  if (_strBtnEl) _strBtnEl.addEventListener('click', openBuffModal);
+  if (_closeBuffModalBtn) _closeBuffModalBtn.addEventListener('click', closeBuffModal);
+  if (_buffGoShopBtn) _buffGoShopBtn.addEventListener('click', () => {
+    closeBuffModal();
+    if (typeof curTab !== 'undefined') { curTab = 'shop'; if (typeof renderPanel === 'function') renderPanel(); }
+  });
+  if (_buffModal) _buffModal.addEventListener('click', (e) => { if (e.target === _buffModal) closeBuffModal(); });
   updateStrPotionBtnUI();
   function getMult() { return getPermMult() * (feverTimer > 0 ? 2 : 1) * (boostSec > 0 ? 2 : 1); }
 
@@ -9477,7 +9622,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261228-2249';
+  var APP_VERSION = '20261228-2252';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
