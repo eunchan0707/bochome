@@ -2775,6 +2775,12 @@ html, body {
   </div>
 </div>
 
+<!-- 🚀 화성 우주선 착륙 영상 오버레이 (테라포밍하기 클릭 시 5초 재생 → 화성 0단계 진입) -->
+<div id="marsLandingOverlay" style="position:fixed; inset:0; z-index:10050; background:#000; display:none; align-items:center; justify-content:center;" aria-hidden="true">
+  <video id="marsLandingVideo" src="mars-landing-5s.mp4" playsinline webkit-playsinline preload="auto" style="width:100%; height:100%; object-fit:cover;"></video>
+  <button type="button" id="marsLandingSkipBtn" style="position:fixed; right:16px; bottom:26px; z-index:10051; padding:9px 16px; border-radius:999px; border:1.5px solid rgba(255,255,255,0.65); background:rgba(15,23,42,0.72); color:#fff; font-size:13px; font-weight:800; cursor:pointer;">건너뛰기 ▸</button>
+</div>
+
 <!-- 🪐 2부 화성 개발 화면 (테라포밍하기 클릭 시 진입 · 돈 단위는 추후 확정 교체) -->
 <div class="mars-dev-overlay" id="marsDevOverlay" aria-hidden="true">
   <div class="mars-dev-top">
@@ -3692,8 +3698,54 @@ html, body {
     e.stopPropagation();
     openMarsTerraform();
   });
+  const $marsLandingOverlay = document.getElementById('marsLandingOverlay');
+  const $marsLandingVideo = document.getElementById('marsLandingVideo');
+  const $marsLandingSkipBtn = document.getElementById('marsLandingSkipBtn');
+  let _marsLandTimer = null;
+  let _marsLandFinished = false;
+  function finishMarsLanding() {
+    if (_marsLandFinished) return;
+    _marsLandFinished = true;
+    if (_marsLandTimer) { clearTimeout(_marsLandTimer); _marsLandTimer = null; }
+    if ($marsLandingVideo) { try { $marsLandingVideo.pause(); } catch (e) {} }
+    if ($marsLandingOverlay) {
+      $marsLandingOverlay.style.display = 'none';
+      $marsLandingOverlay.setAttribute('aria-hidden', 'true');
+    }
+    openMarsDev();
+  }
+  function playMarsLanding() {
+    closeMarsTerraform();
+    if (!$marsLandingOverlay || !$marsLandingVideo) { openMarsDev(); return; }
+    _marsLandFinished = false;
+    $marsLandingOverlay.style.display = 'flex';
+    $marsLandingOverlay.setAttribute('aria-hidden', 'false');
+    try {
+      $marsLandingVideo.currentTime = 0;
+      $marsLandingVideo.muted = false;
+      const p = $marsLandingVideo.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          try {
+            $marsLandingVideo.muted = true;
+            $marsLandingVideo.play().catch(() => {});
+          } catch (e) {}
+        });
+      }
+    } catch (e) {}
+    if (_marsLandTimer) clearTimeout(_marsLandTimer);
+    _marsLandTimer = setTimeout(finishMarsLanding, 6200);
+  }
+  if ($marsLandingVideo) {
+    $marsLandingVideo.addEventListener('ended', finishMarsLanding);
+    $marsLandingVideo.addEventListener('error', finishMarsLanding);
+  }
+  if ($marsLandingSkipBtn) $marsLandingSkipBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    finishMarsLanding();
+  });
   if ($marsTerraformCloseBtn) $marsTerraformCloseBtn.addEventListener('click', closeMarsTerraform);
-  if ($marsTerraformStartBtn) $marsTerraformStartBtn.addEventListener('click', openMarsDev);
+  if ($marsTerraformStartBtn) $marsTerraformStartBtn.addEventListener('click', playMarsLanding);
   if ($marsDevBackBtn) $marsDevBackBtn.addEventListener('click', closeMarsDev);
   if ($marsDevStage) $marsDevStage.addEventListener('click', () => {
     marsDevVal += 1000;
@@ -9790,7 +9842,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261229-0136';
+  var APP_VERSION = '20261229-0147';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
