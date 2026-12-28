@@ -3805,7 +3805,8 @@ html, body {
     if (isMarsUnlocked()) {
       try { localStorage.setItem('bb_mars_unlocked', '1'); } catch (err) {}
       syncMarsTabLabel();
-      openMarsTerraform();
+      showToast('🪐 화성물품 탭 준비 중이에요! (이따 채울 예정)');
+      playPop(640);
       return;
     }
     if (_marsLockModal) _marsLockModal.classList.add('open');
@@ -10095,7 +10096,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261229-0205';
+  var APP_VERSION = '20261229-0207';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
