@@ -2304,7 +2304,7 @@ html, body {
         <button class="icon-btn mail-btn" id="rankBtn" type="button">🥇 랭킹</button>
         <button class="icon-btn mail-btn" id="chatBtn" type="button">💬 채팅<span class="mail-dot" id="chatDot" style="display:none;">N</span></button>
         <button class="icon-btn mail-btn" id="mailBtn" type="button">📬 우편<span class="mail-dot" id="mailDot" style="display:none;">0</span></button>
-        <button class="icon-btn mail-btn" id="strPotionBtn" type="button" title="버프 · 포션" style="overflow:visible;">🧪<span class="mail-dot" id="strPotionDot" style="display:none; top:-7px; right:-5px; background:#f59e0b; color:#0f172a; font-size:9.5px; min-width:16px; height:16px;">0</span></button>
+        <button class="icon-btn mail-btn" id="strPotionBtn" type="button" title="버프 · 포션" style="overflow:visible;">🧪 버프<span class="mail-dot" id="strPotionDot" style="display:none; top:-7px; right:-5px; background:#f59e0b; color:#0f172a; font-size:9.5px; min-width:16px; height:16px;">0</span></button>
       </div>
       <button class="icon-btn" id="settingsBtn" type="button" style="flex-shrink:0;">⚙️ 설정</button>
     </div>
@@ -5596,7 +5596,7 @@ html, body {
     if (!btn || !dot) return;
     const cnt = getStrPotionCount();
     const rem = Math.max(0, Math.floor(strPotionSec));
-    btn.childNodes[0].textContent = rem > 0 ? `🧪 ${fmtMmSs(rem)}` : '🧪';
+    btn.childNodes[0].textContent = rem > 0 ? `🧪 ${fmtMmSs(rem)}` : '🧪 버프';
     dot.textContent = String(cnt);
     dot.style.display = cnt > 0 ? 'inline-flex' : 'none';
     btn.style.opacity = (cnt > 0 || rem > 0) ? '1' : '0.45';
@@ -7326,11 +7326,17 @@ html, body {
       lastHeroTier = tIdx;
       $partnerWrap.innerHTML = makePartnerSVG(tIdx);
     }
-    // 🦸 주인공 능력 승진(복장 7단계) → 건물 단계가 그대로여도 거리 위 주인공 SVG를 즉시 교체!
+    // 🦸 주인공 능력 승진(복장 7단계) → 건물 단계가 그대로여도 거리 위 주인공 SVG를 즉시 교체! (우주정거장에선 절대 생성 금지)
     const heroRankNow = getHeroRank();
     if (heroRankNow !== lastHeroRank) {
       lastHeroRank = heroRankNow;
-      $heroWrap.innerHTML = makeHeroSVG(heroRankNow);
+      if ($heroWrap) {
+        if (earthOrbitView) {
+          $heroWrap.innerHTML = '';
+        } else {
+          $heroWrap.innerHTML = makeHeroSVG(heroRankNow);
+        }
+      }
     }
     const houseKey = `${country.id}_${tIdx}`;
     if ($stageHouseWrap && lastHouseKey !== `${country.id}_${tIdx}_${getActiveRegionIdx()}`) {
@@ -7395,13 +7401,20 @@ html, body {
     const inOrbit = Boolean(earthOrbitView && activeReg.id === 'earth');
     document.body.classList.toggle('in-orbit', inOrbit);
     if ($stageHouseWrap) $stageHouseWrap.style.display = (inOrbit || fullSceneImg) ? 'none' : 'flex';
-    // 🚀 우주정거장(궤도) 뷰일 때는 가운데 캐릭터 강제 완전 숨김 + 화성 클릭 타깃 링 표시
+    // 🚀 우주정거장(궤도) 뷰일 때는 가운데 캐릭터 DOM 자체를 비워서 영구 숨김 + 화성 클릭 타깃 링 표시
     if ($heroWrap) {
       if (inOrbit) {
+        $heroWrap.innerHTML = '';
+        lastHeroRank = -1;
         $heroWrap.style.setProperty('display', 'none', 'important');
         $heroWrap.style.setProperty('visibility', 'hidden', 'important');
         $heroWrap.style.setProperty('opacity', '0', 'important');
       } else {
+        if (!$heroWrap.innerHTML) {
+          const hr = getHeroRank();
+          lastHeroRank = hr;
+          $heroWrap.innerHTML = makeHeroSVG(hr);
+        }
         $heroWrap.style.removeProperty('display');
         $heroWrap.style.removeProperty('visibility');
         $heroWrap.style.removeProperty('opacity');
@@ -9622,7 +9635,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261228-2252';
+  var APP_VERSION = '20261228-2256';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
