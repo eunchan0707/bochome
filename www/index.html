@@ -1313,7 +1313,7 @@ html, body {
   background: var(--panel); border: 1px solid var(--line);
   border-radius: 22px; padding: 11px; min-width: 0;
 }
-.tabs { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 6px; margin: 0; }
+.tabs { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)) !important; gap: 5px; margin: 0; }
 .tab {
   min-height: 44px; padding: 0 4px; border-radius: 12px;
   border: 1px solid var(--line); background: #131b30; color: var(--muted);
@@ -3654,7 +3654,7 @@ html, body {
   }
   function getMarsMult() {
     let m = 1;
-    if (typeof getTierIdx === 'function' && getTierIdx() >= 70) m *= 2; // 1부 지구 통합 완료 본사 지원 ×2!
+    try { if (typeof getTierIdx === 'function' && getTierIdx() >= 70) m *= 2; } catch (e) {} // 1부 지구 통합 완료 본사 지원 ×2!
     if (Date.now() < (marsState.shuttleUntil || 0)) m *= 2; // 지구 보급 셔틀 1시간 ×2!
     return m;
   }
@@ -3787,7 +3787,9 @@ html, body {
   const _marsLockCloseBtn = document.getElementById('marsLockCloseBtn');
   if (_tabMarsLock) _tabMarsLock.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (typeof getTierIdx === 'function' && getTierIdx() >= 70) {
+    let unlockedEarth = false;
+    try { unlockedEarth = typeof getTierIdx === 'function' && getTierIdx() >= 70; } catch (err) {}
+    if (unlockedEarth) {
       openMarsTerraform();
       return;
     }
@@ -10078,7 +10080,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261229-0158';
+  var APP_VERSION = '20261229-0201';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
