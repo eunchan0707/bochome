@@ -3788,22 +3788,25 @@ html, body {
     if (Date.now() < rocketLaunchSkipAt) return;
     finishRocketLaunchOverlay();
   });
+  let pendingJourneyLaunch = null;
   function showTripOverlay(curReg, nextReg) {
     if (!$tripOverlay || !nextReg) return;
-    // 🌍 해외 권역으로의 실제 이동: 다음 목적지 안내 컷 → 지구본 전환 → 비행기 컷 → 도착 빈 광장 컷
+    // ✈️ 마지막 건물 완료 후: 먼저 '여행 가기 / 출발!'을 띄우고, 누르면 지구본 출발 → 도착 컷씬 재생!
     if (nextReg.id !== 'earth' && curReg && GLOBE_POINTS[curReg.id] && GLOBE_POINTS[nextReg.id] && document.getElementById('journeyOverlay')) {
-      if (startJourney({ fromId: curReg.id, toId: nextReg.id, nextReg, replay: false })) return;
+      pendingJourneyLaunch = { fromId: curReg.id, toId: nextReg.id, nextReg, replay: false };
+    } else {
+      pendingJourneyLaunch = null;
     }
     showTripOverlayPlain(curReg, nextReg);
   }
   function showTripOverlayPlain(curReg, nextReg) {
     if (!$tripOverlay || !nextReg) return;
     markSceneSeen('trip-jet');
-    if ($tripTitle) $tripTitle.textContent = nextReg.id === 'earth' ? '🛰️ 지구 통합으로 출발!' : `✈️ ${nextReg.label} 해외 출장!`;
+    if ($tripTitle) $tripTitle.textContent = nextReg.id === 'earth' ? '🛰️ 지구 통합으로 출발!' : `✈️ ${nextReg.label} 여행 가기!`;
     if ($tripSub) $tripSub.textContent = nextReg.id === 'earth'
       ? `${curReg ? curReg.label + ' 인수 완료' : '출발'} · 드디어 인류 공동 기구와 지구 궤도로!`
-      : `${curReg ? curReg.label : ''} 인수 완료 · 다음 무대로 출발!`;
-    if ($tripGoBtn) $tripGoBtn.textContent = '출발!';
+      : `${curReg ? curReg.label : ''} 인수 완료 · ${nextReg.label}로 출발할까요?`;
+    if ($tripGoBtn) $tripGoBtn.textContent = '여행 가기 (출발!)';
     $tripOverlay.classList.add('show');
     $tripOverlay.setAttribute('aria-hidden', 'false');
     playPop(880);
@@ -3829,6 +3832,15 @@ html, body {
       if (journeyState.phase === 'plane') enterPlazaPhase();
       else if (journeyState.phase === 'plaza') finishJourney();
       return;
+    }
+    if (pendingJourneyLaunch) {
+      const opts = pendingJourneyLaunch;
+      pendingJourneyLaunch = null;
+      if ($tripOverlay) {
+        $tripOverlay.classList.remove('show');
+        $tripOverlay.setAttribute('aria-hidden', 'true');
+      }
+      if (startJourney(opts)) return;
     }
     closeTripOverlay();
   });
@@ -5911,7 +5923,10 @@ html, body {
       const claimed = isMailClaimed(m.id);
       const row = document.createElement('div');
       row.className = 'mail-item' + (claimed ? ' claimed' : '');
-      const rewardLabel = m.ruby ? `💎 +${Number(m.ruby).toLocaleString('ko-KR')} 루비` : `+${fmtKRW(m.amount || 0)}`;
+      const rParts = [];
+      if (Number(m.amount) > 0) rParts.push(`+${fmtKRW(m.amount)}`);
+      if (Number(m.ruby) > 0) rParts.push(`💎 +${Number(m.ruby).toLocaleString('ko-KR')} 루비`);
+      const rewardLabel = rParts.length ? rParts.join(' · ') : '+0';
       row.innerHTML = `<div style="min-width:0; flex:1;"><div class="mail-title">${m.title}</div><div class="mail-sub">${m.msg || ''}</div><div class="mail-amt">${rewardLabel}</div></div>`;
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -5922,14 +5937,17 @@ html, body {
         if (isMailClaimed(m.id)) return;
         writeKey(`bb_mc_${m.id}`, '1');
         markRemoteClaimed(m); // ☁️ 원격 우편이면 Firestore 에도 수령 완료 표시
-        if (m.ruby) {
-          state.ruby += Number(m.ruby) || 0;
-          showToast(`우편 보상 💎 +${Number(m.ruby).toLocaleString('ko-KR')} 루비 수령!`);
-        } else {
+        const got = [];
+        if (Number(m.amount) > 0) {
           state.money += Number(m.amount) || 0;
           state.total += Number(m.amount) || 0;
-          showToast(`우편 보상 +${fmtKRW(m.amount || 0)} 수령!`);
+          got.push(`+${fmtKRW(m.amount)}`);
         }
+        if (Number(m.ruby) > 0) {
+          state.ruby += Number(m.ruby) || 0;
+          got.push(`💎 +${Number(m.ruby).toLocaleString('ko-KR')} 루비`);
+        }
+        showToast(`우편 보상 ${got.join(' · ')} 수령!`);
         saveAll();
         playPop(760);
         renderHeader();
@@ -5977,8 +5995,8 @@ html, body {
       for (const m of unreadMails) {
         writeKey(`bb_mc_${m.id}`, '1');
         markRemoteClaimed(m); // ☁️ 원격 우편이면 Firestore 에도 수령 완료 표시
-        if (m.ruby) sumRuby += Number(m.ruby) || 0;
-        else sumMoney += Number(m.amount) || 0;
+        if (Number(m.ruby) > 0) sumRuby += Number(m.ruby) || 0;
+        if (Number(m.amount) > 0) sumMoney += Number(m.amount) || 0;
       }
       if (sumRuby > 0) state.ruby += sumRuby;
       if (sumMoney > 0) { state.money += sumMoney; state.total += sumMoney; }
