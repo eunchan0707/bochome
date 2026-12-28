@@ -5291,8 +5291,9 @@ html, body {
     else if (canFlyNextCountry()) launchFlightNext();
   });
   function rebirthReq() {
-    if (state.rebirth === 1) return 5e11;
-    return 1e10 * Math.pow(10, state.rebirth);
+    const reqs = [1e10, 5e12, 1e14, 3e15, 3e16, 3e17, 5e17]; // 0->1 .. 6->7
+    if (state.rebirth < reqs.length) return reqs[state.rebirth];
+    return reqs[reqs.length - 1] * Math.pow(10, state.rebirth - (reqs.length - 1));
   }
 
 
@@ -9789,7 +9790,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261229-0038';
+  var APP_VERSION = '20261229-0136';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
