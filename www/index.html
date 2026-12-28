@@ -2350,6 +2350,7 @@ html, body {
       <div class="road-stripes" aria-hidden="true"></div>
       <div id="stageHouseWrap" aria-hidden="true" style="position:fixed; left:4px; right:4px; top:auto !important; bottom:24.5vh !important; height:36vh !important; z-index:4; pointer-events:none; display:flex; flex-wrap:nowrap; align-items:flex-end; justify-content:center; gap:0; overflow:hidden; filter:drop-shadow(0 6px 4px rgba(15,23,42,0.34));"></div>
       <div class="hero-wrap" id="heroWrap" aria-hidden="true"></div>
+      <button type="button" id="earthIssGuide" aria-label="건물 탭으로 이동해 우주정거장으로 가기">🛰️ 건물 → 국제우주정거장에서 이동하세요</button>
       <button type="button" id="marsHotspot" aria-label="화성 테라포밍 시작">
         <span class="mars-ring" aria-hidden="true"></span>
         <span class="mars-label">화성 테라포밍</span>
@@ -3651,6 +3652,13 @@ html, body {
   window.addEventListener('orientationchange', () => setTimeout(positionMarsHotspot, 120));
   const _sceneImgForMars = document.getElementById('sceneImg');
   if (_sceneImgForMars) _sceneImgForMars.addEventListener('load', positionMarsHotspot);
+  const _eigBtn = document.getElementById('earthIssGuide');
+  if (_eigBtn) _eigBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const buildTabBtn = document.querySelector('.tab[data-tab="build"], [data-tab="build"]');
+    if (buildTabBtn) buildTabBtn.click();
+    else if (typeof activeTab !== 'undefined') { activeTab = 'build'; if (typeof renderPanel === 'function') renderPanel(); }
+  });
   function openMarsTerraform() {
     if ($marsTerraformOverlay) {
       $marsTerraformOverlay.classList.add('show');
@@ -7439,6 +7447,11 @@ html, body {
         setTimeout(positionMarsHotspot, 80);
       }
     }
+    const _eig = document.getElementById('earthIssGuide');
+    if (_eig) {
+      const showIssGuide = !inOrbit && activeReg.id === 'earth' && tierNow >= 70;
+      _eig.style.display = showIssGuide ? 'flex' : 'none';
+    }
     const targetImg = state.viewingImg || fullSceneImg || COUNTRY_BG[country.id] || tier.img;
     // 🌅 전 권역 11곳 완성 단계: 실제로 해당 권역 자산 6종을 모두 구매해야만 완전체 배경 노출! (우주정거장 궤도 뷰에선 절대 덮어쓰지 않음)
     let skyRegId = '';
@@ -9643,7 +9656,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261228-2302';
+  var APP_VERSION = '20261228-2308';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
@@ -9671,6 +9684,33 @@ html, body {
 })();
 </script>
 <style>
+  #earthIssGuide {
+    position: fixed;
+    left: 50%;
+    bottom: 15.2vh;
+    transform: translateX(-50%);
+    z-index: 20;
+    display: none;
+    align-items: center;
+    gap: 5px;
+    max-width: 92vw;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.88);
+    border: 1.5px solid rgba(99, 102, 241, 0.9);
+    color: #eef2ff;
+    font-size: 11.5px;
+    font-weight: 800;
+    white-space: nowrap;
+    box-shadow: 0 6px 18px rgba(79, 70, 229, 0.4);
+    cursor: pointer;
+    animation: earthGuideFloat 2.2s ease-in-out infinite;
+  }
+  @keyframes earthGuideFloat {
+    0%, 100% { transform: translateX(-50%) translateY(0); }
+    50% { transform: translateX(-50%) translateY(-4px); }
+  }
+  body.in-orbit #earthIssGuide { display: none !important; }
   #buffStackWrap { display: none !important; }
   body.in-orbit #heroWrap,
   body.in-orbit #partnerWrap,
