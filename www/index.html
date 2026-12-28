@@ -3540,6 +3540,7 @@ html, body {
   }
   function returnToEarthFromOrbit() {
     earthOrbitView = false;
+    document.body.classList.remove('in-orbit');
     lastImgShown = '';
     lastHouseKey = '';
     if ($heroWrap) {
@@ -3558,6 +3559,7 @@ html, body {
   if ($earthEndingCloseBtn) $earthEndingCloseBtn.addEventListener('click', () => {
     hideEndingOverlay();
     earthOrbitView = true;
+    document.body.classList.add('in-orbit');
     lastImgShown = '';
     if (typeof renderHeader === 'function') renderHeader();
     if (typeof renderPanel === 'function') renderPanel();
@@ -7192,8 +7194,9 @@ html, body {
     }
     // 🖼 실제로 화면에 뜨는 풍경을 '본 일러스트'로 기록 (갤러리 잠금 해제)
     if (fullGallerySceneId) markSceneSeen(fullGallerySceneId);
-    const inOrbit = activeReg.id === 'earth' && tierNow >= 70 && earthOrbitView;
-    if ($stageHouseWrap) $stageHouseWrap.style.display = fullSceneImg ? 'none' : 'flex';
+    const inOrbit = Boolean(earthOrbitView && activeReg.id === 'earth');
+    document.body.classList.toggle('in-orbit', inOrbit);
+    if ($stageHouseWrap) $stageHouseWrap.style.display = (inOrbit || fullSceneImg) ? 'none' : 'flex';
     // 🚀 우주정거장(궤도) 뷰일 때는 가운데 캐릭터 강제 완전 숨김 + 화성 클릭 타깃 링 표시
     if ($heroWrap) {
       if (inOrbit) {
@@ -7205,6 +7208,9 @@ html, body {
         $heroWrap.style.removeProperty('visibility');
         $heroWrap.style.removeProperty('opacity');
       }
+    }
+    if ($partnerWrap && inOrbit) {
+      $partnerWrap.style.setProperty('display', 'none', 'important');
     }
     const _mh = document.getElementById('marsHotspot');
     if (_mh) _mh.style.display = inOrbit ? 'flex' : 'none';
@@ -9412,7 +9418,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261228-2233';
+  var APP_VERSION = '20261228-2239';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
@@ -9440,6 +9446,18 @@ html, body {
 })();
 </script>
 <style>
+  body.in-orbit #heroWrap,
+  body.in-orbit #partnerWrap,
+  body.in-orbit #stageHouseWrap,
+  body.in-orbit #cityStrip {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+  body.in-orbit #marsHotspot {
+    display: flex !important;
+  }
   #marsHotspot {
     position: fixed;
     left: 77%;
