@@ -2811,13 +2811,13 @@ html, body {
     <button type="button" id="marsShuttleBtn" style="position:absolute; top:10px; right:10px; z-index:4; padding:6px 11px; border-radius:999px; border:1.5px solid #fbbf24; background:rgba(15,23,42,0.82); color:#fde68a; font-size:11px; font-weight:900; cursor:pointer;">🚀 지구 보급 셔틀</button>
     <div id="marsDevTapHint" style="position:absolute; left:50%; bottom:12px; transform:translateX(-50%); z-index:2; background:rgba(12,10,9,0.72); border:1.5px solid rgba(251,146,60,0.75); border-radius:999px; padding:6px 14px; font-size:12px; font-weight:800; color:#fff7ed; white-space:nowrap; pointer-events:none;">👆 화면 터치 → MARS 채굴!</div>
   </div>
-  <div class="mars-dev-hud" style="padding:8px 10px calc(10px + env(safe-area-inset-bottom)); max-height:42vh; display:flex; flex-direction:column; gap:7px; background:rgba(12,10,9,0.96); border-top:1px solid rgba(251,146,60,0.35);">
-    <div style="display:flex; gap:6px;">
-      <button type="button" class="mars-tab-btn" data-mars-tab="stage" style="flex:1; padding:8px 6px; border-radius:10px; border:1.5px solid #f97316; background:#f97316; color:#0f172a; font-size:12px; font-weight:900; cursor:pointer;">🏗️ 단계</button>
-      <button type="button" class="mars-tab-btn" data-mars-tab="power" style="flex:1; padding:8px 6px; border-radius:10px; border:1.5px solid #44403c; background:#292524; color:#e7e5e4; font-size:12px; font-weight:900; cursor:pointer;">⚡ 능력</button>
-      <button type="button" class="mars-tab-btn" data-mars-tab="asset" style="flex:1; padding:8px 6px; border-radius:10px; border:1.5px solid #44403c; background:#292524; color:#e7e5e4; font-size:12px; font-weight:900; cursor:pointer;">🤖 자산</button>
+  <div class="mars-dev-hud" style="padding:8px 10px calc(10px + env(safe-area-inset-bottom)); flex:0 0 42vh; height:42vh; max-height:42vh; min-height:0; overflow:hidden; display:flex; flex-direction:column; gap:7px; background:rgba(12,10,9,0.96); border-top:1px solid rgba(251,146,60,0.35);">
+    <div style="display:flex; gap:6px; flex-shrink:0;">
+      <button type="button" class="mars-tab-btn" data-mars-tab="stage" style="flex:1; padding:8px 6px; border-radius:10px; border:1.5px solid #f97316; background:#f97316; color:#0f172a; font-size:12px; font-weight:900; cursor:pointer; touch-action:manipulation;">🏗️ 단계</button>
+      <button type="button" class="mars-tab-btn" data-mars-tab="power" style="flex:1; padding:8px 6px; border-radius:10px; border:1.5px solid #44403c; background:#292524; color:#e7e5e4; font-size:12px; font-weight:900; cursor:pointer; touch-action:manipulation;">⚡ 능력</button>
+      <button type="button" class="mars-tab-btn" data-mars-tab="asset" style="flex:1; padding:8px 6px; border-radius:10px; border:1.5px solid #44403c; background:#292524; color:#e7e5e4; font-size:12px; font-weight:900; cursor:pointer; touch-action:manipulation;">🤖 자산</button>
     </div>
-    <div id="marsPanelList" style="flex:1 1 auto; overflow-y:auto; display:flex; flex-direction:column; gap:6px; -webkit-overflow-scrolling:touch;"></div>
+    <div id="marsPanelList" style="flex:1 1 0%; min-height:0; overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; touch-action:pan-y; display:flex; flex-direction:column; gap:6px; padding-bottom:14px;"></div>
   </div>
 </div>
 
@@ -10359,7 +10359,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261229-1308';
+  var APP_VERSION = '20261229-2326';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
@@ -10595,6 +10595,26 @@ html, body {
     padding: 12px 14px calc(14px + env(safe-area-inset-bottom));
     background: rgba(12, 10, 9, 0.9);
     border-top: 1px solid rgba(251, 146, 60, 0.35);
+    min-height: 0;
+    overflow: hidden;
+    touch-action: manipulation;
+  }
+  .mars-dev-hud button, .mars-tab-btn {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  #marsPanelList {
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+  #marsPanelList > div {
+    flex-shrink: 0;
   }
   .mars-dev-steps {
     display: grid;
