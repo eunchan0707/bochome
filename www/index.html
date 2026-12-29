@@ -3652,15 +3652,65 @@ html, body {
     if (n >= 1e4) return (n / 1e4).toFixed(n >= 1e5 ? 1 : 2) + '만';
     return Math.floor(n).toLocaleString('ko-KR');
   }
+  const MARS_CARGO_KEY = 'bb_mars_cargo_v1';
+  const MARS_REQ_ITEMS = [
+    { id: 'dome', icon: '🫧', name: '투명 유리돔 자재', desc: '1단계 · 메가 돔 프레임', cost: 5e17 },
+    { id: 'solar', icon: '☀️', name: '태양광 패널 키트', desc: '2단계 · 외부 발전 단지', cost: 2e19 },
+    { id: 'gravity', icon: '🧲', name: '1G 중력유지 코어', desc: '3단계 · 중앙 코어 타워', cost: 5e19 },
+    { id: 'oxygen', icon: '🌬️', name: '산소 정화·순환 설비', desc: '4단계 · 대기 순환 장치', cost: 1.2e20 },
+    { id: 'water', icon: '💧', name: '지하수 드릴·수경 씨앗', desc: '5단계 · 수로·농장 키트', cost: 2.5e20 },
+    { id: 'building', icon: '🏙️', name: '화성 빌딩 모듈', desc: '6단계 · 신도시 조립 블록', cost: 5e20 }
+  ];
+  const MARS_SUP_ITEMS = [
+    { id: 'battery', icon: '🔋', name: '로버 배터리', desc: '화성 탭당 MARS +10% / Lv', baseCost: 1e18, growth: 1.18 },
+    { id: 'solar', icon: '☀️', name: '태양광 모듈', desc: '화성 초당 MARS +10% / Lv', baseCost: 5e18, growth: 1.18 },
+    { id: 'shuttle', icon: '🛰️', name: '보급 셔틀', desc: '오프라인 +2%p (100% 후 초당 +5%)', baseCost: 2e19, growth: 1.25 },
+    { id: 'oxygen', icon: '🧪', name: '산소·식량 팩', desc: '화성 피버 배수 +0.05배 / Lv', baseCost: 5e19, growth: 1.30 },
+    { id: 'nanobot', icon: '🏗️', name: '나노봇 팩', desc: '화성 전체 MARS +5% / Lv', baseCost: 1e20, growth: 1.35 }
+  ];
+  function loadMarsCargo() {
+    try {
+      const raw = localStorage.getItem(MARS_CARGO_KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p && typeof p === 'object') {
+          return {
+            req: (p.req && typeof p.req === 'object') ? p.req : {},
+            sup: (p.sup && typeof p.sup === 'object') ? p.sup : {}
+          };
+        }
+      }
+    } catch (e) {}
+    return { req: {}, sup: {} };
+  }
+  const marsCargo = loadMarsCargo();
+  function saveMarsCargo() {
+    try { localStorage.setItem(MARS_CARGO_KEY, JSON.stringify(marsCargo)); } catch (e) {}
+  }
+  function getMarsCargoReqCount() {
+    let c = 0;
+    MARS_REQ_ITEMS.forEach((it) => { if (marsCargo.req && marsCargo.req[it.id]) c++; });
+    return c;
+  }
+  function getMarsCargoSupCost(item) {
+    const lv = Math.max(0, Math.floor(Number((marsCargo.sup && marsCargo.sup[item.id]) || 0)));
+    return Math.floor(item.baseCost * Math.pow(item.growth, lv));
+  }
+  function getMarsCargoGlobalMult() {
+    const lv = Math.max(0, Math.floor(Number((marsCargo.sup && marsCargo.sup.nanobot) || 0)));
+    return 1 + lv * 0.05;
+  }
   function getMarsMult() {
     let m = 1;
     try { if (typeof getTierIdx === 'function' && getTierIdx() >= 70) m *= 2; } catch (e) {} // 1부 지구 통합 완료 본사 지원 ×2!
     if (Date.now() < (marsState.shuttleUntil || 0)) m *= 2; // 지구 보급 셔틀 1시간 ×2!
+    m *= getMarsCargoGlobalMult();
     return m;
   }
   function getMarsCpc() {
     const lv = marsState.powerLv || 0;
-    return (1 + (lv * (lv + 1) / 2) * 1.4) * getMarsMult();
+    const batLv = Math.max(0, Math.floor(Number((marsCargo.sup && marsCargo.sup.battery) || 0)));
+    return (1 + (lv * (lv + 1) / 2) * 1.4) * getMarsMult() * (1 + batLv * 0.10);
   }
   function getMarsPowerCost() {
     return Math.floor(15 * Math.pow(1.031, marsState.powerLv || 0));
@@ -3671,7 +3721,10 @@ html, body {
       const lv = Number((marsState.assets && marsState.assets[a.id]) || 0);
       s += a.add * lv;
     });
-    return s * getMarsMult();
+    const solLv = Math.max(0, Math.floor(Number((marsCargo.sup && marsCargo.sup.solar) || 0)));
+    const shLv = Math.max(0, Math.floor(Number((marsCargo.sup && marsCargo.sup.shuttle) || 0)));
+    const shOverflow = Math.max(0, shLv - 20); // 20레벨(+40%p)로 오프라인 100% 도달 이후 초당 +5% 전환
+    return s * getMarsMult() * (1 + solLv * 0.10) * (1 + shOverflow * 0.05);
   }
   function renderMarsDevMoney() {
     const stIdx = Math.max(0, Math.min(MARS_STAGES.length - 1, marsState.stage || 0));
@@ -3814,7 +3867,7 @@ html, body {
     if (isMarsUnlocked()) {
       try { localStorage.setItem('bb_mars_unlocked', '1'); } catch (err) {}
       syncMarsTabLabel();
-      showToast('🔴 화성물품 탭 준비 중이에요! (이따 채울 예정)');
+      setTab('marsCargo');
       playPop(640);
       return;
     }
@@ -4477,7 +4530,7 @@ html, body {
   const $tabShop = document.getElementById('tabShop');
   const $panelBody = document.getElementById('panelBody');
   function clearTabActive() {
-    [$tabBuild, $tabClick, $tabFriend, $tabAuto, $tabShop].forEach(el => { if (el) el.classList.remove('active'); });
+    [$tabBuild, $tabClick, $tabFriend, $tabAuto, $tabShop, document.getElementById('tabMarsLock')].forEach(el => { if (el) el.classList.remove('active'); });
   }
   const $soundBtn = document.getElementById('soundBtn');
   const $krBgmAutoBtn = document.getElementById('krBgmAutoBtn');
@@ -8146,6 +8199,128 @@ html, body {
 
   function renderPanel() {
     $panelBody.innerHTML = '';
+    if (activeTab === 'marsCargo') {
+      const doneCnt = getMarsCargoReqCount();
+      const allDone = doneCnt >= MARS_REQ_ITEMS.length;
+      const pct = Math.round((doneCnt / MARS_REQ_ITEMS.length) * 100);
+
+      const topBanner = document.createElement('div');
+      topBanner.style.cssText = 'background:linear-gradient(135deg,#0f172a,#431407);border:1.5px solid #fb923c;border-radius:12px;padding:10px 12px;margin-bottom:8px;color:#fff7ed;';
+      if (allDone) {
+        topBanner.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div>
+              <div style="font-size:13px;font-weight:900;color:#fed7aa;">✅ 필수 화성 자재 6/6 준비 완료!</div>
+              <div style="font-size:11px;color:#fdba74;margin-top:2px;">지구 원(₩)으로 아래 보급을 계속 강화할 수 있어요.</div>
+            </div>
+            <button id="marsCargoLaunchBtn" type="button" style="flex-shrink:0;padding:8px 12px;border-radius:10px;border:0;background:linear-gradient(90deg,#f97316,#ef4444);color:#fff;font-size:12px;font-weight:900;cursor:pointer;white-space:nowrap;">🚀 화성 가기</button>
+          </div>`;
+        $panelBody.appendChild(topBanner);
+        const lb = topBanner.querySelector('#marsCargoLaunchBtn');
+        if (lb) lb.addEventListener('click', () => { playPop(820); openMarsTerraform(); });
+      } else {
+        topBanner.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;font-weight:900;color:#fed7aa;margin-bottom:5px;">
+            <span><img src="icon-mars-mini.png" alt="" style="width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:4px;">필수 화성 자재 발송</span>
+            <span>${doneCnt} / ${MARS_REQ_ITEMS.length} (${pct}%)</span>
+          </div>
+          <div style="height:8px;background:rgba(255,255,255,0.16);border-radius:999px;overflow:hidden;">
+            <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#fb923c,#ef4444);border-radius:999px;transition:width 0.25s;"></div>
+          </div>
+          <div style="font-size:10.5px;color:#fdba74;margin-top:5px;">6종을 모두 보내면 🚀 화성 테라포밍이 열립니다!</div>`;
+        $panelBody.appendChild(topBanner);
+
+        MARS_REQ_ITEMS.forEach((it) => {
+          const owned = Boolean(marsCargo.req && marsCargo.req[it.id]);
+          const row = document.createElement('div');
+          row.className = 'shop-item';
+          row.style.cssText = `background:${owned ? '#ecfdf5' : '#fff'};border:1.5px solid ${owned ? '#34d399' : '#e2e8f0'};`;
+          row.innerHTML = `<div style="min-width:0;flex:1;"><div class="shop-name" style="color:${owned ? '#065f46' : '#0f172a'};">${it.icon} ${it.name}</div><div class="shop-desc">${it.desc}</div></div>`;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'shop-buy';
+          if (owned) {
+            btn.textContent = '발송 완료';
+            btn.disabled = true;
+            btn.style.background = '#10b981';
+            btn.style.color = '#fff';
+          } else {
+            btn.textContent = fmtKRW(it.cost);
+            btn.disabled = state.money < it.cost;
+            btn.style.background = btn.disabled ? '#94a3b8' : '#ea580c';
+            btn.style.color = '#fff';
+            btn.addEventListener('click', () => {
+              if (state.money < it.cost) return;
+              state.money -= it.cost;
+              if (!marsCargo.req) marsCargo.req = {};
+              marsCargo.req[it.id] = true;
+              saveMarsCargo();
+              saveAll();
+              renderHeader();
+              renderPanel();
+              playPop(780);
+              if (getMarsCargoReqCount() >= MARS_REQ_ITEMS.length) {
+                showToast('🎉 필수 자재 6종 완료! 이제 🚀 화성 가기가 열렸어요!');
+              } else {
+                showToast(`${it.icon} ${it.name} 화성 발송 완료!`);
+              }
+            });
+          }
+          row.appendChild(btn);
+          $panelBody.appendChild(row);
+        });
+      }
+
+      const supHead = document.createElement('div');
+      supHead.style.cssText = 'font-size:12px;font-weight:900;color:#334155;padding:8px 2px 4px;border-top:1px dashed #cbd5e1;margin-top:6px;';
+      supHead.textContent = '📦 무한 화성 보급 강화 (영구 MARS 버프 · 상한 없음)';
+      $panelBody.appendChild(supHead);
+
+      MARS_SUP_ITEMS.forEach((it) => {
+        const lv = Math.max(0, Math.floor(Number((marsCargo.sup && marsCargo.sup[it.id]) || 0)));
+        const cost = getMarsCargoSupCost(it);
+        const row = document.createElement('div');
+        row.className = 'shop-item';
+        let extraNote = '';
+        if (it.id === 'shuttle') {
+          const eff = Math.min(100, 60 + lv * 2);
+          const ov = Math.max(0, lv - 20);
+          extraNote = ov > 0 ? ` · 오프 100% + 초당 +${ov * 5}%` : ` · 현재 오프 ${eff}%`;
+        } else if (it.id === 'battery') {
+          extraNote = lv > 0 ? ` · 현재 +${lv * 10}%` : '';
+        } else if (it.id === 'solar') {
+          extraNote = lv > 0 ? ` · 현재 +${lv * 10}%` : '';
+        } else if (it.id === 'oxygen') {
+          extraNote = lv > 0 ? ` · 현재 +${(lv * 0.05).toFixed(2)}배` : '';
+        } else if (it.id === 'nanobot') {
+          extraNote = lv > 0 ? ` · 현재 +${lv * 5}%` : '';
+        }
+        row.innerHTML = `<div style="min-width:0;flex:1;"><div class="shop-name">${it.icon} ${it.name} <span style="font-size:11px;color:#ea580c;font-weight:900;">Lv.${lv}</span></div><div class="shop-desc">${it.desc}${extraNote}</div></div>`;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'shop-buy';
+        btn.textContent = fmtKRW(cost);
+        btn.disabled = state.money < cost;
+        btn.style.background = btn.disabled ? '#94a3b8' : '#2563eb';
+        btn.style.color = '#fff';
+        btn.addEventListener('click', () => {
+          const cNow = getMarsCargoSupCost(it);
+          if (state.money < cNow) return;
+          state.money -= cNow;
+          if (!marsCargo.sup) marsCargo.sup = {};
+          marsCargo.sup[it.id] = Math.max(0, Math.floor(Number(marsCargo.sup[it.id] || 0))) + 1;
+          saveMarsCargo();
+          saveAll();
+          renderHeader();
+          renderMarsDevMoney();
+          renderPanel();
+          playPop(720);
+        });
+        row.appendChild(btn);
+        $panelBody.appendChild(row);
+      });
+      return;
+    }
     if (activeTab === 'build') {
       const stages = getCurStages();
       const curT = getTierIdx();
@@ -9420,6 +9595,7 @@ html, body {
     $tabBuild.classList.toggle('active', t === 'build');
     if ($tabFriend) $tabFriend.classList.remove('active');
     $tabShop.classList.toggle('active', t === 'shop' || t === 'rebirth');
+    if (typeof _tabMarsLock !== 'undefined' && _tabMarsLock) _tabMarsLock.classList.toggle('active', t === 'marsCargo');
     renderPanel();
     $panelBody.classList.add('drawer-open');
     $departBanner.classList.add('hidden-by-drawer');
@@ -10113,7 +10289,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261229-0952';
+  var APP_VERSION = '20261229-1018';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
