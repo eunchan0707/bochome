@@ -3795,8 +3795,17 @@ html, body {
   function syncMarsTabLabel() {
     if (!_tabMarsLock) return;
     const on = isMarsUnlocked();
-    _tabMarsLock.textContent = on ? '🪐 화성물품' : '🔒 ???';
-    _tabMarsLock.style.color = on ? '#fb923c' : '#94a3b8';
+    if (on) {
+      if (_tabMarsLock.dataset.marsUi !== 'on') {
+        _tabMarsLock.innerHTML = '<span style="display:inline-flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;"><img src="icon-mars-mini.png" alt="" style="width:14px;height:14px;border-radius:50%;object-fit:cover;box-shadow:0 0 4px rgba(251,146,60,0.65);flex-shrink:0;"><span>화성물품</span></span>';
+        _tabMarsLock.style.color = '#fb923c';
+        _tabMarsLock.dataset.marsUi = 'on';
+      }
+    } else if (_tabMarsLock.dataset.marsUi !== 'off') {
+      _tabMarsLock.textContent = '🔒 ???';
+      _tabMarsLock.style.color = '#94a3b8';
+      _tabMarsLock.dataset.marsUi = 'off';
+    }
   }
   setTimeout(syncMarsTabLabel, 0);
   setInterval(syncMarsTabLabel, 2500);
@@ -3805,7 +3814,7 @@ html, body {
     if (isMarsUnlocked()) {
       try { localStorage.setItem('bb_mars_unlocked', '1'); } catch (err) {}
       syncMarsTabLabel();
-      showToast('🪐 화성물품 탭 준비 중이에요! (이따 채울 예정)');
+      showToast('🔴 화성물품 탭 준비 중이에요! (이따 채울 예정)');
       playPop(640);
       return;
     }
@@ -10104,7 +10113,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261229-0941';
+  var APP_VERSION = '20261229-0952';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
