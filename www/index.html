@@ -2802,11 +2802,11 @@ html, body {
       <div id="marsRateLine" style="font-size:10px; color:#cbd5e1; font-weight:700;">탭 +1 · 초당 +0 MARS</div>
     </div>
   </div>
-  <div class="mars-dev-stage" id="marsDevStage" role="button" tabindex="0" aria-label="화성 개발 터치" style="position:relative; flex:1 1 auto; min-height:220px; overflow:hidden;">
-    <img id="marsBgImg" src="mars-dome-stage0.jpg" alt="화성 메가 돔" style="width:100%; height:100%; object-fit:cover; object-position:center center; transition:opacity 0.25s ease;">
+  <div class="mars-dev-stage" id="marsDevStage" role="button" tabindex="0" aria-label="화성 개발 터치" style="position:relative; flex:1 1 auto; min-height:220px; overflow:hidden; touch-action:manipulation; -webkit-tap-highlight-color:transparent;">
+    <img id="marsBgImg" src="mars-dome-stage0.jpg" alt="화성 메가 돔" style="width:100%; height:100%; object-fit:cover; object-position:center center; transition:opacity 0.25s ease; pointer-events:none; user-select:none; -webkit-user-drag:none;">
     <div id="marsFloatLayer" style="position:absolute; inset:0; pointer-events:none; overflow:hidden;"></div>
     <button type="button" id="marsShuttleBtn" style="position:absolute; top:10px; right:10px; z-index:4; padding:6px 11px; border-radius:999px; border:1.5px solid #fbbf24; background:rgba(15,23,42,0.82); color:#fde68a; font-size:11px; font-weight:900; cursor:pointer;">🚀 지구 보급 셔틀</button>
-    <div id="marsDevTapHint" style="position:absolute; left:50%; bottom:12px; transform:translateX(-50%); z-index:2; background:rgba(12,10,9,0.72); border:1.5px solid rgba(251,146,60,0.75); border-radius:999px; padding:6px 14px; font-size:12px; font-weight:800; color:#fff7ed; white-space:nowrap;">👆 화면 터치 → MARS 채굴!</div>
+    <div id="marsDevTapHint" style="position:absolute; left:50%; bottom:12px; transform:translateX(-50%); z-index:2; background:rgba(12,10,9,0.72); border:1.5px solid rgba(251,146,60,0.75); border-radius:999px; padding:6px 14px; font-size:12px; font-weight:800; color:#fff7ed; white-space:nowrap; pointer-events:none;">👆 화면 터치 → MARS 채굴!</div>
   </div>
   <div class="mars-dev-hud" style="padding:8px 10px calc(10px + env(safe-area-inset-bottom)); max-height:42vh; display:flex; flex-direction:column; gap:7px; background:rgba(12,10,9,0.96); border-top:1px solid rgba(251,146,60,0.35);">
     <div style="display:flex; gap:6px;">
@@ -3985,6 +3985,11 @@ html, body {
   }
   function openMarsDev() {
     closeMarsTerraform();
+    if ($marsLandingOverlay) {
+      $marsLandingOverlay.style.display = 'none';
+      $marsLandingOverlay.setAttribute('aria-hidden', 'true');
+    }
+    if ($marsLockModal) $marsLockModal.classList.remove('open');
     if ($marsDevOverlay) {
       $marsDevOverlay.classList.add('show');
       $marsDevOverlay.setAttribute('aria-hidden', 'false');
@@ -4053,22 +4058,35 @@ html, body {
   if ($marsTerraformCloseBtn) $marsTerraformCloseBtn.addEventListener('click', closeMarsTerraform);
   if ($marsTerraformStartBtn) $marsTerraformStartBtn.addEventListener('click', playMarsLanding);
   if ($marsDevBackBtn) $marsDevBackBtn.addEventListener('click', closeMarsDev);
-  if ($marsDevStage) $marsDevStage.addEventListener('click', (ev) => {
+  function handleMarsTap(clientX, clientY) {
     const gain = getMarsCpc();
     marsState.coin += gain;
     saveMarsState();
     renderMarsDevMoney();
     playPop(620);
-    if ($marsFloatLayer) {
+    if ($marsFloatLayer && $marsDevStage) {
       const r = $marsDevStage.getBoundingClientRect();
       const el = document.createElement('div');
       el.textContent = `+${fmtMars(gain)} MARS`;
-      el.style.cssText = `position:absolute; left:${Math.max(30, Math.min(r.width - 90, (ev.clientX - r.left) - 24))}px; top:${Math.max(20, (ev.clientY - r.top) - 18)}px; font-size:14px; font-weight:900; color:#fde047; text-shadow:0 2px 6px rgba(0,0,0,0.85); transition:all 0.55s ease-out; opacity:1;`;
+      el.style.cssText = `position:absolute; left:${Math.max(30, Math.min(r.width - 90, (clientX - r.left) - 24))}px; top:${Math.max(20, (clientY - r.top) - 18)}px; font-size:14px; font-weight:900; color:#fde047; text-shadow:0 2px 6px rgba(0,0,0,0.85); transition:all 0.55s ease-out; opacity:1;`;
       $marsFloatLayer.appendChild(el);
       requestAnimationFrame(() => { el.style.transform = 'translateY(-44px)'; el.style.opacity = '0'; });
       setTimeout(() => el.remove(), 580);
     }
-  });
+  }
+  let _marsLastPtrMs = 0;
+  if ($marsDevStage) {
+    $marsDevStage.addEventListener('pointerdown', (ev) => {
+      if (ev.target && ev.target.closest && ev.target.closest('button')) return;
+      _marsLastPtrMs = Date.now();
+      handleMarsTap(ev.clientX, ev.clientY);
+    });
+    $marsDevStage.addEventListener('click', (ev) => {
+      if (ev.target && ev.target.closest && ev.target.closest('button')) return;
+      if (Date.now() - _marsLastPtrMs < 400) return;
+      handleMarsTap(ev.clientX, ev.clientY);
+    });
+  }
 
   // 🚀 2부 '화성 테라포밍' 예고편 영상 오버레이 (엔딩 버튼 · 갤러리에서 재생)
   let marsTeaserOpen = false;
@@ -10289,7 +10307,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261229-1025';
+  var APP_VERSION = '20261229-1035';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
