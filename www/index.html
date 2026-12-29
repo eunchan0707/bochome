@@ -3654,19 +3654,19 @@ html, body {
   }
   const MARS_CARGO_KEY = 'bb_mars_cargo_v1';
   const MARS_REQ_ITEMS = [
-    { id: 'dome', icon: '🫧', name: '투명 유리돔 자재', desc: '1단계 · 메가 돔 프레임', cost: 5e17 },
-    { id: 'solar', icon: '☀️', name: '태양광 패널 키트', desc: '2단계 · 외부 발전 단지', cost: 2e19 },
-    { id: 'gravity', icon: '🧲', name: '1G 중력유지 코어', desc: '3단계 · 중앙 코어 타워', cost: 5e19 },
-    { id: 'oxygen', icon: '🌬️', name: '산소 정화·순환 설비', desc: '4단계 · 대기 순환 장치', cost: 1.2e20 },
-    { id: 'water', icon: '💧', name: '지하수 드릴·수경 씨앗', desc: '5단계 · 수로·농장 키트', cost: 2.5e20 },
-    { id: 'building', icon: '🏙️', name: '화성 빌딩 모듈', desc: '6단계 · 신도시 조립 블록', cost: 5e20 }
+    { id: 'dome', icon: '🫧', name: '투명 유리돔 자재', desc: '1단계 · 메가 돔 프레임', cost: 2e21 },
+    { id: 'solar', icon: '☀️', name: '태양광 패널 키트', desc: '2단계 · 외부 발전 단지', cost: 4e21 },
+    { id: 'gravity', icon: '🧲', name: '1G 중력유지 코어', desc: '3단계 · 중앙 코어 타워', cost: 8e21 },
+    { id: 'oxygen', icon: '🌬️', name: '산소 정화·순환 설비', desc: '4단계 · 대기 순환 장치', cost: 1.5e22 },
+    { id: 'water', icon: '💧', name: '지하수 드릴·수경 씨앗', desc: '5단계 · 수로·농장 키트', cost: 3e22 },
+    { id: 'building', icon: '🏙️', name: '화성 빌딩 모듈', desc: '6단계 · 신도시 조립 블록', cost: 6e22 }
   ];
   const MARS_SUP_ITEMS = [
-    { id: 'battery', icon: '🔋', name: '로버 배터리', desc: '화성 탭당 MARS +10% / Lv', baseCost: 1e18, growth: 1.18 },
-    { id: 'solar', icon: '☀️', name: '태양광 모듈', desc: '화성 초당 MARS +10% / Lv', baseCost: 5e18, growth: 1.18 },
-    { id: 'shuttle', icon: '🛰️', name: '보급 셔틀', desc: '오프라인 +2%p (100% 후 초당 +5%)', baseCost: 2e19, growth: 1.25 },
-    { id: 'oxygen', icon: '🧪', name: '산소·식량 팩', desc: '화성 피버 배수 +0.05배 / Lv', baseCost: 5e19, growth: 1.30 },
-    { id: 'nanobot', icon: '🏗️', name: '나노봇 팩', desc: '화성 전체 MARS +5% / Lv', baseCost: 1e20, growth: 1.35 }
+    { id: 'battery', icon: '🔋', name: '로버 배터리', desc: '화성 탭당 MARS +10% / Lv', baseCost: 2e21, growth: 1.18 },
+    { id: 'solar', icon: '☀️', name: '태양광 모듈', desc: '화성 초당 MARS +10% / Lv', baseCost: 4e21, growth: 1.18 },
+    { id: 'shuttle', icon: '🛰️', name: '보급 셔틀', desc: '오프라인 +2%p (100% 후 초당 +5%)', baseCost: 8e21, growth: 1.25 },
+    { id: 'oxygen', icon: '🧪', name: '산소·식량 팩', desc: '화성 피버 배수 +0.05배 / Lv', baseCost: 1.5e22, growth: 1.30 },
+    { id: 'nanobot', icon: '🏗️', name: '나노봇 팩', desc: '화성 전체 MARS +5% / Lv', baseCost: 3e22, growth: 1.35 }
   ];
   function loadMarsCargo() {
     try {
@@ -10289,7 +10289,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261229-1018';
+  var APP_VERSION = '20261229-1025';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
