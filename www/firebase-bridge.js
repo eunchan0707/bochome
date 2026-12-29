@@ -470,7 +470,7 @@
     if (!isCloudReady()) return notReadyResult({ entries: [] });
 
     try {
-      var snap = await _state.db.collection('leaderboard').orderBy('rebirth', 'desc').limit(Math.max(200, n)).get();
+      var snap = await _state.db.collection('leaderboard').orderBy('totalMoney', 'desc').limit(Math.max(200, n)).get();
       var entries = [];
       snap.forEach(function (docSnap) {
         var d = docSnap.data() || {};
@@ -488,8 +488,15 @@
           updatedAtMs: updatedMs
         });
       });
+      function regionIdxOf(ti) {
+        var idx = Number(ti) || 0;
+        if (idx <= 10) return 0;
+        if (idx >= 65) return 10;
+        return 1 + Math.floor((idx - 11) / 6);
+      }
       entries.sort(function (a, b) {
-        if (b.rebirth !== a.rebirth) return b.rebirth - a.rebirth;
+        var rDiff = regionIdxOf(b.bestTierIdx) - regionIdxOf(a.bestTierIdx);
+        if (rDiff !== 0) return rDiff;
         return b.totalMoney - a.totalMoney;
       });
       entries = entries.slice(0, n);

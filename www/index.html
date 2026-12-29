@@ -6592,7 +6592,7 @@ html, body {
       $lbList.appendChild(row);
     });
     $lbStatus.textContent = isCloud
-      ? `🌐 실시간 TOP ${entries.length} · 환생 수 → 보유 금액 순`
+      ? `🌐 실시간 TOP ${entries.length} · 최고 지역 → 보유 금액 순`
       : '📱 현재 로컬 모드 (Firebase 연결된 APK에서 전체 유저 실시간 랭킹 표시)';
   }
   async function renderLeaderboardModal() {
@@ -10104,7 +10104,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261229-0208';
+  var APP_VERSION = '20261229-0941';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
