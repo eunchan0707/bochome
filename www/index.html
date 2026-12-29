@@ -3736,11 +3736,24 @@ html, body {
     const shOverflow = Math.max(0, shLv - 20); // 20레벨(+40%p)로 오프라인 100% 도달 이후 초당 +5% 전환
     return s * getMarsMult() * (1 + solLv * 0.10) * (1 + shOverflow * 0.05);
   }
+  function getMarsSkySlot() {
+    const h = new Date().getHours();
+    if (h >= 5 && h < 9) return 'dawn';
+    if (h >= 9 && h < 17) return 'day';
+    if (h >= 17 && h < 20) return 'sunset';
+    return 'night';
+  }
+  function getMarsStageImg(stIdx) {
+    const slot = getMarsSkySlot();
+    const base = `mars-dome-stage${stIdx}`;
+    return slot === 'day' ? `${base}.jpg?v=20261230-0055` : `${base}-${slot}.jpg?v=20261230-0055`;
+  }
   function renderMarsDevMoney() {
     const stIdx = Math.max(0, Math.min(MARS_STAGES.length - 1, marsState.stage || 0));
     const st = MARS_STAGES[stIdx];
+    const desiredImg = getMarsStageImg(stIdx);
     if ($marsStageTitle) $marsStageTitle.textContent = `화성 ${stIdx}단계 · ${st.name}`;
-    if ($marsBgImg && $marsBgImg.getAttribute('src') !== st.img) $marsBgImg.src = st.img;
+    if ($marsBgImg && $marsBgImg.getAttribute('src') !== desiredImg) $marsBgImg.src = desiredImg;
     if ($marsDevMoney) $marsDevMoney.textContent = `${fmtMars(marsState.coin)} MARS`;
     if ($marsRateLine) {
       const mult = getMarsMult();
@@ -10405,7 +10418,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261230-0044';
+  var APP_VERSION = '20261230-0055';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
