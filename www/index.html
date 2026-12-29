@@ -2778,12 +2778,12 @@ html, body {
 
 <!-- 🔴 화성 테라포밍 진입 씬 오버레이 (우주정거장에서 화성 클릭 시) -->
 <div class="mars-tf-overlay" id="marsTerraformOverlay" role="dialog" aria-modal="true" aria-hidden="true">
-  <img class="tf-bg" src="mars-dome-stage0.jpg" alt="화성 착륙 예정지">
+  <img class="tf-bg" src="mars-dome-stage0.jpg?v=20261229-2343" alt="화성 착륙 예정지">
   <div class="tf-card">
     <div style="font-size:11px; font-weight:800; color:#fb923c; letter-spacing:0.12em;">PART 2 · MARS TERRAFORMING</div>
     <div style="font-size:20px; font-weight:900; margin-top:4px;">🔴 화성 테라포밍 개시</div>
     <div style="font-size:12.5px; color:#cbd5e1; margin-top:6px; line-height:1.45;">우주선 착륙부터 거대한 투명 메가 돔 신도시까지.<br>0부터 새로 시작해 화성을 제2의 지구로 완성하세요!</div>
-    <img class="tf-preview" src="mars-dome-stage6.jpg" alt="화성 메가 돔 완공 예상도">
+    <img class="tf-preview" src="mars-dome-stage6.jpg?v=20261229-2343" alt="화성 메가 돔 완공 예상도">
     <button class="tf-btn-main" id="marsTerraformStartBtn" type="button">🚀 테라포밍하기</button>
     <button class="tf-btn-sub" id="marsTerraformCloseBtn" type="button">← 뒤로가기</button>
   </div>
@@ -2809,7 +2809,7 @@ html, body {
     </div>
   </div>
   <div class="mars-dev-stage" id="marsDevStage" role="button" tabindex="0" aria-label="화성 개발 터치" style="position:relative; flex:1 1 auto; min-height:220px; overflow:hidden; touch-action:manipulation; -webkit-tap-highlight-color:transparent;">
-    <img id="marsBgImg" src="mars-dome-stage0.jpg" alt="화성 메가 돔" style="width:100%; height:100%; object-fit:cover; object-position:center center; transition:opacity 0.25s ease; pointer-events:none; user-select:none; -webkit-user-drag:none;">
+    <img id="marsBgImg" src="mars-dome-stage0.jpg?v=20261229-2343" alt="화성 메가 돔" style="width:100%; height:100%; object-fit:cover; object-position:center center; transition:opacity 0.25s ease; pointer-events:none; user-select:none; -webkit-user-drag:none;">
     <div id="marsFloatLayer" style="position:absolute; inset:0; pointer-events:none; overflow:hidden;"></div>
     <button type="button" id="marsShuttleBtn" style="position:absolute; top:10px; right:10px; z-index:4; padding:6px 11px; border-radius:999px; border:1.5px solid #fbbf24; background:rgba(15,23,42,0.82); color:#fde68a; font-size:11px; font-weight:900; cursor:pointer;">🚀 지구 보급 셔틀</button>
     <div id="marsDevTapHint" style="position:absolute; left:50%; bottom:12px; transform:translateX(-50%); z-index:2; background:rgba(12,10,9,0.72); border:1.5px solid rgba(251,146,60,0.75); border-radius:999px; padding:6px 14px; font-size:12px; font-weight:800; color:#fff7ed; white-space:nowrap; pointer-events:none;">👆 화면 터치 → MARS 채굴!</div>
@@ -3624,13 +3624,13 @@ html, body {
   const $marsTapHint = document.getElementById('marsDevTapHint');
 
   const MARS_STAGES = [
-    { name: '거대 정착 우주선 착륙', cost: 0, img: 'mars-dome-stage0.jpg', desc: '화성 개척의 첫 시작' },
-    { name: '투명 메가 유리돔', cost: 5e5, img: 'mars-dome-stage1.jpg', desc: '지구 강화유리 자재 조립' },
-    { name: '외부 태양광 발전 단지', cost: 2e7, img: 'mars-dome-stage2.jpg', desc: '돔 바깥 태양광 + 에어록 케이블' },
-    { name: '중앙 1G 중력유지 코어', cost: 1e9, img: 'mars-dome-stage3.jpg', desc: '지구 중력 코어 부품 가동' },
-    { name: '산소 정화 · 대기 순환기', cost: 5e10, img: 'mars-dome-stage4.jpg', desc: '쾌적한 실내 공기 순환' },
-    { name: '지하수 시추 · 수경 농장', cost: 3e12, img: 'mars-dome-stage5.jpg', desc: '수로와 식량 자급 완성' },
-    { name: '화성 메가 돔 신도시', cost: 2e14, img: 'mars-dome-stage6.jpg', desc: '제2의 지구 완공!' },
+    { name: '거대 정착 우주선 착륙', cost: 0, img: 'mars-dome-stage0.jpg?v=20261229-2343', desc: '화성 개척의 첫 시작' },
+    { name: '투명 메가 유리돔', cost: 5e5, img: 'mars-dome-stage1.jpg?v=20261229-2343', desc: '지구 강화유리 자재 조립' },
+    { name: '외부 태양광 발전 단지', cost: 2e7, img: 'mars-dome-stage2.jpg?v=20261229-2343', desc: '돔 바깥 태양광 + 에어록 케이블' },
+    { name: '중앙 1G 중력유지 코어', cost: 1e9, img: 'mars-dome-stage3.jpg?v=20261229-2343', desc: '지구 중력 코어 부품 가동' },
+    { name: '산소 정화 · 대기 순환기', cost: 5e10, img: 'mars-dome-stage4.jpg?v=20261229-2343', desc: '쾌적한 실내 공기 순환' },
+    { name: '지하수 시추 · 수경 농장', cost: 3e12, img: 'mars-dome-stage5.jpg?v=20261229-2343', desc: '수로와 식량 자급 완성' },
+    { name: '화성 메가 돔 신도시', cost: 2e14, img: 'mars-dome-stage6.jpg?v=20261229-2343', desc: '제2의 지구 완공!' },
   ];
   const MARS_ASSETS = [
     { id: 'rover', name: '로버 먼지 청소 드론', icon: '🧹', baseCost: 150, growth: 1.15, add: 4 },
@@ -10376,7 +10376,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261229-2339';
+  var APP_VERSION = '20261229-2343';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
