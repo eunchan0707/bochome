@@ -7978,7 +7978,7 @@ html, body {
     }
     const finalTargetImg = inOrbit
       ? 'ending-iss-clean.jpg'
-      : ((skyRegId && skyIsCompleted) ? `scene-full-${skyRegId}-day.jpg` : targetImg);
+      : ((skyRegId && skyIsCompleted) ? `scene-full-${skyRegId}-day.jpg${skyRegId === 'earth' ? '?v=20261229-2328' : ''}` : targetImg);
     if (finalTargetImg !== lastImgShown) {
       lastImgShown = finalTargetImg;
       $sceneImg.src = finalTargetImg;
@@ -10359,7 +10359,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261229-2326';
+  var APP_VERSION = '20261229-2328';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
@@ -11627,9 +11627,10 @@ html, body {
     const hasReg = ALL_REGS.includes(activeSkyReg);
     if (hasReg && activeSkyAll6) {
       // 완성 권역: 해금 여부 상관없이 100% 실제 일러스트 새벽/아침·낮·노을·밤 크로스페이드 (필터 0%)
-      const dSrc = 'scene-full-' + activeSkyReg + '-dawn.jpg';
-      const sSrc = 'scene-full-' + activeSkyReg + '-sunset.jpg';
-      const nSrc = 'scene-full-' + activeSkyReg + '-night.jpg';
+      const earthVer = activeSkyReg === 'earth' ? '?v=20261229-2328' : '';
+      const dSrc = 'scene-full-' + activeSkyReg + '-dawn.jpg' + earthVer;
+      const sSrc = 'scene-full-' + activeSkyReg + '-sunset.jpg' + earthVer;
+      const nSrc = 'scene-full-' + activeSkyReg + '-night.jpg' + earthVer;
       if (lastDawnSrc !== dSrc) { lastDawnSrc = dSrc; $dawnImg.src = dSrc; }
       if (lastSunsetSrc !== sSrc) { lastSunsetSrc = sSrc; $sunImg.src = sSrc; }
       if (lastNightSrc !== nSrc) { lastNightSrc = nSrc; $ngtImg.src = nSrc; }
