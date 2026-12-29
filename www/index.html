@@ -2351,6 +2351,9 @@ html, body {
       <div id="stageHouseWrap" aria-hidden="true" style="position:fixed; left:4px; right:4px; top:auto !important; bottom:24.5vh !important; height:36vh !important; z-index:4; pointer-events:none; display:flex; flex-wrap:nowrap; align-items:flex-end; justify-content:center; gap:0; overflow:hidden; filter:drop-shadow(0 6px 4px rgba(15,23,42,0.34));"></div>
       <div class="hero-wrap" id="heroWrap" aria-hidden="true"></div>
       <button type="button" id="earthIssGuide" aria-label="건물 탭으로 이동해 우주정거장으로 가기">🛰️ 건물 → 국제우주정거장에서 이동하세요</button>
+      <button type="button" id="earthRocketHotspot" aria-label="CHANCE AERO 우주선 눌러서 화성으로 이동" style="display:none; position:fixed; z-index:90; border:2px solid rgba(251,191,36,0.0); border-radius:16px; background:transparent; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; align-items:flex-start; justify-content:center;">
+        <span style="margin-top:-22px; background:rgba(15,23,42,0.86); border:1.5px solid #fbbf24; color:#fef08a; font-size:10px; font-weight:900; padding:2px 7px; border-radius:999px; white-space:nowrap; box-shadow:0 4px 12px rgba(0,0,0,0.45); pointer-events:none;">🚀 화성 가기</span>
+      </button>
       <button type="button" id="marsHotspot" aria-label="화성 테라포밍 시작">
         <span class="mars-ring" aria-hidden="true"></span>
         <span class="mars-label">화성 테라포밍</span>
@@ -3963,6 +3966,46 @@ html, body {
   window.addEventListener('orientationchange', () => setTimeout(positionMarsHotspot, 120));
   const _sceneImgForMars = document.getElementById('sceneImg');
   if (_sceneImgForMars) _sceneImgForMars.addEventListener('load', positionMarsHotspot);
+  const _erhBtn = document.getElementById('earthRocketHotspot');
+  function positionEarthRocketHotspot() {
+    if (!_erhBtn || _erhBtn.style.display === 'none') return;
+    const img = document.getElementById('sceneImg');
+    if (!img) return;
+    const r = img.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const natW = img.naturalWidth || 756;
+    const natH = img.naturalHeight || 1344;
+    const natRatio = natW / natH;
+    const renRatio = r.width / r.height;
+    let rw, rh, ox, oy;
+    if (renRatio > natRatio) {
+      rw = r.width;
+      rh = r.width / natRatio;
+      ox = r.left;
+      oy = r.top + (r.height - rh) * 0.5;
+    } else {
+      rh = r.height;
+      rw = r.height * natRatio;
+      oy = r.top;
+      ox = r.left + (r.width - rw) * 0.5;
+    }
+    // CHANCE AERO rocket bbox on scene-full-earth-*.jpg: x=[0.675..0.805], y=[0.205..0.525]
+    const lx = ox + rw * 0.675;
+    const ly = oy + rh * 0.205;
+    const lw = Math.max(46, rw * 0.130);
+    const lh = Math.max(120, rh * 0.320);
+    _erhBtn.style.left = `${Math.round(lx)}px`;
+    _erhBtn.style.top = `${Math.round(ly)}px`;
+    _erhBtn.style.width = `${Math.round(lw)}px`;
+    _erhBtn.style.height = `${Math.round(lh)}px`;
+  }
+  window.addEventListener('resize', positionEarthRocketHotspot);
+  window.addEventListener('orientationchange', () => setTimeout(positionEarthRocketHotspot, 120));
+  if (_sceneImgForMars) _sceneImgForMars.addEventListener('load', positionEarthRocketHotspot);
+  if (_erhBtn) _erhBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openMarsTerraform();
+  });
   const _eigBtn = document.getElementById('earthIssGuide');
   if (_eigBtn) _eigBtn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -7924,6 +7967,15 @@ html, body {
       skyRegId = activeReg.id;
       skyIsCompleted = typeof window.isRegionAll6Owned === 'function' && window.isRegionAll6Owned(activeReg.id);
     }
+    const _erh = document.getElementById('earthRocketHotspot');
+    if (_erh) {
+      const showRocketHot = !inOrbit && activeReg.id === 'earth' && skyIsCompleted;
+      _erh.style.display = showRocketHot ? 'flex' : 'none';
+      if (showRocketHot && typeof positionEarthRocketHotspot === 'function') {
+        positionEarthRocketHotspot();
+        setTimeout(positionEarthRocketHotspot, 90);
+      }
+    }
     const finalTargetImg = inOrbit
       ? 'ending-iss-clean.jpg'
       : ((skyRegId && skyIsCompleted) ? `scene-full-${skyRegId}-day.jpg` : targetImg);
@@ -10307,7 +10359,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261229-1248';
+  var APP_VERSION = '20261229-1308';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
