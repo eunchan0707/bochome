@@ -170,7 +170,8 @@ html, body {
 .scene-vignette { display: none !important; }
 .scene-img { display: block !important; position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; height: 100dvh !important; object-fit: cover !important; object-position: center center !important; z-index: 0 !important; pointer-events: none !important; }
 @media (min-aspect-ratio: 3/5) {
-  .scene-img { object-position: center 22% !important; }
+  .scene-img { object-fit: contain !important; object-position: center center !important; background: #0b1224 !important; }
+  #marsLandingVideo { object-fit: contain !important; background: #000 !important; }
 }
 
 .board {
@@ -3984,12 +3985,24 @@ html, body {
     const natRatio = natW / natH;
     const renRatio = r.width / r.height;
     let rw, rh, ox, oy;
-    if (renRatio > natRatio) {
+    if (window.matchMedia && window.matchMedia('(min-aspect-ratio: 3/5)').matches) {
+      // object-fit: contain (0% crop top/bottom/sides on Fold unfolded & tablets)
+      if (renRatio > natRatio) {
+        rh = r.height;
+        rw = r.height * natRatio;
+        oy = r.top;
+        ox = r.left + (r.width - rw) * 0.5;
+      } else {
+        rw = r.width;
+        rh = r.width / natRatio;
+        ox = r.left;
+        oy = r.top + (r.height - rh) * 0.5;
+      }
+    } else if (renRatio > natRatio) {
       rw = r.width;
       rh = r.width / natRatio;
       ox = r.left;
-      const yFrac = (window.matchMedia && window.matchMedia('(min-aspect-ratio: 3/5)').matches) ? 0.22 : 0.5;
-      oy = r.top + (r.height - rh) * yFrac;
+      oy = r.top + (r.height - rh) * 0.5;
     } else {
       rh = r.height;
       rw = r.height * natRatio;
@@ -10392,7 +10405,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261230-0039';
+  var APP_VERSION = '20261230-0044';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
