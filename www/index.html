@@ -2791,7 +2791,7 @@ html, body {
 
 <!-- 🚀 화성 우주선 착륙 영상 오버레이 (테라포밍하기 클릭 시 5초 재생 → 화성 0단계 진입) -->
 <div id="marsLandingOverlay" style="position:fixed; inset:0; z-index:10050; background:#000; display:none; align-items:center; justify-content:center;" aria-hidden="true">
-  <video id="marsLandingVideo" src="mars-landing-5s.mp4?v=20261230-0021" playsinline webkit-playsinline preload="auto" style="width:100%; height:100%; object-fit:cover;"></video>
+  <video id="marsLandingVideo" src="mars-landing-5s.mp4?v=20261230-0033" playsinline webkit-playsinline preload="auto" style="width:100%; height:100%; object-fit:cover;"></video>
   <button type="button" id="marsLandingSkipBtn" style="position:fixed; right:16px; bottom:26px; z-index:10051; padding:9px 16px; border-radius:999px; border:1.5px solid rgba(255,255,255,0.65); background:rgba(15,23,42,0.72); color:#fff; font-size:13px; font-weight:800; cursor:pointer;">건너뛰기 ▸</button>
 </div>
 
@@ -4060,6 +4060,7 @@ html, body {
   const $marsLandingSkipBtn = document.getElementById('marsLandingSkipBtn');
   let _marsLandTimer = null;
   let _marsLandFinished = false;
+  let _marsLandCallback = null;
   function finishMarsLanding() {
     if (_marsLandFinished) return;
     _marsLandFinished = true;
@@ -4069,11 +4070,20 @@ html, body {
       $marsLandingOverlay.style.display = 'none';
       $marsLandingOverlay.setAttribute('aria-hidden', 'true');
     }
-    openMarsDev();
+    const cb = _marsLandCallback;
+    _marsLandCallback = null;
+    if (typeof cb === 'function') cb();
+    else openMarsDev();
   }
-  function playMarsLanding() {
+  function playMarsLanding(onDone, videoSrc) {
     closeMarsTerraform();
-    if (!$marsLandingOverlay || !$marsLandingVideo) { openMarsDev(); return; }
+    _marsLandCallback = (typeof onDone === 'function') ? onDone : openMarsDev;
+    if (!$marsLandingOverlay || !$marsLandingVideo) { finishMarsLanding(); return; }
+    const targetSrc = videoSrc || 'mars-landing-5s.mp4?v=20261230-0033';
+    if ($marsLandingVideo.getAttribute('src') !== targetSrc) {
+      $marsLandingVideo.setAttribute('src', targetSrc);
+      try { $marsLandingVideo.load(); } catch (e) {}
+    }
     _marsLandFinished = false;
     $marsLandingOverlay.style.display = 'flex';
     $marsLandingOverlay.setAttribute('aria-hidden', 'false');
@@ -4091,7 +4101,7 @@ html, body {
       }
     } catch (e) {}
     if (_marsLandTimer) clearTimeout(_marsLandTimer);
-    _marsLandTimer = setTimeout(finishMarsLanding, 9200);
+    _marsLandTimer = setTimeout(finishMarsLanding, 6200);
   }
   if ($marsLandingVideo) {
     $marsLandingVideo.addEventListener('ended', finishMarsLanding);
@@ -4102,7 +4112,7 @@ html, body {
     finishMarsLanding();
   });
   if ($marsTerraformCloseBtn) $marsTerraformCloseBtn.addEventListener('click', closeMarsTerraform);
-  if ($marsTerraformStartBtn) $marsTerraformStartBtn.addEventListener('click', playMarsLanding);
+  if ($marsTerraformStartBtn) $marsTerraformStartBtn.addEventListener('click', () => playMarsLanding(openMarsDev, 'mars-landing-5s.mp4?v=20261230-0033'));
   if ($marsDevBackBtn) $marsDevBackBtn.addEventListener('click', () => {
     closeMarsDev();
     try {
@@ -4113,10 +4123,12 @@ html, body {
   const $marsDevEarthBtn = document.getElementById('marsDevEarthBtn');
   if ($marsDevEarthBtn) $marsDevEarthBtn.addEventListener('click', () => {
     closeMarsDev();
-    try {
-      if (typeof earthOrbitView !== 'undefined') earthOrbitView = false;
-      if (typeof render === 'function') render();
-    } catch (e) {}
+    playMarsLanding(() => {
+      try {
+        if (typeof earthOrbitView !== 'undefined') earthOrbitView = false;
+        if (typeof render === 'function') render();
+      } catch (e) {}
+    }, 'earth-landing-5s.mp4?v=20261230-0033');
   });
   function handleMarsTap(clientX, clientY) {
     const gain = getMarsCpc();
@@ -10376,7 +10388,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261230-0021';
+  var APP_VERSION = '20261230-0033';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
