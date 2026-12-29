@@ -7911,7 +7911,7 @@ html, body {
           fullGallerySceneId = 'earth:0';
         } else {
           const eStep = Math.min(5, Math.max(1, tierNow - 64));
-          fullSceneImg = `scene-earth-${eStep}.jpg`;
+          fullSceneImg = `scene-earth-${eStep}.jpg${eStep >= 4 ? '?v=20261229-2335' : ''}`;
           fullGallerySceneId = `earth:${tierNow}`;
         }
       } else {
@@ -7969,7 +7969,7 @@ html, body {
     }
     const _erh = document.getElementById('earthRocketHotspot');
     if (_erh) {
-      const showRocketHot = !inOrbit && activeReg.id === 'earth' && skyIsCompleted;
+      const showRocketHot = !inOrbit && activeReg.id === 'earth' && (tierNow >= 68 || skyIsCompleted);
       _erh.style.display = showRocketHot ? 'flex' : 'none';
       if (showRocketHot && typeof positionEarthRocketHotspot === 'function') {
         positionEarthRocketHotspot();
@@ -7978,7 +7978,7 @@ html, body {
     }
     const finalTargetImg = inOrbit
       ? 'ending-iss-clean.jpg'
-      : ((skyRegId && skyIsCompleted) ? `scene-full-${skyRegId}-day.jpg${skyRegId === 'earth' ? '?v=20261229-2328' : ''}` : targetImg);
+      : ((skyRegId && skyIsCompleted) ? `scene-full-${skyRegId}-day.jpg${skyRegId === 'earth' ? '?v=20261229-2335' : ''}` : targetImg);
     if (finalTargetImg !== lastImgShown) {
       lastImgShown = finalTargetImg;
       $sceneImg.src = finalTargetImg;
@@ -9319,7 +9319,7 @@ html, body {
 
   function isBgBlockedTarget(target) {
     if (!target || !target.closest) return false;
-    return !!target.closest('button, input, textarea, select, a, label, .modal-backdrop, .topbar, .board, .tabs, .panel-body, .support-drop-btn, .depart-banner, .offline-banner, #feverTopRow, #autoTapStatusBadge, #boostBadge, #boost50Badge, #entrySplash');
+    return !!target.closest('button, input, textarea, select, a, label, .modal-backdrop, .topbar, .board, .tabs, .panel-body, .support-drop-btn, .depart-banner, .offline-banner, #feverTopRow, #autoTapStatusBadge, #boostBadge, #boost50Badge, #entrySplash, #marsDevOverlay, #marsTerraformOverlay, #marsLandingOverlay, #marsTeaserOverlay, #earthEndingOverlay, .mars-dev-hud, #marsPanelList, #marsLockModal, #buffModal');
   }
 
   function closeDrawerIfOpen() {
@@ -10359,7 +10359,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261229-2328';
+  var APP_VERSION = '20261229-2335';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
@@ -11627,7 +11627,7 @@ html, body {
     const hasReg = ALL_REGS.includes(activeSkyReg);
     if (hasReg && activeSkyAll6) {
       // 완성 권역: 해금 여부 상관없이 100% 실제 일러스트 새벽/아침·낮·노을·밤 크로스페이드 (필터 0%)
-      const earthVer = activeSkyReg === 'earth' ? '?v=20261229-2328' : '';
+      const earthVer = activeSkyReg === 'earth' ? '?v=20261229-2335' : '';
       const dSrc = 'scene-full-' + activeSkyReg + '-dawn.jpg' + earthVer;
       const sSrc = 'scene-full-' + activeSkyReg + '-sunset.jpg' + earthVer;
       const nSrc = 'scene-full-' + activeSkyReg + '-night.jpg' + earthVer;
