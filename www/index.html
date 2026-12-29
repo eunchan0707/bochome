@@ -168,7 +168,10 @@ html, body {
 .house-stage.bg-ae { background: linear-gradient(180deg, #f2dfc0 0%, #f2dfc0 22%, #dec295 22%, #dec295 22.5%, #f9f5ee 22.5%, #efe7d8 100%) !important; }
 .road-stripes { display: none !important; }
 .scene-vignette { display: none !important; }
-.scene-img { display: block !important; position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; object-fit: cover !important; object-position: center bottom !important; z-index: 0 !important; pointer-events: none !important; }
+.scene-img { display: block !important; position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; height: 100dvh !important; object-fit: cover !important; object-position: center center !important; z-index: 0 !important; pointer-events: none !important; }
+@media (min-aspect-ratio: 3/5) {
+  .scene-img { object-position: center 22% !important; }
+}
 
 .board {
   position: fixed !important;
@@ -3985,7 +3988,8 @@ html, body {
       rw = r.width;
       rh = r.width / natRatio;
       ox = r.left;
-      oy = r.top + (r.height - rh) * 0.5;
+      const yFrac = (window.matchMedia && window.matchMedia('(min-aspect-ratio: 3/5)').matches) ? 0.22 : 0.5;
+      oy = r.top + (r.height - rh) * yFrac;
     } else {
       rh = r.height;
       rw = r.height * natRatio;
@@ -10388,7 +10392,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261230-0033';
+  var APP_VERSION = '20261230-0039';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
