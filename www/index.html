@@ -3989,7 +3989,7 @@ html, body {
       $marsLandingOverlay.style.display = 'none';
       $marsLandingOverlay.setAttribute('aria-hidden', 'true');
     }
-    if ($marsLockModal) $marsLockModal.classList.remove('open');
+    if (typeof _marsLockModal !== 'undefined' && _marsLockModal) _marsLockModal.classList.remove('open');
     if ($marsDevOverlay) {
       $marsDevOverlay.classList.add('show');
       $marsDevOverlay.setAttribute('aria-hidden', 'false');
@@ -10307,7 +10307,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261229-1035';
+  var APP_VERSION = '20261229-1248';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
