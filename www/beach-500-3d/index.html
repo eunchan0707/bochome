@@ -3,34 +3,34 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
-<title>10만평 모래산 500원 찾기 3D</title>
+<title>10억 모래알 속 대못 하나 찾기 3D</title>
 <style>
   :root {
     --ink: #241b12;
     --panel: rgba(255, 250, 240, 0.96);
-    --line: #e6d5b8;
-    --accent: #e66a1f;
-    --accent-dark: #b84b0c;
+    --line: #e4d4b7;
+    --accent: #e06319;
+    --accent-dark: #a9440a;
     --gold: #f5b301;
-    --teal: #0b8ba8;
     --good: #1f8a52;
     --bad: #c93b2b;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
   html, body {
     margin: 0; padding: 0; width: 100%; height: 100%; height: 100dvh;
-    overflow: hidden; background: #6ab9ea;
+    overflow: hidden; background: #6db9e8;
     font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
     color: var(--ink); touch-action: none;
   }
   #glWrap { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; overflow: hidden; }
   #glWrap canvas { display: block; width: 100% !important; height: 100% !important; }
 
-  .crosshair { position: fixed; left: 50%; top: 50%; width: 24px; height: 24px; transform: translate(-50%, -50%); pointer-events: none; z-index: 5; }
+  .crosshair { position: fixed; left: 50%; top: 50%; width: 22px; height: 22px; transform: translate(-50%, -50%); pointer-events: none; z-index: 5; }
   .crosshair::before, .crosshair::after { content: ""; position: absolute; background: rgba(255,255,255,0.92); box-shadow: 0 0 4px rgba(0,0,0,0.45); border-radius: 2px; }
-  .crosshair::before { left: 11px; top: 3px; width: 2px; height: 18px; }
-  .crosshair::after { top: 11px; left: 3px; width: 18px; height: 2px; }
+  .crosshair::before { left: 10px; top: 2px; width: 2px; height: 18px; }
+  .crosshair::after { top: 10px; left: 2px; width: 18px; height: 2px; }
   .crosshair.hit::before, .crosshair.hit::after { background: #ffe047; }
+  .crosshair.nail::before, .crosshair.nail::after { background: #ff4747; width: 3px; }
 
   .hud-top {
     position: fixed; top: calc(10px + env(safe-area-inset-top));
@@ -38,13 +38,13 @@
     display: flex; flex-direction: column; gap: 6px; max-width: 560px; margin: 0 auto;
   }
   .hud-card {
-    background: rgba(28, 22, 16, 0.72); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    background: rgba(24, 19, 14, 0.74); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
     border: 1px solid rgba(255,255,255,0.22); border-radius: 14px; padding: 8px 11px; color: #fff; pointer-events: auto;
   }
   .hud-line1 { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .remain-box { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
   .remain-lbl { font-size: 11px; opacity: 0.85; font-weight: 700; white-space: nowrap; }
-  .remain-val { font-size: 20px; font-weight: 900; color: #ffe996; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .remain-val { font-size: 18px; font-weight: 900; color: #ffe996; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .top-btns { display: flex; gap: 5px; flex-shrink: 0; }
   .mini-btn {
     height: 34px; min-width: 34px; padding: 0 9px; border-radius: 10px;
@@ -52,50 +52,64 @@
     color: #fff; font-size: 12px; font-weight: 800; cursor: pointer;
   }
   .mini-btn.shop-cta { background: var(--accent); border-color: rgba(255,255,255,0.45); }
-  .bar-track { width: 100%; height: 7px; background: rgba(255,255,255,0.22); border-radius: 999px; overflow: hidden; margin-top: 6px; }
-  .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #ffe259, #ff8f2e); border-radius: 999px; transition: width 0.2s ease; }
+  .bar-track { width: 100%; height: 6px; background: rgba(255,255,255,0.22); border-radius: 999px; overflow: hidden; margin-top: 6px; }
+  .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #ffe259, #ff8f2e); border-radius: 999px; transition: width 0.18s ease; }
   .pills { display: flex; gap: 5px; font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
-  .pill { background: rgba(28, 22, 16, 0.68); border: 1px solid rgba(255,255,255,0.18); color: #fff; padding: 4px 8px; border-radius: 999px; white-space: nowrap; }
+  .pill { background: rgba(24, 19, 14, 0.7); border: 1px solid rgba(255,255,255,0.18); color: #fff; padding: 4px 8px; border-radius: 999px; white-space: nowrap; }
   .pill b { color: #ffe478; }
 
   .det-badge {
     position: fixed; top: calc(106px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
-    background: rgba(20, 20, 20, 0.78); color: #8cffb0; border: 1px solid rgba(140, 255, 176, 0.45);
-    padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; z-index: 8; pointer-events: none; display: none;
+    background: rgba(16, 20, 18, 0.84); color: #8cffb0; border: 1px solid rgba(140, 255, 176, 0.5);
+    padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; z-index: 8; pointer-events: none; display: none;
+    white-space: nowrap;
   }
+  .det-badge.hot { color: #ffeb6b; border-color: #ffeb6b; }
+  .det-badge.found { color: #ff7a7a; border-color: #ff7a7a; }
+
+  .nail-cta {
+    position: fixed; left: 50%; bottom: calc(128px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    background: linear-gradient(180deg, #ff5f4d, #c62828); color: #fff; border: 2px solid #fff;
+    padding: 10px 18px; border-radius: 999px; font-size: 15px; font-weight: 900;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.35); z-index: 15; display: none; cursor: pointer;
+    animation: pulse 0.9s infinite alternate;
+  }
+  @keyframes pulse { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.07); } }
+
   .toast {
-    position: fixed; left: 50%; top: calc(134px + env(safe-area-inset-top));
+    position: fixed; left: 50%; top: calc(138px + env(safe-area-inset-top));
     transform: translateX(-50%) translateY(-8px); max-width: calc(100% - 28px);
-    padding: 8px 14px; border-radius: 999px; background: rgba(36, 27, 18, 0.9); color: #fff8e7;
-    font-size: 13px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    opacity: 0; pointer-events: none; transition: opacity 0.18s ease, transform 0.18s ease; z-index: 12;
+    padding: 7px 14px; border-radius: 999px; background: rgba(30, 22, 14, 0.9); color: #fff8e7;
+    font-size: 12px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    opacity: 0; pointer-events: none; transition: opacity 0.16s ease, transform 0.16s ease; z-index: 12;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-  .toast.prank { background: rgba(201, 59, 43, 0.94); }
   .toast.rare { background: rgba(186, 121, 6, 0.96); }
 
   .joy-zone {
     position: fixed; left: 16px; bottom: calc(22px + env(safe-area-inset-bottom));
-    width: 118px; height: 118px; border-radius: 50%;
+    width: 116px; height: 116px; border-radius: 50%;
     background: rgba(255,255,255,0.16); border: 2px solid rgba(255,255,255,0.44);
     z-index: 10; touch-action: none; display: flex; align-items: center; justify-content: center;
   }
-  .joy-knob { width: 48px; height: 48px; border-radius: 50%; background: rgba(255,255,255,0.85); box-shadow: 0 4px 12px rgba(0,0,0,0.28); pointer-events: none; }
+  .joy-knob { width: 46px; height: 46px; border-radius: 50%; background: rgba(255,255,255,0.86); box-shadow: 0 4px 12px rgba(0,0,0,0.28); pointer-events: none; }
 
   .action-stack {
     position: fixed; right: 16px; bottom: calc(22px + env(safe-area-inset-bottom));
-    z-index: 10; display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+    z-index: 10; display: flex; flex-direction: column; align-items: flex-end; gap: 9px;
   }
   .crab-btn {
-    min-width: 96px; height: 44px; padding: 0 12px; border-radius: 999px;
-    border: 2px solid rgba(255,255,255,0.55); background: linear-gradient(180deg, #ff5e4d 0%, #c93022 100%);
-    color: #fff; font-size: 13px; font-weight: 900; box-shadow: 0 4px 14px rgba(0,0,0,0.26); cursor: pointer;
+    min-width: 96px; height: 40px; padding: 0 11px; border-radius: 999px;
+    border: 2px solid rgba(255,255,255,0.52); background: linear-gradient(180deg, #ff6b57 0%, #c93828 100%);
+    color: #fff; font-size: 12px; font-weight: 900; box-shadow: 0 4px 12px rgba(0,0,0,0.26); cursor: pointer;
+    display: none;
   }
+  .crab-btn.show { display: block; }
   .crab-btn:disabled { background: rgba(45,45,45,0.65); color: rgba(255,255,255,0.75); border-color: rgba(255,255,255,0.2); }
   .dig-btn {
-    width: 98px; height: 98px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.75);
-    background: radial-gradient(circle at 35% 30%, #ff9d42 0%, #e66a1f 68%, #b84b0c 100%);
-    color: #fff; font-size: 21px; font-weight: 900; box-shadow: 0 6px 20px rgba(0,0,0,0.34);
+    width: 94px; height: 94px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.76);
+    background: radial-gradient(circle at 35% 30%, #ff9d42 0%, #e06319 68%, #a9440a 100%);
+    color: #fff; font-size: 20px; font-weight: 900; box-shadow: 0 6px 20px rgba(0,0,0,0.34);
     cursor: pointer; touch-action: none; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05;
   }
   .dig-btn span { font-size: 10px; opacity: 0.9; font-weight: 700; margin-top: 2px; }
@@ -107,7 +121,7 @@
     font-size: 11px; font-weight: 700; pointer-events: none; z-index: 6; white-space: nowrap;
   }
 
-  .drawer-backdrop { position: fixed; inset: 0; background: rgba(18,12,8,0.5); z-index: 30; display: none; align-items: flex-end; justify-content: center; }
+  .drawer-backdrop { position: fixed; inset: 0; background: rgba(18,12,8,0.52); z-index: 30; display: none; align-items: flex-end; justify-content: center; }
   .drawer-backdrop.open { display: flex; }
   .drawer { width: 100%; max-width: 560px; max-height: 76vh; background: var(--panel); border-radius: 20px 20px 0 0; border-top: 2px solid var(--line); display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 -10px 30px rgba(0,0,0,0.3); }
   .drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 0; background: #fff3dd; border-bottom: 1px solid var(--line); gap: 8px; }
@@ -121,39 +135,27 @@
 
   .upg-card { display: flex; align-items: center; gap: 10px; padding: 10px; margin-bottom: 8px; background: #fff; border: 1.5px solid var(--line); border-radius: 13px; }
   .upg-card.can-buy { border-color: #efab4c; }
+  .upg-card.owned { border-color: #8fd1a6; background: #f4fff7; }
   .upg-emo { width: 42px; height: 42px; border-radius: 11px; background: #fff2d8; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
   .upg-info { flex: 1; min-width: 0; }
   .upg-name { font-size: 14px; font-weight: 800; }
   .upg-lv { font-size: 11px; font-weight: 800; background: #f2e5cb; color: #5e472c; padding: 1px 6px; border-radius: 999px; margin-left: 5px; }
   .upg-desc { font-size: 12px; color: #6e5a44; margin-top: 2px; }
-  .buy-btn { min-width: 82px; min-height: 44px; padding: 6px 10px; border: none; border-radius: 11px; background: var(--accent); color: #fff; font-size: 13px; font-weight: 800; cursor: pointer; box-shadow: 0 3px 0 var(--accent-dark); font-variant-numeric: tabular-nums; }
+  .buy-btn { min-width: 80px; min-height: 44px; padding: 6px 10px; border: none; border-radius: 11px; background: var(--accent); color: #fff; font-size: 13px; font-weight: 800; cursor: pointer; box-shadow: 0 3px 0 var(--accent-dark); font-variant-numeric: tabular-nums; }
   .buy-btn:disabled { background: #d6c8b2; color: #7a6d5d; box-shadow: none; }
-
-  .coll-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .coll-item { background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 9px; }
-  .coll-item.locked { opacity: 0.55; background: #f3ead9; }
-  .coll-item.target { border-color: var(--gold); background: #fff9db; }
-  .coll-top { display: flex; justify-content: space-between; align-items: center; }
-  .coll-emo { font-size: 22px; }
-  .coll-cnt { font-size: 11px; font-weight: 800; color: var(--teal); }
-  .coll-name { font-size: 13px; font-weight: 800; margin-top: 2px; }
-  .coll-val { font-size: 11px; font-weight: 700; color: var(--good); }
-  .coll-joke { font-size: 11px; color: #6e5a44; margin-top: 2px; line-height: 1.3; }
+  .buy-btn.done { background: var(--good); color: #fff; box-shadow: none; }
 
   .receipt { background: #fff; border: 1.5px dashed #c8b087; border-radius: 13px; padding: 13px; font-size: 13px; }
-  .r-title { text-align: center; font-size: 17px; font-weight: 900; margin-bottom: 8px; }
+  .r-title { text-align: center; font-size: 16px; font-weight: 900; margin-bottom: 8px; }
   .r-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dotted #e3d3b6; font-variant-numeric: tabular-nums; }
-  .r-row.total { border-top: 2px solid var(--ink); border-bottom: none; margin-top: 6px; padding-top: 9px; font-weight: 900; font-size: 14px; }
-  .r-neg { color: var(--bad); font-weight: 800; }
-  .r-pos { color: var(--good); font-weight: 800; }
   .danger-btn { width: 100%; height: 44px; margin-top: 10px; border-radius: 11px; border: 1.5px solid #e0a79f; background: #fff5f3; color: var(--bad); font-size: 13px; font-weight: 800; cursor: pointer; }
 
   .modal-backdrop { position: fixed; inset: 0; background: rgba(15,10,6,0.62); z-index: 50; display: none; align-items: center; justify-content: center; padding: 18px; }
   .modal-backdrop.open { display: flex; }
   .modal-box { width: 100%; max-width: 340px; background: #fffaf0; border-radius: 18px; padding: 18px; text-align: center; border: 2px solid var(--line); }
-  .modal-emo { font-size: 46px; }
+  .modal-emo { font-size: 48px; }
   .modal-title { font-size: 21px; font-weight: 900; margin: 6px 0; }
-  .modal-desc { font-size: 13px; color: #6e5a44; line-height: 1.48; margin-bottom: 14px; }
+  .modal-desc { font-size: 13px; color: #6e5a44; line-height: 1.5; margin-bottom: 14px; }
   .modal-btns { display: flex; gap: 8px; }
   .modal-btn { flex: 1; height: 44px; border: none; border-radius: 11px; font-size: 14px; font-weight: 800; cursor: pointer; }
   .modal-btn.cancel { background: #e8dcc6; color: var(--ink); }
@@ -171,12 +173,12 @@
   <div class="hud-card">
     <div class="hud-line1">
       <div class="remain-box">
-        <span class="remain-lbl">남은 모래산</span>
-        <span class="remain-val" id="remainTxt">100,000.0평</span>
+        <span class="remain-lbl">남은 모래</span>
+        <span class="remain-val" id="remainTxt">1,000,000,000알</span>
       </div>
       <div class="top-btns">
         <button class="mini-btn" id="soundBtn" type="button" aria-label="소리">🔊</button>
-        <button class="mini-btn shop-cta" id="shopOpenBtn" type="button">장비·도감</button>
+        <button class="mini-btn shop-cta" id="shopOpenBtn" type="button">상점</button>
       </div>
     </div>
     <div class="bar-track"><div class="bar-fill" id="barFill"></div></div>
@@ -184,42 +186,42 @@
   <div class="pills">
     <div class="pill">💰 <b id="moneyTxt">0원</b></div>
     <div class="pill">🛠️ <b id="toolTxt">맨손</b></div>
-    <div class="pill">⚡ <b id="autoTxt">0평</b>/초</div>
-    <div class="pill" id="pctTxt">0.000%</div>
+    <div class="pill">🔩 <b id="nailStatTxt">숨겨짐</b></div>
+    <div class="pill" id="pctTxt">0.00%</div>
   </div>
 </header>
 
-<div class="det-badge" id="detBadge">📡 삐삐! 금속 반응 가까움</div>
+<div class="det-badge" id="detBadge">📡 삐삐!</div>
+<button class="nail-cta" id="nailCtaBtn" type="button">🔩 대못 발견! 줍기!</button>
 <div class="toast" id="toast"></div>
 
 <div class="joy-zone" id="joyZone"><div class="joy-knob" id="joyKnob"></div></div>
 
 <div class="action-stack">
-  <button class="crab-btn" id="crabBtn" type="button">🦀 꽃게 돌진</button>
-  <button class="dig-btn" id="digBtn" type="button">파기<span>HOLD</span></button>
+  <button class="crab-btn" id="crabBtn" type="button">🦀 꽃게</button>
+  <button class="dig-btn" id="digBtn" type="button">파기<span id="digSubTxt">TAP</span></button>
 </div>
 
-<div class="ctrl-tip">왼쪽: 이동 · 화면 드래그: 둘러보기 · 파기 꾹 누르기</div>
+<div class="ctrl-tip">어딘가에 진짜 3D ‘대못’ 1개가 숨겨져 있어요!</div>
 
 <div class="drawer-backdrop" id="drawerBackdrop">
   <div class="drawer">
     <div class="drawer-head">
       <div class="tabs">
-        <button class="tab-btn active" type="button" data-tab="shop">장비</button>
-        <button class="tab-btn" type="button" data-tab="coll">도감</button>
-        <button class="tab-btn" type="button" data-tab="stats">손익계산서</button>
+        <button class="tab-btn active" type="button" data-tab="tools">도구</button>
+        <button class="tab-btn" type="button" data-tab="upg">강화</button>
+        <button class="tab-btn" type="button" data-tab="auto">자동·스킬</button>
+        <button class="tab-btn" type="button" data-tab="info">기록</button>
       </div>
       <button class="close-btn" id="drawerCloseBtn" type="button">×</button>
     </div>
     <div class="drawer-body">
-      <div class="view active" id="view-shop"></div>
-      <div class="view" id="view-coll">
-        <div style="font-size:12px;color:#6e5a44;font-weight:700;margin-bottom:8px;" id="collCountTxt">발견 0 / 12</div>
-        <div class="coll-grid" id="collGrid"></div>
-      </div>
-      <div class="view" id="view-stats">
+      <div class="view active" id="view-tools"></div>
+      <div class="view" id="view-upg"></div>
+      <div class="view" id="view-auto"></div>
+      <div class="view" id="view-info">
         <div class="receipt" id="receiptBox"></div>
-        <button class="danger-btn" id="resetOpenBtn" type="button">처음부터 다시 파기 (초기화)</button>
+        <button class="danger-btn" id="resetOpenBtn" type="button">새 모래산 쌓고 대못 다시 숨기기</button>
       </div>
     </div>
   </div>
@@ -227,9 +229,9 @@
 
 <div class="modal-backdrop" id="resetModal">
   <div class="modal-box">
-    <div class="modal-emo">⛰️</div>
-    <div class="modal-title">모래산을 다시 쌓을까요?</div>
-    <div class="modal-desc">깎아낸 모래산과 장비·도감·자금이 모두 초기화됩니다.</div>
+    <div class="modal-emo">🔩⛰️</div>
+    <div class="modal-title">새로 시작할까요?</div>
+    <div class="modal-desc">모래산을 다시 쌓고 <b>대못 1개를 새 랜덤 위치에</b> 숨깁니다. 자금과 업그레이드가 초기화됩니다.</div>
     <div class="modal-btns">
       <button class="modal-btn cancel" id="resetCancelBtn" type="button">취소</button>
       <button class="modal-btn danger" id="resetConfirmBtn" type="button">초기화</button>
@@ -239,57 +241,47 @@
 
 <div class="modal-backdrop" id="winModal">
   <div class="modal-box">
-    <div class="modal-emo">🪙😭</div>
-    <div class="modal-title">거대 모래산 클리어! 500원 회수!</div>
+    <div class="modal-emo">🔩🎉</div>
+    <div class="modal-title">대못 찾았다!!</div>
     <div class="modal-desc" id="winDesc"></div>
     <div class="modal-btns">
-      <button class="modal-btn cancel" id="winCloseBtn" type="button">계속 보기</button>
-      <button class="modal-btn ok" id="winRestartBtn" type="button">또 잃어버리기</button>
+      <button class="modal-btn cancel" id="winCloseBtn" type="button">구경하기</button>
+      <button class="modal-btn ok" id="winRestartBtn" type="button">다시 숨기기</button>
     </div>
   </div>
 </div>
 
 <div id="noWebgl"><div><h2>WebGL을 지원하지 않는 브라우저예요</h2><p>크롬 또는 사파리에서 열어 주세요.</p></div></div>
 
-<script src="three.min.js?v=20261231-0052"></script>
+<script src="three.min.js?v=20261231-0100"></script>
 <script>
 (() => {
   'use strict';
   if (!window.THREE) { document.getElementById('noWebgl').style.display = 'flex'; return; }
 
-  const TOTAL_PYEONG = 100000;
-  const KEY_PREFIX = 'b500_mtn_';
+  const TOTAL_GRAINS = 1000000000; // 10억 모래알
+  const KEY_PREFIX = 'bnail3d_v1_';
 
-  const UPGRADES = [
-    { id: 'hand',     emo: '🖐️', name: '맨손 수색',       desc: '파기당 +0.2평 · 기본 3D 손',         baseCost: 25,    mult: 1.38, power: 0.2, radius: 1.8, auto: 0,  toolIdx: 0, initLv: 1 },
-    { id: 'shovel',   emo: '🥄', name: '노란 철제 삽',    desc: '파기당 +1.0평 · 범위 확대',           baseCost: 70,    mult: 1.40, power: 1.0, radius: 2.5, auto: 0,  toolIdx: 1, initLv: 0 },
-    { id: 'sieve',    emo: '🕸️', name: '주방용 체',       desc: '파기당 +4.0평 · 보물 발견율 상승',    baseCost: 300,   mult: 1.42, power: 4.0, radius: 3.1, auto: 0,  toolIdx: 2, initLv: 0 },
-    { id: 'detector', emo: '📡', name: '금속탐지기',      desc: '파기당 +14평 · 삐삐! 금속 반응 탐지', baseCost: 1400,  mult: 1.44, power: 14,  radius: 3.8, auto: 0,  toolIdx: 3, initLv: 0 },
-    { id: 'blower',   emo: '💨', name: '폭풍 송풍기',     desc: '파기당 +55평 · 모래산 옆구리 싹 날림', baseCost: 6500,  mult: 1.46, power: 55,  radius: 4.8, auto: 0,  toolIdx: 4, initLv: 0 },
-    { id: 'excav',    emo: '🚜', name: '미니 포크레인',   desc: '파기당 +220평 · 자동 초당 +60평!',    baseCost: 32000, mult: 1.48, power: 220, radius: 6.2, auto: 60, toolIdx: 5, initLv: 0 },
-    { id: 'worker',   emo: '🦀', name: '모래산 수색단',   desc: '자동 초당 +25평 (알바생+꽃게 협업)',  baseCost: 4200,  mult: 1.43, power: 0,   radius: 0,   auto: 25, toolIdx: -1, initLv: 0 }
+  const TOOLS = [
+    { id: 't0', idx: 0, emo: '🖐️', name: '맨손',          desc: '작게 조금씩 긁어냄',                    cost: 0,    rad: 1.05, depth: 0.22 },
+    { id: 't1', idx: 1, emo: '🪴', name: '모종삽',        desc: '본격적인 삽질 시작 (범위·깊이 ↑)',       cost: 18,   rad: 1.45, depth: 0.34 },
+    { id: 't2', idx: 2, emo: '🥄', name: '큰 철제 삽',    desc: '시원하게 푹푹 퍼냄 (범위·깊이 ↑↑)',      cost: 85,   rad: 1.95, depth: 0.48 },
+    { id: 't3', idx: 3, emo: '💨', name: '송풍기',        desc: '모래 층을 빠르게 불어 날림',             cost: 340,  rad: 2.55, depth: 0.62 },
+    { id: 't4', idx: 4, emo: '🚜', name: '소형 포크레인', desc: '두꺼운 모래 비탈을 묵직하게 깎음',       cost: 1200, rad: 3.30, depth: 0.85 }
   ];
 
-  const ITEMS = [
-    { id: 'cap',     emo: '🧢', name: '녹슨 병뚜껑',    val: 12,      w: 34, joke: '어제 누가 마신 듯.' },
-    { id: 'coin10',  emo: '🟠', name: '10원 동전',      val: 10,      w: 28, joke: '이거 말고 50배 큰 거요.' },
-    { id: 'slipper', emo: '🩴', name: '짝 잃은 슬리퍼', val: 55,      w: 22, joke: '반대쪽은 산 반대편에?' },
-    { id: 'crab',    emo: '🦀', name: '길 잃은 꽃게',   val: 110,     w: 18, joke: '여긴 바다도 아닌데…' },
-    { id: 'coin100', emo: '⚪', name: '100원 동전',     val: 100,     w: 16, joke: '500원인 줄 알고 설렜네.' },
-    { id: 'glass',   emo: '🕶️', name: '부러진 선글라스', val: 260,     w: 13, joke: '한쪽만 보면 멀쩡.' },
-    { id: 'earpod',  emo: '🎧', name: '에어팟 한쪽',    val: 1600,    w: 7,  joke: '왼쪽만 발견됨.' },
-    { id: 'watch',   emo: '⌚', name: '낡은 손목시계',  val: 4500,    w: 5,  joke: '아직도 똑딱거린다!' },
-    { id: 'gring',   emo: '💛', name: '순금 반지',      val: 75000,   w: 2.0, joke: '금반지 말고 500원 달라고!' },
-    { id: 'diamond', emo: '💎', name: '다이아 귀걸이',  val: 320000,  w: 0.9, joke: '500원보다 640배 비쌈.' },
-    { id: 'chest',   emo: '🧰', name: '고대 보물상자',  val: 1800000, w: 0.3, joke: '여기에도 500원은 없다.' },
-    { id: 'coin500', emo: '🪙', name: '전설의 500원',   val: 500,     w: 0,  joke: '모래산 클리어 회수 완료!', target: true }
+  const SHOP_UPG = [
+    { id: 'hold',     emo: '👆', name: '꾹 누르기',      desc: '버튼 꾹 누르고 있으면 연속 파기!',     base: 8,   mult: 1,    max: 1 },
+    { id: 'power',    emo: '💪', name: '파기 힘 강화',   desc: '한 번 파는 깊이 +20%',                 base: 14,  mult: 1.55, max: 12 },
+    { id: 'radius',   emo: '⭕', name: '파기 범위 확장', desc: '파내는 동그라미 반경 +10%',            base: 22,  mult: 1.60, max: 8 },
+    { id: 'coinVal',  emo: '🪙', name: '동전 가치 상승', desc: '모래 속 동전 보상 +30%',               base: 30,  mult: 1.65, max: 10 },
+    { id: 'crate',    emo: '📦', name: '보급 상자 확률', desc: '파다 나오는 보급 상자 확률 증가',      base: 45,  mult: 1.70, max: 6 }
   ];
 
-  const PRANKS = [
-    '🍬 500원인 줄 알았죠? 은박지 사탕 껍질 ㅋ',
-    '🥫 삐삐! 오예! …참치캔 뚜껑이네요',
-    '🐚 빛나는 돌멩이! 각도빨 미쳤네',
-    '⚪ 100원짜리다! 400원만 더 있으면…'
+  const SHOP_AUTO = [
+    { id: 'detector', emo: '📡', name: '금속탐지기',     desc: '숨겨진 대못과 가까워지면 삐삐! 알림',   base: 120, mult: 1,    max: 1 },
+    { id: 'crab',     emo: '🦀', name: '작은 꽃게 스킬', desc: '8초간 앞쪽을 야금야금 파먹음 (산 삭제X)', base: 65, mult: 1.7, max: 6 },
+    { id: 'robot',    emo: '🤖', name: '소형 청소 로봇', desc: '초당 조금씩 모래알을 자동으로 깎음',   base: 160, mult: 1.75, max: 8 }
   ];
 
   function lsGet(k, fb) { try { const v = localStorage.getItem(KEY_PREFIX + k); return v === null ? fb : JSON.parse(v); } catch { return fb; } }
@@ -297,54 +289,56 @@
   function lsClear() { try { Object.keys(localStorage).forEach(k => { if (k.startsWith(KEY_PREFIX)) localStorage.removeItem(k); }); } catch {} }
 
   const state = {
-    dug: Number(lsGet('dug', 0)) || 0,
     money: Number(lsGet('money', 0)) || 0,
-    earned: Number(lsGet('earned', 0)) || 0,
-    spent: Number(lsGet('spent', 0)) || 0,
+    totalCoins: Number(lsGet('totalCoins', 0)) || 0,
+    digCount: Number(lsGet('digCount', 0)) || 0,
+    toolIdx: Number(lsGet('toolIdx', 0)) || 0,
     sound: lsGet('sound', true) !== false,
     won: Boolean(lsGet('won', false)),
-    upgrades: {}, found: {}
+    startMs: Number(lsGet('startMs', Date.now())) || Date.now(),
+    upg: {},
+    nailSeed: lsGet('nailSeed', null)
   };
-  UPGRADES.forEach(u => { state.upgrades[u.id] = Math.max(u.initLv, Number(lsGet('upg_' + u.id, u.initLv)) || 0); });
-  ITEMS.forEach(it => { state.found[it.id] = Math.max(0, Number(lsGet('item_' + it.id, 0)) || 0); });
-  function saveCore() { lsSet('dug', Math.round(state.dug * 100) / 100); lsSet('money', Math.floor(state.money)); lsSet('earned', Math.floor(state.earned)); lsSet('spent', Math.floor(state.spent)); }
+  [...SHOP_UPG, ...SHOP_AUTO].forEach(u => { state.upg[u.id] = Number(lsGet('u_' + u.id, 0)) || 0; });
 
+  function saveState() {
+    lsSet('money', Math.floor(state.money));
+    lsSet('totalCoins', Math.floor(state.totalCoins));
+    lsSet('digCount', state.digCount);
+    lsSet('toolIdx', state.toolIdx);
+    lsSet('won', state.won);
+    lsSet('startMs', state.startMs);
+    [...SHOP_UPG, ...SHOP_AUTO].forEach(u => lsSet('u_' + u.id, state.upg[u.id] || 0));
+  }
+
+  // Audio
   let actx = null;
   function getAudio() { if (!state.sound) return null; try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; if (!actx) actx = new AC(); if (actx.state === 'suspended') actx.resume(); return actx; } catch { return null; } }
-  function sfxDig() { const c = getAudio(); if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; const b = state.upgrades.detector > 0 ? 480 + Math.random() * 140 : 120 + Math.random() * 40; o.frequency.setValueAtTime(b, t); o.frequency.exponentialRampToValueAtTime(b * 0.55, t + 0.06); g.gain.setValueAtTime(0.055, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.07); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.08); }
-  function sfxFind(rare) { const c = getAudio(); if (!c) return; const t = c.currentTime; (rare ? [587, 784, 1046] : [523, 659]).forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f, t + i * 0.06); g.gain.setValueAtTime(0.06, t + i * 0.06); g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.06 + 0.16); o.connect(g).connect(c.destination); o.start(t + i * 0.06); o.stop(t + i * 0.06 + 0.18); }); }
-  function sfxPrank() { const c = getAudio(); if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(290, t); o.frequency.linearRampToValueAtTime(125, t + 0.24); g.gain.setValueAtTime(0.055, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.26); }
+  function sfxDig() { const c = getAudio(); if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(115 + Math.random() * 35, t); o.frequency.exponentialRampToValueAtTime(58, t + 0.06); g.gain.setValueAtTime(0.055, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.07); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.08); }
+  function sfxCoin(big) { const c = getAudio(); if (!c) return; const t = c.currentTime; (big ? [784, 1046] : [659]).forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f, t + i * 0.045); g.gain.setValueAtTime(0.055, t + i * 0.045); g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.045 + 0.14); o.connect(g).connect(c.destination); o.start(t + i * 0.045); o.stop(t + i * 0.045 + 0.16); }); }
+  function sfxBeep(pitch) { const c = getAudio(); if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(pitch, t); g.gain.setValueAtTime(0.04, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.06); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.07); }
+  function sfxWin() { const c = getAudio(); if (!c) return; const t = c.currentTime; [523, 659, 784, 1046].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f, t + i * 0.1); g.gain.setValueAtTime(0.09, t + i * 0.1); g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.1 + 0.35); o.connect(g).connect(c.destination); o.start(t + i * 0.1); o.stop(t + i * 0.1 + 0.36); }); }
 
-  function getBestTool() { let best = UPGRADES[0]; UPGRADES.forEach(u => { if (u.toolIdx >= 0 && state.upgrades[u.id] > 0 && u.toolIdx > best.toolIdx) best = u; }); return best; }
-  function getDigPower() { let p = 0; UPGRADES.forEach(u => { p += (state.upgrades[u.id] || 0) * u.power; }); return Math.max(0.2, Math.round(p * 10) / 10); }
-  function getAutoPower() { let a = 0; UPGRADES.forEach(u => { a += (state.upgrades[u.id] || 0) * u.auto; }); return Math.round(a * 10) / 10; }
-  function getDigRadius() { return getBestTool().radius; }
-  function getCost(u) { return Math.floor(u.baseCost * Math.pow(u.mult, Math.max(0, (state.upgrades[u.id] || 0) - u.initLv))); }
-  function fmtNum(n) { return n >= 1e8 ? (n / 1e8).toFixed(2).replace(/\.00$/, '') + '억' : Math.floor(n).toLocaleString('ko-KR'); }
-  function fmtPyeong(n) { return n >= 1000 ? n.toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '평' : n.toFixed(1) + '평'; }
+  function curTool() { return TOOLS[state.toolIdx] || TOOLS[0]; }
+  function curRadius() { return curTool().rad * (1 + (state.upg.radius || 0) * 0.1); }
+  function curDepth() { return curTool().depth * (1 + (state.upg.power || 0) * 0.2); }
+  function coinMult() { return 1 + (state.upg.coinVal || 0) * 0.3; }
+  function upgCost(u) { return Math.floor(u.base * Math.pow(u.mult, state.upg[u.id] || 0)); }
 
-  // ---------- Procedural Semi-Realistic PBR Textures ----------
+  // ---------- Procedural Semi-Realistic Sand & Dirt Textures ----------
   function makeSandTextures() {
-    const sz = 256;
-    const c = document.createElement('canvas'); c.width = sz; c.height = sz;
-    const ctx = c.getContext('2d');
-    const b = document.createElement('canvas'); b.width = sz; b.height = sz;
-    const bctx = b.getContext('2d');
-    const img = ctx.createImageData(sz, sz);
-    const bimg = bctx.createImageData(sz, sz);
+    const sz = 256, c = document.createElement('canvas'), b = document.createElement('canvas');
+    c.width = c.height = b.width = b.height = sz;
+    const ctx = c.getContext('2d'), bctx = b.getContext('2d');
+    const img = ctx.createImageData(sz, sz), bimg = bctx.createImageData(sz, sz);
     for (let y = 0; y < sz; y++) {
-      const ripple = Math.sin((y / sz) * Math.PI * 10) * 8;
+      const ripple = Math.sin((y / sz) * Math.PI * 10) * 7;
       for (let x = 0; x < sz; x++) {
-        const i = (y * sz + x) * 4;
-        const n = (Math.random() - 0.5) * 42;
-        const speck = Math.random() < 0.03 ? -48 : (Math.random() > 0.975 ? 36 : 0);
+        const i = (y * sz + x) * 4, n = (Math.random() - 0.5) * 42;
+        const speck = Math.random() < 0.03 ? -45 : (Math.random() > 0.975 ? 34 : 0);
         const v = Math.max(150, Math.min(255, 224 + n + ripple * 0.6 + speck));
-        img.data[i] = v;
-        img.data[i + 1] = Math.max(130, Math.min(255, v * 0.95));
-        img.data[i + 2] = Math.max(110, Math.min(255, v * 0.87));
-        img.data[i + 3] = 255;
-
-        const bv = Math.max(0, Math.min(255, 128 + n * 2.1 + ripple * 2.6 + speck * 1.6));
+        img.data[i] = v; img.data[i + 1] = Math.max(130, v * 0.95); img.data[i + 2] = Math.max(110, v * 0.86); img.data[i + 3] = 255;
+        const bv = Math.max(0, Math.min(255, 128 + n * 2.1 + ripple * 2.5 + speck * 1.5));
         bimg.data[i] = bimg.data[i + 1] = bimg.data[i + 2] = bv; bimg.data[i + 3] = 255;
       }
     }
@@ -353,30 +347,25 @@
     const bump = new THREE.CanvasTexture(b); bump.wrapS = bump.wrapT = THREE.RepeatWrapping; bump.repeat.set(7, 7);
     return { map, bump };
   }
-
   function makeDirtTexture() {
-    const sz = 256;
-    const c = document.createElement('canvas'); c.width = sz; c.height = sz;
-    const ctx = c.getContext('2d');
-    const img = ctx.createImageData(sz, sz);
+    const sz = 256, c = document.createElement('canvas'); c.width = c.height = sz;
+    const ctx = c.getContext('2d'), img = ctx.createImageData(sz, sz);
     for (let i = 0; i < sz * sz * 4; i += 4) {
-      const n = (Math.random() - 0.5) * 28;
-      const peb = Math.random() < 0.015 ? 42 : (Math.random() > 0.985 ? -36 : 0);
-      img.data[i]     = Math.max(80, Math.min(220, 152 + n + peb));
-      img.data[i + 1] = Math.max(60, Math.min(190, 120 + n * 0.85 + peb));
-      img.data[i + 2] = Math.max(40, Math.min(150, 84 + n * 0.7 + peb));
+      const n = (Math.random() - 0.5) * 28, p = Math.random() < 0.015 ? 40 : (Math.random() > 0.985 ? -34 : 0);
+      img.data[i] = Math.max(80, Math.min(220, 152 + n + p));
+      img.data[i + 1] = Math.max(60, Math.min(190, 120 + n * 0.85 + p));
+      img.data[i + 2] = Math.max(40, Math.min(150, 84 + n * 0.7 + p));
       img.data[i + 3] = 255;
     }
     ctx.putImageData(img, 0, 0);
-    const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(16, 16);
-    return tex;
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(16, 16); return t;
   }
 
-  // ---------- Three.js WebGL Scene ----------
+  // ---------- Scene ----------
   const glWrap = document.getElementById('glWrap');
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); }
-  catch (e) { document.getElementById('noWebgl').style.display = 'flex'; return; }
+  catch { document.getElementById('noWebgl').style.display = 'flex'; return; }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputEncoding = THREE.sRGBEncoding;
@@ -388,313 +377,428 @@
 
   const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.1, 220);
   camera.rotation.order = 'YXZ';
-  const player = { x: 0, y: 2.3, z: 22.5, yaw: 0, pitch: 0.08 };
+  const player = { x: 0, y: 2.3, z: 22.5, yaw: 0, pitch: 0.06 };
 
-  // Warm outdoor daylight lighting
   scene.add(new THREE.HemisphereLight(0xf2f8ff, 0x9c7b52, 0.92));
-  const sun = new THREE.DirectionalLight(0xfff1d4, 1.08);
-  sun.position.set(24, 38, 22);
-  scene.add(sun);
-  const fill = new THREE.DirectionalLight(0xc2e2ff, 0.32);
-  fill.position.set(-22, 18, -16);
-  scene.add(fill);
+  const sun = new THREE.DirectionalLight(0xfff1d4, 1.08); sun.position.set(24, 38, 22); scene.add(sun);
+  const fill = new THREE.DirectionalLight(0xc2e2ff, 0.34); fill.position.set(-22, 18, -16); scene.add(fill);
 
-  // Solid FLAT hard-packed dirt floor (y = 0, NEVER dug!)
-  const dirtTex = makeDirtTexture();
-  const groundMat = new THREE.MeshStandardMaterial({ map: dirtTex, roughness: 0.97, metalness: 0.0 });
-  const groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(180, 180).rotateX(-Math.PI / 2), groundMat);
-  groundMesh.position.y = 0;
+  // Solid FLAT dirt floor (y = 0, NEVER dug!)
+  const groundMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(180, 180).rotateX(-Math.PI / 2),
+    new THREE.MeshStandardMaterial({ map: makeDirtTexture(), roughness: 0.97 })
+  );
   scene.add(groundMesh);
 
-  // Distant rolling green hills (NO ocean!)
-  const hillMat = new THREE.MeshStandardMaterial({ color: 0x6f9653, roughness: 0.95, metalness: 0.0 });
-  const hillSpecs = [
-    { x: -62, z: -55, r: 34, h: 16 }, { x: -18, z: -68, r: 38, h: 20 }, { x: 38, z: -64, r: 42, h: 18 },
-    { x: 74, z: -24, r: 32, h: 14 },  { x: -72, z: -8, r: 30, h: 13 },  { x: 64, z: 42, r: 36, h: 15 },
-    { x: -58, z: 54, r: 38, h: 16 },  { x: 4, z: 72, r: 44, h: 17 }
-  ];
-  hillSpecs.forEach(hs => {
-    const g = new THREE.SphereGeometry(hs.r, 18, 12);
-    g.scale(1.35, hs.h / hs.r, 0.95);
-    const m = new THREE.Mesh(g, hillMat);
-    m.position.set(hs.x, -3.5, hs.z);
-    scene.add(m);
+  // Rolling green hills + wooden fence + clouds (NO ocean!)
+  const hillMat = new THREE.MeshStandardMaterial({ color: 0x6f9653, roughness: 0.95 });
+  [[-62,-55,34,16],[-18,-68,38,20],[38,-64,42,18],[74,-24,32,14],[-72,-8,30,13],[64,42,36,15],[-58,54,38,16],[4,72,44,17]].forEach(([x,z,r,h])=>{
+    const g = new THREE.SphereGeometry(r, 16, 10); g.scale(1.35, h / r, 0.95);
+    const m = new THREE.Mesh(g, hillMat); m.position.set(x, -3.5, z); scene.add(m);
   });
-
-  // Wooden perimeter fence
   const fenceMat = new THREE.MeshStandardMaterial({ color: 0x825e3c, roughness: 0.9 });
-  function buildFenceSide(x0, z0, x1, z1, count) {
-    for (let i = 0; i <= count; i++) {
-      const f = i / count, px = x0 + (x1 - x0) * f, pz = z0 + (z1 - z0) * f;
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.85, 0.28), fenceMat);
-      post.position.set(px, 0.92, pz); scene.add(post);
-    }
-    const len = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(x1 - x0, z1 - z0);
-    [0.7, 1.38].forEach(ry => {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, len), fenceMat);
-      rail.position.set((x0 + x1) / 2, ry, (z0 + z1) / 2);
-      rail.rotation.y = ang; scene.add(rail);
-    });
+  function buildFence(x0, z0, x1, z1, n) {
+    for (let i = 0; i <= n; i++) { const f = i / n; const p = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.85, 0.28), fenceMat); p.position.set(x0+(x1-x0)*f, 0.92, z0+(z1-z0)*f); scene.add(p); }
+    const len = Math.hypot(x1-x0, z1-z0), ang = Math.atan2(x1-x0, z1-z0);
+    [0.7, 1.38].forEach(ry => { const r = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, len), fenceMat); r.position.set((x0+x1)/2, ry, (z0+z1)/2); r.rotation.y = ang; scene.add(r); });
   }
-  const F = 38;
-  buildFenceSide(-F, -F, F, -F, 18); buildFenceSide(F, -F, F, F, 18);
-  buildFenceSide(F, F, -F, F, 18);   buildFenceSide(-F, F, -F, -F, 18);
-
-  // Soft fluffy clouds
+  buildFence(-38,-38,38,-38,18); buildFence(38,-38,38,38,18); buildFence(38,38,-38,38,18); buildFence(-38,38,-38,-38,18);
   const clouds = [];
-  for (let i = 0; i < 9; i++) {
-    const cg = new THREE.Group();
-    const cm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
-    [[-2.2,0,0,2.2],[0,0.6,0,2.8],[2.4,-0.1,0,2.1]].forEach(([cx,cy,cz,cr]) => {
-      const s = new THREE.Mesh(new THREE.SphereGeometry(cr, 10, 8), cm);
-      s.scale.set(1.25, 0.65, 0.85); s.position.set(cx, cy, cz); cg.add(s);
-    });
-    cg.position.set(-70 + i * 18, 28 + (i % 3) * 5, -52 + (i % 2) * 16);
-    scene.add(cg); clouds.push(cg);
+  for (let i = 0; i < 8; i++) {
+    const cg = new THREE.Group(), cm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+    [[-2,0,0,2.1],[0,0.6,0,2.7],[2.3,-0.1,0,2]].forEach(([x,y,z,r])=>{ const s = new THREE.Mesh(new THREE.SphereGeometry(r,10,8), cm); s.scale.set(1.25,0.65,0.85); s.position.set(x,y,z); cg.add(s); });
+    cg.position.set(-70 + i * 20, 29 + (i % 3) * 4, -52 + (i % 2) * 16); scene.add(cg); clouds.push(cg);
   }
 
-  // ---------- HUGE WIDE SAND MOUNTAIN (Smooth shaded + procedural grain + strata colors!) ----------
-  const M_SIZE = 50, M_SEG = 72;
+  // Work table behind spawn (Where the nail fell from!)
+  {
+    const g = new THREE.Group();
+    const top = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.22, 1.5), new THREE.MeshStandardMaterial({ color: 0x9c6e44, roughness: 0.85 })); top.position.y = 1.25;
+    const legM = new THREE.MeshStandardMaterial({ color: 0x5c3e24, roughness: 0.9 });
+    [[-1.3,-0.5],[1.3,-0.5],[-1.3,0.5],[1.3,0.5]].forEach(([lx,lz])=>{ const l = new THREE.Mesh(new THREE.BoxGeometry(0.18,1.25,0.18), legM); l.position.set(lx,0.625,lz); g.add(l); });
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.55, 0.55), new THREE.MeshStandardMaterial({ color: 0xe3b13d, roughness: 0.7 })); box.position.set(-0.6, 1.63, 0);
+    g.add(top, box); g.position.set(0, 0, 28.5); scene.add(g);
+  }
+
+  // ---------- HUGE WIDE SAND MOUNTAIN (Real Volume = 1,000,000,000 grains!) ----------
+  const M_SIZE = 48, M_SEG = 68;
   const sandGeo = new THREE.PlaneGeometry(M_SIZE, M_SIZE, M_SEG, M_SEG);
   sandGeo.rotateX(-Math.PI / 2);
   const posAttr = sandGeo.attributes.position;
   const colors = new Float32Array(posAttr.count * 3);
   const baseHeights = new Float32Array(posAttr.count);
   const tmpCol = new THREE.Color();
+  let totalInitVol = 1;
+  let curVol = 1;
 
-  // Horizontal geological sand strata colors (matches preview!)
   function colorByHeight(i, h) {
-    if (h <= 0.08) {
-      tmpCol.setHex(0xb89668); // rim meeting packed dirt floor
-    } else {
-      const band = Math.sin(h * 2.55);
-      if (band > 0.35) tmpCol.setHex(0xf3dfb0);      // pale cream sand layer
-      else if (band > -0.25) tmpCol.setHex(0xe3c282); // warm golden layer
-      else tmpCol.setHex(0xc89a59);                   // richer ochre band
+    if (h <= 0.06) { tmpCol.setHex(0xb89668); }
+    else {
+      const band = Math.sin(h * 2.5);
+      if (band > 0.35) tmpCol.setHex(0xf3dfb0);
+      else if (band > -0.25) tmpCol.setHex(0xe3c282);
+      else tmpCol.setHex(0xc89a59);
     }
     colors[i * 3] = tmpCol.r; colors[i * 3 + 1] = tmpCol.g; colors[i * 3 + 2] = tmpCol.b;
   }
 
-  function initMountain() {
+  function initMountainHeights() {
+    let sum = 0;
     for (let i = 0; i < posAttr.count; i++) {
       const x = posAttr.getX(i), z = posAttr.getZ(i);
-      const d = Math.hypot(x * 0.9, (z + 2) * 1.05); // slightly wider horizontally!
-      const core = Math.max(0, 1 - d / 23.5);
-      let h = Math.pow(core, 1.48) * 12.2;
-      if (h > 0.05) {
-        h += (Math.sin(x * 0.28 + z * 0.14) * 0.45 + Math.cos(z * 0.34 - x * 0.18) * 0.38) * Math.min(1, core * 1.8);
-      }
-      // Clamp clean flat floor at y = 0 (never negative!)
+      const d = Math.hypot(x * 0.9, (z + 2) * 1.05);
+      const core = Math.max(0, 1 - d / 22.5);
+      let h = Math.pow(core, 1.48) * 11.8;
+      if (h > 0.05) h += (Math.sin(x * 0.28 + z * 0.14) * 0.42 + Math.cos(z * 0.34 - x * 0.18) * 0.35) * Math.min(1, core * 1.8);
       h = Math.max(-0.02, h);
       posAttr.setY(i, h);
-      baseHeights[i] = h;
+      baseHeights[i] = Math.max(0, h);
+      sum += baseHeights[i];
       colorByHeight(i, h);
     }
+    totalInitVol = Math.max(1, sum);
+    curVol = sum;
     posAttr.needsUpdate = true;
     sandGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     sandGeo.computeVertexNormals();
   }
-  initMountain();
+  initMountainHeights();
 
   const { map: sandMap, bump: sandBump } = makeSandTextures();
-  const sandMat = new THREE.MeshStandardMaterial({
-    map: sandMap,
-    bumpMap: sandBump,
-    bumpScale: 0.14,
-    vertexColors: true,
-    roughness: 0.93,
-    metalness: 0.02,
-    flatShading: false
-  });
+  const sandMat = new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.14, vertexColors: true, roughness: 0.93, flatShading: false });
   const sandMesh = new THREE.Mesh(sandGeo, sandMat);
   scene.add(sandMesh);
 
-  // Small pile of scattered starter coins/junk right at the front base of the mountain
-  {
-    const pileG = new THREE.Group();
-    const coinM = new THREE.MeshStandardMaterial({ color: 0xf4c430, metalness: 0.65, roughness: 0.28 });
-    for (let i = 0; i < 24; i++) {
-      const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.05, 10), coinM);
-      const ang = Math.random() * Math.PI * 2, rad = Math.random() * 2.2;
-      coin.position.set(Math.cos(ang) * rad, 0.03 + Math.random() * 0.18, 17.5 + Math.sin(ang) * rad * 0.6);
-      coin.rotation.x = Math.random() * 0.5;
-      pileG.add(coin);
-    }
-    scene.add(pileG);
-  }
-
-  // Target dig ring projected onto mountain surface
-  const ringMesh = new THREE.Mesh(
-    new THREE.RingGeometry(0.75, 1.0, 28).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: 0xffe45c, side: THREE.DoubleSide, transparent: true, opacity: 0.88 })
-  );
-  scene.add(ringMesh);
-
-  // Beverage Vending Machine (behind spawn: where the 500 won vanished!)
-  {
-    const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(2.1, 3.4, 1.3), new THREE.MeshStandardMaterial({ color: 0xd93829, roughness: 0.45 })); body.position.y = 1.7;
-    const screen = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.6, 0.12), new THREE.MeshBasicMaterial({ color: 0xdff6ff })); screen.position.set(0, 2.05, 0.64);
-    const slot = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.55, 0.16), new THREE.MeshStandardMaterial({ color: 0x22262b })); slot.position.set(0, 0.72, 0.63);
-    g.add(body, screen, slot); g.position.set(0, 0, 28.5); g.rotation.y = Math.PI; scene.add(g);
-  }
-
-  // First-person 3D tools (upgraded materials)
-  scene.add(camera);
-  const toolPivot = new THREE.Group(); toolPivot.position.set(0.54, -0.44, -0.94); camera.add(toolPivot);
-  const toolMeshes = [];
-  { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(0.18,0.18,0.62), new THREE.MeshStandardMaterial({color:0xe8b48c,roughness:0.75}))); const f = new THREE.Mesh(new THREE.BoxGeometry(0.24,0.22,0.24), new THREE.MeshStandardMaterial({color:0x4a4e54,roughness:0.85})); f.position.set(0,0.02,-0.32); g.add(f); toolPivot.add(g); toolMeshes.push(g); }
-  { const g = new THREE.Group(); const h = new THREE.Mesh(new THREE.CylinderGeometry(0.032,0.036,0.92,10).rotateX(Math.PI/2), new THREE.MeshStandardMaterial({color:0xc9933b,roughness:0.7})); const sc = new THREE.Mesh(new THREE.BoxGeometry(0.28,0.04,0.38), new THREE.MeshStandardMaterial({color:0xf2c12e,metalness:0.35,roughness:0.42})); sc.position.set(0,-0.02,-0.56); g.add(h,sc); toolPivot.add(g); toolMeshes.push(g); }
-  { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.035,0.72,8).rotateX(Math.PI/2), new THREE.MeshStandardMaterial({color:0x8c6239,roughness:0.75}))); const rm = new THREE.Mesh(new THREE.TorusGeometry(0.22,0.028,8,20).rotateX(Math.PI/2), new THREE.MeshStandardMaterial({color:0xd9dee3,metalness:0.7,roughness:0.25})); rm.position.set(0,0,-0.52); const ms = new THREE.Mesh(new THREE.CylinderGeometry(0.21,0.14,0.12,14), new THREE.MeshStandardMaterial({color:0x9ea8b2,wireframe:true})); ms.position.set(0,-0.05,-0.52); g.add(rm,ms); toolPivot.add(g); toolMeshes.push(g); }
-  let detLedMat;
-  { const g = new THREE.Group(); const rd = new THREE.Mesh(new THREE.CylinderGeometry(0.028,0.028,1.35,8).rotateX(1.12), new THREE.MeshStandardMaterial({color:0x26292e,metalness:0.5,roughness:0.4})); rd.position.set(0,-0.14,-0.35); const cl = new THREE.Mesh(new THREE.TorusGeometry(0.26,0.035,8,20).rotateX(Math.PI/2), new THREE.MeshStandardMaterial({color:0x1a1d22,roughness:0.5})); cl.position.set(0,-0.44,-0.92); detLedMat = new THREE.MeshBasicMaterial({color:0x4dff88}); const ld = new THREE.Mesh(new THREE.BoxGeometry(0.11,0.09,0.16), detLedMat); ld.position.set(0,0.12,-0.05); g.add(rd,cl,ld); toolPivot.add(g); toolMeshes.push(g); }
-  { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(0.28,0.28,0.62), new THREE.MeshStandardMaterial({color:0xff6b21,roughness:0.45}))); const nz = new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.09,0.65,12).rotateX(Math.PI/2), new THREE.MeshStandardMaterial({color:0x2e3338,metalness:0.5,roughness:0.4})); nz.position.set(0,-0.02,-0.58); g.add(nz); toolPivot.add(g); toolMeshes.push(g); }
-  { const g = new THREE.Group(); const bm = new THREE.Mesh(new THREE.BoxGeometry(0.18,0.24,1.15), new THREE.MeshStandardMaterial({color:0xf4b400,metalness:0.35,roughness:0.42})); bm.position.set(0,0.08,-0.25); bm.rotation.x=0.2; const bk = new THREE.Mesh(new THREE.BoxGeometry(0.46,0.34,0.4), new THREE.MeshStandardMaterial({color:0x2b2d30,metalness:0.65,roughness:0.35})); bk.position.set(0,-0.18,-0.82); g.add(bm,bk); toolPivot.add(g); toolMeshes.push(g); }
-  function syncToolVisual() { const idx = getBestTool().toolIdx; toolMeshes.forEach((m, i) => m.visible = (i === idx)); }
-  syncToolVisual();
-
-  const beacons = [];
   function getHeightAt(x, z) {
     if (Math.abs(x) > M_SIZE / 2 || Math.abs(z) > M_SIZE / 2) return 0;
     const gx = Math.max(0, Math.min(M_SEG, Math.round((x + M_SIZE / 2) / M_SIZE * M_SEG)));
     const gz = Math.max(0, Math.min(M_SEG, Math.round((z + M_SIZE / 2) / M_SIZE * M_SEG)));
     return Math.max(0, posAttr.getY(gz * (M_SEG + 1) + gx));
   }
-  function spawnBeacon() {
-    if (beacons.length >= 6) return;
-    const isPrank = Math.random() < 0.45, ang = Math.random() * Math.PI * 2, rad = 3 + Math.random() * 14;
-    const bx = Math.cos(ang) * rad, bz = -2 + Math.sin(ang) * rad;
-    const mesh = isPrank
-      ? new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), new THREE.MeshBasicMaterial({ color: 0xfff3a1 }))
-      : new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.85, 1.05), new THREE.MeshStandardMaterial({ color: 0xd93829, emissive: 0x6b1400 }));
-    mesh.position.set(bx, getHeightAt(bx, bz) + 0.5, bz); scene.add(mesh);
-    beacons.push({ mesh, x: bx, z: bz, isPrank, phase: Math.random() * 6 });
+  function remainingGrains() {
+    return Math.max(0, Math.round((curVol / totalInitVol) * TOTAL_GRAINS));
   }
-  for (let i = 0; i < 4; i++) spawnBeacon();
 
+  // ---------- THE ONE SINGLE REAL 3D '대못' (HIDDEN INSIDE THE MOUNTAIN!) ----------
+  const nailGroup = new THREE.Group();
+  {
+    const metal = new THREE.MeshStandardMaterial({ color: 0x7b8085, metalness: 0.85, roughness: 0.32, emissive: 0x1a0804 });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.03, 1.55, 10), metal);
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.16, 12), metal); head.position.y = 0.78;
+    const glint = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.48, 16).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({ color: 0xffe45c, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }));
+    glint.position.y = 0.88;
+    nailGroup.add(shaft, head, glint);
+    nailGroup.rotation.set(0.38, 0.6, 0.25);
+  }
+  scene.add(nailGroup);
+
+  const nailPos = { x: 0, y: 1.5, z: 0 };
+  let nailExposed = false;
+  function placeNail(seed) {
+    // Choose a random spot genuinely INSIDE the sand mountain (under surface!)
+    let rng = seed || Math.floor(Math.random() * 999999) + 1;
+    state.nailSeed = rng; lsSet('nailSeed', rng);
+    const rand = () => { rng = (rng * 16807) % 2147483647; return (rng - 1) / 2147483646; };
+    let nx = 0, nz = -2, sh = 0;
+    for (let tries = 0; tries < 20; tries++) {
+      const a = rand() * Math.PI * 2, r = 2.5 + rand() * 11.5;
+      nx = Math.cos(a) * r; nz = -2 + Math.sin(a) * r;
+      sh = getHeightAt(nx, nz);
+      if (sh >= 2.2) break;
+    }
+    // Buried randomly inside (at least 0.6m above floor, clearly beneath initial surface)
+    const ny = Math.max(0.55, Math.min(sh - 0.9, 0.6 + rand() * Math.max(0.5, sh - 1.8)));
+    nailPos.x = nx; nailPos.y = ny; nailPos.z = nz;
+    nailGroup.position.set(nx, ny, nz);
+    nailExposed = false;
+    checkNailExposed();
+  }
+  placeNail(state.nailSeed);
+
+  function checkNailExposed() {
+    if (state.won) { nailExposed = true; return; }
+    const surf = getHeightAt(nailPos.x, nailPos.z);
+    nailExposed = surf <= nailPos.y + 0.55;
+    nailGroup.visible = nailExposed; // physically hidden while buried!
+  }
+
+  // Target dig ring
+  const ringMesh = new THREE.Mesh(
+    new THREE.RingGeometry(0.76, 1.0, 28).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xffe45c, side: THREE.DoubleSide, transparent: true, opacity: 0.88 })
+  );
+  scene.add(ringMesh);
+
+  // Supply Crate (occasional fun bonus, never wipes the mountain)
+  let crateObj = null;
+  function spawnCrate() {
+    if (crateObj || state.won) return;
+    const a = Math.random() * Math.PI * 2, r = 4 + Math.random() * 12;
+    const x = Math.cos(a) * r, z = -2 + Math.sin(a) * r;
+    const y = getHeightAt(x, z);
+    if (y < 0.8) return;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 0.95), new THREE.MeshStandardMaterial({ color: 0xd93829, emissive: 0x4d1100 }));
+    mesh.position.set(x, y + 0.48, z); scene.add(mesh);
+    crateObj = { mesh, x, z, phase: 0 };
+  }
+  setTimeout(spawnCrate, 4500);
+
+  // First-person 3D Tools (5 tiers matching TOOLS)
+  scene.add(camera);
+  const toolPivot = new THREE.Group(); toolPivot.position.set(0.52, -0.44, -0.92); camera.add(toolPivot);
+  const toolMeshes = [];
+  { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(0.18,0.18,0.6), new THREE.MeshStandardMaterial({color:0xe8b48c,roughness:0.75}))); const f = new THREE.Mesh(new THREE.BoxGeometry(0.24,0.22,0.24), new THREE.MeshStandardMaterial({color:0x4a4e54,roughness:0.85})); f.position.set(0,0.02,-0.32); g.add(f); toolPivot.add(g); toolMeshes.push(g); }
+  { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.028,0.032,0.62,8).rotateX(Math.PI/2), new THREE.MeshStandardMaterial({color:0x8c5a32}))); const bl = new THREE.Mesh(new THREE.BoxGeometry(0.18,0.03,0.28), new THREE.MeshStandardMaterial({color:0xcad2d9,metalness:0.65,roughness:0.3})); bl.position.set(0,-0.01,-0.4); g.add(bl); toolPivot.add(g); toolMeshes.push(g); }
+  { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.032,0.036,0.92,10).rotateX(Math.PI/2), new THREE.MeshStandardMaterial({color:0xc9933b}))); const sc = new THREE.Mesh(new THREE.BoxGeometry(0.3,0.04,0.4), new THREE.MeshStandardMaterial({color:0xf2c12e,metalness:0.35,roughness:0.4})); sc.position.set(0,-0.02,-0.58); g.add(sc); toolPivot.add(g); toolMeshes.push(g); }
+  { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(0.28,0.28,0.62), new THREE.MeshStandardMaterial({color:0xff6b21,roughness:0.45}))); const nz = new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.09,0.65,12).rotateX(Math.PI/2), new THREE.MeshStandardMaterial({color:0x2e3338,metalness:0.5})); nz.position.set(0,-0.02,-0.58); g.add(nz); toolPivot.add(g); toolMeshes.push(g); }
+  { const g = new THREE.Group(); const bm = new THREE.Mesh(new THREE.BoxGeometry(0.18,0.24,1.15), new THREE.MeshStandardMaterial({color:0xf4b400,metalness:0.35})); bm.position.set(0,0.08,-0.25); bm.rotation.x=0.2; const bk = new THREE.Mesh(new THREE.BoxGeometry(0.46,0.34,0.4), new THREE.MeshStandardMaterial({color:0x2b2d30,metalness:0.65})); bk.position.set(0,-0.18,-0.82); g.add(bm,bk); toolPivot.add(g); toolMeshes.push(g); }
+  function syncToolMesh() { toolMeshes.forEach((m, i) => m.visible = (i === state.toolIdx)); }
+  syncToolMesh();
+
+  // Small Cute Crab Skill (BALANCED: modest narrow nibbling, never wipes half the mountain!)
   const crabMesh = new THREE.Group();
   {
-    const sh = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.0, 2.0), new THREE.MeshStandardMaterial({ color: 0xe6392e, roughness: 0.5 })); sh.position.y = 0.7;
-    const cl = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.8, 1.1), new THREE.MeshStandardMaterial({ color: 0xff5a4a, roughness: 0.5 })); cl.position.set(-1.9, 0.8, -0.9);
-    const cr = cl.clone(); cr.position.x = 1.9; crabMesh.add(sh, cl, cr); crabMesh.visible = false; scene.add(crabMesh);
+    const sh = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.42, 0.78), new THREE.MeshStandardMaterial({ color: 0xe6392e, roughness: 0.5 })); sh.position.y = 0.3;
+    const cl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.32, 0.42), new THREE.MeshStandardMaterial({ color: 0xff5a4a })); cl.position.set(-0.7, 0.35, -0.35);
+    const cr = cl.clone(); cr.position.x = 0.7; crabMesh.add(sh, cl, cr); crabMesh.visible = false; scene.add(crabMesh);
   }
-  let crabActive = false, crabTimer = 0, crabCooldown = 0;
+  let crabActive = false, crabTimer = 0, crabCd = 0, crabNib = 0;
 
-  const particles = [], partGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16), partMat = new THREE.MeshBasicMaterial({ color: 0xe9c987 });
-  function spawnSandBurst(x, y, z, cnt) {
+  const particles = [], partGeo = new THREE.BoxGeometry(0.13, 0.13, 0.13), partMat = new THREE.MeshBasicMaterial({ color: 0xe9c987 });
+  function spawnBurst(x, y, z, cnt) {
     for (let i = 0; i < cnt; i++) {
-      if (particles.length > 75) scene.remove(particles.shift().m);
-      const m = new THREE.Mesh(partGeo, partMat); m.position.set(x, y + 0.18, z); scene.add(m);
-      particles.push({ m, vx: (Math.random() - 0.5) * 4.8, vy: 2.4 + Math.random() * 4.2, vz: (Math.random() - 0.5) * 4.8, life: 0.65 });
+      if (particles.length > 60) scene.remove(particles.shift().m);
+      const m = new THREE.Mesh(partGeo, partMat); m.position.set(x, y + 0.16, z); scene.add(m);
+      particles.push({ m, vx: (Math.random() - 0.5) * 4, vy: 2 + Math.random() * 3.2, vz: (Math.random() - 0.5) * 4, life: 0.55 });
     }
   }
 
-  // Carve ONLY the sand mountain down to flat solid dirt floor (y = 0, NEVER below 0!)
+  // Deform mountain ONLY down to y = 0 (never negative!) and track real volume delta
   const raycaster = new THREE.Raycaster(), centerNdc = new THREE.Vector2(0, 0);
   function deformAt(wx, wz, rad, depth) {
-    let changed = false; const rSq = rad * rad;
+    let removed = 0; const rSq = rad * rad;
     for (let i = 0; i < posAttr.count; i++) {
       const vx = posAttr.getX(i), vz = posAttr.getZ(i), dSq = (vx - wx) * (vx - wx) + (vz - wz) * (vz - wz);
       if (dSq < rSq) {
         const curY = posAttr.getY(i);
-        if (curY <= 0.0) continue; // solid floor underneath!
-        const nextY = Math.max(-0.02, curY - depth * (1 - Math.sqrt(dSq) / rad));
-        if (nextY < curY - 0.005) { posAttr.setY(i, nextY); colorByHeight(i, nextY); changed = true; }
+        if (curY <= 0.0) continue;
+        const fall = 1 - Math.sqrt(dSq) / rad;
+        const nextY = Math.max(-0.02, curY - depth * fall);
+        const delta = Math.max(0, curY - Math.max(0, nextY));
+        if (delta > 0.002) { posAttr.setY(i, nextY); colorByHeight(i, nextY); removed += delta; }
       }
     }
-    if (changed) { posAttr.needsUpdate = true; sandGeo.attributes.color.needsUpdate = true; sandGeo.computeVertexNormals(); }
-    return changed;
+    if (removed > 0) {
+      curVol = Math.max(0, curVol - removed);
+      posAttr.needsUpdate = true; sandGeo.attributes.color.needsUpdate = true; sandGeo.computeVertexNormals();
+      checkNailExposed();
+    }
+    return removed;
   }
 
   let toastTimer = null; const toastEl = document.getElementById('toast');
-  function showToast(msg, kind) { toastEl.textContent = msg; toastEl.className = 'toast show' + (kind ? ' ' + kind : ''); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1900); }
-  function rollFind(mult) { if (Math.random() > Math.min(0.85, 0.34 * (mult || 1))) return null; const pool = ITEMS.filter(i => !i.target); let tot = 0; pool.forEach(i => tot += i.w); let r = Math.random() * tot; for (const it of pool) { r -= it.w; if (r <= 0) return it; } return pool[0]; }
-  function earnItem(it) { state.found[it.id] = (state.found[it.id] || 0) + 1; lsSet('item_' + it.id, state.found[it.id]); state.money += it.val; state.earned += it.val; if (it.val >= 15000) { sfxFind(true); showToast(it.emo + ' ' + it.name + ' (+' + fmtNum(it.val) + '원) · ' + it.joke, 'rare'); } else if (state.found[it.id] === 1) { sfxFind(false); showToast('신규! ' + it.emo + ' ' + it.name + ' (+' + fmtNum(it.val) + '원)'); } }
-  function triggerVictory() { state.won = true; state.found.coin500 = 1; state.money += 500; state.earned += 500; lsSet('won', true); lsSet('item_coin500', 1); saveCore(); sfxFind(true); document.getElementById('winDesc').innerHTML = '10만평 거대 모래산을 바닥까지 다 깎고 <b>500원</b>을 되찾았습니다!<br><br>투입 비용: <b>' + fmtNum(state.spent) + '원</b><br>회수액: <b>500원</b><br>순손익: <b style="color:#c93b2b">-' + fmtNum(Math.max(0, state.spent - 500)) + '원</b>'; document.getElementById('winModal').classList.add('open'); renderHUD(); }
+  function showToast(msg, kind) { toastEl.textContent = msg; toastEl.className = 'toast show' + (kind ? ' ' + kind : ''); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800); }
 
-  let swingAnim = 0;
-  function performDig(wx, wz, wy) {
-    if (state.won) return;
-    if (wy <= 0.04) return; // Ground itself cannot be dug!
-    const amt = getDigPower(), rad = getDigRadius();
-    const hitSand = deformAt(wx, wz, rad, Math.min(1.15, 0.36 + Math.sqrt(amt) * 0.05));
-    if (!hitSand) return;
-    spawnSandBurst(wx, wy, wz, 8); swingAnim = 1; sfxDig();
-    state.dug = Math.min(TOTAL_PYEONG, state.dug + amt);
-    const baseCoin = Math.max(8, Math.floor(4 + amt * 3.2)); state.money += baseCoin; state.earned += baseCoin;
-    for (let i = beacons.length - 1; i >= 0; i--) {
-      const b = beacons[i];
-      if (Math.hypot(b.x - wx, b.z - wz) < rad + 1.3) {
-        scene.remove(b.mesh); beacons.splice(i, 1);
-        if (b.isPrank) { const bonus = Math.max(40, Math.floor(amt * 35)); state.money += bonus; state.earned += bonus; sfxPrank(); showToast(PRANKS[Math.floor(Math.random() * PRANKS.length)] + ' (+' + fmtNum(bonus) + '원)', 'prank'); }
-        else { const bonus = Math.max(200, Math.floor(amt * 120)); state.money += bonus; state.earned += bonus; state.dug = Math.min(TOTAL_PYEONG, state.dug + amt * 12); sfxFind(true); showToast('📦 미스터리 상자! +' + fmtNum(bonus) + '원 & 광역 절삭!', 'rare'); deformAt(wx, wz, rad * 2.2, 2.2); }
-        setTimeout(spawnBeacon, 2200);
+  let swingAnim = 0, doubleCoinTimer = 0;
+  function performDig(wx, wz, wy, fromTap) {
+    if (state.won || wy <= 0.04) return;
+    const removed = deformAt(wx, wz, curRadius(), curDepth());
+    if (removed <= 0) return;
+    state.digCount++;
+    spawnBurst(wx, wy, wz, fromTap ? 6 : 4);
+    swingAnim = 1; sfxDig();
+
+    // Realistic coin drops buried in sand (1원 / 5원 / 25원 gold!)
+    const r = Math.random();
+    let coin = 0;
+    const boost = (doubleCoinTimer > 0 ? 2 : 1) * coinMult();
+    if (r < 0.025) { coin = Math.round(25 * boost); sfxCoin(true); showToast('✨ 금화 발견! +' + coin + '원', 'rare'); }
+    else if (r < 0.14) { coin = Math.round(5 * boost); sfxCoin(false); }
+    else if (r < 0.58) { coin = Math.round(1 * boost); }
+    if (coin > 0) { state.money += coin; state.totalCoins += coin; }
+
+    // Check crate hit
+    if (crateObj && Math.hypot(crateObj.x - wx, crateObj.z - wz) < curRadius() + 1.0) {
+      scene.remove(crateObj.mesh); crateObj = null;
+      if (Math.random() < 0.5) {
+        doubleCoinTimer = 15; sfxCoin(true); showToast('📦 보급 상자! 15초간 동전 보상 2배!', 'rare');
+      } else {
+        deformAt(wx, wz, curRadius() * 1.85, curDepth() * 2.2);
+        const bonus = Math.round(25 * boost); state.money += bonus; state.totalCoins += bonus;
+        sfxCoin(true); showToast('💣 미니 폭탄 상자! 주변 정리 + ' + bonus + '원', 'rare');
       }
+      setTimeout(spawnCrate, 18000 - (state.upg.crate || 0) * 1800);
     }
-    const it = rollFind(1); if (it) earnItem(it);
-    if (state.dug >= TOTAL_PYEONG && !state.won) triggerVictory(); else saveCore();
+
+    if (nailExposed) {
+      showToast('🔩 앗!! 모래 속에서 대못이 튀어나왔어요!!', 'rare');
+    }
+    saveState();
+    renderHUD();
+  }
+
+  function pickUpNail() {
+    if (!nailExposed || state.won) return;
+    state.won = true; saveState(); sfxWin();
+    const sec = Math.max(1, Math.round((Date.now() - state.startMs) / 1000));
+    const cleared = (100 - (curVol / totalInitVol) * 100).toFixed(2);
+    document.getElementById('winDesc').innerHTML =
+      '진짜 10억 모래알 속에 숨겨진 <b>단 하나의 대못</b>을 찾았습니다!<br><br>' +
+      '깎아낸 모래산: <b>' + cleared + '%</b><br>' +
+      '소요 시간: <b>' + Math.floor(sec / 60) + '분 ' + (sec % 60) + '초</b><br>' +
+      '총 획득 동전: <b>' + state.totalCoins.toLocaleString('ko-KR') + '원</b>';
+    document.getElementById('winModal').classList.add('open');
     renderHUD();
   }
 
   // Controls
-  const joyZone = document.getElementById('joyZone'), joyKnob = document.getElementById('joyKnob'), digBtn = document.getElementById('digBtn'), crabBtn = document.getElementById('crabBtn'), crosshair = document.getElementById('crosshair'), detBadge = document.getElementById('detBadge');
-  let joyId = null, joyX = 0, joyY = 0, lookId = null, lookLX = 0, lookLY = 0, diggingHold = false, digAccum = 0; const keys = {};
+  const joyZone = document.getElementById('joyZone'), joyKnob = document.getElementById('joyKnob'), digBtn = document.getElementById('digBtn'), digSubTxt = document.getElementById('digSubTxt'), crabBtn = document.getElementById('crabBtn'), nailCtaBtn = document.getElementById('nailCtaBtn'), crosshair = document.getElementById('crosshair'), detBadge = document.getElementById('detBadge');
+  let joyId = null, joyX = 0, joyY = 0, lookId = null, lookLX = 0, lookLY = 0, holdDig = false, digAccum = 0; const keys = {};
   joyZone.addEventListener('pointerdown', e => { e.stopPropagation(); joyId = e.pointerId; try { joyZone.setPointerCapture(e.pointerId); } catch {} updJoy(e); });
   joyZone.addEventListener('pointermove', e => { if (e.pointerId === joyId) updJoy(e); });
   const endJoy = e => { if (e.pointerId !== joyId) return; joyId = null; joyX = 0; joyY = 0; joyKnob.style.transform = 'translate(0,0)'; };
   joyZone.addEventListener('pointerup', endJoy); joyZone.addEventListener('pointercancel', endJoy);
   function updJoy(e) { const r = joyZone.getBoundingClientRect(); let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); const maxR = 40, len = Math.hypot(dx, dy); if (len > maxR) { dx = dx / len * maxR; dy = dy / len * maxR; } joyX = dx / maxR; joyY = dy / maxR; joyKnob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; }
-  glWrap.addEventListener('pointerdown', e => { if (e.button === 0 && e.pointerType === 'mouse') diggingHold = true; lookId = e.pointerId; lookLX = e.clientX; lookLY = e.clientY; });
-  window.addEventListener('pointermove', e => { if (e.pointerId !== lookId) return; player.yaw -= (e.clientX - lookLX) * 0.0052; player.pitch = Math.max(-0.95, Math.min(0.65, player.pitch - (e.clientY - lookLY) * 0.0046)); lookLX = e.clientX; lookLY = e.clientY; });
-  window.addEventListener('pointerup', e => { if (e.pointerId === lookId) lookId = null; if (e.pointerType === 'mouse') diggingHold = false; });
-  window.addEventListener('pointercancel', e => { if (e.pointerId === lookId) lookId = null; });
-  digBtn.addEventListener('pointerdown', e => { e.stopPropagation(); diggingHold = true; digBtn.classList.add('active'); });
-  const stopDig = () => { diggingHold = false; digBtn.classList.remove('active'); };
-  digBtn.addEventListener('pointerup', stopDig); digBtn.addEventListener('pointercancel', stopDig); digBtn.addEventListener('pointerleave', stopDig);
-  window.addEventListener('keydown', e => { keys[e.code] = true; }); window.addEventListener('keyup', e => { keys[e.code] = false; });
-  crabBtn.addEventListener('click', () => { if (crabActive || crabCooldown > 0 || state.won) return; crabActive = true; crabTimer = 3.2; crabCooldown = 14; crabMesh.visible = true; crabMesh.position.set(player.x, getHeightAt(player.x, player.z) + 0.1, player.z - 2); crabMesh.rotation.y = player.yaw; sfxFind(true); showToast('🦀 거대 꽃게 돌진! 앞쪽 모래산 싹 깎아냅니다!', 'rare'); });
 
-  const remainTxt = document.getElementById('remainTxt'), barFill = document.getElementById('barFill'), moneyTxt = document.getElementById('moneyTxt'), toolTxt = document.getElementById('toolTxt'), autoTxt = document.getElementById('autoTxt'), pctTxt = document.getElementById('pctTxt'), soundBtn = document.getElementById('soundBtn'), shopView = document.getElementById('view-shop'), collGrid = document.getElementById('collGrid'), collCountTxt = document.getElementById('collCountTxt'), receiptBox = document.getElementById('receiptBox');
-  function renderHUD() { const rem = Math.max(0, TOTAL_PYEONG - state.dug), pct = Math.min(100, (state.dug / TOTAL_PYEONG) * 100); remainTxt.textContent = fmtPyeong(rem); barFill.style.width = pct + '%'; pctTxt.textContent = pct >= 100 ? '100%!' : pct.toFixed(pct < 1 ? 3 : 2) + '%'; moneyTxt.textContent = fmtNum(state.money) + '원'; toolTxt.textContent = getBestTool().name.replace('노란 ', ''); autoTxt.textContent = fmtPyeong(getAutoPower()); soundBtn.textContent = state.sound ? '🔊' : '🔇'; }
-  function renderShop() { shopView.innerHTML = ''; UPGRADES.forEach(u => { const lv = state.upgrades[u.id] || 0, cost = getCost(u), can = state.money >= cost, d = document.createElement('div'); d.className = 'upg-card' + (can ? ' can-buy' : ''); d.innerHTML = '<div class="upg-emo">' + u.emo + '</div><div class="upg-info"><div><span class="upg-name">' + u.name + '</span><span class="upg-lv">Lv.' + lv + '</span></div><div class="upg-desc">' + u.desc + '</div></div><button class="buy-btn" type="button" data-upg="' + u.id + '"' + (can ? '' : ' disabled') + '>' + fmtNum(cost) + '원</button>'; shopView.appendChild(d); }); }
-  function renderColl() { let found = 0; collGrid.innerHTML = ''; ITEMS.forEach(it => { const cnt = state.found[it.id] || 0; if (cnt > 0) found++; const el = document.createElement('div'); el.className = 'coll-item' + (cnt === 0 ? ' locked' : '') + (it.target ? ' target' : ''); el.innerHTML = '<div class="coll-top"><span class="coll-emo">' + (cnt > 0 || it.target ? it.emo : '❓') + '</span><span class="coll-cnt">' + (it.target ? (cnt > 0 ? '1/1' : '0/1') : cnt + '개') + '</span></div><div class="coll-name">' + (cnt > 0 || it.target ? it.name : '미발견') + '</div><div class="coll-val">' + (it.target ? '목표: 500원' : fmtNum(it.val) + '원') + '</div><div class="coll-joke">' + (cnt > 0 ? it.joke : (it.target ? '모래산 다 깎으면 발견!' : '모래산 속 어딘가')) + '</div>'; collGrid.appendChild(el); }); collCountTxt.textContent = '발견 ' + found + ' / ' + ITEMS.length; }
-  function renderStats() { const rec = state.won ? 500 : 0, net = rec - state.spent; receiptBox.innerHTML = '<div class="r-title">🧾 500원 수색 손익계산서</div><div class="r-row"><span>총 깎아낸 양</span><b>' + fmtPyeong(state.dug) + '</b></div><div class="r-row"><span>남은 모래산</span><b>' + fmtPyeong(Math.max(0, TOTAL_PYEONG - state.dug)) + '</b></div><div class="r-row"><span>잡동사니 수익</span><span class="r-pos">+' + fmtNum(state.earned) + '원</span></div><div class="r-row"><span>장비 투입 비용</span><span class="r-neg">-' + fmtNum(state.spent) + '원</span></div><div class="r-row"><span>500원 회수액</span><b>' + fmtNum(rec) + '원</b></div><div class="r-row total"><span>500원 대비 순손익</span><span class="' + (net < 0 ? 'r-neg' : 'r-pos') + '">' + (net < 0 ? '-' : '+') + fmtNum(Math.abs(net)) + '원</span></div>'; }
+  let lastHit = null;
+  glWrap.addEventListener('pointerdown', e => { lookId = e.pointerId; lookLX = e.clientX; lookLY = e.clientY; });
+  window.addEventListener('pointermove', e => { if (e.pointerId !== lookId) return; player.yaw -= (e.clientX - lookLX) * 0.0052; player.pitch = Math.max(-0.95, Math.min(0.65, player.pitch - (e.clientY - lookLY) * 0.0046)); lookLX = e.clientX; lookLY = e.clientY; });
+  window.addEventListener('pointerup', e => { if (e.pointerId === lookId) lookId = null; });
+  window.addEventListener('pointercancel', e => { if (e.pointerId === lookId) lookId = null; });
+
+  digBtn.addEventListener('pointerdown', e => {
+    e.stopPropagation(); digBtn.classList.add('active');
+    if (nailExposed && lastHit && Math.hypot(lastHit.x - nailPos.x, lastHit.z - nailPos.z) < 2.2) { pickUpNail(); return; }
+    if (lastHit) performDig(lastHit.x, lastHit.z, lastHit.y, true);
+    if (state.upg.hold > 0) holdDig = true;
+  });
+  const stopDig = () => { holdDig = false; digBtn.classList.remove('active'); };
+  digBtn.addEventListener('pointerup', stopDig); digBtn.addEventListener('pointercancel', stopDig); digBtn.addEventListener('pointerleave', stopDig);
+  nailCtaBtn.addEventListener('click', pickUpNail);
+  window.addEventListener('keydown', e => { keys[e.code] = true; }); window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+  crabBtn.addEventListener('click', () => {
+    if ((state.upg.crab || 0) <= 0 || crabActive || crabCd > 0 || state.won) return;
+    crabActive = true; crabTimer = 8.0; crabCd = Math.max(12, 24 - state.upg.crab * 2);
+    crabMesh.visible = true; crabMesh.position.set(player.x, getHeightAt(player.x, player.z) + 0.05, player.z - 2.2);
+    crabMesh.rotation.y = player.yaw; showToast('🦀 작은 꽃게 출동! 8초간 앞쪽 모래를 야금야금 파먹어요!');
+  });
+
+  // UI Rendering
+  const remainTxt = document.getElementById('remainTxt'), barFill = document.getElementById('barFill'), moneyTxt = document.getElementById('moneyTxt'), toolTxt = document.getElementById('toolTxt'), nailStatTxt = document.getElementById('nailStatTxt'), pctTxt = document.getElementById('pctTxt'), soundBtn = document.getElementById('soundBtn'), receiptBox = document.getElementById('receiptBox');
+  function renderHUD() {
+    const rem = remainingGrains(), pct = Math.min(100, (1 - curVol / totalInitVol) * 100);
+    remainTxt.textContent = rem.toLocaleString('ko-KR') + '알';
+    barFill.style.width = pct + '%';
+    pctTxt.textContent = pct.toFixed(pct < 1 ? 2 : 1) + '%';
+    moneyTxt.textContent = Math.floor(state.money).toLocaleString('ko-KR') + '원' + (doubleCoinTimer > 0 ? ' (2배!)' : '');
+    toolTxt.textContent = curTool().name;
+    nailStatTxt.textContent = state.won ? '회수!' : (nailExposed ? '발견됨!' : '숨겨짐');
+    digSubTxt.textContent = state.upg.hold > 0 ? 'HOLD' : 'TAP';
+    crabBtn.classList.toggle('show', (state.upg.crab || 0) > 0);
+    nailCtaBtn.style.display = (nailExposed && !state.won) ? 'block' : 'none';
+    soundBtn.textContent = state.sound ? '🔊' : '🔇';
+  }
+  function renderToolsTab() {
+    const v = document.getElementById('view-tools'); v.innerHTML = '';
+    TOOLS.forEach(t => {
+      const owned = t.idx <= state.toolIdx, next = t.idx === state.toolIdx + 1, can = next && state.money >= t.cost;
+      const d = document.createElement('div'); d.className = 'upg-card' + (owned ? ' owned' : (can ? ' can-buy' : ''));
+      d.innerHTML = '<div class="upg-emo">' + t.emo + '</div><div class="upg-info"><div><span class="upg-name">' + t.name + '</span></div><div class="upg-desc">' + t.desc + '</div></div>' +
+        (owned ? '<button class="buy-btn done" disabled>보유</button>' : '<button class="buy-btn" data-tool="' + t.idx + '"' + (can ? '' : ' disabled') + '>' + t.cost + '원</button>');
+      v.appendChild(d);
+    });
+  }
+  function renderListTab(elId, list) {
+    const v = document.getElementById(elId); v.innerHTML = '';
+    list.forEach(u => {
+      const lv = state.upg[u.id] || 0, maxed = lv >= u.max, cost = upgCost(u), can = !maxed && state.money >= cost;
+      const d = document.createElement('div'); d.className = 'upg-card' + (maxed ? ' owned' : (can ? ' can-buy' : ''));
+      d.innerHTML = '<div class="upg-emo">' + u.emo + '</div><div class="upg-info"><div><span class="upg-name">' + u.name + '</span><span class="upg-lv">Lv.' + lv + '/' + u.max + '</span></div><div class="upg-desc">' + u.desc + '</div></div>' +
+        (maxed ? '<button class="buy-btn done" disabled>MAX</button>' : '<button class="buy-btn" data-upg="' + u.id + '"' + (can ? '' : ' disabled') + '>' + cost + '원</button>');
+      v.appendChild(d);
+    });
+  }
+  function renderInfoTab() {
+    const pct = ((1 - curVol / totalInitVol) * 100).toFixed(2);
+    receiptBox.innerHTML = '<div class="r-title">🔩 대못 수색 기록</div>' +
+      '<div class="r-row"><span>남은 모래알</span><b>' + remainingGrains().toLocaleString('ko-KR') + '알</b></div>' +
+      '<div class="r-row"><span>깎아낸 비율</span><b>' + pct + '%</b></div>' +
+      '<div class="r-row"><span>총 삽질 횟수</span><b>' + state.digCount.toLocaleString('ko-KR') + '회</b></div>' +
+      '<div class="r-row"><span>누적 획득 동전</span><b>' + state.totalCoins.toLocaleString('ko-KR') + '원</b></div>' +
+      '<div class="r-row"><span>대못 상태</span><b>' + (state.won ? '회수 완료!' : (nailExposed ? '눈앞에 드러남!' : '모래 속 숨겨짐')) + '</b></div>';
+  }
+  function renderAllTabs() { renderToolsTab(); renderListTab('view-upg', SHOP_UPG); renderListTab('view-auto', SHOP_AUTO); renderInfoTab(); }
 
   const drawer = document.getElementById('drawerBackdrop');
-  document.getElementById('shopOpenBtn').addEventListener('click', () => { renderShop(); renderColl(); renderStats(); drawer.classList.add('open'); });
+  document.getElementById('shopOpenBtn').addEventListener('click', () => { renderAllTabs(); drawer.classList.add('open'); });
   document.getElementById('drawerCloseBtn').addEventListener('click', () => drawer.classList.remove('open'));
   drawer.addEventListener('click', e => { if (e.target === drawer) drawer.classList.remove('open'); });
-  document.querySelectorAll('.tab-btn').forEach(b => { b.addEventListener('click', () => { document.querySelectorAll('.tab-btn').forEach(x => x.classList.toggle('active', x === b)); document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + b.dataset.tab)); if (b.dataset.tab === 'coll') renderColl(); if (b.dataset.tab === 'stats') renderStats(); }); });
-  shopView.addEventListener('click', e => { const btn = e.target.closest('[data-upg]'); if (!btn || btn.disabled) return; const u = UPGRADES.find(x => x.id === btn.dataset.upg); if (!u) return; const cost = getCost(u); if (state.money < cost) return; state.money -= cost; state.spent += cost; state.upgrades[u.id] = (state.upgrades[u.id] || 0) + 1; lsSet('upg_' + u.id, state.upgrades[u.id]); saveCore(); syncToolVisual(); sfxFind(u.toolIdx >= 3); showToast(u.emo + ' ' + u.name + ' Lv.' + state.upgrades[u.id] + ' 장착!'); renderHUD(); renderShop(); });
+  document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(x => x.classList.toggle('active', x === b));
+    document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + b.dataset.tab));
+    renderAllTabs();
+  }));
+  drawer.addEventListener('click', e => {
+    const tb = e.target.closest('[data-tool]');
+    if (tb && !tb.disabled) {
+      const idx = Number(tb.dataset.tool), t = TOOLS[idx];
+      if (state.money >= t.cost && idx === state.toolIdx + 1) {
+        state.money -= t.cost; state.toolIdx = idx; saveState(); syncToolMesh();
+        sfxCoin(true); showToast(t.emo + ' ' + t.name + ' 구매 완료!'); renderHUD(); renderAllTabs();
+      }
+      return;
+    }
+    const ub = e.target.closest('[data-upg]');
+    if (ub && !ub.disabled) {
+      const u = [...SHOP_UPG, ...SHOP_AUTO].find(x => x.id === ub.dataset.upg); if (!u) return;
+      const cost = upgCost(u);
+      if ((state.upg[u.id] || 0) < u.max && state.money >= cost) {
+        state.money -= cost; state.upg[u.id] = (state.upg[u.id] || 0) + 1; saveState();
+        sfxCoin(true); showToast(u.emo + ' ' + u.name + ' Lv.' + state.upg[u.id] + '!'); renderHUD(); renderAllTabs();
+      }
+    }
+  });
   soundBtn.addEventListener('click', () => { state.sound = !state.sound; lsSet('sound', state.sound); renderHUD(); });
 
   const resetModal = document.getElementById('resetModal');
   document.getElementById('resetOpenBtn').addEventListener('click', () => resetModal.classList.add('open'));
   document.getElementById('resetCancelBtn').addEventListener('click', () => resetModal.classList.remove('open'));
-  document.getElementById('resetConfirmBtn').addEventListener('click', () => { resetAll(); resetModal.classList.remove('open'); });
+  document.getElementById('resetConfirmBtn').addEventListener('click', () => { fullReset(); resetModal.classList.remove('open'); });
   document.getElementById('winCloseBtn').addEventListener('click', () => document.getElementById('winModal').classList.remove('open'));
-  document.getElementById('winRestartBtn').addEventListener('click', () => { resetAll(); document.getElementById('winModal').classList.remove('open'); });
-  function resetAll() { lsClear(); state.dug = 0; state.money = 0; state.earned = 0; state.spent = 0; state.won = false; UPGRADES.forEach(u => { state.upgrades[u.id] = u.initLv; }); ITEMS.forEach(it => { state.found[it.id] = 0; }); initMountain(); syncToolVisual(); renderHUD(); renderShop(); renderColl(); renderStats(); showToast('새 모래산이 다시 쌓였습니다!'); }
+  document.getElementById('winRestartBtn').addEventListener('click', () => { fullReset(); document.getElementById('winModal').classList.remove('open'); });
+  function fullReset() {
+    lsClear(); state.money = 0; state.totalCoins = 0; state.digCount = 0; state.toolIdx = 0; state.won = false; state.startMs = Date.now();
+    [...SHOP_UPG, ...SHOP_AUTO].forEach(u => { state.upg[u.id] = 0; });
+    initMountainHeights(); placeNail(null); syncToolMesh(); saveState(); renderHUD(); renderAllTabs();
+    showToast('새 모래산과 대못 1개를 다시 숨겼어요!');
+  }
 
+  // Small Cleaning Robot (gentle steady nibbling!)
   setInterval(() => {
-    if (state.won) return; const auto = getAutoPower(); if (auto <= 0) return;
-    const step = auto / 4; state.dug = Math.min(TOTAL_PYEONG, state.dug + step); const c = Math.max(4, Math.floor(step * 4.5)); state.money += c; state.earned += c;
-    deformAt((Math.random() - 0.5) * 24, -2 + (Math.random() - 0.5) * 22, 2.5, 0.35);
-    if (Math.random() < 0.25) { const it = rollFind(0.5); if (it) earnItem(it); }
-    if (state.dug >= TOTAL_PYEONG && !state.won) triggerVictory(); else saveCore(); renderHUD();
-  }, 250);
+    if (state.won) return;
+    const lv = state.upg.robot || 0; if (lv <= 0) return;
+    const x = (Math.random() - 0.5) * 26, z = -2 + (Math.random() - 0.5) * 24;
+    if (getHeightAt(x, z) > 0.1) {
+      const rem = deformAt(x, z, 1.3 + lv * 0.15, 0.12 + lv * 0.04);
+      if (rem > 0 && Math.random() < 0.35) { const c = Math.round(coinMult()); state.money += c; state.totalCoins += c; }
+      renderHUD();
+    }
+  }, 850);
 
   window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
 
-  let prev = performance.now(), t = 0;
+  let prev = performance.now(), t = 0, beepAcc = 0;
   function animate(now) {
     requestAnimationFrame(animate);
     const dt = Math.min(0.05, (now - prev) / 1000); prev = now; t += dt;
+    if (doubleCoinTimer > 0) doubleCoinTimer = Math.max(0, doubleCoinTimer - dt);
+
     let mx = joyX, mz = joyY;
     if (keys.KeyW || keys.ArrowUp) mz -= 1; if (keys.KeyS || keys.ArrowDown) mz += 1; if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
     const moving = Math.hypot(mx, mz) > 0.05;
     if (moving) {
-      const spd = 9.0 * dt, s = Math.sin(player.yaw), c = Math.cos(player.yaw);
+      const spd = 8.5 * dt, s = Math.sin(player.yaw), c = Math.cos(player.yaw);
       player.x = Math.max(-34, Math.min(34, player.x + (mx * c + mz * s) * spd));
       player.z = Math.max(-34, Math.min(34, player.z + (mz * c - mx * s) * spd));
     }
@@ -702,45 +806,65 @@
     camera.position.set(player.x, player.y, player.z);
     camera.rotation.y = player.yaw; camera.rotation.x = player.pitch;
 
-    const bob = moving ? Math.sin(t * 10) * 0.035 : Math.sin(t * 2) * 0.01;
+    const bob = moving ? Math.sin(t * 10) * 0.032 : Math.sin(t * 2) * 0.01;
     if (swingAnim > 0) swingAnim = Math.max(0, swingAnim - dt * 5.2);
-    toolPivot.position.y = -0.44 + bob - Math.sin(swingAnim * Math.PI) * 0.14;
-    toolPivot.rotation.x = -Math.sin(swingAnim * Math.PI) * 0.65;
+    toolPivot.position.y = -0.44 + bob - Math.sin(swingAnim * Math.PI) * 0.13;
+    toolPivot.rotation.x = -Math.sin(swingAnim * Math.PI) * 0.6;
 
+    // Raycast mountain
     raycaster.setFromCamera(centerNdc, camera);
     const hits = raycaster.intersectObject(sandMesh);
-    if (hits.length > 0 && hits[0].distance < 28 && hits[0].point.y > 0.04) {
-      const pt = hits[0].point; ringMesh.visible = true; ringMesh.position.set(pt.x, pt.y + 0.08, pt.z);
-      const sc = getDigRadius() * 0.62; ringMesh.scale.set(sc, sc, 1); crosshair.classList.add('hit');
-      if (diggingHold) { digAccum += dt; if (digAccum >= 0.15) { digAccum = 0; performDig(pt.x, pt.z, pt.y); } } else digAccum = 0.15;
-    } else { ringMesh.visible = false; crosshair.classList.remove('hit'); }
+    if (hits.length > 0 && hits[0].distance < 24 && hits[0].point.y > 0.04) {
+      const pt = hits[0].point; lastHit = pt;
+      ringMesh.visible = true; ringMesh.position.set(pt.x, pt.y + 0.06, pt.z);
+      const sc = curRadius() * 0.85; ringMesh.scale.set(sc, sc, 1);
+      crosshair.classList.add('hit');
+      if (holdDig && state.upg.hold > 0) {
+        digAccum += dt;
+        if (digAccum >= 0.18) { digAccum = 0; performDig(pt.x, pt.z, pt.y, false); }
+      }
+    } else { lastHit = null; ringMesh.visible = false; crosshair.classList.remove('hit'); }
 
-    if (state.upgrades.detector > 0 && beacons.length > 0) {
-      let minD = 999; beacons.forEach(b => minD = Math.min(minD, Math.hypot(b.x - player.x, b.z - player.z)));
-      if (minD < 14) { detBadge.style.display = 'block'; detLedMat.color.setHex(Math.sin(t * (22 - minD * 1.2)) > 0 ? 0xff4d4d : 0x4dff88); }
-      else { detBadge.style.display = 'none'; detLedMat.color.setHex(0x4dff88); }
+    // Metal detector (real 3D distance to the ONE nail!)
+    if ((state.upg.detector || 0) > 0 && !state.won) {
+      const d = Math.hypot(nailPos.x - player.x, nailPos.y - player.y, nailPos.z - player.z);
+      detBadge.style.display = 'block';
+      if (nailExposed) { detBadge.className = 'det-badge found'; detBadge.textContent = '🔩 대못 노출됨!! (' + d.toFixed(1) + 'm)'; }
+      else if (d < 8) { detBadge.className = 'det-badge hot'; detBadge.textContent = '📡 매우 가까움! (' + d.toFixed(1) + 'm)'; }
+      else if (d < 16) { detBadge.className = 'det-badge'; detBadge.textContent = '📡 금속 반응! (' + d.toFixed(1) + 'm)'; }
+      else { detBadge.className = 'det-badge'; detBadge.textContent = '📡 탐색 중… (' + d.toFixed(0) + 'm)'; }
+      if (d < 14) {
+        beepAcc += dt; const interval = Math.max(0.18, d * 0.08);
+        if (beepAcc >= interval) { beepAcc = 0; sfxBeep(d < 6 ? 1050 : 720); }
+      }
     } else detBadge.style.display = 'none';
 
-    beacons.forEach(b => { b.phase += dt * 3; b.mesh.rotation.y += dt * 1.6; b.mesh.position.y = getHeightAt(b.x, b.z) + 0.52 + Math.sin(b.phase) * 0.14; });
+    if (crateObj) { crateObj.phase += dt * 3; crateObj.mesh.rotation.y += dt * 1.4; crateObj.mesh.position.y = getHeightAt(crateObj.x, crateObj.z) + 0.5 + Math.sin(crateObj.phase) * 0.1; }
 
-    if (crabCooldown > 0) { crabCooldown = Math.max(0, crabCooldown - dt); crabBtn.disabled = crabCooldown > 0; crabBtn.textContent = crabCooldown > 0 ? '🦀 ' + Math.ceil(crabCooldown) + '초' : '🦀 꽃게 돌진'; }
-    else if (!crabActive) { crabBtn.disabled = false; crabBtn.textContent = '🦀 꽃게 돌진'; }
+    // Cute balanced Crab skill (nibbles narrow path!)
+    if (crabCd > 0) { crabCd = Math.max(0, crabCd - dt); crabBtn.disabled = crabCd > 0; crabBtn.textContent = crabCd > 0 ? '🦀 ' + Math.ceil(crabCd) + 's' : '🦀 꽃게'; }
+    else if (!crabActive) { crabBtn.disabled = false; crabBtn.textContent = '🦀 꽃게'; }
     if (crabActive) {
-      crabTimer -= dt; const spd = 10.5 * dt;
-      crabMesh.position.x -= Math.sin(crabMesh.rotation.y) * spd; crabMesh.position.z -= Math.cos(crabMesh.rotation.y) * spd;
-      crabMesh.position.y = getHeightAt(crabMesh.position.x, crabMesh.position.z) + 0.1;
-      deformAt(crabMesh.position.x, crabMesh.position.z, 4.5, 0.9); spawnSandBurst(crabMesh.position.x, crabMesh.position.y, crabMesh.position.z, 2);
-      state.dug = Math.min(TOTAL_PYEONG, state.dug + getDigPower() * 0.7);
-      const gain = Math.max(5, Math.floor(getDigPower() * 2)); state.money += gain; state.earned += gain;
-      if (state.dug >= TOTAL_PYEONG && !state.won) triggerVictory();
-      if (crabTimer <= 0 || Math.abs(crabMesh.position.x) > 35 || Math.abs(crabMesh.position.z) > 35) { crabActive = false; crabMesh.visible = false; saveCore(); renderHUD(); }
+      crabTimer -= dt; crabNib += dt;
+      const spd = 2.6 * dt;
+      crabMesh.position.x -= Math.sin(crabMesh.rotation.y) * spd;
+      crabMesh.position.z -= Math.cos(crabMesh.rotation.y) * spd;
+      crabMesh.position.y = getHeightAt(crabMesh.position.x, crabMesh.position.z) + 0.08;
+      if (crabNib >= 0.25) {
+        crabNib = 0;
+        const r = deformAt(crabMesh.position.x, crabMesh.position.z, 1.35 + (state.upg.crab || 1) * 0.15, 0.24 + (state.upg.crab || 1) * 0.04);
+        if (r > 0) spawnBurst(crabMesh.position.x, crabMesh.position.y, crabMesh.position.z, 3);
+      }
+      if (crabTimer <= 0 || Math.abs(crabMesh.position.x) > 34 || Math.abs(crabMesh.position.z) > 34) {
+        crabActive = false; crabMesh.visible = false; showToast('🦀 꽃게 퇴근! 수고했어!'); saveState(); renderHUD();
+      }
     }
 
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i]; p.life -= dt; if (p.life <= 0) { scene.remove(p.m); particles.splice(i, 1); continue; }
       p.vy -= 11 * dt; p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt;
     }
-    clouds.forEach(c => { c.position.x += dt * 0.65; if (c.position.x > 85) c.position.x = -85; });
+    clouds.forEach(c => { c.position.x += dt * 0.55; if (c.position.x > 85) c.position.x = -85; });
 
     renderer.render(scene, camera);
   }
