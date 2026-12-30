@@ -442,34 +442,48 @@ html, body {
 }
 .topbar-nav-group {
   display: flex; align-items: center; gap: 3px; flex-wrap: nowrap;
-  min-width: 0; flex: 1; overflow-x: auto; scrollbar-width: none;
-  -webkit-overflow-scrolling: touch; padding: 2px 0;
+  min-width: 0; flex: 0 1 auto; overflow: visible !important;
+  padding: 2px 0;
 }
-.topbar-nav-group::-webkit-scrollbar { display: none; }
 .topbar-nav-group .icon-btn,
 #settingsBtn.icon-btn {
-  min-height: clamp(28px, 8vw, 32px) !important;
-  padding: 0 clamp(4px, 1.3vw, 6px) !important;
-  font-size: clamp(9.5px, 2.7vw, 11px) !important;
+  min-height: clamp(27px, 7.6vw, 32px) !important;
+  padding: 0 clamp(4px, 1.1vw, 8px) !important;
+  font-size: clamp(9px, 2.5vw, 11px) !important;
   line-height: 1.1 !important;
+  letter-spacing: -0.25px;
   white-space: nowrap !important;
+  overflow: visible !important;
   flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
-@media (max-width: 395px) {
-  .topbar { gap: 4px !important; padding-left: 6px !important; padding-right: 6px !important; }
-  .topbar-nav-group { gap: 2px !important; }
-  #strPotionBtn { padding: 0 5px !important; }
+/* 📱 모바일·Z플립7(360~430px)·폴드 커버(340px): 7개 버튼 모두 1줄 완전 표시 (잘림·잔상 제거) */
+@media (max-width: 519px) {
+  .topbar { left: 5px !important; right: 5px !important; gap: 3px !important; padding: 0 !important; }
+  .topbar-nav-group { flex: 6 1 0% !important; gap: 2px !important; overflow: visible !important; }
+  .topbar-nav-group .icon-btn,
+  #settingsBtn.icon-btn {
+    flex: 1 1 0% !important;
+    min-width: 0 !important;
+    min-height: 29px !important;
+    padding: 0 1px !important;
+    font-size: clamp(8.6px, 2.4vw, 10.5px) !important;
+    letter-spacing: -0.35px !important;
+  }
+  #settingsBtn.icon-btn { flex: 1 1 0% !important; }
+  .mail-dot { top: -5px; right: -2px; min-width: 14px; height: 14px; padding: 0 3px; font-size: 9px; }
+  #strPotionDot { top: -6px !important; right: -2px !important; min-width: 14px !important; height: 14px !important; font-size: 8.5px !important; }
 }
-/* 📱 삼성폰(S/A/Z플립) & 갤럭시 Z 폴드7 커버(접힘 340~374px) 초슬림 정렬 */
 @media (max-width: 375px) {
-  .topbar { gap: 3px !important; padding-left: 5px !important; padding-right: 5px !important; }
+  .topbar { left: 4px !important; right: 4px !important; gap: 2px !important; }
   .topbar-nav-group { gap: 2px !important; }
   .topbar-nav-group .icon-btn,
   #settingsBtn.icon-btn {
     min-height: 27px !important;
-    padding: 0 4px !important;
-    font-size: 9.2px !important;
-    letter-spacing: -0.2px;
+    font-size: 8.5px !important;
+    letter-spacing: -0.45px !important;
   }
   #feverTopRow { left: 6px !important; right: 6px !important; }
   #buffStackWrap { left: 6px !important; right: 6px !important; }
@@ -2302,16 +2316,16 @@ html, body {
 </script>
 <div class="app">
   <section class="stage">
-    <div class="topbar" id="topActionBar" style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+    <div class="topbar" id="topActionBar" style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
       <div class="topbar-nav-group">
-        <button class="icon-btn mail-btn" id="attendBtn" type="button">📅 출석<span class="mail-dot" id="attDot" style="display:none;">!</span></button>
-        <button class="icon-btn mail-btn" id="achBtn" type="button">🏆 업적<span class="mail-dot" id="achDot" style="display:none;">0</span></button>
-        <button class="icon-btn mail-btn" id="rankBtn" type="button">🥇 랭킹</button>
-        <button class="icon-btn mail-btn" id="chatBtn" type="button">💬 채팅<span class="mail-dot" id="chatDot" style="display:none;">N</span></button>
-        <button class="icon-btn mail-btn" id="mailBtn" type="button">📬 우편<span class="mail-dot" id="mailDot" style="display:none;">0</span></button>
-        <button class="icon-btn mail-btn" id="strPotionBtn" type="button" title="버프 · 포션" style="overflow:visible;">🧪 버프<span class="mail-dot" id="strPotionDot" style="display:none; top:-7px; right:-5px; background:#f59e0b; color:#0f172a; font-size:9.5px; min-width:16px; height:16px;">0</span></button>
+        <button class="icon-btn mail-btn" id="attendBtn" type="button">📅출석<span class="mail-dot" id="attDot" style="display:none;">!</span></button>
+        <button class="icon-btn mail-btn" id="achBtn" type="button">🏆업적<span class="mail-dot" id="achDot" style="display:none;">0</span></button>
+        <button class="icon-btn mail-btn" id="rankBtn" type="button">🥇랭킹</button>
+        <button class="icon-btn mail-btn" id="chatBtn" type="button">💬채팅<span class="mail-dot" id="chatDot" style="display:none;">N</span></button>
+        <button class="icon-btn mail-btn" id="mailBtn" type="button">📬우편<span class="mail-dot" id="mailDot" style="display:none;">0</span></button>
+        <button class="icon-btn mail-btn" id="strPotionBtn" type="button" title="버프 · 포션" style="overflow:visible;">🧪버프<span class="mail-dot" id="strPotionDot" style="display:none; top:-7px; right:-5px; background:#f59e0b; color:#0f172a; font-size:9.5px; min-width:16px; height:16px;">0</span></button>
       </div>
-      <button class="icon-btn" id="settingsBtn" type="button" style="flex-shrink:0;">⚙️ 설정</button>
+      <button class="icon-btn" id="settingsBtn" type="button" style="flex-shrink:0;">⚙️설정</button>
     </div>
 
     <!-- 실사 집 / 세계 랜드마크 무대 -->
@@ -10418,7 +10432,7 @@ html, body {
 </script>
 <script>
 (function () {
-  var APP_VERSION = '20261230-1408';
+  var APP_VERSION = '20261230-1810';
   var VERSION_URL = 'https://eunchan0707.github.io/bochome/version.json';
   var checking = false;
   function checkUpdate() {
