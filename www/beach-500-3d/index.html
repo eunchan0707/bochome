@@ -208,7 +208,7 @@
   </div>
 </div>
 
-<script src="three.min.js?v=20261231-1434"></script>
+<script src="three.min.js?v=20261231-1438"></script>
 <script>
 (() => {
   'use strict';
@@ -227,7 +227,7 @@
   ];
 
   const HAND_UPG = [
-    { id: 'pick5',      emo: '🖐️', name: '5알씩 집기',      desc: '맨손 한 번에 1알 → 5알!',                 base: 10,  mult: 1,    max: 1 },
+    { id: 'pick5',      emo: '🥄', name: '티스푼 뜨기',     desc: '핀셋 1알 → 티스푼으로 한 번에 10알!',    base: 10,  mult: 1,    max: 1 },
     { id: 'holdPick',   emo: '👆', name: '꾹 누르기',       desc: '누르고 있으면 초당 50알 연속 제거!',      base: 15,  mult: 1,    max: 1 },
     { id: 'autoToggle', emo: '🔁', name: '자동 파기 토글',  desc: '손 떼고 있어도 알아서 계속 파기!',        base: 35,  mult: 1,    max: 1 },
     { id: 'dualWield',  emo: '🤲', name: '쌍수 장착 (영구)', desc: '양손에 무기 착용! 효율 영구 ×2배!',      base: 400, mult: 1,    max: 1 },
@@ -313,7 +313,7 @@
 
   function singleTapGrains() {
     const w = curWeapon();
-    if (!w) return (state.upg.pick5 ? 5 : 1) * (buffStream > 0 ? 4 : 1) * (isDualActive() ? 2 : 1);
+    if (!w) return (state.upg.pick5 ? 10 : 1) * (buffStream > 0 ? 4 : 1) * (isDualActive() ? 2 : 1);
     return Math.round(w.gps * 0.22 * effMult());
   }
   function holdGps() {
@@ -755,18 +755,24 @@
     const chrome = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.88, roughness: 0.2 });
     const gripMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
     if (wIdx < 0) {
-      // Detailed bare hand (palm + cuff + 5 fingers)
-      const skin = new THREE.MeshStandardMaterial({ color: 0xebb982, roughness: 0.82 });
-      const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.22), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 }));
-      cuff.position.set(0, -0.02, 0.18);
-      const palm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 0.24), skin);
-      g.add(cuff, palm);
-      for (let i = 0; i < 4; i++) {
-        const f = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.055, 0.14), skin);
-        f.position.set(-0.075 + i * 0.05, -0.005, -0.17); f.rotation.x = 0.18; g.add(f);
+      if (state.upg.pick5) {
+        // Shiny silver teaspoon (🥄 티스푼 - 10알씩 뜨기!)
+        const handle = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.016, 0.56), chrome);
+        handle.position.set(0, 0, 0.06);
+        const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 10, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5), chrome);
+        bowl.scale.set(0.75, 0.42, 1.35);
+        bowl.position.set(0, 0.025, -0.28);
+        g.add(handle, bowl);
+      } else {
+        // Precision stainless steel tweezers (🤏 핀셋 - 1알씩 집기!)
+        const back = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.022, 0.08), chrome);
+        back.position.set(0, 0, 0.24);
+        const armL = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.028, 0.58), chrome);
+        armL.position.set(-0.045, 0, -0.04); armL.rotation.y = -0.08;
+        const armR = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.028, 0.58), chrome);
+        armR.position.set( 0.045, 0, -0.04); armR.rotation.y =  0.08;
+        g.add(back, armL, armR);
       }
-      const th = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.055, 0.11), skin);
-      th.position.set(-0.13, -0.01, -0.03); th.rotation.y = 0.5; g.add(th);
       return g;
     }
     const w = WEAPONS[wIdx];
@@ -1072,9 +1078,9 @@
     moneyTxt.textContent = Math.floor(state.money).toLocaleString('ko-KR') + '원';
     shopMoneyTxt.textContent = Math.floor(state.money).toLocaleString('ko-KR') + '원';
     const w = curWeapon();
-    dpsTxt.textContent = w ? (w.emo + ' ' + Math.round(w.gps * effMult()).toLocaleString('ko-KR') + '/초') : ('손 ' + singleTapGrains() + '알');
+    dpsTxt.textContent = w ? (w.emo + ' ' + Math.round(w.gps * effMult()).toLocaleString('ko-KR') + '/초') : ((state.upg.pick5 ? '🥄 ' : '🤏 ') + singleTapGrains() + '알');
     nailStatTxt.textContent = state.won ? '📎 회수!' : (nailExposed ? '📎 발견!' : '📎 숨겨짐');
-    digSubTxt.textContent = w ? (isDualActive() ? '쌍수' : 'HOLD') : (state.upg.holdPick ? '50/초' : (state.upg.pick5 ? '5알' : '1알'));
+    digSubTxt.textContent = w ? (isDualActive() ? '쌍수' : 'HOLD') : (state.upg.holdPick ? '50/초' : (state.upg.pick5 ? '10알' : '1알'));
 
     autoBtn.classList.toggle('show', (state.upg.autoToggle || 0) > 0);
     autoBtn.classList.toggle('on', state.autoOn);
