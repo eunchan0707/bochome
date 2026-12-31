@@ -1183,8 +1183,8 @@
     t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
     return t;
   })();
-  const pitWallMat = new THREE.MeshStandardMaterial({ color: 0x131c28, roughness: 0.96, metalness: 0.02, side: THREE.DoubleSide });
-  const pitFloorMat = new THREE.MeshStandardMaterial({ map: pitFloorTex, roughness: 0.96, metalness: 0.02 });
+  const pitWallMat = new THREE.MeshStandardMaterial({ color: 0x131c28, roughness: 0.96, metalness: 0.0, envMapIntensity: 0.0, side: THREE.DoubleSide });
+  const pitFloorMat = new THREE.MeshStandardMaterial({ map: pitFloorTex, roughness: 0.96, metalness: 0.0, envMapIntensity: 0.0 });
   const curbRimMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9, metalness: 0.1 });
   // Deep excavated basin floor at y = -pitDepth
   const pitFloor = new THREE.Mesh(new THREE.PlaneGeometry(pitW, pitD), pitFloorMat);
@@ -1242,13 +1242,16 @@
       dumpPile.visible = false;
       return;
     }
-    const levelY = -pitDepth + 0.08 + Math.pow(frac, 0.72) * (pitDepth - 0.08);
-    dumpFill.visible = true;
+    // Only cover the full pit floor with dumpFill once meaningful volume arrives (> 1%) so the dark pit floor stays clearly visible early!
+    const fillFrac = Math.max(0, (frac - 0.01) / 0.99);
+    const levelY = -pitDepth + 0.08 + fillFrac * (pitDepth - 0.08);
+    dumpFill.visible = frac > 0.01;
     dumpFill.position.y = levelY;
-    const sc = Math.max(0.08, Math.pow(frac, 0.62));
+    // Grow central sand cone right below conveyor spout starting small so dark pit floor contrasts sharply!
+    const sc = Math.max(0.06, Math.pow(frac, 0.45));
     dumpPile.visible = true;
-    dumpPile.scale.set(sc, sc * 0.85, sc);
-    dumpPile.position.y = levelY + (5.0 * sc * 0.85) / 2 - 0.15;
+    dumpPile.scale.set(sc, sc * 0.9, sc);
+    dumpPile.position.y = -pitDepth + 0.04 + (dumpFill.visible ? fillFrac * (pitDepth - 0.08) : 0) + (5.0 * sc * 0.9) / 2;
   }
   syncDumpPile();
 
