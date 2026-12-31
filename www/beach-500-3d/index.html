@@ -762,16 +762,23 @@
     if (carriedSand <= 0) return;
     const amt = Math.round(carriedSand);
     carriedSand = 0;
+    const prevEarned = Math.floor(pouredTotal / 2000);
     pouredTotal += amt;
+    const nowEarned = Math.floor(pouredTotal / 2000);
     pendingBeltGrains += amt;
-    // Pour reward: 1 coin per 50 grains (min 1 coin if >= 10 grains, boosted by Golden Hand & Clip Dex!)
-    const baseReward = Math.max(amt >= 10 ? 1 : 0, Math.floor(amt / 50));
+    // Hardcore Steam economy: 2,000 grains = 1 coin (wheelbarrow 10k = 5 coins). Accumulated accurately!
+    const baseReward = Math.max(0, nowEarned - prevEarned);
     const reward = Math.round(baseReward * coinMult());
     if (reward > 0) { state.money += reward; state.totalCoins += reward; saveState(); }
     digBeltKick = 1.2;
-    if (reward > 0) sfxCoin(reward >= 10); else sfxDig();
+    if (reward > 0) sfxCoin(reward >= 5); else sfxDig();
     spawnGrainPop(amt, '🪣 투입!', '#fde047');
-    showToast('🪣 ' + amt.toLocaleString('ko-KR') + '알 투입!' + (reward > 0 ? ' (+' + reward.toLocaleString('ko-KR') + '원 보상!)' : ''), reward > 0 ? 'rare' : '');
+    const prog = pouredTotal % 2000;
+    showToast(
+      '🪣 ' + amt.toLocaleString('ko-KR') + '알 투입!' +
+      (reward > 0 ? ' (+' + reward.toLocaleString('ko-KR') + '원!)' : ' (다음 1원까지 ' + (2000 - prog).toLocaleString('ko-KR') + '알)'),
+      reward > 0 ? 'rare' : ''
+    );
     renderHUD();
   }
   function spawnBeltPacket(grains) {
