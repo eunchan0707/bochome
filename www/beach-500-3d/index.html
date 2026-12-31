@@ -2400,7 +2400,8 @@
       }
     }
 
-    // Metal Detector (reacts to BOTH the ONE nail AND crates!)
+    // Metal Detector (SOUND ONLY within 5m — NO distance badge!)
+    detBadge.style.display = 'none';
     if ((state.upg.detector || 0) > 0 && !state.won) {
       let minD = Math.hypot(nailPos.x - player.x, nailPos.y - player.y, nailPos.z - player.z);
       let nearIsNail = true;
@@ -2408,16 +2409,16 @@
         const cd = Math.hypot(c.x - player.x, c.y - player.y, c.z - player.z);
         if (cd < minD) { minD = cd; nearIsNail = false; }
       });
-      detBadge.style.display = 'block';
-      if (nailExposed) { detBadge.className = 'det-badge found'; detBadge.textContent = '📎 클립 노출됨!!'; }
-      else if (minD < 8) { detBadge.className = 'det-badge hot'; detBadge.textContent = '📡 강한 금속 반응! (' + minD.toFixed(1) + 'm)'; }
-      else if (minD < 16) { detBadge.className = 'det-badge'; detBadge.textContent = '📡 금속 반응! (' + minD.toFixed(1) + 'm)'; }
-      else { detBadge.className = 'det-badge'; detBadge.textContent = '📡 탐색 중… (' + minD.toFixed(0) + 'm)'; }
-      if (minD < 14) {
+      if (minD <= 5.0) {
         beepAcc += dt;
-        if (beepAcc >= Math.max(0.16, minD * 0.075)) { beepAcc = 0; sfxBeep(nearIsNail && minD < 6 ? 1080 : 720); }
+        if (beepAcc >= Math.max(0.14, minD * 0.11)) {
+          beepAcc = 0;
+          sfxBeep(nearIsNail ? 1080 : 740);
+        }
+      } else {
+        beepAcc = 0;
       }
-    } else detBadge.style.display = 'none';
+    }
 
     // Show nail pickup button & hopper pour button dynamically by proximity
     if (nailExposed && !state.won) {
