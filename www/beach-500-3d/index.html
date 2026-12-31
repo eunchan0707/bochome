@@ -205,7 +205,7 @@
   </div>
 </div>
 
-<script src="three.min.js?v=20261231-1349"></script>
+<script src="three.min.js?v=20261231-1352"></script>
 <script>
 (() => {
   'use strict';
@@ -358,24 +358,31 @@
     return { map, bump };
   }
   function makeDirtTexture() {
-    // Cool-gray concrete slab texture so warm golden sand stands out clearly
+    // Smooth cool-gray concrete slab texture (no moire, clear sand contrast)
     const sz = 256, c = document.createElement('canvas'); c.width = c.height = sz;
     const ctx = c.getContext('2d'), img = ctx.createImageData(sz, sz);
     for (let y = 0; y < sz; y++) {
       for (let x = 0; x < sz; x++) {
         const i = (y * sz + x) * 4;
-        const n = (Math.random() - 0.5) * 20;
-        const speck = Math.random() < 0.02 ? -24 : (Math.random() > 0.98 ? 18 : 0);
-        const seam = (x % 128 < 2 || y % 128 < 2) ? -22 : 0;
-        const v = Math.max(75, Math.min(200, 140 + n + speck + seam));
-        img.data[i] = v - 4;
+        const n = (Math.random() - 0.5) * 14;
+        const speck = Math.random() < 0.015 ? -16 : (Math.random() > 0.985 ? 12 : 0);
+        const dx = Math.min(x % 128, 128 - (x % 128));
+        const dy = Math.min(y % 128, 128 - (y % 128));
+        const seam = (dx < 2 || dy < 2) ? -14 : 0;
+        const v = Math.max(92, Math.min(188, 142 + n + speck + seam));
+        img.data[i] = v - 3;
         img.data[i + 1] = v;
-        img.data[i + 2] = v + 6;
+        img.data[i + 2] = v + 5;
         img.data[i + 3] = 255;
       }
     }
     ctx.putImageData(img, 0, 0);
-    const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(14, 14);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(10, 10);
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.anisotropy = 4;
     return tex;
   }
 
@@ -400,10 +407,10 @@
   const sun = new THREE.DirectionalLight(0xfff0cc, 0.95);
   sun.position.set(28, 42, 22); scene.add(sun);
 
-  // Solid flat dirt ground (y = 0)
+  // Solid flat concrete ground (y = 0) — pure concrete everywhere outside sand mountain
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(180, 180),
-    new THREE.MeshStandardMaterial({ map: makeDirtTexture(), roughness: 0.98 })
+    new THREE.MeshStandardMaterial({ map: makeDirtTexture(), roughness: 0.92, metalness: 0.02 })
   );
   ground.rotation.x = -Math.PI / 2; scene.add(ground);
 
@@ -466,10 +473,11 @@
       const core = Math.max(0, 1 - d / 22.5);
       let h = Math.pow(core, 1.48) * 11.8;
       if (h > 0.05) h += (Math.sin(x * 0.28 + z * 0.14) * 0.42 + Math.cos(z * 0.34 - x * 0.18) * 0.35) * Math.min(1, core * 1.8);
-      h = Math.max(-0.02, h);
+      // Push non-mountain edge cleanly deep below concrete floor (y = 0) to prevent ANY Z-fighting
+      h = h <= 0.04 ? -0.45 : h;
       posAttr.setY(i, h);
       sum += Math.max(0, h);
-      colorByHeight(i, h);
+      colorByHeight(i, Math.max(0, h));
     }
     totalInitVol = Math.max(1, sum); curVol = sum;
     posAttr.needsUpdate = true;
@@ -634,9 +642,10 @@
       if (dSq < rSq) {
         const curY = posAttr.getY(i); if (curY <= 0.0) continue;
         const fall = 1 - Math.sqrt(dSq) / rad;
-        const nextY = Math.max(-0.02, curY - depth * fall);
-        const delta = Math.max(0, curY - Math.max(0, nextY));
-        if (delta > 0.001) { posAttr.setY(i, nextY); colorByHeight(i, nextY); removed += delta; }
+        const rawNext = curY - depth * fall;
+        const nextY = rawNext <= 0.04 ? -0.45 : rawNext;
+        const delta = Math.max(0, curY - Math.max(0, rawNext));
+        if (delta > 0.001) { posAttr.setY(i, nextY); colorByHeight(i, Math.max(0, nextY)); removed += delta; }
       }
     }
     if (removed > 0) {
