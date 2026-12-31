@@ -462,6 +462,9 @@
     lsSet('foundCoins', state.foundCoins);
     lsSet('tierIdx', state.tierIdx);
     lsSet('collectedClips', state.collectedClips);
+    if (typeof carriedSand !== 'undefined') lsSet('carriedSand', Math.round(carriedSand));
+    if (typeof pouredTotal !== 'undefined') lsSet('pouredTotal', Math.round(pouredTotal));
+    if (typeof pitArrivedGrains !== 'undefined') lsSet('pitArrivedGrains', Math.round(pitArrivedGrains));
     ALL_UPGS.forEach(u => lsSet('u_' + u.id, state.upg[u.id] || 0));
   }
 
@@ -952,6 +955,63 @@
   }
   initMountainHeights();
 
+  // Persist deformed mountain heightmap as compact Uint16 base64 (~44KB, 0.4mm precision!)
+  const H_MIN = -0.5, H_SPAN = 26.0;
+  let terrainDirty = false;
+  let terrainSaveTimer = null;
+  function saveTerrainNow() {
+    try {
+      const u16 = new Uint16Array(posAttr.count);
+      for (let i = 0; i < posAttr.count; i++) {
+        const norm = Math.max(0, Math.min(1, (posAttr.getY(i) - H_MIN) / H_SPAN));
+        u16[i] = Math.round(norm * 65535);
+      }
+      const bytes = new Uint8Array(u16.buffer);
+      let bin = '';
+      const CH = 0x8000;
+      for (let i = 0; i < bytes.length; i += CH) {
+        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+      }
+      localStorage.setItem(KEY_PREFIX + 'terrain', btoa(bin));
+      terrainDirty = false;
+    } catch {}
+  }
+  function scheduleTerrainSave() {
+    terrainDirty = true;
+    if (terrainSaveTimer) return;
+    terrainSaveTimer = setTimeout(() => {
+      terrainSaveTimer = null;
+      if (terrainDirty) saveTerrainNow();
+    }, 1200);
+  }
+  function loadTerrain() {
+    try {
+      const b64 = localStorage.getItem(KEY_PREFIX + 'terrain');
+      if (!b64) return false;
+      const bin = atob(b64);
+      if (bin.length !== posAttr.count * 2) return false;
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const u16 = new Uint16Array(bytes.buffer);
+      let sum = 0;
+      for (let i = 0; i < posAttr.count; i++) {
+        const h = H_MIN + (u16[i] / 65535) * H_SPAN;
+        posAttr.setY(i, h);
+        sum += Math.max(0, h);
+        colorByHeight(i, Math.max(0, h));
+      }
+      curVol = sum;
+      posAttr.needsUpdate = true;
+      sandGeo.attributes.color.needsUpdate = true;
+      sandGeo.computeVertexNormals();
+      return true;
+    } catch { return false; }
+  }
+  loadTerrain();
+  window.addEventListener('pagehide', () => { saveState(); if (terrainDirty) saveTerrainNow(); });
+  window.addEventListener('beforeunload', () => { saveState(); if (terrainDirty) saveTerrainNow(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { saveState(); if (terrainDirty) saveTerrainNow(); } });
+
   const { map: sandMap, normalMap: sandNormal, roughnessMap: sandRough, bump: sandBump } = makeSandTextures();
   const sandMesh = new THREE.Mesh(sandGeo, new THREE.MeshStandardMaterial({
     map: sandMap,
@@ -1119,8 +1179,8 @@
   let cctvFrame = 0;
 
   // Dynamic sand packets on belt — EMPTY by default! Only appears when sand is POURED into hopper (or auto conveyor)!
-  let carriedSand = 0;
-  let pouredTotal = 0;
+  let carriedSand = Number(lsGet('carriedSand', 0)) || 0;
+  let pouredTotal = Number(lsGet('pouredTotal', 0)) || 0;
   const beltPackets = [];
   let pendingBeltGrains = 0;
   let lastBeltSpawn = 0;
@@ -1234,7 +1294,7 @@
   dumpPile.position.set(pitX - 2.0, -pitDepth, pitZ); dumpPile.castShadow = true; dumpPile.receiveShadow = true;
   scene.add(dumpPile);
 
-  let pitArrivedGrains = state.grainsRemoved || 0;
+  let pitArrivedGrains = Number(lsGet('pitArrivedGrains', state.grainsRemoved || 0)) || 0;
   function syncDumpPile() {
     const frac = Math.min(1, pitArrivedGrains / TOTAL_GRAINS);
     if (frac <= 0) {
@@ -1781,6 +1841,7 @@
       syncDumpPile();
       checkNailExposed();
       checkBuriedCoins(wx, wz, rad);
+      scheduleTerrainSave();
     }
     return removed;
   }
@@ -2150,6 +2211,7 @@
     state.money = 0; state.totalCoins = 0; state.digCount = 0; state.grainsRemoved = 0;
     state.weaponIdx = -1; state.containerIdx = 0; state.animalIdx = -1; state.autoOn = false; state.won = false; state.startMs = Date.now();
     carriedSand = 0; pendingBeltGrains = 0;
+    try { localStorage.removeItem(KEY_PREFIX + 'terrain'); } catch {}
     state.foundCoins = [];
     buffStream = buffDual = buffRage = buffGold = 0;
     ALL_UPGS.forEach(u => { state.upg[u.id] = 0; });
@@ -2158,6 +2220,8 @@
     poppedCoins.forEach(pc => scene.remove(pc.m)); poppedCoins.length = 0;
     initMountainHeights();
     pitArrivedGrains = 0;
+    pouredTotal = 0;
+    saveState();
     syncGrainDotsNear(0, 0, 60);
     syncDumpPile();
     syncClipMaterial();
