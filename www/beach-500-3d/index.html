@@ -1,290 +1,272 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
-<title>10억 모래알 속 대못 하나 찾기 3D</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>10억 모래알 속 대못 찾기 3D</title>
 <style>
   :root {
-    --ink: #241b12;
-    --panel: rgba(255, 250, 240, 0.96);
-    --line: #e4d4b7;
-    --accent: #e06319;
-    --accent-dark: #a9440a;
-    --gold: #f5b301;
-    --good: #1f8a52;
-    --bad: #c93b2b;
+    --bg: #0f172a;
+    --glass: rgba(15, 23, 42, 0.72);
+    --line: rgba(255, 255, 255, 0.16);
+    --text: #f8fafc;
+    --muted: #cbd5e1;
+    --gold: #fbbf24;
+    --accent: #f97316;
+    --green: #22c55e;
+    --red: #ef4444;
+    --blue: #38bdf8;
+    --safe-t: env(safe-area-inset-top, 0px);
+    --safe-b: env(safe-area-inset-bottom, 0px);
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
-  html, body {
-    margin: 0; padding: 0; width: 100%; height: 100%; height: 100dvh;
-    overflow: hidden; background: #6db9e8;
-    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
-    color: var(--ink); touch-action: none;
-  }
-  #glWrap { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; overflow: hidden; }
-  #glWrap canvas { display: block; width: 100% !important; height: 100% !important; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", sans-serif; color: var(--text); touch-action: none; }
+  #webglCanvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
 
-  .crosshair { position: fixed; left: 50%; top: 50%; width: 22px; height: 22px; transform: translate(-50%, -50%); pointer-events: none; z-index: 5; }
-  .crosshair::before, .crosshair::after { content: ""; position: absolute; background: rgba(255,255,255,0.92); box-shadow: 0 0 4px rgba(0,0,0,0.45); border-radius: 2px; }
-  .crosshair::before { left: 10px; top: 2px; width: 2px; height: 18px; }
-  .crosshair::after { top: 10px; left: 2px; width: 18px; height: 2px; }
-  .crosshair.hit::before, .crosshair.hit::after { background: #ffe047; }
-  .crosshair.nail::before, .crosshair.nail::after { background: #ff4747; width: 3px; }
+  /* HUD */
+  .hud-top { position: fixed; top: calc(var(--safe-t) + 8px); left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; z-index: 20; pointer-events: none; }
+  .hud-left { display: flex; flex-direction: column; gap: 5px; max-width: 66%; }
+  .stat-card { background: var(--glass); border: 1px solid var(--line); border-radius: 14px; padding: 7px 11px; backdrop-filter: blur(8px); }
+  .remain-row { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+  .remain-num { font-size: 16px; font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; letter-spacing: -0.3px; }
+  .remain-pct { font-size: 11px; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .bar-wrap { margin-top: 4px; width: 100%; min-width: 150px; height: 6px; background: rgba(255,255,255,0.14); border-radius: 99px; overflow: hidden; }
+  .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #fbbf24, #f97316); border-radius: 99px; transition: width 0.12s linear; }
+  .sub-stats { display: flex; gap: 8px; align-items: center; margin-top: 4px; font-size: 11.5px; font-weight: 800; color: var(--muted); flex-wrap: wrap; }
+  .sub-stats b { color: #fde68a; }
+  .sub-stats .nail-stat { color: #7dd3fc; }
+  .buff-strip { display: flex; gap: 4px; flex-wrap: wrap; }
+  .buff-pill { font-size: 10.5px; font-weight: 900; padding: 3px 8px; border-radius: 99px; background: rgba(249,115,22,0.88); color: #fff; border: 1px solid rgba(255,255,255,0.3); }
+  .buff-pill.dual { background: rgba(56,189,248,0.88); }
+  .buff-pill.rage { background: rgba(168,85,247,0.88); }
+  .buff-pill.gold { background: rgba(234,179,8,0.9); color: #1e293b; }
 
-  .hud-top {
-    position: fixed; top: calc(10px + env(safe-area-inset-top));
-    left: 10px; right: 10px; z-index: 10; pointer-events: none;
-    display: flex; flex-direction: column; gap: 6px; max-width: 560px; margin: 0 auto;
-  }
-  .hud-card {
-    background: rgba(24, 19, 14, 0.74); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-    border: 1px solid rgba(255,255,255,0.22); border-radius: 14px; padding: 8px 11px; color: #fff; pointer-events: auto;
-  }
-  .hud-line1 { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .remain-box { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
-  .remain-lbl { font-size: 11px; opacity: 0.85; font-weight: 700; white-space: nowrap; }
-  .remain-val { font-size: 18px; font-weight: 900; color: #ffe996; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .top-btns { display: flex; gap: 5px; flex-shrink: 0; }
-  .mini-btn {
-    height: 34px; min-width: 34px; padding: 0 9px; border-radius: 10px;
-    border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.16);
-    color: #fff; font-size: 12px; font-weight: 800; cursor: pointer;
-  }
-  .mini-btn.shop-cta { background: var(--accent); border-color: rgba(255,255,255,0.45); }
-  .bar-track { width: 100%; height: 6px; background: rgba(255,255,255,0.22); border-radius: 999px; overflow: hidden; margin-top: 6px; }
-  .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #ffe259, #ff8f2e); border-radius: 999px; transition: width 0.18s ease; }
-  .pills { display: flex; gap: 5px; font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
-  .pill { background: rgba(24, 19, 14, 0.7); border: 1px solid rgba(255,255,255,0.18); color: #fff; padding: 4px 8px; border-radius: 999px; white-space: nowrap; }
-  .pill b { color: #ffe478; }
+  .hud-right { display: flex; gap: 5px; pointer-events: auto; align-items: center; }
+  .icon-btn { border: 1px solid var(--line); background: var(--glass); color: #fff; border-radius: 12px; height: 36px; padding: 0 10px; font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 4px; backdrop-filter: blur(8px); cursor: pointer; }
+  .icon-btn.shop { background: linear-gradient(135deg, #f59e0b, #ea580c); border-color: rgba(255,255,255,0.35); color: #fff; }
+  .icon-btn:active { transform: scale(0.94); }
 
-  .det-badge {
-    position: fixed; top: calc(106px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
-    background: rgba(16, 20, 18, 0.84); color: #8cffb0; border: 1px solid rgba(140, 255, 176, 0.5);
-    padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; z-index: 8; pointer-events: none; display: none;
-    white-space: nowrap;
-  }
-  .det-badge.hot { color: #ffeb6b; border-color: #ffeb6b; }
-  .det-badge.found { color: #ff7a7a; border-color: #ff7a7a; }
+  /* Center crosshair & metal detector */
+  .crosshair { position: fixed; left: 50%; top: 50%; width: 14px; height: 14px; transform: translate(-50%, -50%); border: 2px solid rgba(255,255,255,0.65); border-radius: 50%; z-index: 10; pointer-events: none; transition: transform 0.08s, border-color 0.08s; }
+  .crosshair::after { content: ''; position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; transform: translate(-50%, -50%); background: #fff; border-radius: 50%; }
+  .crosshair.hit { border-color: var(--gold); transform: translate(-50%, -50%) scale(1.22); }
 
-  .nail-cta {
-    position: fixed; left: 50%; bottom: calc(128px + env(safe-area-inset-bottom)); transform: translateX(-50%);
-    background: linear-gradient(180deg, #ff5f4d, #c62828); color: #fff; border: 2px solid #fff;
-    padding: 10px 18px; border-radius: 999px; font-size: 15px; font-weight: 900;
-    box-shadow: 0 6px 20px rgba(0,0,0,0.35); z-index: 15; display: none; cursor: pointer;
-    animation: pulse 0.9s infinite alternate;
-  }
-  @keyframes pulse { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.07); } }
+  .det-badge { position: fixed; top: calc(var(--safe-t) + 102px); left: 50%; transform: translateX(-50%); background: rgba(15,23,42,0.82); border: 1px solid rgba(56,189,248,0.55); color: #bae6fd; font-size: 12px; font-weight: 900; padding: 5px 12px; border-radius: 99px; z-index: 18; pointer-events: none; display: none; white-space: nowrap; }
+  .det-badge.hot { border-color: #f97316; color: #fed7aa; background: rgba(124,45,18,0.85); }
+  .det-badge.found { border-color: #22c55e; color: #bbf7d0; background: rgba(20,83,45,0.92); }
 
-  .toast {
-    position: fixed; left: 50%; top: calc(138px + env(safe-area-inset-top));
-    transform: translateX(-50%) translateY(-8px); max-width: calc(100% - 28px);
-    padding: 7px 14px; border-radius: 999px; background: rgba(30, 22, 14, 0.9); color: #fff8e7;
-    font-size: 12px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    opacity: 0; pointer-events: none; transition: opacity 0.16s ease, transform 0.16s ease; z-index: 12;
-  }
-  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-  .pop-grain { position: fixed; left: 50%; top: 44%; transform: translate(-50%, 0); color: #fff6d1; font-size: 15px; font-weight: 900; text-shadow: 0 2px 6px rgba(0,0,0,0.65); pointer-events: none; z-index: 30; opacity: 1; transition: transform 0.62s ease-out, opacity 0.62s ease-out; white-space: nowrap; }
-  .pop-grain.go { transform: translate(-50%, -44px); opacity: 0; }
-  .toast.rare { background: rgba(186, 121, 6, 0.96); }
+  /* Controls */
+  .joy-zone { position: fixed; left: 16px; bottom: calc(var(--safe-b) + 18px); width: 112px; height: 112px; border-radius: 50%; background: rgba(15,23,42,0.34); border: 2px solid rgba(255,255,255,0.22); z-index: 20; touch-action: none; }
+  .joy-knob { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin-left: -23px; margin-top: -23px; border-radius: 50%; background: rgba(255,255,255,0.45); border: 2px solid rgba(255,255,255,0.75); pointer-events: none; }
 
-  .joy-zone {
-    position: fixed; left: 16px; bottom: calc(22px + env(safe-area-inset-bottom));
-    width: 116px; height: 116px; border-radius: 50%;
-    background: rgba(255,255,255,0.16); border: 2px solid rgba(255,255,255,0.44);
-    z-index: 10; touch-action: none; display: flex; align-items: center; justify-content: center;
-  }
-  .joy-knob { width: 46px; height: 46px; border-radius: 50%; background: rgba(255,255,255,0.86); box-shadow: 0 4px 12px rgba(0,0,0,0.28); pointer-events: none; }
-
-  .action-stack {
-    position: fixed; right: 16px; bottom: calc(22px + env(safe-area-inset-bottom));
-    z-index: 10; display: flex; flex-direction: column; align-items: flex-end; gap: 9px;
-  }
-  .crab-btn {
-    min-width: 96px; height: 40px; padding: 0 11px; border-radius: 999px;
-    border: 2px solid rgba(255,255,255,0.52); background: linear-gradient(180deg, #ff6b57 0%, #c93828 100%);
-    color: #fff; font-size: 12px; font-weight: 900; box-shadow: 0 4px 12px rgba(0,0,0,0.26); cursor: pointer;
-    display: none;
-  }
-  .crab-btn.show { display: block; }
-  .crab-btn:disabled { background: rgba(45,45,45,0.65); color: rgba(255,255,255,0.75); border-color: rgba(255,255,255,0.2); }
-  .dig-btn {
-    width: 94px; height: 94px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.76);
-    background: radial-gradient(circle at 35% 30%, #ff9d42 0%, #e06319 68%, #a9440a 100%);
-    color: #fff; font-size: 20px; font-weight: 900; box-shadow: 0 6px 20px rgba(0,0,0,0.34);
-    cursor: pointer; touch-action: none; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05;
-  }
-  .dig-btn span { font-size: 10px; opacity: 0.9; font-weight: 700; margin-top: 2px; }
+  .actions-right { position: fixed; right: 16px; bottom: calc(var(--safe-b) + 18px); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; z-index: 20; }
+  .skill-row { display: flex; gap: 6px; }
+  .skill-btn { border: 1px solid rgba(255,255,255,0.32); background: rgba(15,23,42,0.8); color: #fff; border-radius: 12px; padding: 7px 11px; font-size: 12px; font-weight: 900; display: none; cursor: pointer; backdrop-filter: blur(6px); white-space: nowrap; }
+  .skill-btn.show { display: inline-flex; align-items: center; gap: 4px; }
+  .skill-btn.cannon { background: linear-gradient(135deg, #dc2626, #b91c1c); }
+  .skill-btn.charge { background: linear-gradient(135deg, #7c3aed, #5b21b6); }
+  .skill-btn.auto.on { background: linear-gradient(135deg, #16a34a, #15803d); border-color: #86efac; }
+  .skill-btn:disabled { opacity: 0.55; filter: grayscale(0.35); }
+  .dig-btn { width: 88px; height: 88px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.5); background: radial-gradient(circle at 35% 30%, #fbbf24, #ea580c); color: #fff; font-size: 17px; font-weight: 900; display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 8px 24px rgba(0,0,0,0.4); cursor: pointer; touch-action: none; }
+  .dig-btn span { font-size: 10px; opacity: 0.92; font-weight: 800; margin-top: 2px; }
   .dig-btn.active { transform: scale(0.92); filter: brightness(1.08); }
 
-  .ctrl-tip {
-    position: fixed; left: 50%; bottom: calc(8px + env(safe-area-inset-bottom));
-    transform: translateX(-50%); color: rgba(255,255,255,0.92); text-shadow: 0 1px 4px rgba(0,0,0,0.58);
-    font-size: 11px; font-weight: 700; pointer-events: none; z-index: 6; white-space: nowrap;
-  }
+  .nail-cta { position: fixed; left: 50%; bottom: calc(var(--safe-b) + 124px); transform: translateX(-50%); background: linear-gradient(135deg, #22c55e, #15803d); border: 2px solid #bbf7d0; color: #fff; font-size: 15px; font-weight: 900; padding: 11px 22px; border-radius: 99px; z-index: 25; display: none; box-shadow: 0 10px 26px rgba(0,0,0,0.45); cursor: pointer; animation: pulseNail 1s infinite alternate; }
+  @keyframes pulseNail { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.07); } }
 
-  .drawer-backdrop { position: fixed; inset: 0; background: rgba(18,12,8,0.52); z-index: 30; display: none; align-items: flex-end; justify-content: center; }
+  /* Toast & pop */
+  .toast { position: fixed; top: calc(var(--safe-t) + 136px); left: 50%; transform: translateX(-50%) translateY(-8px); background: rgba(15,23,42,0.9); border: 1px solid rgba(255,255,255,0.22); color: #fff; font-size: 12.5px; font-weight: 800; padding: 7px 14px; border-radius: 99px; z-index: 40; pointer-events: none; opacity: 0; transition: opacity 0.2s, transform 0.2s; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.rare { border-color: var(--gold); color: #fef08a; }
+  .pop-grain { position: fixed; left: 50%; top: 44%; transform: translate(-50%, 0); color: #fff6d1; font-size: 14px; font-weight: 900; text-shadow: 0 2px 6px rgba(0,0,0,0.75); pointer-events: none; z-index: 30; opacity: 1; transition: transform 0.62s ease-out, opacity 0.62s ease-out; white-space: nowrap; }
+  .pop-grain.go { transform: translate(-50%, -44px); opacity: 0; }
+
+  /* Shop Drawer */
+  .drawer-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.58); z-index: 50; display: none; align-items: flex-end; justify-content: center; }
   .drawer-backdrop.open { display: flex; }
-  .drawer { width: 100%; max-width: 560px; max-height: 76vh; background: var(--panel); border-radius: 20px 20px 0 0; border-top: 2px solid var(--line); display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 -10px 30px rgba(0,0,0,0.3); }
-  .drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 0; background: #fff3dd; border-bottom: 1px solid var(--line); gap: 8px; }
-  .tabs { display: flex; gap: 4px; flex: 1; }
-  .tab-btn { flex: 1; height: 38px; border: none; border-radius: 10px 10px 0 0; background: transparent; color: #6f5b44; font-size: 13px; font-weight: 800; cursor: pointer; }
-  .tab-btn.active { background: #fffaf0; color: var(--ink); box-shadow: inset 0 2px 0 var(--accent); }
-  .close-btn { width: 36px; height: 36px; border-radius: 50%; border: none; background: rgba(0,0,0,0.08); font-size: 17px; font-weight: 800; cursor: pointer; margin-bottom: 4px; }
-  .drawer-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 12px calc(18px + env(safe-area-inset-bottom)); }
-  .view { display: none; }
-  .view.active { display: block; }
-
-  .upg-card { display: flex; align-items: center; gap: 10px; padding: 10px; margin-bottom: 8px; background: #fff; border: 1.5px solid var(--line); border-radius: 13px; }
-  .upg-card.can-buy { border-color: #efab4c; }
-  .upg-card.owned { border-color: #8fd1a6; background: #f4fff7; }
-  .upg-emo { width: 42px; height: 42px; border-radius: 11px; background: #fff2d8; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+  .drawer { width: 100%; max-width: 520px; max-height: 76vh; background: #1e293b; border-top-left-radius: 22px; border-top-right-radius: 22px; border: 1px solid rgba(255,255,255,0.16); display: flex; flex-direction: column; overflow: hidden; padding-bottom: var(--safe-b); }
+  .drawer-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+  .drawer-title { font-size: 16px; font-weight: 900; }
+  .drawer-money { font-size: 13.5px; font-weight: 900; color: var(--gold); margin-left: 8px; }
+  .close-btn { border: none; background: rgba(255,255,255,0.12); color: #fff; width: 30px; height: 30px; border-radius: 50%; font-size: 16px; font-weight: 900; cursor: pointer; }
+  .tabs { display: flex; gap: 4px; padding: 8px 12px; background: rgba(15,23,42,0.5); overflow-x: auto; }
+  .tab-btn { flex: 1; border: none; background: transparent; color: var(--muted); font-size: 12px; font-weight: 800; padding: 8px 6px; border-radius: 10px; cursor: pointer; white-space: nowrap; }
+  .tab-btn.active { background: #334155; color: #fff; }
+  .drawer-body { padding: 10px 12px 16px; overflow-y: auto; flex: 1; }
+  .view { display: none; flex-direction: column; gap: 8px; }
+  .view.active { display: flex; }
+  .sec-lbl { font-size: 11px; font-weight: 900; color: #94a3b8; margin: 6px 2px 2px; letter-spacing: 0.3px; }
+  .upg-card { display: flex; align-items: center; gap: 10px; padding: 10px 11px; border-radius: 14px; background: rgba(15,23,42,0.65); border: 1px solid rgba(255,255,255,0.1); }
+  .upg-card.can-buy { border-color: rgba(251,191,36,0.65); background: rgba(30,41,59,0.95); }
+  .upg-card.owned { border-color: rgba(34,197,94,0.45); opacity: 0.85; }
+  .upg-emo { font-size: 24px; width: 34px; text-align: center; flex-shrink: 0; }
   .upg-info { flex: 1; min-width: 0; }
-  .upg-name { font-size: 14px; font-weight: 800; }
-  .upg-lv { font-size: 11px; font-weight: 800; background: #f2e5cb; color: #5e472c; padding: 1px 6px; border-radius: 999px; margin-left: 5px; }
-  .upg-desc { font-size: 12px; color: #6e5a44; margin-top: 2px; }
-  .buy-btn { min-width: 80px; min-height: 44px; padding: 6px 10px; border: none; border-radius: 11px; background: var(--accent); color: #fff; font-size: 13px; font-weight: 800; cursor: pointer; box-shadow: 0 3px 0 var(--accent-dark); font-variant-numeric: tabular-nums; }
-  .buy-btn:disabled { background: #d6c8b2; color: #7a6d5d; box-shadow: none; }
-  .buy-btn.done { background: var(--good); color: #fff; box-shadow: none; }
+  .upg-name { font-size: 13.5px; font-weight: 900; color: #fff; }
+  .upg-lv { font-size: 11px; font-weight: 800; color: #7dd3fc; margin-left: 6px; }
+  .upg-desc { font-size: 11.5px; color: var(--muted); margin-top: 2px; line-height: 1.3; }
+  .buy-btn { border: none; border-radius: 10px; padding: 8px 11px; font-size: 12px; font-weight: 900; background: #f59e0b; color: #1e293b; cursor: pointer; flex-shrink: 0; min-width: 64px; }
+  .buy-btn:disabled { background: #475569; color: #94a3b8; cursor: default; }
+  .buy-btn.done { background: #166534; color: #bbf7d0; }
 
-  .receipt { background: #fff; border: 1.5px dashed #c8b087; border-radius: 13px; padding: 13px; font-size: 13px; }
-  .r-title { text-align: center; font-size: 16px; font-weight: 900; margin-bottom: 8px; }
-  .r-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dotted #e3d3b6; font-variant-numeric: tabular-nums; }
-  .danger-btn { width: 100%; height: 44px; margin-top: 10px; border-radius: 11px; border: 1.5px solid #e0a79f; background: #fff5f3; color: var(--bad); font-size: 13px; font-weight: 800; cursor: pointer; }
+  .receipt { background: rgba(15,23,42,0.7); border: 1px dashed rgba(255,255,255,0.25); border-radius: 14px; padding: 14px; }
+  .r-title { font-size: 14px; font-weight: 900; margin-bottom: 10px; color: var(--gold); }
+  .r-row { display: flex; justify-content: space-between; font-size: 12.5px; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .r-row:last-child { border-bottom: none; }
 
-  .modal-backdrop { position: fixed; inset: 0; background: rgba(15,10,6,0.62); z-index: 50; display: none; align-items: center; justify-content: center; padding: 18px; }
-  .modal-backdrop.open { display: flex; }
-  .modal-box { width: 100%; max-width: 340px; background: #fffaf0; border-radius: 18px; padding: 18px; text-align: center; border: 2px solid var(--line); }
-  .modal-emo { font-size: 48px; }
-  .modal-title { font-size: 21px; font-weight: 900; margin: 6px 0; }
-  .modal-desc { font-size: 13px; color: #6e5a44; line-height: 1.5; margin-bottom: 14px; }
+  /* Modals */
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.68); z-index: 60; display: none; align-items: center; justify-content: center; padding: 18px; }
+  .modal-bg.open { display: flex; }
+  .modal { width: 100%; max-width: 340px; background: #1e293b; border: 1px solid rgba(255,255,255,0.2); border-radius: 20px; padding: 20px; text-align: center; }
+  .modal h3 { margin: 0 0 10px; font-size: 18px; }
+  .modal p { margin: 0 0 16px; font-size: 13px; color: var(--muted); line-height: 1.5; }
   .modal-btns { display: flex; gap: 8px; }
-  .modal-btn { flex: 1; height: 44px; border: none; border-radius: 11px; font-size: 14px; font-weight: 800; cursor: pointer; }
-  .modal-btn.cancel { background: #e8dcc6; color: var(--ink); }
-  .modal-btn.ok { background: var(--accent); color: #fff; }
-  .modal-btn.danger { background: var(--bad); color: #fff; }
-
-  #noWebgl { position: fixed; inset: 0; background: #fffaf0; color: var(--ink); display: none; align-items: center; justify-content: center; text-align: center; padding: 24px; z-index: 99; }
+  .modal-btns button { flex: 1; border: none; border-radius: 12px; padding: 11px; font-size: 13.5px; font-weight: 900; cursor: pointer; }
+  .m-cancel { background: #475569; color: #fff; }
+  .m-ok { background: #ea580c; color: #fff; }
+  .m-win { background: #16a34a; color: #fff; }
+  #noWebgl { position: fixed; inset: 0; background: #0f172a; color: #fff; z-index: 99; display: none; align-items: center; justify-content: center; padding: 24px; text-align: center; font-size: 14px; line-height: 1.6; }
 </style>
 </head>
 <body>
-<div id="glWrap"></div>
-<div class="crosshair" id="crosshair"></div>
+<div id="noWebgl">이 브라우저에서는 3D(WebGL)를 열 수 없어요.<br>크롬이나 사파리에서 열어 주세요!</div>
+<canvas id="webglCanvas"></canvas>
 
-<header class="hud-top">
-  <div class="hud-card">
-    <div class="hud-line1">
-      <div class="remain-box">
-        <span class="remain-lbl">남은 모래</span>
-        <span class="remain-val" id="remainTxt">1,000,000,000알</span>
+<div class="hud-top">
+  <div class="hud-left">
+    <div class="stat-card">
+      <div class="remain-row">
+        <span class="remain-num" id="remainTxt">1,000,000,000알</span>
+        <span class="remain-pct" id="pctTxt">0%</span>
       </div>
-      <div class="top-btns">
-        <button class="mini-btn" id="soundBtn" type="button" aria-label="소리">🔊</button>
-        <button class="mini-btn shop-cta" id="shopOpenBtn" type="button">상점</button>
+      <div class="bar-wrap"><div class="bar-fill" id="barFill"></div></div>
+      <div class="sub-stats">
+        <span>💰 <b id="moneyTxt">0원</b></span>
+        <span id="dpsTxt">손 1알</span>
+        <span class="nail-stat" id="nailStatTxt">🔩 숨겨짐</span>
       </div>
     </div>
-    <div class="bar-track"><div class="bar-fill" id="barFill"></div></div>
+    <div class="buff-strip" id="buffStrip"></div>
   </div>
-  <div class="pills">
-    <div class="pill">💰 <b id="moneyTxt">0원</b></div>
-    <div class="pill">🛠️ <b id="toolTxt">맨손</b></div>
-    <div class="pill">🔩 <b id="nailStatTxt">숨겨짐</b></div>
-    <div class="pill" id="pctTxt">0.00%</div>
+  <div class="hud-right">
+    <button class="icon-btn" id="soundBtn" type="button">🔊</button>
+    <button class="icon-btn shop" id="shopOpenBtn" type="button">🛒 상점</button>
+    <button class="icon-btn" id="resetOpenBtn" type="button">↻</button>
   </div>
-</header>
+</div>
 
-<div class="det-badge" id="detBadge">📡 삐삐!</div>
-<button class="nail-cta" id="nailCtaBtn" type="button">🔩 대못 발견! 줍기!</button>
+<div class="crosshair" id="crosshair"></div>
+<div class="det-badge" id="detBadge">📡 탐색 중…</div>
 <div class="toast" id="toast"></div>
 
 <div class="joy-zone" id="joyZone"><div class="joy-knob" id="joyKnob"></div></div>
 
-<div class="action-stack">
-  <button class="crab-btn" id="crabBtn" type="button">🦀 꽃게</button>
-  <button class="dig-btn" id="digBtn" type="button">파기<span id="digSubTxt">TAP</span></button>
+<div class="actions-right">
+  <div class="skill-row">
+    <button class="skill-btn auto" id="autoBtn" type="button">AUTO</button>
+    <button class="skill-btn charge" id="chargeBtn" type="button">⚡ 돌진</button>
+    <button class="skill-btn cannon" id="cannonBtn" type="button">🦀 대포</button>
+  </div>
+  <button class="dig-btn" id="digBtn" type="button">파기<span id="digSubTxt">1알</span></button>
 </div>
 
-<div class="ctrl-tip">어딘가에 진짜 3D ‘대못’ 1개가 숨겨져 있어요!</div>
+<button class="nail-cta" id="nailCtaBtn" type="button">🔩 대못 줍기!!</button>
 
+<!-- Shop Drawer -->
 <div class="drawer-backdrop" id="drawerBackdrop">
   <div class="drawer">
     <div class="drawer-head">
-      <div class="tabs">
-        <button class="tab-btn active" type="button" data-tab="tools">도구</button>
-        <button class="tab-btn" type="button" data-tab="upg">강화</button>
-        <button class="tab-btn" type="button" data-tab="auto">자동·스킬</button>
-        <button class="tab-btn" type="button" data-tab="info">기록</button>
-      </div>
+      <div><span class="drawer-title">상점 & 업그레이드</span><span class="drawer-money" id="shopMoneyTxt">0원</span></div>
       <button class="close-btn" id="drawerCloseBtn" type="button">×</button>
     </div>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="main" type="button">손·무기</button>
+      <button class="tab-btn" data-tab="animal" type="button">생물 대포</button>
+      <button class="tab-btn" data-tab="special" type="button">특수·유틸</button>
+      <button class="tab-btn" data-tab="info" type="button">기록</button>
+    </div>
     <div class="drawer-body">
-      <div class="view active" id="view-tools"></div>
-      <div class="view" id="view-upg"></div>
-      <div class="view" id="view-auto"></div>
-      <div class="view" id="view-info">
-        <div class="receipt" id="receiptBox"></div>
-        <button class="danger-btn" id="resetOpenBtn" type="button">새 모래산 쌓고 대못 다시 숨기기</button>
-      </div>
+      <div class="view active" id="view-main"></div>
+      <div class="view" id="view-animal"></div>
+      <div class="view" id="view-special"></div>
+      <div class="view" id="view-info"><div class="receipt" id="receiptBox"></div></div>
     </div>
   </div>
 </div>
 
-<div class="modal-backdrop" id="resetModal">
-  <div class="modal-box">
-    <div class="modal-emo">🔩⛰️</div>
-    <div class="modal-title">새로 시작할까요?</div>
-    <div class="modal-desc">모래산을 다시 쌓고 <b>대못 1개를 새 랜덤 위치에</b> 숨깁니다. 자금과 업그레이드가 초기화됩니다.</div>
+<!-- Reset Modal -->
+<div class="modal-bg" id="resetModal">
+  <div class="modal">
+    <h3>처음부터 다시 숨길까요?</h3>
+    <p>모래산 10억 알과 모든 업그레이드가 초기화되고,<br>새 위치에 대못 1개가 다시 묻힙니다.</p>
     <div class="modal-btns">
-      <button class="modal-btn cancel" id="resetCancelBtn" type="button">취소</button>
-      <button class="modal-btn danger" id="resetConfirmBtn" type="button">초기화</button>
+      <button class="m-cancel" id="resetCancelBtn" type="button">취소</button>
+      <button class="m-ok" id="resetConfirmBtn" type="button">초기화</button>
     </div>
   </div>
 </div>
 
-<div class="modal-backdrop" id="winModal">
-  <div class="modal-box">
-    <div class="modal-emo">🔩🎉</div>
-    <div class="modal-title">대못 찾았다!!</div>
-    <div class="modal-desc" id="winDesc"></div>
+<!-- Win Modal -->
+<div class="modal-bg" id="winModal">
+  <div class="modal">
+    <h3>🎉 대못 발견!!</h3>
+    <p id="winDesc"></p>
     <div class="modal-btns">
-      <button class="modal-btn cancel" id="winCloseBtn" type="button">구경하기</button>
-      <button class="modal-btn ok" id="winRestartBtn" type="button">다시 숨기기</button>
+      <button class="m-cancel" id="winCloseBtn" type="button">더 파기</button>
+      <button class="m-win" id="winRestartBtn" type="button">새 모래산 도전</button>
     </div>
   </div>
 </div>
 
-<div id="noWebgl"><div><h2>WebGL을 지원하지 않는 브라우저예요</h2><p>크롬 또는 사파리에서 열어 주세요.</p></div></div>
-
-<script src="three.min.js?v=20261231-1330"></script>
+<script src="three.min.js?v=20261231-1340"></script>
 <script>
 (() => {
   'use strict';
   if (!window.THREE) { document.getElementById('noWebgl').style.display = 'flex'; return; }
 
-  const TOTAL_GRAINS = 1000000000; // 10억 모래알
-  const KEY_PREFIX = 'bnail3d_v2_';
+  const TOTAL_GRAINS = 1000000000;
+  const KEY_PREFIX = 'bnail3d_v3_';
 
-  const TOOLS = [
-    { id: 't0', idx: 0, emo: '🖐️', name: '맨손',          desc: '한 번에 약 10~30알씩 극초소 노가다',        cost: 0,    rad: 0.78, depth: 0.055, grains: 20,     jitter: 0.50 },
-    { id: 't1', idx: 1, emo: '🪴', name: '모종삽',        desc: '한 번에 약 200알 (본격 삽질 시작)',          cost: 18,   rad: 1.15, depth: 0.11,  grains: 200,    jitter: 0.18 },
-    { id: 't2', idx: 2, emo: '🥄', name: '큰 철제 삽',    desc: '한 번에 약 3,000알 (시원하게 푹푹)',        cost: 85,   rad: 1.60, depth: 0.20,  grains: 3000,   jitter: 0.15 },
-    { id: 't3', idx: 3, emo: '💨', name: '송풍기',        desc: '한 번에 약 5만 알 (모래 층 날리기)',         cost: 340,  rad: 2.25, depth: 0.34,  grains: 50000,  jitter: 0.12 },
-    { id: 't4', idx: 4, emo: '🚜', name: '소형 포크레인', desc: '한 번에 약 80만 알 (묵직하게 깎기)',         cost: 1200, rad: 3.05, depth: 0.56,  grains: 800000, jitter: 0.12 }
+  // ---------- 1:1 MECHANISM DEFINITIONS (Original Sand/Sea-Creature/Nail Theme) ----------
+  const WEAPONS = [
+    { idx: 0, emo: '🧹', name: '미니 빗자루',    desc: '초당 500알씩 쓱싹 쓸어냄',             cost: 10,  gps: 500,   rad: 1.05, depth: 0.08, col: 0xd97706 },
+    { idx: 1, emo: '💨', name: '휴대용 송풍기',  desc: '초당 2,500알씩 바람으로 날림',         cost: 20,  gps: 2500,  rad: 1.35, depth: 0.13, col: 0x0284c7 },
+    { idx: 2, emo: '🌀', name: '모래 진공기',    desc: '초당 8,000알씩 쭉 빨아들임',           cost: 40,  gps: 8000,  rad: 1.65, depth: 0.18, col: 0x7c3aed },
+    { idx: 3, emo: '🔫', name: '고압 에어건',    desc: '초당 20,000알씩 강하게 쏴 날림',       cost: 100, gps: 20000, rad: 2.05, depth: 0.26, col: 0xea580c },
+    { idx: 4, emo: '⚙️', name: '산업용 분쇄기',  desc: '초당 60,000알씩 무섭게 깎아냄',        cost: 200, gps: 60000, rad: 2.55, depth: 0.36, col: 0x06b6d4 }
   ];
 
-  const SHOP_UPG = [
-    { id: 'hold',     emo: '👆', name: '꾹 누르기',      desc: '버튼 꾹 누르고 있으면 연속 파기!',     base: 8,   mult: 1,    max: 1 },
-    { id: 'power',    emo: '💪', name: '파기 힘 강화',   desc: '한 번 파는 깊이 +20%',                 base: 14,  mult: 1.55, max: 12 },
-    { id: 'radius',   emo: '⭕', name: '파기 범위 확장', desc: '파내는 동그라미 반경 +10%',            base: 22,  mult: 1.60, max: 8 },
-    { id: 'coinVal',  emo: '🪙', name: '동전 가치 상승', desc: '모래 속 동전 보상 +30%',               base: 30,  mult: 1.65, max: 10 },
-    { id: 'crate',    emo: '📦', name: '보급 상자 확률', desc: '파다 나오는 보급 상자 확률 증가',      base: 45,  mult: 1.70, max: 6 }
+  const HAND_UPG = [
+    { id: 'pick5',      emo: '🖐️', name: '5알씩 집기',      desc: '맨손 한 번에 1알 → 5알!',                 base: 10,  mult: 1,    max: 1 },
+    { id: 'holdPick',   emo: '👆', name: '꾹 누르기',       desc: '누르고 있으면 초당 50알 연속 제거!',      base: 15,  mult: 1,    max: 1 },
+    { id: 'autoToggle', emo: '🔁', name: '자동 파기 토글',  desc: '손 떼고 있어도 알아서 계속 파기!',        base: 35,  mult: 1,    max: 1 },
+    { id: 'dualWield',  emo: '🤲', name: '쌍수 장착 (영구)', desc: '양손에 무기 착용! 효율 영구 ×2배!',      base: 400, mult: 1,    max: 1 },
+    { id: 'biggerArea', emo: '⭕', name: '범위·효율 확장',  desc: '무기 반경 +12%, 초당 제거량 +25%',        base: 25,  mult: 1.58, max: 10 }
   ];
 
-  const SHOP_AUTO = [
-    { id: 'detector', emo: '📡', name: '금속탐지기',     desc: '숨겨진 대못과 가까워지면 삐삐! 알림',   base: 120, mult: 1,    max: 1 },
-    { id: 'crab',     emo: '🦀', name: '작은 꽃게 스킬', desc: '8초간 앞쪽을 야금야금 파먹음 (산 삭제X)', base: 65, mult: 1.7, max: 6 },
-    { id: 'robot',    emo: '🤖', name: '소형 청소 로봇', desc: '초당 조금씩 모래알을 자동으로 깎음',   base: 160, mult: 1.75, max: 8 }
+  const ANIMALS = [
+    { idx: 0, emo: '🦀', name: '모래 게 (대포)',   desc: '발사 후 모래 파먹다 펑! 폭발 (1.8만알)', cost: 35,  eatGps: 8000,  boom: 18000,  rad: 1.7, col: 0xef4444, scale: 0.72 },
+    { idx: 1, emo: '🐚', name: '소라게 (대포)',    desc: '더 깊고 넓게 파먹다 폭발 (5.5만알)',     cost: 110, eatGps: 18000, boom: 55000,  rad: 2.3, col: 0xf97316, scale: 0.96 },
+    { idx: 2, emo: '🐢', name: '바다거북 (대포)',  desc: '우직하게 뚫고 초대형 폭발 (16만알)',     cost: 260, eatGps: 42000, boom: 160000, rad: 3.1, col: 0x16a34a, scale: 1.28 }
   ];
+
+  const ANIMAL_UPG = [
+    { id: 'animal_cd',    emo: '⏱️', name: '무리 습격',       desc: '생물 대포 쿨타임 -15%',                  base: 45,  mult: 1.65, max: 4 },
+    { id: 'animal_multi', emo: '🎯', name: '멀티샷',          desc: '한 번에 동시 발사 +1마리',               base: 75,  mult: 1.85, max: 3 },
+    { id: 'animal_boom',  emo: '💥', name: '폭발 확대',       desc: '생물 폭발 범위·제거량 +25%',             base: 60,  mult: 1.65, max: 5 },
+    { id: 'animal_red',   emo: '🔴', name: '초대형 붉은 변이', desc: '2% 확률(강화 시 +2%) 거대 변이 3배 효과!', base: 90, mult: 1.9, max: 3 }
+  ];
+
+  const SPECIAL_UPG = [
+    { id: 'charge',     emo: '⚡', name: '돌진 (Charge)',   desc: '전방 최대 20m 돌진! 최대 50만 알 관통',    base: 45,  mult: 1,    max: 1 },
+    { id: 'charge_cd',  emo: '🏃', name: '아드레날린',      desc: '돌진 쿨타임 -18% & 폭 확장',              base: 55,  mult: 1.65, max: 4 },
+    { id: 'aura',       emo: '✨', name: '전기 오라',       desc: '5초마다 내 주변 작은 모래 자동 제거',      base: 90,  mult: 1.75, max: 5 },
+    { id: 'detector',   emo: '📡', name: '금속탐지기',      desc: '대못과 상자 금속에 삐삐 반응! (낚시 주의)', base: 80, mult: 1,    max: 1 },
+    { id: 'golden',     emo: '🪙', name: '황금 손길',       desc: '모래 속 동전 보상 +30%',                   base: 30,  mult: 1.62, max: 10 },
+    { id: 'crate_rate', emo: '📦', name: '쇼핑 폭주',       desc: '보급 상자 출현 빈도 증가',                 base: 50,  mult: 1.7,  max: 6 },
+    { id: 'crate_dur',  emo: '⏳', name: '보증 연장',       desc: '상자 버프 지속시간 +20% (기본 30초)',      base: 65,  mult: 1.75, max: 5 }
+  ];
+
+  const ALL_UPGS = [...HAND_UPG, ...ANIMAL_UPG, ...SPECIAL_UPG];
 
   function lsGet(k, fb) { try { const v = localStorage.getItem(KEY_PREFIX + k); return v === null ? fb : JSON.parse(v); } catch { return fb; } }
   function lsSet(k, v) { try { localStorage.setItem(KEY_PREFIX + k, JSON.stringify(v)); } catch {} }
@@ -295,60 +277,77 @@
     totalCoins: Number(lsGet('totalCoins', 0)) || 0,
     digCount: Number(lsGet('digCount', 0)) || 0,
     grainsRemoved: Number(lsGet('grainsRemoved', 0)) || 0,
-    toolIdx: Number(lsGet('toolIdx', 0)) || 0,
+    weaponIdx: Number(lsGet('weaponIdx', -1)),
+    animalIdx: Number(lsGet('animalIdx', -1)),
+    autoOn: Boolean(lsGet('autoOn', false)),
     sound: lsGet('sound', true) !== false,
     won: Boolean(lsGet('won', false)),
     startMs: Number(lsGet('startMs', Date.now())) || Date.now(),
     upg: {},
     nailSeed: lsGet('nailSeed', null)
   };
-  [...SHOP_UPG, ...SHOP_AUTO].forEach(u => { state.upg[u.id] = Number(lsGet('u_' + u.id, 0)) || 0; });
+  if (!Number.isFinite(state.weaponIdx)) state.weaponIdx = -1;
+  if (!Number.isFinite(state.animalIdx)) state.animalIdx = -1;
+  ALL_UPGS.forEach(u => { state.upg[u.id] = Number(lsGet('u_' + u.id, 0)) || 0; });
 
   function saveState() {
     lsSet('money', Math.floor(state.money));
     lsSet('totalCoins', Math.floor(state.totalCoins));
     lsSet('digCount', state.digCount);
     lsSet('grainsRemoved', Math.floor(state.grainsRemoved));
-    lsSet('toolIdx', state.toolIdx);
+    lsSet('weaponIdx', state.weaponIdx);
+    lsSet('animalIdx', state.animalIdx);
+    lsSet('autoOn', state.autoOn);
     lsSet('won', state.won);
     lsSet('startMs', state.startMs);
-    [...SHOP_UPG, ...SHOP_AUTO].forEach(u => lsSet('u_' + u.id, state.upg[u.id] || 0));
+    ALL_UPGS.forEach(u => lsSet('u_' + u.id, state.upg[u.id] || 0));
+  }
+
+  // Buff timers (seconds)
+  let buffStream = 0;   // 5갈래 폭주 (x4)
+  let buffDual = 0;     // 쌍수 체험 (x2)
+  let buffRage = 0;     // 광란의 돌진 (cd / 4)
+  let buffGold = 0;     // 2배 동전
+
+  function buffDur() { return Math.round(30 * (1 + (state.upg.crate_dur || 0) * 0.2)); }
+  function isDualActive() { return (state.upg.dualWield || 0) > 0 || buffDual > 0; }
+  function coinMult() { return (1 + (state.upg.golden || 0) * 0.3) * (buffGold > 0 ? 2 : 1); }
+  function areaMult() { return 1 + (state.upg.biggerArea || 0) * 0.12; }
+  function effMult() { return (1 + (state.upg.biggerArea || 0) * 0.25) * (isDualActive() ? 2 : 1) * (buffStream > 0 ? 4 : 1); }
+  function curWeapon() { return state.weaponIdx >= 0 ? WEAPONS[state.weaponIdx] : null; }
+  function curAnimal() { return state.animalIdx >= 0 ? ANIMALS[state.animalIdx] : null; }
+  function upgCost(u) { return Math.floor(u.base * Math.pow(u.mult, state.upg[u.id] || 0)); }
+
+  function singleTapGrains() {
+    const w = curWeapon();
+    if (!w) return (state.upg.pick5 ? 5 : 1) * (buffStream > 0 ? 4 : 1) * (isDualActive() ? 2 : 1);
+    return Math.round(w.gps * 0.22 * effMult());
+  }
+  function holdGps() {
+    const w = curWeapon();
+    if (w) return Math.round(w.gps * effMult());
+    if (state.upg.holdPick) return Math.round(50 * effMult());
+    return 0;
+  }
+  function curRadius() {
+    const w = curWeapon();
+    return (w ? w.rad : 0.72) * areaMult();
+  }
+  function curDepth() {
+    const w = curWeapon();
+    return (w ? w.depth : 0.045) * (1 + (state.upg.biggerArea || 0) * 0.1);
   }
 
   // Audio
   let actx = null;
   function getAudio() { if (!state.sound) return null; try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; if (!actx) actx = new AC(); if (actx.state === 'suspended') actx.resume(); return actx; } catch { return null; } }
-  function sfxDig() { const c = getAudio(); if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(115 + Math.random() * 35, t); o.frequency.exponentialRampToValueAtTime(58, t + 0.06); g.gain.setValueAtTime(0.055, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.07); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.08); }
-  function sfxCoin(big) { const c = getAudio(); if (!c) return; const t = c.currentTime; (big ? [784, 1046] : [659]).forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f, t + i * 0.045); g.gain.setValueAtTime(0.055, t + i * 0.045); g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.045 + 0.14); o.connect(g).connect(c.destination); o.start(t + i * 0.045); o.stop(t + i * 0.045 + 0.16); }); }
-  function sfxBeep(pitch) { const c = getAudio(); if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(pitch, t); g.gain.setValueAtTime(0.04, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.06); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.07); }
+  function sfxDig() { const c = getAudio(); if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(115 + Math.random() * 40, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.055); g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.065); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.075); }
+  function sfxCoin(big) { const c = getAudio(); if (!c) return; const t = c.currentTime; (big ? [784, 1046] : [659]).forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f, t + i * 0.045); g.gain.setValueAtTime(0.055, t + i * 0.045); g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.045 + 0.13); o.connect(g).connect(c.destination); o.start(t + i * 0.045); o.stop(t + i * 0.045 + 0.15); }); }
+  function sfxBoom() { const c = getAudio(); if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(24, t + 0.28); g.gain.setValueAtTime(0.11, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.32); }
+  function sfxBeep(pitch) { const c = getAudio(); if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(pitch, t); g.gain.setValueAtTime(0.038, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.055); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.065); }
   function sfxWin() { const c = getAudio(); if (!c) return; const t = c.currentTime; [523, 659, 784, 1046].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f, t + i * 0.1); g.gain.setValueAtTime(0.09, t + i * 0.1); g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.1 + 0.35); o.connect(g).connect(c.destination); o.start(t + i * 0.1); o.stop(t + i * 0.1 + 0.36); }); }
 
-  function curTool() { return TOOLS[state.toolIdx] || TOOLS[0]; }
-  function curRadius() { return curTool().rad * (1 + (state.upg.radius || 0) * 0.1); }
-  function curDepth() { return curTool().depth * (1 + (state.upg.power || 0) * 0.2); }
-  function rollGrains(mult) {
-    const t = curTool(), j = 1 + (Math.random() * 2 - 1) * (t.jitter || 0.15);
-    const upgBoost = (1 + (state.upg.power || 0) * 0.25) * (1 + (state.upg.radius || 0) * 0.15);
-    return Math.max(1, Math.round(t.grains * j * upgBoost * (mult || 1)));
-  }
-  function addGrainsRemoved(n) {
-    state.grainsRemoved = Math.min(TOTAL_GRAINS, Math.max(0, state.grainsRemoved + Math.round(n)));
-    if (state.grainsRemoved >= TOTAL_GRAINS && !nailExposed) { nailExposed = true; showToast('🔩 모래산 바닥에서 마지막 대못이 드러났어요!', 'rare'); }
-  }
-  function spawnGrainPop(n, isBonus) {
-    const el = document.createElement('div');
-    el.className = 'pop-grain';
-    el.textContent = (isBonus ? '💣 -' : '-') + Math.round(n).toLocaleString('ko-KR') + '알';
-    el.style.left = (50 + (Math.random() * 14 - 7)) + '%';
-    if (isBonus) el.style.color = '#ffe45c';
-    document.body.appendChild(el);
-    requestAnimationFrame(() => el.classList.add('go'));
-    setTimeout(() => el.remove(), 660);
-  }
-  function coinMult() { return 1 + (state.upg.coinVal || 0) * 0.3; }
-  function upgCost(u) { return Math.floor(u.base * Math.pow(u.mult, state.upg[u.id] || 0)); }
-
-  // ---------- Procedural Semi-Realistic Sand & Dirt Textures ----------
+  // ---------- Procedural Sand & Dirt Textures ----------
   function makeSandTextures() {
     const sz = 256, c = document.createElement('canvas'), b = document.createElement('canvas');
     c.width = c.height = b.width = b.height = sz;
@@ -375,87 +374,86 @@
     const ctx = c.getContext('2d'), img = ctx.createImageData(sz, sz);
     for (let i = 0; i < sz * sz * 4; i += 4) {
       const n = (Math.random() - 0.5) * 28, p = Math.random() < 0.015 ? 40 : (Math.random() > 0.985 ? -34 : 0);
-      img.data[i] = Math.max(80, Math.min(220, 152 + n + p));
-      img.data[i + 1] = Math.max(60, Math.min(190, 120 + n * 0.85 + p));
-      img.data[i + 2] = Math.max(40, Math.min(150, 84 + n * 0.7 + p));
+      img.data[i] = Math.max(70, Math.min(200, 146 + n + p));
+      img.data[i + 1] = Math.max(55, Math.min(170, 118 + n * 0.9 + p * 0.85));
+      img.data[i + 2] = Math.max(40, Math.min(130, 86 + n * 0.75 + p * 0.7));
       img.data[i + 3] = 255;
     }
     ctx.putImageData(img, 0, 0);
-    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(16, 16); return t;
+    const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(14, 14);
+    return tex;
   }
 
-  // ---------- Scene ----------
-  const glWrap = document.getElementById('glWrap');
+  // ---------- Three.js Setup ----------
+  const canvas = document.getElementById('webglCanvas');
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); }
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
   catch { document.getElementById('noWebgl').style.display = 'flex'; return; }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.outputEncoding = THREE.sRGBEncoding;
-  glWrap.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x6db9e8);
-  scene.fog = new THREE.Fog(0xb9dff4, 42, 130);
+  scene.background = new THREE.Color(0x8ecae6);
+  scene.fog = new THREE.FogExp2(0x9bd2ea, 0.0082);
 
-  const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.1, 220);
+  const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.1, 260);
   camera.rotation.order = 'YXZ';
+  scene.add(camera);
   const player = { x: 0, y: 2.3, z: 22.5, yaw: 0, pitch: 0.06 };
 
-  scene.add(new THREE.HemisphereLight(0xf2f8ff, 0x9c7b52, 0.92));
-  const sun = new THREE.DirectionalLight(0xfff1d4, 1.08); sun.position.set(24, 38, 22); scene.add(sun);
-  const fill = new THREE.DirectionalLight(0xc2e2ff, 0.34); fill.position.set(-22, 18, -16); scene.add(fill);
+  scene.add(new THREE.HemisphereLight(0xfff7e6, 0x8f6b43, 0.92));
+  const sun = new THREE.DirectionalLight(0xfff0cc, 0.95);
+  sun.position.set(28, 42, 22); scene.add(sun);
 
-  // Solid FLAT dirt floor (y = 0, NEVER dug!)
-  const groundMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(180, 180).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ map: makeDirtTexture(), roughness: 0.97 })
+  // Solid flat dirt ground (y = 0)
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(180, 180),
+    new THREE.MeshStandardMaterial({ map: makeDirtTexture(), roughness: 0.98 })
   );
-  scene.add(groundMesh);
+  ground.rotation.x = -Math.PI / 2; scene.add(ground);
 
-  // Rolling green hills + wooden fence + clouds (NO ocean!)
-  const hillMat = new THREE.MeshStandardMaterial({ color: 0x6f9653, roughness: 0.95 });
-  [[-62,-55,34,16],[-18,-68,38,20],[38,-64,42,18],[74,-24,32,14],[-72,-8,30,13],[64,42,36,15],[-58,54,38,16],[4,72,44,17]].forEach(([x,z,r,h])=>{
-    const g = new THREE.SphereGeometry(r, 16, 10); g.scale(1.35, h / r, 0.95);
-    const m = new THREE.Mesh(g, hillMat); m.position.set(x, -3.5, z); scene.add(m);
-  });
-  const fenceMat = new THREE.MeshStandardMaterial({ color: 0x825e3c, roughness: 0.9 });
-  function buildFence(x0, z0, x1, z1, n) {
-    for (let i = 0; i <= n; i++) { const f = i / n; const p = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.85, 0.28), fenceMat); p.position.set(x0+(x1-x0)*f, 0.92, z0+(z1-z0)*f); scene.add(p); }
-    const len = Math.hypot(x1-x0, z1-z0), ang = Math.atan2(x1-x0, z1-z0);
+  // Distant green hills & fence
+  const hillMat = new THREE.MeshStandardMaterial({ color: 0x6ea055, roughness: 0.95 });
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2, rad = 64 + (i % 3) * 14;
+    const h = new THREE.Mesh(new THREE.SphereGeometry(18 + (i % 4) * 5, 16, 10), hillMat);
+    h.scale.set(1.4, 0.48, 1.1); h.position.set(Math.cos(a) * rad, -2.5, Math.sin(a) * rad);
+    scene.add(h);
+  }
+  const fenceMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.92 });
+  const fp = [[-36,-36],[36,-36],[36,36],[-36,36],[-36,-36]];
+  for (let s = 0; s < 4; s++) {
+    const [x0,z0] = fp[s], [x1,z1] = fp[s+1], len = Math.hypot(x1-x0,z1-z0), ang = Math.atan2(x1-x0,z1-z0);
     [0.7, 1.38].forEach(ry => { const r = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, len), fenceMat); r.position.set((x0+x1)/2, ry, (z0+z1)/2); r.rotation.y = ang; scene.add(r); });
+    for (let k = 0; k <= 8; k++) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.8, 0.24), fenceMat); post.position.set(x0+(x1-x0)*(k/8), 0.9, z0+(z1-z0)*(k/8)); scene.add(post); }
   }
-  buildFence(-38,-38,38,-38,18); buildFence(38,-38,38,38,18); buildFence(38,38,-38,38,18); buildFence(-38,38,-38,-38,18);
   const clouds = [];
+  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
   for (let i = 0; i < 8; i++) {
-    const cg = new THREE.Group(), cm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
-    [[-2,0,0,2.1],[0,0.6,0,2.7],[2.3,-0.1,0,2]].forEach(([x,y,z,r])=>{ const s = new THREE.Mesh(new THREE.SphereGeometry(r,10,8), cm); s.scale.set(1.25,0.65,0.85); s.position.set(x,y,z); cg.add(s); });
-    cg.position.set(-70 + i * 20, 29 + (i % 3) * 4, -52 + (i % 2) * 16); scene.add(cg); clouds.push(cg);
+    const cg = new THREE.Group();
+    for (let j = 0; j < 3; j++) { const b = new THREE.Mesh(new THREE.SphereGeometry(2.6 + (j%2)*1.1, 10, 8), cloudMat); b.position.set((j-1)*2.4, (j===1?0.7:0), 0); b.scale.set(1.25, 0.65, 0.9); cg.add(b); }
+    cg.position.set(-70 + i * 20, 26 + (i%3)*5, -48 - (i%2)*14); scene.add(cg); clouds.push(cg);
   }
-
-  // Work table behind spawn (Where the nail fell from!)
+  // Workbench prop behind spawn
   {
     const g = new THREE.Group();
-    const top = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.22, 1.5), new THREE.MeshStandardMaterial({ color: 0x9c6e44, roughness: 0.85 })); top.position.y = 1.25;
-    const legM = new THREE.MeshStandardMaterial({ color: 0x5c3e24, roughness: 0.9 });
-    [[-1.3,-0.5],[1.3,-0.5],[-1.3,0.5],[1.3,0.5]].forEach(([lx,lz])=>{ const l = new THREE.Mesh(new THREE.BoxGeometry(0.18,1.25,0.18), legM); l.position.set(lx,0.625,lz); g.add(l); });
-    const box = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.55, 0.55), new THREE.MeshStandardMaterial({ color: 0xe3b13d, roughness: 0.7 })); box.position.set(-0.6, 1.63, 0);
-    g.add(top, box); g.position.set(0, 0, 28.5); scene.add(g);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.16, 1.5), new THREE.MeshStandardMaterial({ color: 0x9a6b3e, roughness: 0.9 })); top.position.y = 1.05;
+    const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.72, 0.9), new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.65 })); box.position.set(-0.7, 1.49, 0);
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.85, 0.12), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 })); sign.position.set(0.8, 1.55, 0);
+    g.add(top, box, sign); g.position.set(0, 0, 28.5); scene.add(g);
   }
 
-  // ---------- HUGE WIDE SAND MOUNTAIN (Real Volume = 1,000,000,000 grains!) ----------
+  // ---------- GIANT SAND MOUNTAIN ----------
   const M_SIZE = 48, M_SEG = 68;
   const sandGeo = new THREE.PlaneGeometry(M_SIZE, M_SIZE, M_SEG, M_SEG);
   sandGeo.rotateX(-Math.PI / 2);
   const posAttr = sandGeo.attributes.position;
   const colors = new Float32Array(posAttr.count * 3);
-  const baseHeights = new Float32Array(posAttr.count);
   const tmpCol = new THREE.Color();
-  let totalInitVol = 1;
-  let curVol = 1;
+  let totalInitVol = 1, curVol = 1;
 
   function colorByHeight(i, h) {
-    if (h <= 0.06) { tmpCol.setHex(0xb89668); }
+    if (h <= 0.06) tmpCol.setHex(0xb89668);
     else {
       const band = Math.sin(h * 2.5);
       if (band > 0.35) tmpCol.setHex(0xf3dfb0);
@@ -475,12 +473,10 @@
       if (h > 0.05) h += (Math.sin(x * 0.28 + z * 0.14) * 0.42 + Math.cos(z * 0.34 - x * 0.18) * 0.35) * Math.min(1, core * 1.8);
       h = Math.max(-0.02, h);
       posAttr.setY(i, h);
-      baseHeights[i] = Math.max(0, h);
-      sum += baseHeights[i];
+      sum += Math.max(0, h);
       colorByHeight(i, h);
     }
-    totalInitVol = Math.max(1, sum);
-    curVol = sum;
+    totalInitVol = Math.max(1, sum); curVol = sum;
     posAttr.needsUpdate = true;
     sandGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     sandGeo.computeVertexNormals();
@@ -488,8 +484,7 @@
   initMountainHeights();
 
   const { map: sandMap, bump: sandBump } = makeSandTextures();
-  const sandMat = new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.14, vertexColors: true, roughness: 0.93, flatShading: false });
-  const sandMesh = new THREE.Mesh(sandGeo, sandMat);
+  const sandMesh = new THREE.Mesh(sandGeo, new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.14, vertexColors: true, roughness: 0.93, flatShading: false }));
   scene.add(sandMesh);
 
   function getHeightAt(x, z) {
@@ -498,117 +493,155 @@
     const gz = Math.max(0, Math.min(M_SEG, Math.round((z + M_SIZE / 2) / M_SIZE * M_SEG)));
     return Math.max(0, posAttr.getY(gz * (M_SEG + 1) + gx));
   }
-  function remainingGrains() {
-    return Math.max(0, Math.round(TOTAL_GRAINS - state.grainsRemoved));
-  }
+  function remainingGrains() { return Math.max(0, Math.round(TOTAL_GRAINS - state.grainsRemoved)); }
 
-  // ---------- THE ONE SINGLE REAL 3D '대못' (HIDDEN INSIDE THE MOUNTAIN!) ----------
+  // ---------- THE ONE SINGLE REAL 3D '대못' ----------
   const nailGroup = new THREE.Group();
   {
-    const metal = new THREE.MeshStandardMaterial({ color: 0x7b8085, metalness: 0.85, roughness: 0.32, emissive: 0x1a0804 });
+    const metal = new THREE.MeshStandardMaterial({ color: 0x7b8085, metalness: 0.85, roughness: 0.3, emissive: 0x220c05 });
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.03, 1.55, 10), metal);
     const head = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.16, 12), metal); head.position.y = 0.78;
-    const glint = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.48, 16).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({ color: 0xffe45c, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }));
+    const glint = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.5, 16).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({ color: 0xffe45c, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }));
     glint.position.y = 0.88;
-    nailGroup.add(shaft, head, glint);
-    nailGroup.rotation.set(0.38, 0.6, 0.25);
+    nailGroup.add(shaft, head, glint); nailGroup.rotation.set(0.38, 0.6, 0.25);
   }
   scene.add(nailGroup);
 
-  const nailPos = { x: 0, y: 1.5, z: 0 };
+  const beaconRing = new THREE.Mesh(
+    new THREE.RingGeometry(1.1, 1.55, 24).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+  );
+  beaconRing.visible = false; scene.add(beaconRing);
+
+  const nailPos = { x: 0, y: 2, z: -2 };
   let nailExposed = false;
   function placeNail(seed) {
-    // Choose a random spot genuinely INSIDE the sand mountain (under surface!)
-    let rng = seed || Math.floor(Math.random() * 999999) + 1;
-    state.nailSeed = rng; lsSet('nailSeed', rng);
-    const rand = () => { rng = (rng * 16807) % 2147483647; return (rng - 1) / 2147483646; };
-    let nx = 0, nz = -2, sh = 0;
-    for (let tries = 0; tries < 20; tries++) {
+    const s = seed || Math.floor(Math.random() * 999999);
+    state.nailSeed = s; lsSet('nailSeed', s);
+    let t = s; const rand = () => { t = (t * 16807) % 2147483647; return (t - 1) / 2147483646; };
+    for (let k = 0; k < 20; k++) {
       const a = rand() * Math.PI * 2, r = 2.5 + rand() * 11.5;
-      nx = Math.cos(a) * r; nz = -2 + Math.sin(a) * r;
-      sh = getHeightAt(nx, nz);
-      if (sh >= 2.2) break;
+      const nx = Math.cos(a) * r, nz = -2 + Math.sin(a) * r, surf = getHeightAt(nx, nz);
+      if (surf > 2.2) { nailPos.x = nx; nailPos.z = nz; nailPos.y = Math.max(0.4, surf * (0.28 + rand() * 0.44)); break; }
     }
-    // Buried randomly inside (at least 0.6m above floor, clearly beneath initial surface)
-    const ny = Math.max(0.55, Math.min(sh - 0.9, 0.6 + rand() * Math.max(0.5, sh - 1.8)));
-    nailPos.x = nx; nailPos.y = ny; nailPos.z = nz;
-    nailGroup.position.set(nx, ny, nz);
-    nailExposed = false;
-    checkNailExposed();
+    nailGroup.position.set(nailPos.x, nailPos.y, nailPos.z);
+    nailExposed = false; checkNailExposed();
+  }
+  function checkNailExposed() {
+    const surf = getHeightAt(nailPos.x, nailPos.z);
+    if (surf <= nailPos.y + 0.52 || remainingGrains() <= 0) nailExposed = true;
+    nailGroup.visible = nailExposed && !state.won;
   }
   placeNail(state.nailSeed);
 
-  function checkNailExposed() {
-    if (state.won) { nailExposed = true; return; }
-    const surf = getHeightAt(nailPos.x, nailPos.z);
-    nailExposed = surf <= nailPos.y + 0.55;
-    nailGroup.visible = nailExposed; // physically hidden while buried!
-  }
-
-  // Target dig ring
+  // Target ring
   const ringMesh = new THREE.Mesh(
-    new THREE.RingGeometry(0.76, 1.0, 28).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: 0xffe45c, side: THREE.DoubleSide, transparent: true, opacity: 0.88 })
+    new THREE.RingGeometry(0.84, 1.0, 28).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, transparent: true, opacity: 0.78 })
   );
-  scene.add(ringMesh);
+  ringMesh.visible = false; scene.add(ringMesh);
 
-  // Supply Crate (occasional fun bonus, never wipes the mountain)
-  let crateObj = null;
+  // Multiple Mystery Crates (also trigger metal detector!)
+  const crates = [];
   function spawnCrate() {
-    if (crateObj || state.won) return;
-    const a = Math.random() * Math.PI * 2, r = 4 + Math.random() * 12;
-    const x = Math.cos(a) * r, z = -2 + Math.sin(a) * r;
-    const y = getHeightAt(x, z);
-    if (y < 0.8) return;
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 0.95), new THREE.MeshStandardMaterial({ color: 0xd93829, emissive: 0x4d1100 }));
-    mesh.position.set(x, y + 0.48, z); scene.add(mesh);
-    crateObj = { mesh, x, z, phase: 0 };
+    if (crates.length >= 2) return;
+    const a = Math.random() * Math.PI * 2, r = 3.5 + Math.random() * 12.5;
+    const cx = Math.cos(a) * r, cz = -2 + Math.sin(a) * r, cy = getHeightAt(cx, cz);
+    if (cy < 0.8) return;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 0.95), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45, metalness: 0.35, emissive: 0x5c2f00 }));
+    m.position.set(cx, cy + 0.52, cz); scene.add(m);
+    crates.push({ x: cx, z: cz, y: cy + 0.52, mesh: m, phase: Math.random() * 6 });
   }
-  setTimeout(spawnCrate, 4500);
+  spawnCrate();
 
-  // First-person 3D Tools (5 tiers matching TOOLS)
-  scene.add(camera);
-  const toolPivot = new THREE.Group(); toolPivot.position.set(0.52, -0.44, -0.92); camera.add(toolPivot);
-  const toolMeshes = [];
-  { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(0.18,0.18,0.6), new THREE.MeshStandardMaterial({color:0xe8b48c,roughness:0.75}))); const f = new THREE.Mesh(new THREE.BoxGeometry(0.24,0.22,0.24), new THREE.MeshStandardMaterial({color:0x4a4e54,roughness:0.85})); f.position.set(0,0.02,-0.32); g.add(f); toolPivot.add(g); toolMeshes.push(g); }
-  { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.028,0.032,0.62,8).rotateX(Math.PI/2), new THREE.MeshStandardMaterial({color:0x8c5a32}))); const bl = new THREE.Mesh(new THREE.BoxGeometry(0.18,0.03,0.28), new THREE.MeshStandardMaterial({color:0xcad2d9,metalness:0.65,roughness:0.3})); bl.position.set(0,-0.01,-0.4); g.add(bl); toolPivot.add(g); toolMeshes.push(g); }
-  { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.032,0.036,0.92,10).rotateX(Math.PI/2), new THREE.MeshStandardMaterial({color:0xc9933b}))); const sc = new THREE.Mesh(new THREE.BoxGeometry(0.3,0.04,0.4), new THREE.MeshStandardMaterial({color:0xf2c12e,metalness:0.35,roughness:0.4})); sc.position.set(0,-0.02,-0.58); g.add(sc); toolPivot.add(g); toolMeshes.push(g); }
-  { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(0.28,0.28,0.62), new THREE.MeshStandardMaterial({color:0xff6b21,roughness:0.45}))); const nz = new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.09,0.65,12).rotateX(Math.PI/2), new THREE.MeshStandardMaterial({color:0x2e3338,metalness:0.5})); nz.position.set(0,-0.02,-0.58); g.add(nz); toolPivot.add(g); toolMeshes.push(g); }
-  { const g = new THREE.Group(); const bm = new THREE.Mesh(new THREE.BoxGeometry(0.18,0.24,1.15), new THREE.MeshStandardMaterial({color:0xf4b400,metalness:0.35})); bm.position.set(0,0.08,-0.25); bm.rotation.x=0.2; const bk = new THREE.Mesh(new THREE.BoxGeometry(0.46,0.34,0.4), new THREE.MeshStandardMaterial({color:0x2b2d30,metalness:0.65})); bk.position.set(0,-0.18,-0.82); g.add(bm,bk); toolPivot.add(g); toolMeshes.push(g); }
-  function syncToolMesh() { toolMeshes.forEach((m, i) => m.visible = (i === state.toolIdx)); }
-  syncToolMesh();
-
-  // Small Cute Crab Skill (BALANCED: modest narrow nibbling, never wipes half the mountain!)
-  const crabMesh = new THREE.Group();
-  {
-    const sh = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.42, 0.78), new THREE.MeshStandardMaterial({ color: 0xe6392e, roughness: 0.5 })); sh.position.y = 0.3;
-    const cl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.32, 0.42), new THREE.MeshStandardMaterial({ color: 0xff5a4a })); cl.position.set(-0.7, 0.35, -0.35);
-    const cr = cl.clone(); cr.position.x = 0.7; crabMesh.add(sh, cl, cr); crabMesh.visible = false; scene.add(crabMesh);
+  // First-person 3D Dual-Wield Tools
+  function buildToolMesh(wIdx) {
+    const g = new THREE.Group();
+    if (wIdx < 0) {
+      const palm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.11, 0.28), new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.85 }));
+      g.add(palm); return g;
+    }
+    const w = WEAPONS[wIdx];
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.22, 0.78), new THREE.MeshStandardMaterial({ color: w.col, roughness: 0.4, metalness: 0.35 }));
+    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.08 + wIdx * 0.015, 0.12 + wIdx * 0.015, 0.42, 10), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 }));
+    nozzle.rotation.x = Math.PI / 2; nozzle.position.z = -0.52;
+    g.add(body, nozzle);
+    return g;
   }
-  let crabActive = false, crabTimer = 0, crabCd = 0, crabNib = 0;
+  const toolPivotR = new THREE.Group(); toolPivotR.position.set(0.54, -0.44, -0.82); camera.add(toolPivotR);
+  const toolPivotL = new THREE.Group(); toolPivotL.position.set(-0.54, -0.44, -0.82); camera.add(toolPivotL);
+  function syncToolMeshes() {
+    while (toolPivotR.children.length) toolPivotR.remove(toolPivotR.children[0]);
+    while (toolPivotL.children.length) toolPivotL.remove(toolPivotL.children[0]);
+    toolPivotR.add(buildToolMesh(state.weaponIdx));
+    toolPivotL.add(buildToolMesh(state.weaponIdx));
+    toolPivotL.visible = isDualActive();
+  }
+  syncToolMeshes();
 
-  const particles = [], partGeo = new THREE.BoxGeometry(0.13, 0.13, 0.13), partMat = new THREE.MeshBasicMaterial({ color: 0xe9c987 });
-  function spawnBurst(x, y, z, cnt) {
-    for (let i = 0; i < cnt; i++) {
-      if (particles.length > 60) scene.remove(particles.shift().m);
-      const m = new THREE.Mesh(partGeo, partMat); m.position.set(x, y + 0.16, z); scene.add(m);
-      particles.push({ m, vx: (Math.random() - 0.5) * 4, vy: 2 + Math.random() * 3.2, vz: (Math.random() - 0.5) * 4, life: 0.55 });
+  // Active Animal Cannon projectiles
+  const projectiles = [];
+  function spawnAnimalProjectile(angleOffset) {
+    const a = curAnimal(); if (!a) return;
+    const redChance = 0.02 + (state.upg.animal_red || 0) * 0.02;
+    const isRed = (state.upg.animal_red || 0) > 0 && Math.random() < redChance;
+    const sc = a.scale * (isRed ? 1.9 : 1.0);
+    const g = new THREE.Group();
+    const sh = new THREE.Mesh(new THREE.SphereGeometry(0.45 * sc, 10, 8), new THREE.MeshStandardMaterial({ color: isRed ? 0xdc2626 : a.col, roughness: 0.5, emissive: isRed ? 0x550000 : 0x000000 }));
+    sh.scale.set(1.15, 0.75, 1.2);
+    const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.08 * sc, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    e1.position.set(-0.22 * sc, 0.22 * sc, -0.42 * sc);
+    const e2 = e1.clone(); e2.position.x = 0.22 * sc;
+    g.add(sh, e1, e2);
+    const yaw = player.yaw + angleOffset;
+    g.position.set(player.x - Math.sin(yaw) * 1.4, Math.max(0.4, player.y - 0.5), player.z - Math.cos(yaw) * 1.4);
+    g.rotation.y = yaw;
+    scene.add(g);
+    projectiles.push({ mesh: g, yaw, life: 3.4, nib: 0, isRed, animal: a });
+  }
+
+  // Particles
+  const particles = [], pGeo = new THREE.BoxGeometry(0.11, 0.11, 0.11), pMat = new THREE.MeshBasicMaterial({ color: 0xebd09a }), fMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+  function spawnBurst(x, y, z, n, fiery) {
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.Mesh(pGeo, fiery ? fMat : pMat);
+      m.position.set(x + (Math.random() - 0.5) * 0.6, y + 0.12, z + (Math.random() - 0.5) * 0.6);
+      scene.add(m);
+      particles.push({ m, vx: (Math.random() - 0.5) * (fiery ? 8 : 4.2), vy: 2.2 + Math.random() * (fiery ? 6.5 : 3.5), vz: (Math.random() - 0.5) * (fiery ? 8 : 4.2), life: fiery ? 0.65 : 0.42 });
     }
   }
 
-  // Deform mountain ONLY down to y = 0 (never negative!) and track real volume delta
+  // ---------- Grain & Volume Accounting ----------
+  let toastTimer = null; const toastEl = document.getElementById('toast');
+  function showToast(msg, kind) { toastEl.textContent = msg; toastEl.className = 'toast show' + (kind ? ' ' + kind : ''); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2100); }
+  function spawnGrainPop(n, label, color) {
+    const el = document.createElement('div'); el.className = 'pop-grain';
+    el.textContent = (label ? label + ' ' : '-') + Math.round(n).toLocaleString('ko-KR') + '알';
+    el.style.left = (50 + (Math.random() * 14 - 7)) + '%';
+    if (color) el.style.color = color;
+    document.body.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('go'));
+    setTimeout(() => el.remove(), 660);
+  }
+  function addGrainsRemoved(n) {
+    state.grainsRemoved = Math.min(TOTAL_GRAINS, Math.max(0, state.grainsRemoved + Math.round(n)));
+    if (state.grainsRemoved >= TOTAL_GRAINS && !nailExposed) {
+      nailExposed = true; checkNailExposed();
+      showToast('🔩 모래산이 전부 깎여 마지막 대못이 드러났어요!!', 'rare');
+    }
+  }
+
   const raycaster = new THREE.Raycaster(), centerNdc = new THREE.Vector2(0, 0);
   function deformAt(wx, wz, rad, depth) {
     let removed = 0; const rSq = rad * rad;
     for (let i = 0; i < posAttr.count; i++) {
       const vx = posAttr.getX(i), vz = posAttr.getZ(i), dSq = (vx - wx) * (vx - wx) + (vz - wz) * (vz - wz);
       if (dSq < rSq) {
-        const curY = posAttr.getY(i);
-        if (curY <= 0.0) continue;
+        const curY = posAttr.getY(i); if (curY <= 0.0) continue;
         const fall = 1 - Math.sqrt(dSq) / rad;
         const nextY = Math.max(-0.02, curY - depth * fall);
         const delta = Math.max(0, curY - Math.max(0, nextY));
-        if (delta > 0.002) { posAttr.setY(i, nextY); colorByHeight(i, nextY); removed += delta; }
+        if (delta > 0.001) { posAttr.setY(i, nextY); colorByHeight(i, nextY); removed += delta; }
       }
     }
     if (removed > 0) {
@@ -619,51 +652,61 @@
     return removed;
   }
 
-  let toastTimer = null; const toastEl = document.getElementById('toast');
-  function showToast(msg, kind) { toastEl.textContent = msg; toastEl.className = 'toast show' + (kind ? ' ' + kind : ''); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800); }
+  function tryDropCoin(probBoost) {
+    const r = Math.random();
+    const boost = coinMult();
+    let coin = 0;
+    if (r < 0.024 * (probBoost || 1)) { coin = Math.round(25 * boost); sfxCoin(true); showToast('✨ 금화 발견! +' + coin + '원', 'rare'); }
+    else if (r < 0.14 * (probBoost || 1)) { coin = Math.round(5 * boost); sfxCoin(false); }
+    else if (r < 0.56 * (probBoost || 1)) { coin = Math.round(1 * boost); }
+    if (coin > 0) { state.money += coin; state.totalCoins += coin; }
+  }
 
-  let swingAnim = 0, doubleCoinTimer = 0;
-  function performDig(wx, wz, wy, fromTap) {
-    if (state.won || wy <= 0.04) return;
-    const removed = deformAt(wx, wz, curRadius(), curDepth());
+  function triggerCrate(idx, wx, wz) {
+    const c = crates[idx]; scene.remove(c.mesh); crates.splice(idx, 1);
+    const dur = buffDur();
+    const roll = Math.random();
+    if (roll < 0.28) {
+      // Bomb
+      deformAt(wx, wz, curRadius() * 2.2, curDepth() * 2.8);
+      const g = Math.round(Math.max(12000, singleTapGrains() * 14));
+      addGrainsRemoved(g); spawnBurst(wx, getHeightAt(wx, wz) + 0.3, wz, 14, true);
+      const bonus = Math.round(25 * coinMult()); state.money += bonus; state.totalCoins += bonus;
+      sfxBoom(); spawnGrainPop(g, '💣', '#fde047'); showToast('💣 폭탄 상자! 대폭발 + ' + bonus + '원', 'rare');
+    } else if (roll < 0.54) {
+      buffStream = dur; sfxCoin(true); showToast('🔥 5갈래 폭주! ' + dur + '초간 무기 ×4배!', 'rare');
+    } else if (roll < 0.78) {
+      buffDual = dur; syncToolMeshes(); sfxCoin(true); showToast('🤲 쌍수 체험! ' + dur + '초간 양손 장착!', 'rare');
+    } else {
+      buffRage = dur; sfxCoin(true); showToast('⚡ 광란의 돌진! ' + dur + '초간 쿨타임 초단축!', 'rare');
+    }
+    const cd = Math.max(4000, 14000 - (state.upg.crate_rate || 0) * 1600);
+    setTimeout(spawnCrate, cd);
+  }
+
+  function checkCratesHit(wx, wz, rad) {
+    for (let i = crates.length - 1; i >= 0; i--) {
+      if (Math.hypot(crates[i].x - wx, crates[i].z - wz) < rad + 1.05) {
+        triggerCrate(i, wx, wz);
+      }
+    }
+  }
+
+  let swingAnim = 0;
+  function performDig(wx, wz, wy, mult, showPop) {
+    if (state.won || wy <= 0.03) return;
+    const removed = deformAt(wx, wz, curRadius(), curDepth() * Math.min(2, mult || 1));
     if (removed <= 0) return;
     state.digCount++;
-    const dugGrains = rollGrains(1);
-    addGrainsRemoved(dugGrains);
-    spawnGrainPop(dugGrains, false);
-    spawnBurst(wx, wy, wz, fromTap ? 6 : 4);
+    const g = Math.max(1, Math.round(singleTapGrains() * (mult || 1)));
+    addGrainsRemoved(g);
+    if (showPop) spawnGrainPop(g, '', '#fff6d1');
+    spawnBurst(wx, wy, wz, buffStream > 0 ? 9 : 5, buffStream > 0);
     swingAnim = 1; sfxDig();
-
-    // Realistic coin drops buried in sand (1원 / 5원 / 25원 gold!)
-    const r = Math.random();
-    let coin = 0;
-    const boost = (doubleCoinTimer > 0 ? 2 : 1) * coinMult();
-    if (r < 0.025) { coin = Math.round(25 * boost); sfxCoin(true); showToast('✨ 금화 발견! +' + coin + '원', 'rare'); }
-    else if (r < 0.14) { coin = Math.round(5 * boost); sfxCoin(false); }
-    else if (r < 0.58) { coin = Math.round(1 * boost); }
-    if (coin > 0) { state.money += coin; state.totalCoins += coin; }
-
-    // Check crate hit
-    if (crateObj && Math.hypot(crateObj.x - wx, crateObj.z - wz) < curRadius() + 1.0) {
-      scene.remove(crateObj.mesh); crateObj = null;
-      if (Math.random() < 0.5) {
-        doubleCoinTimer = 15; sfxCoin(true); showToast('📦 보급 상자! 15초간 동전 보상 2배!', 'rare');
-      } else {
-        deformAt(wx, wz, curRadius() * 1.85, curDepth() * 2.2);
-        const bombGrains = rollGrains(2.8);
-        addGrainsRemoved(bombGrains);
-        spawnGrainPop(bombGrains, true);
-        const bonus = Math.round(25 * boost); state.money += bonus; state.totalCoins += bonus;
-        sfxCoin(true); showToast('💣 미니 폭탄 상자! 주변 정리 + ' + bonus + '원', 'rare');
-      }
-      setTimeout(spawnCrate, 18000 - (state.upg.crate || 0) * 1800);
-    }
-
-    if (nailExposed) {
-      showToast('🔩 앗!! 모래 속에서 대못이 튀어나왔어요!!', 'rare');
-    }
-    saveState();
-    renderHUD();
+    tryDropCoin(1);
+    checkCratesHit(wx, wz, curRadius());
+    if (nailExposed && !state.won) showToast('🔩 앗!! 모래 속에서 대못이 튀어나왔어요!!', 'rare');
+    saveState(); renderHUD();
   }
 
   function pickUpNail() {
@@ -672,7 +715,7 @@
     const sec = Math.max(1, Math.round((Date.now() - state.startMs) / 1000));
     const cleared = ((state.grainsRemoved / TOTAL_GRAINS) * 100).toFixed(state.grainsRemoved < TOTAL_GRAINS * 0.01 ? 4 : 2);
     document.getElementById('winDesc').innerHTML =
-      '진짜 10억 모래알 속에 숨겨진 <b>단 하나의 대못</b>을 찾았습니다!<br><br>' +
+      '10억 모래알 속에 숨겨진 <b>단 하나의 대못</b>을 찾았습니다!<br><br>' +
       '깎아낸 모래산: <b>' + cleared + '%</b><br>' +
       '소요 시간: <b>' + Math.floor(sec / 60) + '분 ' + (sec % 60) + '초</b><br>' +
       '총 획득 동전: <b>' + state.totalCoins.toLocaleString('ko-KR') + '원</b>';
@@ -680,84 +723,147 @@
     renderHUD();
   }
 
-  // Controls
-  const joyZone = document.getElementById('joyZone'), joyKnob = document.getElementById('joyKnob'), digBtn = document.getElementById('digBtn'), digSubTxt = document.getElementById('digSubTxt'), crabBtn = document.getElementById('crabBtn'), nailCtaBtn = document.getElementById('nailCtaBtn'), crosshair = document.getElementById('crosshair'), detBadge = document.getElementById('detBadge');
-  let joyId = null, joyX = 0, joyY = 0, lookId = null, lookLX = 0, lookLY = 0, holdDig = false, digAccum = 0; const keys = {};
-  joyZone.addEventListener('pointerdown', e => { e.stopPropagation(); joyId = e.pointerId; try { joyZone.setPointerCapture(e.pointerId); } catch {} updJoy(e); });
-  joyZone.addEventListener('pointermove', e => { if (e.pointerId === joyId) updJoy(e); });
-  const endJoy = e => { if (e.pointerId !== joyId) return; joyId = null; joyX = 0; joyY = 0; joyKnob.style.transform = 'translate(0,0)'; };
-  joyZone.addEventListener('pointerup', endJoy); joyZone.addEventListener('pointercancel', endJoy);
-  function updJoy(e) { const r = joyZone.getBoundingClientRect(); let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); const maxR = 40, len = Math.hypot(dx, dy); if (len > maxR) { dx = dx / len * maxR; dy = dy / len * maxR; } joyX = dx / maxR; joyY = dy / maxR; joyKnob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; }
+  // ---------- Controls & Skills ----------
+  const joyZone = document.getElementById('joyZone'), joyKnob = document.getElementById('joyKnob');
+  const digBtn = document.getElementById('digBtn'), digSubTxt = document.getElementById('digSubTxt');
+  const autoBtn = document.getElementById('autoBtn'), chargeBtn = document.getElementById('chargeBtn'), cannonBtn = document.getElementById('cannonBtn');
+  const nailCtaBtn = document.getElementById('nailCtaBtn'), crosshair = document.getElementById('crosshair'), detBadge = document.getElementById('detBadge');
+  let joyId = null, joyX = 0, joyY = 0, lookId = null, lookLX = 0, lookLY = 0, holdDig = false, digAccum = 0, lastHit = null;
+  let cannonCd = 0, chargeCd = 0, chargeTimer = 0, auraTimer = 5;
+  const keys = {};
 
-  let lastHit = null;
-  glWrap.addEventListener('pointerdown', e => { lookId = e.pointerId; lookLX = e.clientX; lookLY = e.clientY; });
-  window.addEventListener('pointermove', e => { if (e.pointerId !== lookId) return; player.yaw -= (e.clientX - lookLX) * 0.0052; player.pitch = Math.max(-0.95, Math.min(0.65, player.pitch - (e.clientY - lookLY) * 0.0046)); lookLX = e.clientX; lookLY = e.clientY; });
-  window.addEventListener('pointerup', e => { if (e.pointerId === lookId) lookId = null; });
-  window.addEventListener('pointercancel', e => { if (e.pointerId === lookId) lookId = null; });
+  function updJoy(e) { const r = joyZone.getBoundingClientRect(); let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); const maxR = 40, len = Math.hypot(dx, dy); if (len > maxR) { dx = dx / len * maxR; dy = dy / len * maxR; } joyX = dx / maxR; joyY = dy / maxR; joyKnob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; }
+  joyZone.addEventListener('pointerdown', e => { joyId = e.pointerId; joyZone.setPointerCapture(e.pointerId); updJoy(e); });
+  joyZone.addEventListener('pointermove', e => { if (e.pointerId === joyId) updJoy(e); });
+  joyZone.addEventListener('pointerup', e => { if (e.pointerId === joyId) { joyId = null; joyX = joyY = 0; joyKnob.style.transform = 'translate(0,0)'; } });
+
+  canvas.addEventListener('pointerdown', e => { lookId = e.pointerId; lookLX = e.clientX; lookLY = e.clientY; });
+  canvas.addEventListener('pointermove', e => {
+    if (e.pointerId !== lookId) return;
+    player.yaw -= (e.clientX - lookLX) * 0.006;
+    player.pitch = Math.max(-0.92, Math.min(0.92, player.pitch - (e.clientY - lookLY) * 0.0055));
+    lookLX = e.clientX; lookLY = e.clientY;
+  });
+  canvas.addEventListener('pointerup', e => { if (e.pointerId === lookId) lookId = null; });
+  window.addEventListener('keydown', e => { keys[e.code] = true; });
+  window.addEventListener('keyup', e => { keys[e.code] = false; });
 
   digBtn.addEventListener('pointerdown', e => {
-    e.stopPropagation(); digBtn.classList.add('active');
-    if (nailExposed && lastHit && Math.hypot(lastHit.x - nailPos.x, lastHit.z - nailPos.z) < 2.2) { pickUpNail(); return; }
-    if (lastHit) performDig(lastHit.x, lastHit.z, lastHit.y, true);
-    if (state.upg.hold > 0) holdDig = true;
+    e.preventDefault(); holdDig = true; digBtn.classList.add('active');
+    if (lastHit) performDig(lastHit.x, lastHit.z, lastHit.y, 1, true);
   });
-  const stopDig = () => { holdDig = false; digBtn.classList.remove('active'); };
-  digBtn.addEventListener('pointerup', stopDig); digBtn.addEventListener('pointercancel', stopDig); digBtn.addEventListener('pointerleave', stopDig);
+  digBtn.addEventListener('pointerup', () => { holdDig = false; digBtn.classList.remove('active'); });
+  digBtn.addEventListener('pointercancel', () => { holdDig = false; digBtn.classList.remove('active'); });
+
+  autoBtn.addEventListener('click', () => {
+    if (!state.upg.autoToggle) return;
+    state.autoOn = !state.autoOn; saveState(); renderHUD();
+    showToast(state.autoOn ? '🔁 자동 파기 ON!' : '⏸️ 자동 파기 OFF');
+  });
+
+  cannonBtn.addEventListener('click', () => {
+    if (!curAnimal() || cannonCd > 0) return;
+    const count = 1 + (state.upg.animal_multi || 0);
+    for (let i = 0; i < count; i++) {
+      const off = count === 1 ? 0 : ((i / (count - 1)) - 0.5) * 0.42;
+      spawnAnimalProjectile(off);
+    }
+    cannonCd = Math.max(2.5, 9.5 * Math.pow(0.85, state.upg.animal_cd || 0));
+    showToast(curAnimal().emo + ' ' + curAnimal().name + ' ' + count + '마리 발사!');
+    renderHUD();
+  });
+
+  chargeBtn.addEventListener('click', () => {
+    if (!state.upg.charge || chargeCd > 0) return;
+    chargeTimer = 0.48;
+    const baseCd = Math.max(2.2, 8.0 * Math.pow(0.82, state.upg.charge_cd || 0));
+    chargeCd = buffRage > 0 ? Math.max(0.8, baseCd / 4) : baseCd;
+    showToast('⚡ 돌진!! 최대 50만 알 관통!', 'rare');
+    renderHUD();
+  });
+
   nailCtaBtn.addEventListener('click', pickUpNail);
-  window.addEventListener('keydown', e => { keys[e.code] = true; }); window.addEventListener('keyup', e => { keys[e.code] = false; });
 
-  crabBtn.addEventListener('click', () => {
-    if ((state.upg.crab || 0) <= 0 || crabActive || crabCd > 0 || state.won) return;
-    crabActive = true; crabTimer = 8.0; crabCd = Math.max(12, 24 - state.upg.crab * 2);
-    crabMesh.visible = true; crabMesh.position.set(player.x, getHeightAt(player.x, player.z) + 0.05, player.z - 2.2);
-    crabMesh.rotation.y = player.yaw; showToast('🦀 작은 꽃게 출동! 8초간 앞쪽 모래를 야금야금 파먹어요!');
-  });
+  // ---------- UI Rendering ----------
+  const remainTxt = document.getElementById('remainTxt'), barFill = document.getElementById('barFill'), moneyTxt = document.getElementById('moneyTxt'), dpsTxt = document.getElementById('dpsTxt'), nailStatTxt = document.getElementById('nailStatTxt'), pctTxt = document.getElementById('pctTxt'), soundBtn = document.getElementById('soundBtn'), buffStrip = document.getElementById('buffStrip'), shopMoneyTxt = document.getElementById('shopMoneyTxt'), receiptBox = document.getElementById('receiptBox');
 
-  // UI Rendering
-  const remainTxt = document.getElementById('remainTxt'), barFill = document.getElementById('barFill'), moneyTxt = document.getElementById('moneyTxt'), toolTxt = document.getElementById('toolTxt'), nailStatTxt = document.getElementById('nailStatTxt'), pctTxt = document.getElementById('pctTxt'), soundBtn = document.getElementById('soundBtn'), receiptBox = document.getElementById('receiptBox');
   function renderHUD() {
     const rem = remainingGrains(), pct = Math.min(100, (state.grainsRemoved / TOTAL_GRAINS) * 100);
     remainTxt.textContent = rem.toLocaleString('ko-KR') + '알';
-    barFill.style.width = (pct > 0 ? Math.max(0.4, pct) : 0) + '%';
+    barFill.style.width = (pct > 0 ? Math.max(0.35, pct) : 0) + '%';
     pctTxt.textContent = pct.toFixed(pct === 0 ? 0 : (pct < 0.01 ? 5 : (pct < 1 ? 3 : 1))) + '%';
-    moneyTxt.textContent = Math.floor(state.money).toLocaleString('ko-KR') + '원' + (doubleCoinTimer > 0 ? ' (2배!)' : '');
-    toolTxt.textContent = curTool().name;
-    nailStatTxt.textContent = state.won ? '회수!' : (nailExposed ? '발견됨!' : '숨겨짐');
-    digSubTxt.textContent = state.upg.hold > 0 ? 'HOLD' : 'TAP';
-    crabBtn.classList.toggle('show', (state.upg.crab || 0) > 0);
+    moneyTxt.textContent = Math.floor(state.money).toLocaleString('ko-KR') + '원';
+    shopMoneyTxt.textContent = Math.floor(state.money).toLocaleString('ko-KR') + '원';
+    const w = curWeapon();
+    dpsTxt.textContent = w ? (w.emo + ' ' + Math.round(w.gps * effMult()).toLocaleString('ko-KR') + '/초') : ('손 ' + singleTapGrains() + '알');
+    nailStatTxt.textContent = state.won ? '🔩 회수!' : (nailExposed ? '🔩 발견!' : '🔩 숨겨짐');
+    digSubTxt.textContent = w ? (isDualActive() ? '쌍수' : 'HOLD') : (state.upg.holdPick ? '50/초' : (state.upg.pick5 ? '5알' : '1알'));
+
+    autoBtn.classList.toggle('show', (state.upg.autoToggle || 0) > 0);
+    autoBtn.classList.toggle('on', state.autoOn);
+    autoBtn.textContent = state.autoOn ? 'AUTO ON' : 'AUTO';
+    chargeBtn.classList.toggle('show', (state.upg.charge || 0) > 0);
+    cannonBtn.classList.toggle('show', !!curAnimal());
     nailCtaBtn.style.display = (nailExposed && !state.won) ? 'block' : 'none';
     soundBtn.textContent = state.sound ? '🔊' : '🔇';
+
+    let bh = '';
+    if (buffStream > 0) bh += '<span class="buff-pill">🔥 5갈래 ' + Math.ceil(buffStream) + 's</span>';
+    if (buffDual > 0) bh += '<span class="buff-pill dual">🤲 쌍수 ' + Math.ceil(buffDual) + 's</span>';
+    if (buffRage > 0) bh += '<span class="buff-pill rage">⚡ 광란 ' + Math.ceil(buffRage) + 's</span>';
+    buffStrip.innerHTML = bh;
   }
-  function renderToolsTab() {
-    const v = document.getElementById('view-tools'); v.innerHTML = '';
-    TOOLS.forEach(t => {
-      const owned = t.idx <= state.toolIdx, next = t.idx === state.toolIdx + 1, can = next && state.money >= t.cost;
-      const d = document.createElement('div'); d.className = 'upg-card' + (owned ? ' owned' : (can ? ' can-buy' : ''));
-      d.innerHTML = '<div class="upg-emo">' + t.emo + '</div><div class="upg-info"><div><span class="upg-name">' + t.name + '</span></div><div class="upg-desc">' + t.desc + '</div></div>' +
-        (owned ? '<button class="buy-btn done" disabled>보유</button>' : '<button class="buy-btn" data-tool="' + t.idx + '"' + (can ? '' : ' disabled') + '>' + t.cost + '원</button>');
-      v.appendChild(d);
+
+  function cardHTML(item, opts) {
+    const cls = 'upg-card' + (opts.owned ? ' owned' : (opts.can ? ' can-buy' : ''));
+    const lv = opts.lvText ? '<span class="upg-lv">' + opts.lvText + '</span>' : '';
+    const btn = opts.owned
+      ? '<button class="buy-btn done" disabled>' + (opts.doneText || '보유') + '</button>'
+      : '<button class="buy-btn" ' + opts.attr + (opts.can ? '' : ' disabled') + '>' + opts.cost + '원</button>';
+    return '<div class="' + cls + '"><div class="upg-emo">' + item.emo + '</div><div class="upg-info"><div><span class="upg-name">' + item.name + '</span>' + lv + '</div><div class="upg-desc">' + item.desc + '</div></div>' + btn + '</div>';
+  }
+
+  function renderAllTabs() {
+    let hMain = '<div class="sec-lbl">✋ 수작업 & 핵심 강화</div>';
+    HAND_UPG.forEach(u => {
+      const lv = state.upg[u.id] || 0, max = lv >= u.max, cost = upgCost(u);
+      hMain += cardHTML(u, { owned: max, can: !max && state.money >= cost, cost, lvText: u.max > 1 ? 'Lv.' + lv + '/' + u.max : '', doneText: 'MAX', attr: 'data-upg="' + u.id + '"' });
     });
-  }
-  function renderListTab(elId, list) {
-    const v = document.getElementById(elId); v.innerHTML = '';
-    list.forEach(u => {
-      const lv = state.upg[u.id] || 0, maxed = lv >= u.max, cost = upgCost(u), can = !maxed && state.money >= cost;
-      const d = document.createElement('div'); d.className = 'upg-card' + (maxed ? ' owned' : (can ? ' can-buy' : ''));
-      d.innerHTML = '<div class="upg-emo">' + u.emo + '</div><div class="upg-info"><div><span class="upg-name">' + u.name + '</span><span class="upg-lv">Lv.' + lv + '/' + u.max + '</span></div><div class="upg-desc">' + u.desc + '</div></div>' +
-        (maxed ? '<button class="buy-btn done" disabled>MAX</button>' : '<button class="buy-btn" data-upg="' + u.id + '"' + (can ? '' : ' disabled') + '>' + cost + '원</button>');
-      v.appendChild(d);
+    hMain += '<div class="sec-lbl">🛠️ 메인 무기 트리 (초당 제거량 ↑)</div>';
+    WEAPONS.forEach(w => {
+      const owned = w.idx <= state.weaponIdx, next = w.idx === state.weaponIdx + 1;
+      hMain += cardHTML(w, { owned, can: next && state.money >= w.cost, cost: w.cost, doneText: '보유', attr: 'data-weapon="' + w.idx + '"' });
     });
-  }
-  function renderInfoTab() {
+    document.getElementById('view-main').innerHTML = hMain;
+
+    let hAni = '<div class="sec-lbl">🐾 바다 생물 대포 (발사 → 폭발)</div>';
+    ANIMALS.forEach(a => {
+      const owned = a.idx <= state.animalIdx, next = a.idx === state.animalIdx + 1;
+      hAni += cardHTML(a, { owned, can: next && state.money >= a.cost, cost: a.cost, doneText: '보유', attr: 'data-animal="' + a.idx + '"' });
+    });
+    hAni += '<div class="sec-lbl">🔬 생물 강화</div>';
+    ANIMAL_UPG.forEach(u => {
+      const lv = state.upg[u.id] || 0, max = lv >= u.max, cost = upgCost(u);
+      hAni += cardHTML(u, { owned: max, can: !max && state.money >= cost, cost, lvText: 'Lv.' + lv + '/' + u.max, doneText: 'MAX', attr: 'data-upg="' + u.id + '"' });
+    });
+    document.getElementById('view-animal').innerHTML = hAni;
+
+    let hSp = '<div class="sec-lbl">⚡ 특수 능력 & 탐지기</div>';
+    SPECIAL_UPG.forEach(u => {
+      const lv = state.upg[u.id] || 0, max = lv >= u.max, cost = upgCost(u);
+      hSp += cardHTML(u, { owned: max, can: !max && state.money >= cost, cost, lvText: u.max > 1 ? 'Lv.' + lv + '/' + u.max : '', doneText: 'MAX', attr: 'data-upg="' + u.id + '"' });
+    });
+    document.getElementById('view-special').innerHTML = hSp;
+
     const pct = ((state.grainsRemoved / TOTAL_GRAINS) * 100).toFixed(state.grainsRemoved < TOTAL_GRAINS * 0.01 ? 5 : 2);
     receiptBox.innerHTML = '<div class="r-title">🔩 대못 수색 기록</div>' +
       '<div class="r-row"><span>남은 모래알</span><b>' + remainingGrains().toLocaleString('ko-KR') + '알</b></div>' +
       '<div class="r-row"><span>깎아낸 비율</span><b>' + pct + '%</b></div>' +
       '<div class="r-row"><span>총 삽질 횟수</span><b>' + state.digCount.toLocaleString('ko-KR') + '회</b></div>' +
       '<div class="r-row"><span>누적 획득 동전</span><b>' + state.totalCoins.toLocaleString('ko-KR') + '원</b></div>' +
+      '<div class="r-row"><span>현재 무기</span><b>' + (curWeapon() ? curWeapon().name + (isDualActive() ? ' (쌍수)' : '') : '맨손') + '</b></div>' +
       '<div class="r-row"><span>대못 상태</span><b>' + (state.won ? '회수 완료!' : (nailExposed ? '눈앞에 드러남!' : '모래 속 숨겨짐')) + '</b></div>';
   }
-  function renderAllTabs() { renderToolsTab(); renderListTab('view-upg', SHOP_UPG); renderListTab('view-auto', SHOP_AUTO); renderInfoTab(); }
 
   const drawer = document.getElementById('drawerBackdrop');
   document.getElementById('shopOpenBtn').addEventListener('click', () => { renderAllTabs(); drawer.classList.add('open'); });
@@ -769,22 +875,32 @@
     renderAllTabs();
   }));
   drawer.addEventListener('click', e => {
-    const tb = e.target.closest('[data-tool]');
-    if (tb && !tb.disabled) {
-      const idx = Number(tb.dataset.tool), t = TOOLS[idx];
-      if (state.money >= t.cost && idx === state.toolIdx + 1) {
-        state.money -= t.cost; state.toolIdx = idx; saveState(); syncToolMesh();
-        sfxCoin(true); showToast(t.emo + ' ' + t.name + ' 구매 완료!'); renderHUD(); renderAllTabs();
+    const wb = e.target.closest('[data-weapon]');
+    if (wb && !wb.disabled) {
+      const idx = Number(wb.dataset.weapon), w = WEAPONS[idx];
+      if (state.money >= w.cost && idx === state.weaponIdx + 1) {
+        state.money -= w.cost; state.weaponIdx = idx; saveState(); syncToolMeshes();
+        sfxCoin(true); showToast(w.emo + ' ' + w.name + ' 장착!'); renderHUD(); renderAllTabs();
+      }
+      return;
+    }
+    const ab = e.target.closest('[data-animal]');
+    if (ab && !ab.disabled) {
+      const idx = Number(ab.dataset.animal), a = ANIMALS[idx];
+      if (state.money >= a.cost && idx === state.animalIdx + 1) {
+        state.money -= a.cost; state.animalIdx = idx; saveState();
+        sfxCoin(true); showToast(a.emo + ' ' + a.name + ' 해금! 우측 버튼으로 발사!'); renderHUD(); renderAllTabs();
       }
       return;
     }
     const ub = e.target.closest('[data-upg]');
     if (ub && !ub.disabled) {
-      const u = [...SHOP_UPG, ...SHOP_AUTO].find(x => x.id === ub.dataset.upg); if (!u) return;
+      const u = ALL_UPGS.find(x => x.id === ub.dataset.upg); if (!u) return;
       const cost = upgCost(u);
       if ((state.upg[u.id] || 0) < u.max && state.money >= cost) {
-        state.money -= cost; state.upg[u.id] = (state.upg[u.id] || 0) + 1; saveState();
-        sfxCoin(true); showToast(u.emo + ' ' + u.name + ' Lv.' + state.upg[u.id] + '!'); renderHUD(); renderAllTabs();
+        state.money -= cost; state.upg[u.id] = (state.upg[u.id] || 0) + 1;
+        if (u.id === 'dualWield') syncToolMeshes();
+        saveState(); sfxCoin(true); showToast(u.emo + ' ' + u.name + ' 완료!'); renderHUD(); renderAllTabs();
       }
     }
   });
@@ -796,41 +912,48 @@
   document.getElementById('resetConfirmBtn').addEventListener('click', () => { fullReset(); resetModal.classList.remove('open'); });
   document.getElementById('winCloseBtn').addEventListener('click', () => document.getElementById('winModal').classList.remove('open'));
   document.getElementById('winRestartBtn').addEventListener('click', () => { fullReset(); document.getElementById('winModal').classList.remove('open'); });
-  function fullReset() {
-    lsClear(); state.money = 0; state.totalCoins = 0; state.digCount = 0; state.grainsRemoved = 0; state.toolIdx = 0; state.won = false; state.startMs = Date.now();
-    [...SHOP_UPG, ...SHOP_AUTO].forEach(u => { state.upg[u.id] = 0; });
-    initMountainHeights(); placeNail(null); syncToolMesh(); saveState(); renderHUD(); renderAllTabs();
-    showToast('새 모래산과 대못 1개를 다시 숨겼어요!');
-  }
 
-  // Small Cleaning Robot (gentle steady nibbling!)
-  setInterval(() => {
-    if (state.won) return;
-    const lv = state.upg.robot || 0; if (lv <= 0) return;
-    const x = (Math.random() - 0.5) * 26, z = -2 + (Math.random() - 0.5) * 24;
-    if (getHeightAt(x, z) > 0.1) {
-      const rem = deformAt(x, z, 1.05 + lv * 0.12, 0.05 + lv * 0.02);
-      if (rem > 0) {
-        addGrainsRemoved(rollGrains(0.2 * lv));
-        if (Math.random() < 0.35) { const c = Math.round(coinMult()); state.money += c; state.totalCoins += c; }
-      }
-      renderHUD();
-    }
-  }, 850);
+  function fullReset() {
+    lsClear();
+    state.money = 0; state.totalCoins = 0; state.digCount = 0; state.grainsRemoved = 0;
+    state.weaponIdx = -1; state.animalIdx = -1; state.autoOn = false; state.won = false; state.startMs = Date.now();
+    buffStream = buffDual = buffRage = buffGold = 0;
+    ALL_UPGS.forEach(u => { state.upg[u.id] = 0; });
+    projectiles.forEach(p => scene.remove(p.mesh)); projectiles.length = 0;
+    crates.forEach(c => scene.remove(c.mesh)); crates.length = 0;
+    initMountainHeights(); placeNail(null); spawnCrate(); syncToolMeshes(); saveState(); renderHUD(); renderAllTabs();
+    showToast('새 모래산 10억 알과 대못 1개를 다시 숨겼어요!');
+  }
 
   window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
 
-  let prev = performance.now(), t = 0, beepAcc = 0;
+  let prev = performance.now(), t = 0, beepAcc = 0, lastDualVis = isDualActive();
   function animate(now) {
     requestAnimationFrame(animate);
     const dt = Math.min(0.05, (now - prev) / 1000); prev = now; t += dt;
-    if (doubleCoinTimer > 0) doubleCoinTimer = Math.max(0, doubleCoinTimer - dt);
 
+    if (buffStream > 0) buffStream = Math.max(0, buffStream - dt);
+    if (buffDual > 0) buffDual = Math.max(0, buffDual - dt);
+    if (buffRage > 0) buffRage = Math.max(0, buffRage - dt);
+    if (lastDualVis !== isDualActive()) { lastDualVis = isDualActive(); syncToolMeshes(); }
+
+    // Movement
     let mx = joyX, mz = joyY;
     if (keys.KeyW || keys.ArrowUp) mz -= 1; if (keys.KeyS || keys.ArrowDown) mz += 1; if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
     const moving = Math.hypot(mx, mz) > 0.05;
-    if (moving) {
-      const spd = 8.5 * dt, s = Math.sin(player.yaw), c = Math.cos(player.yaw);
+    if (chargeTimer > 0) {
+      chargeTimer = Math.max(0, chargeTimer - dt);
+      const spd = 38 * dt;
+      player.x = Math.max(-34, Math.min(34, player.x - Math.sin(player.yaw) * spd));
+      player.z = Math.max(-34, Math.min(34, player.z - Math.cos(player.yaw) * spd));
+      const chRad = 2.0 + (state.upg.charge_cd || 0) * 0.25;
+      if (deformAt(player.x, player.z, chRad, 0.42) > 0) {
+        addGrainsRemoved(Math.round(500000 * dt / 0.48));
+        spawnBurst(player.x, getHeightAt(player.x, player.z) + 0.5, player.z, 3, true);
+        tryDropCoin(1.4); checkCratesHit(player.x, player.z, chRad);
+      }
+    } else if (moving) {
+      const spd = 8.6 * dt, s = Math.sin(player.yaw), c = Math.cos(player.yaw);
       player.x = Math.max(-34, Math.min(34, player.x + (mx * c + mz * s) * spd));
       player.z = Math.max(-34, Math.min(34, player.z + (mz * c - mx * s) * spd));
     }
@@ -838,60 +961,111 @@
     camera.position.set(player.x, player.y, player.z);
     camera.rotation.y = player.yaw; camera.rotation.x = player.pitch;
 
+    // Tool swing animation (both hands!)
     const bob = moving ? Math.sin(t * 10) * 0.032 : Math.sin(t * 2) * 0.01;
     if (swingAnim > 0) swingAnim = Math.max(0, swingAnim - dt * 5.2);
-    toolPivot.position.y = -0.44 + bob - Math.sin(swingAnim * Math.PI) * 0.13;
-    toolPivot.rotation.x = -Math.sin(swingAnim * Math.PI) * 0.6;
+    const dip = Math.sin(swingAnim * Math.PI) * 0.13, rot = -Math.sin(swingAnim * Math.PI) * 0.55;
+    toolPivotR.position.y = -0.44 + bob - dip; toolPivotR.rotation.x = rot;
+    toolPivotL.position.y = -0.44 - bob - dip; toolPivotL.rotation.x = rot;
 
-    // Raycast mountain
+    // Raycast sand mountain
     raycaster.setFromCamera(centerNdc, camera);
     const hits = raycaster.intersectObject(sandMesh);
-    if (hits.length > 0 && hits[0].distance < 24 && hits[0].point.y > 0.04) {
+    if (hits.length > 0 && hits[0].distance < 25 && hits[0].point.y > 0.03) {
       const pt = hits[0].point; lastHit = pt;
       ringMesh.visible = true; ringMesh.position.set(pt.x, pt.y + 0.06, pt.z);
       const sc = curRadius() * 0.85; ringMesh.scale.set(sc, sc, 1);
       crosshair.classList.add('hit');
-      if (holdDig && state.upg.hold > 0) {
+      const holding = (holdDig && (state.upg.holdPick > 0 || !!curWeapon())) || (state.autoOn && state.upg.autoToggle > 0);
+      if (holding) {
         digAccum += dt;
-        if (digAccum >= 0.18) { digAccum = 0; performDig(pt.x, pt.z, pt.y, false); }
+        const gps = holdGps();
+        if (digAccum >= 0.16 && gps > 0) {
+          const stepSec = digAccum; digAccum = 0;
+          const rem = deformAt(pt.x, pt.z, curRadius(), curDepth());
+          if (rem > 0) {
+            state.digCount++;
+            addGrainsRemoved(Math.round(gps * stepSec));
+            spawnBurst(pt.x, pt.y, pt.z, buffStream > 0 ? 7 : 3, buffStream > 0);
+            swingAnim = 0.7; tryDropCoin(0.7); checkCratesHit(pt.x, pt.z, curRadius());
+            renderHUD();
+          }
+        }
       }
     } else { lastHit = null; ringMesh.visible = false; crosshair.classList.remove('hit'); }
 
-    // Metal detector (real 3D distance to the ONE nail!)
-    if ((state.upg.detector || 0) > 0 && !state.won) {
-      const d = Math.hypot(nailPos.x - player.x, nailPos.y - player.y, nailPos.z - player.z);
-      detBadge.style.display = 'block';
-      if (nailExposed) { detBadge.className = 'det-badge found'; detBadge.textContent = '🔩 대못 노출됨!! (' + d.toFixed(1) + 'm)'; }
-      else if (d < 8) { detBadge.className = 'det-badge hot'; detBadge.textContent = '📡 매우 가까움! (' + d.toFixed(1) + 'm)'; }
-      else if (d < 16) { detBadge.className = 'det-badge'; detBadge.textContent = '📡 금속 반응! (' + d.toFixed(1) + 'm)'; }
-      else { detBadge.className = 'det-badge'; detBadge.textContent = '📡 탐색 중… (' + d.toFixed(0) + 'm)'; }
-      if (d < 14) {
-        beepAcc += dt; const interval = Math.max(0.18, d * 0.08);
-        if (beepAcc >= interval) { beepAcc = 0; sfxBeep(d < 6 ? 1050 : 720); }
-      }
-    } else detBadge.style.display = 'none';
-
-    if (crateObj) { crateObj.phase += dt * 3; crateObj.mesh.rotation.y += dt * 1.4; crateObj.mesh.position.y = getHeightAt(crateObj.x, crateObj.z) + 0.5 + Math.sin(crateObj.phase) * 0.1; }
-
-    // Cute balanced Crab skill (nibbles narrow path!)
-    if (crabCd > 0) { crabCd = Math.max(0, crabCd - dt); crabBtn.disabled = crabCd > 0; crabBtn.textContent = crabCd > 0 ? '🦀 ' + Math.ceil(crabCd) + 's' : '🦀 꽃게'; }
-    else if (!crabActive) { crabBtn.disabled = false; crabBtn.textContent = '🦀 꽃게'; }
-    if (crabActive) {
-      crabTimer -= dt; crabNib += dt;
-      const spd = 2.6 * dt;
-      crabMesh.position.x -= Math.sin(crabMesh.rotation.y) * spd;
-      crabMesh.position.z -= Math.cos(crabMesh.rotation.y) * spd;
-      crabMesh.position.y = getHeightAt(crabMesh.position.x, crabMesh.position.z) + 0.08;
-      if (crabNib >= 0.25) {
-        crabNib = 0;
-        const r = deformAt(crabMesh.position.x, crabMesh.position.z, 1.05 + (state.upg.crab || 1) * 0.12, 0.09 + (state.upg.crab || 1) * 0.025);
-        if (r > 0) { addGrainsRemoved(rollGrains(0.35 + (state.upg.crab || 1) * 0.08)); spawnBurst(crabMesh.position.x, crabMesh.position.y, crabMesh.position.z, 3); }
-      }
-      if (crabTimer <= 0 || Math.abs(crabMesh.position.x) > 34 || Math.abs(crabMesh.position.z) > 34) {
-        crabActive = false; crabMesh.visible = false; showToast('🦀 꽃게 퇴근! 수고했어!'); saveState(); renderHUD();
+    // Electric Aura (every 5s)
+    if ((state.upg.aura || 0) > 0 && !state.won) {
+      auraTimer -= dt;
+      if (auraTimer <= 0) {
+        auraTimer = 5;
+        const lv = state.upg.aura;
+        const rad = 2.6 + lv * 0.55;
+        if (deformAt(player.x, player.z, rad, 0.16 + lv * 0.04) > 0) {
+          const g = Math.round((4500 + lv * 5000) * (1 + (state.upg.biggerArea || 0) * 0.2));
+          addGrainsRemoved(g); spawnGrainPop(g, '⚡', '#7dd3fc');
+          spawnBurst(player.x, getHeightAt(player.x, player.z) + 0.3, player.z, 6, false);
+          renderHUD();
+        }
       }
     }
 
+    // Metal Detector (reacts to BOTH the ONE nail AND crates!)
+    if ((state.upg.detector || 0) > 0 && !state.won) {
+      let minD = Math.hypot(nailPos.x - player.x, nailPos.y - player.y, nailPos.z - player.z);
+      let nearIsNail = true;
+      crates.forEach(c => {
+        const cd = Math.hypot(c.x - player.x, c.y - player.y, c.z - player.z);
+        if (cd < minD) { minD = cd; nearIsNail = false; }
+      });
+      detBadge.style.display = 'block';
+      if (nailExposed) { detBadge.className = 'det-badge found'; detBadge.textContent = '🔩 대못 노출됨!!'; }
+      else if (minD < 8) { detBadge.className = 'det-badge hot'; detBadge.textContent = '📡 강한 금속 반응! (' + minD.toFixed(1) + 'm)'; }
+      else if (minD < 16) { detBadge.className = 'det-badge'; detBadge.textContent = '📡 금속 반응! (' + minD.toFixed(1) + 'm)'; }
+      else { detBadge.className = 'det-badge'; detBadge.textContent = '📡 탐색 중… (' + minD.toFixed(0) + 'm)'; }
+      if (minD < 14) {
+        beepAcc += dt;
+        if (beepAcc >= Math.max(0.16, minD * 0.075)) { beepAcc = 0; sfxBeep(nearIsNail && minD < 6 ? 1080 : 720); }
+      }
+    } else detBadge.style.display = 'none';
+
+    // Last 100,000 grains helper beacon
+    if (!state.won && !nailExposed && remainingGrains() <= 100000) {
+      beaconRing.visible = true;
+      beaconRing.position.set(nailPos.x, getHeightAt(nailPos.x, nailPos.z) + 0.14, nailPos.z);
+      const s = 1 + Math.sin(t * 6) * 0.25; beaconRing.scale.set(s, s, 1);
+    } else beaconRing.visible = false;
+
+    // Cooldowns & Animal Cannon Projectiles
+    if (cannonCd > 0) { cannonCd = Math.max(0, cannonCd - dt); cannonBtn.disabled = cannonCd > 0; cannonBtn.textContent = cannonCd > 0 ? '🦀 ' + Math.ceil(cannonCd) + 's' : '🦀 대포'; }
+    else if (curAnimal()) { cannonBtn.disabled = false; cannonBtn.textContent = curAnimal().emo + ' 대포'; }
+    if (chargeCd > 0) { chargeCd = Math.max(0, chargeCd - dt); chargeBtn.disabled = chargeCd > 0; chargeBtn.textContent = chargeCd > 0 ? '⚡ ' + Math.ceil(chargeCd) + 's' : '⚡ 돌진'; }
+    else if (state.upg.charge) { chargeBtn.disabled = false; chargeBtn.textContent = '⚡ 돌진'; }
+
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      const p = projectiles[i]; p.life -= dt; p.nib += dt;
+      const spd = 6.5 * dt;
+      p.mesh.position.x -= Math.sin(p.yaw) * spd; p.mesh.position.z -= Math.cos(p.yaw) * spd;
+      p.mesh.position.y = getHeightAt(p.mesh.position.x, p.mesh.position.z) + 0.35;
+      if (p.nib >= 0.2) {
+        p.nib = 0;
+        const r = deformAt(p.mesh.position.x, p.mesh.position.z, p.animal.rad * (p.isRed ? 1.6 : 0.72), 0.15);
+        if (r > 0) { addGrainsRemoved(p.animal.eatGps * 0.2 * (p.isRed ? 3 : 1)); spawnBurst(p.mesh.position.x, p.mesh.position.y, p.mesh.position.z, 3, p.isRed); }
+      }
+      if (p.life <= 0 || Math.abs(p.mesh.position.x) > 30 || Math.abs(p.mesh.position.z) > 30) {
+        const bx = p.mesh.position.x, bz = p.mesh.position.z;
+        const boomMult = (1 + (state.upg.animal_boom || 0) * 0.25) * (p.isRed ? 3 : 1);
+        deformAt(bx, bz, p.animal.rad * boomMult * 0.9, 0.38 * (p.isRed ? 1.8 : 1));
+        const boomG = Math.round(p.animal.boom * boomMult);
+        addGrainsRemoved(boomG); checkCratesHit(bx, bz, p.animal.rad * boomMult);
+        spawnBurst(bx, getHeightAt(bx, bz) + 0.4, bz, p.isRed ? 18 : 10, true);
+        sfxBoom(); spawnGrainPop(boomG, p.isRed ? '🔴💥' : '💥', p.isRed ? '#f87171' : '#fde047');
+        const cGain = Math.round((p.isRed ? 18 : 6) * coinMult()); state.money += cGain; state.totalCoins += cGain;
+        scene.remove(p.mesh); projectiles.splice(i, 1); saveState(); renderHUD();
+      }
+    }
+
+    crates.forEach(c => { c.phase += dt * 3; c.mesh.rotation.y += dt * 1.4; c.mesh.position.y = getHeightAt(c.x, c.z) + 0.52 + Math.sin(c.phase) * 0.1; });
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i]; p.life -= dt; if (p.life <= 0) { scene.remove(p.m); particles.splice(i, 1); continue; }
       p.vy -= 11 * dt; p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt;
