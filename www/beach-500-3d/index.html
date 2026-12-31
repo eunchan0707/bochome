@@ -1128,16 +1128,74 @@
   );
   ringMesh.visible = false; scene.add(ringMesh);
 
-  // Multiple Mystery Crates (also trigger metal detector!)
+  // Spinning 3D Item Pickups tucked right into the sand mountain (no boxy crates!)
   const crates = [];
+  function buildPickupShape(kind) {
+    const g = new THREE.Group();
+    if (kind === 'bomb') {
+      const body = new THREE.Mesh(
+        new THREE.SphereGeometry(0.42, 18, 14),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.85 })
+      );
+      const collar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.16, 0.16, 10),
+        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4, metalness: 0.8 })
+      );
+      collar.position.y = 0.4;
+      const fuse = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.03, 0.03, 0.24, 6),
+        new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.9 })
+      );
+      fuse.position.set(0.06, 0.56, 0); fuse.rotation.z = -0.35;
+      const spark = new THREE.Mesh(
+        new THREE.SphereGeometry(0.085, 10, 8),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xef4444, emissiveIntensity: 1.6, roughness: 0.2 })
+      );
+      spark.position.set(0.12, 0.68, 0);
+      g.add(body, collar, fuse, spark);
+    } else if (kind === 'stream') {
+      const outer = new THREE.Mesh(
+        new THREE.ConeGeometry(0.36, 0.88, 10),
+        new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 0.85, roughness: 0.25, metalness: 0.15 })
+      );
+      outer.position.y = 0.12;
+      const core = new THREE.Mesh(
+        new THREE.ConeGeometry(0.20, 0.58, 10),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.15, roughness: 0.2 })
+      );
+      core.position.y = 0.04;
+      g.add(outer, core);
+    } else if (kind === 'dual') {
+      const bladeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.92, roughness: 0.18, emissive: 0x334155 });
+      const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.82, 0.05), bladeMat);
+      b1.rotation.z = 0.65;
+      const b2 = b1.clone(); b2.rotation.z = -0.65;
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.34, 0.035, 8, 20),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.7, roughness: 0.25 })
+      );
+      g.add(b1, b2, ring);
+    } else {
+      // Electric lightning bolt crystal
+      const mat = new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.9, roughness: 0.2, metalness: 0.4 });
+      const top = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.56, 4), mat);
+      top.position.set(0.06, 0.22, 0); top.rotation.z = -0.28;
+      const bot = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.56, 4), mat);
+      bot.position.set(-0.06, -0.20, 0); bot.rotation.z = Math.PI - 0.28;
+      g.add(top, bot);
+    }
+    return g;
+  }
   function spawnCrate() {
     if (crates.length >= 2) return;
     const a = Math.random() * Math.PI * 2, r = 3.5 + Math.random() * 12.5;
     const cx = Math.cos(a) * r, cz = -2 + Math.sin(a) * r, cy = getHeightAt(cx, cz);
     if (cy < 0.8) return;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 0.95), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45, metalness: 0.35, emissive: 0x5c2f00 }));
-    m.position.set(cx, cy + 0.52, cz); scene.add(m);
-    crates.push({ x: cx, z: cz, y: cy + 0.52, mesh: m, phase: Math.random() * 6 });
+    const roll = Math.random();
+    const kind = roll < 0.28 ? 'bomb' : (roll < 0.54 ? 'stream' : (roll < 0.78 ? 'dual' : 'rage'));
+    const m = buildPickupShape(kind);
+    m.position.set(cx, cy + 0.34, cz); scene.add(m);
+    crates.push({ x: cx, z: cz, y: cy + 0.34, mesh: m, kind, phase: Math.random() * 6 });
   }
   spawnCrate();
 
@@ -1337,19 +1395,20 @@
     const c = crates[idx]; scene.remove(c.mesh); crates.splice(idx, 1);
     const dur = buffDur();
     const roll = Math.random();
-    if (roll < 0.28) {
+    const kind = c.kind || 'bomb';
+    if (kind === 'bomb') {
       // Bomb
       deformAt(wx, wz, curRadius() * 2.2, curDepth() * 2.8);
       const g = Math.round(Math.max(12000, singleTapGrains() * 14));
       addGrainsRemoved(g); spawnBurst(wx, getHeightAt(wx, wz) + 0.3, wz, 14, true);
       const bonus = Math.round(8 * coinMult()); state.money += bonus; state.totalCoins += bonus;
-      sfxBoom(); shakeAmt = 0.18; spawnGrainPop(g, '💣', '#fde047'); showToast((isEn() ? '💣 Bomb Crate! BOOM + ' : '💣 폭탄 상자! 대폭발 + ') + fmtMoney(bonus), 'rare');
-    } else if (roll < 0.54) {
-      buffStream = dur; sfxCoin(true); showToast('🔥 5갈래 폭주! ' + dur + '초간 무기 ×4배!', 'rare');
-    } else if (roll < 0.78) {
-      buffDual = dur; syncToolMeshes(); sfxCoin(true); showToast('🤲 쌍수 체험! ' + dur + '초간 양손 장착!', 'rare');
+      sfxBoom(); shakeAmt = 0.18; spawnGrainPop(g, '💣', '#fde047'); showToast((isEn() ? '💣 Bomb Pickup! BOOM + ' : '💣 폭탄 발견! 대폭발 + ') + fmtMoney(bonus), 'rare');
+    } else if (kind === 'stream') {
+      buffStream = dur; sfxCoin(true); showToast(isEn() ? '🔥 5-Way Flame! ' + dur + 's ×4 power!' : '🔥 5갈래 폭주! ' + dur + '초간 무기 ×4배!', 'rare');
+    } else if (kind === 'dual') {
+      buffDual = dur; syncToolMeshes(); sfxCoin(true); showToast(isEn() ? '🤲 Dual Wield! ' + dur + 's!' : '🤲 쌍수 체험! ' + dur + '초간 양손 장착!', 'rare');
     } else {
-      buffRage = dur; sfxCoin(true); showToast('⚡ 광란의 돌진! ' + dur + '초간 쿨타임 초단축!', 'rare');
+      buffRage = dur; sfxCoin(true); showToast(isEn() ? '⚡ Lightning Rush! ' + dur + 's fast CD!' : '⚡ 광란의 돌진! ' + dur + '초간 쿨타임 초단축!', 'rare');
     }
     const cd = Math.max(4000, 14000 - (state.upg.crate_rate || 0) * 1600);
     setTimeout(spawnCrate, cd);
