@@ -552,7 +552,7 @@
   const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.1, 260);
   camera.rotation.order = 'YXZ';
   scene.add(camera);
-  const player = { x: 0, y: 2.3, z: 26.2, yaw: 0, pitch: 0.08 };
+  const player = { x: 0, y: 2.3, z: 32.5, yaw: 0, pitch: 0.14 };
 
   scene.add(new THREE.HemisphereLight(0xf1f5f9, 0x64748b, 0.88));
   const sun = new THREE.DirectionalLight(0xfff4df, 1.05);
@@ -560,7 +560,7 @@
 
   // Solid flat concrete ground (y = 0) — pure concrete everywhere outside sand mountain
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(180, 180),
+    new THREE.PlaneGeometry(240, 240),
     new THREE.MeshStandardMaterial({ map: makeDirtTexture(), roughness: 0.92, metalness: 0.02 })
   );
   ground.rotation.x = -Math.PI / 2; scene.add(ground);
@@ -576,7 +576,7 @@
     metalness: 0.55,
     roughness: 0.48
   });
-  const fp = [[-36,-36],[36,-36],[36,36],[-36,36],[-36,-36]];
+  const fp = [[-48,-48],[48,-48],[48,48],[-48,48],[-48,-48]];
   for (let s = 0; s < 4; s++) {
     const [x0,z0] = fp[s], [x1,z1] = fp[s+1], len = Math.hypot(x1-x0,z1-z0), ang = Math.atan2(x1-x0,z1-z0);
     const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
@@ -604,10 +604,10 @@
   const facMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.78, metalness: 0.25 });
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.82, metalness: 0.3 });
   [
-    { x: -18, z: -56, w: 38, h: 12, d: 18 },
-    { x: 26,  z: -58, w: 34, h: 10, d: 16 },
-    { x: -58, z: -10, w: 18, h: 11, d: 44 },
-    { x: 58,  z: 8,   w: 16, h: 9,  d: 40 }
+    { x: -24, z: -72, w: 46, h: 14, d: 20 },
+    { x: 32,  z: -74, w: 40, h: 12, d: 18 },
+    { x: -72, z: -12, w: 20, h: 13, d: 54 },
+    { x: 72,  z: 10,  w: 18, h: 11, d: 48 }
   ].forEach(b => {
     const body = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), facMat);
     body.position.set(b.x, b.h / 2, b.z); scene.add(body);
@@ -628,11 +628,11 @@
     const top = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.16, 1.5), new THREE.MeshStandardMaterial({ color: 0x9a6b3e, roughness: 0.9 })); top.position.y = 1.05;
     const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.72, 0.9), new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.65 })); box.position.set(-0.7, 1.49, 0);
     const sign = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.85, 0.12), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 })); sign.position.set(0.8, 1.55, 0);
-    g.add(top, box, sign); g.position.set(0, 0, 28.5); scene.add(g);
+    g.add(top, box, sign); g.position.set(0, 0, 35.5); scene.add(g);
   }
 
-  // ---------- GIANT HIGH-RES SAND MOUNTAIN (120x120 grid = 3x denser!) ----------
-  const M_SIZE = 54, M_SEG = 120;
+  // ---------- GIANT HIGH-RES SAND MOUNTAIN (68x68m WIDE, 22m TALL!) ----------
+  const M_SIZE = 68, M_SEG = 128;
   const sandGeo = new THREE.PlaneGeometry(M_SIZE, M_SIZE, M_SEG, M_SEG);
   sandGeo.rotateX(-Math.PI / 2);
   const posAttr = sandGeo.attributes.position;
@@ -643,7 +643,7 @@
   function colorByHeight(i, h) {
     if (h <= 0.06) tmpCol.setHex(0xb89668);
     else {
-      const band = Math.sin(h * 2.5);
+      const band = Math.sin(h * 1.9);
       if (band > 0.35) tmpCol.setHex(0xf3dfb0);
       else if (band > -0.25) tmpCol.setHex(0xe3c282);
       else tmpCol.setHex(0xc89a59);
@@ -656,9 +656,9 @@
     for (let i = 0; i < posAttr.count; i++) {
       const x = posAttr.getX(i), z = posAttr.getZ(i);
       const d = Math.hypot(x * 0.9, (z + 2) * 1.05);
-      const core = Math.max(0, 1 - d / 25.2);
-      let h = Math.pow(core, 1.45) * 14.2;
-      if (h > 0.05) h += (Math.sin(x * 0.28 + z * 0.14) * 0.42 + Math.cos(z * 0.34 - x * 0.18) * 0.35) * Math.min(1, core * 1.8);
+      const core = Math.max(0, 1 - d / 31.5);
+      let h = Math.pow(core, 1.38) * 22.0;
+      if (h > 0.05) h += (Math.sin(x * 0.24 + z * 0.12) * 0.58 + Math.cos(z * 0.28 - x * 0.16) * 0.48) * Math.min(1, core * 1.8);
       // Push non-mountain edge cleanly deep below concrete floor (y = 0) to prevent ANY Z-fighting
       h = h <= 0.04 ? -0.45 : h;
       posAttr.setY(i, h);
@@ -676,16 +676,29 @@
   const sandMesh = new THREE.Mesh(sandGeo, new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.44, vertexColors: true, roughness: 0.94, metalness: 0.04, flatShading: false }));
   scene.add(sandMesh);
 
-  // ---------- VISIBLE 3D SURFACE SAND GRAINS (Sparkling quartz & mica speckles!) ----------
+  // ---------- VISIBLE ROUND 3D SURFACE SAND GRAINS (Smooth circular texture — NO squares!) ----------
+  function makeRoundGrainTexture() {
+    const sz = 64, c = document.createElement('canvas'); c.width = c.height = sz;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.55, 'rgba(255,255,255,0.92)');
+    g.addColorStop(0.82, 'rgba(255,255,255,0.35)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(32, 32, 30, 0, Math.PI * 2); ctx.fill();
+    return new THREE.CanvasTexture(c);
+  }
+  const roundGrainTex = makeRoundGrainTexture();
   const grainDotGeo = new THREE.BufferGeometry();
-  const GRAIN_DOTS = 2400;
+  const GRAIN_DOTS = 2800;
   const gPos = new Float32Array(GRAIN_DOTS * 3);
   const gCol = new Float32Array(GRAIN_DOTS * 3);
   for (let i = 0; i < GRAIN_DOTS; i++) {
     const a = Math.random() * Math.PI * 2;
-    const r = Math.sqrt(Math.random()) * 23.2;
+    const r = Math.sqrt(Math.random()) * 29.0;
     const gx = Math.cos(a) * r, gz = -2 + Math.sin(a) * r;
-    const gy = getHeightAt(gx, gz) + 0.045 + Math.random() * 0.03;
+    const gy = getHeightAt(gx, gz) + 0.055 + Math.random() * 0.03;
     gPos[i * 3] = gx; gPos[i * 3 + 1] = gy; gPos[i * 3 + 2] = gz;
     const p = Math.random();
     if (p < 0.32) { gCol[i * 3] = 0.45; gCol[i * 3 + 1] = 0.32; gCol[i * 3 + 2] = 0.18; }
@@ -694,7 +707,7 @@
   }
   grainDotGeo.setAttribute('position', new THREE.BufferAttribute(gPos, 3));
   grainDotGeo.setAttribute('color', new THREE.BufferAttribute(gCol, 3));
-  const grainDots = new THREE.Points(grainDotGeo, new THREE.PointsMaterial({ size: 0.13, vertexColors: true, transparent: true, opacity: 0.92, sizeAttenuation: true }));
+  const grainDots = new THREE.Points(grainDotGeo, new THREE.PointsMaterial({ map: roundGrainTex, size: 0.18, vertexColors: true, transparent: true, alphaTest: 0.08, depthWrite: false, opacity: 0.94, sizeAttenuation: true }));
   scene.add(grainDots);
   function syncGrainDotsNear(wx, wz, rad) {
     const pad = rad + 0.6;
@@ -737,7 +750,7 @@
     const leg2 = leg.clone(); leg2.position.x = 0.7;
     convGroup.add(leg, leg2);
   }
-  convGroup.position.set(19.5, 2.3, -4);
+  convGroup.position.set(26.5, 2.5, -4);
   convGroup.rotation.y = Math.PI / 2;
   convGroup.rotation.z = -0.18;
   scene.add(convGroup);
@@ -755,15 +768,15 @@
   }
 
   // Discharge Sand Pile (grows in real time on the right concrete pad as grains are removed!)
-  const dumpPileGeo = new THREE.ConeGeometry(8.5, 10.5, 28, 4);
-  const dumpPile = new THREE.Mesh(dumpPileGeo, new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.35, color: 0xe4c282, roughness: 0.96 }));
-  dumpPile.position.set(28.5, 0, -4);
+  const dumpPileGeo = new THREE.ConeGeometry(10.5, 13.5, 32, 4);
+  const dumpPile = new THREE.Mesh(dumpPileGeo, new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.38, color: 0xe4c282, roughness: 0.96 }));
+  dumpPile.position.set(37.5, 0, -4);
   scene.add(dumpPile);
   function syncDumpPile() {
     const frac = Math.min(1, state.grainsRemoved / TOTAL_GRAINS);
     const sc = Math.max(0.06, Math.pow(frac, 0.55) * 0.95 + 0.06);
     dumpPile.scale.set(sc, sc, sc);
-    dumpPile.position.y = (10.5 * sc) / 2 - 0.05;
+    dumpPile.position.y = (13.5 * sc) / 2 - 0.05;
   }
   syncDumpPile();
 
@@ -1033,17 +1046,19 @@
     projectiles.push({ mesh: g, yaw, life: 3.4, nib: 0, isRed, animal: a });
   }
 
-  // Particles (denser, crisper multi-shade flying sand grains!)
-  const particles = [], pGeo = new THREE.BoxGeometry(0.085, 0.085, 0.085), pMats = [
-    new THREE.MeshBasicMaterial({ color: 0xf4e3b8 }),
-    new THREE.MeshBasicMaterial({ color: 0xd9b06a }),
-    new THREE.MeshBasicMaterial({ color: 0x8f6737 }),
-    new THREE.MeshBasicMaterial({ color: 0xfff8e1 })
+  // Particles (smooth ROUNDED pebble sand grains — NO square boxes!)
+  const particles = [], pGeo = new THREE.SphereGeometry(0.058, 7, 5), pMats = [
+    new THREE.MeshStandardMaterial({ color: 0xf4e3b8, roughness: 0.9 }),
+    new THREE.MeshStandardMaterial({ color: 0xd9b06a, roughness: 0.92 }),
+    new THREE.MeshStandardMaterial({ color: 0x8f6737, roughness: 0.95 }),
+    new THREE.MeshStandardMaterial({ color: 0xfff8e1, roughness: 0.85 })
   ], fMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
   function spawnBurst(x, y, z, n, fiery) {
     const cnt = Math.round(n * 1.85);
     for (let i = 0; i < cnt; i++) {
       const m = new THREE.Mesh(pGeo, fiery ? fMat : pMats[i % pMats.length]);
+      const sc = 0.65 + Math.random() * 0.85;
+      m.scale.set(sc * (0.85 + Math.random() * 0.35), sc * 0.78, sc);
       m.position.set(x + (Math.random() - 0.5) * 0.75, y + 0.1, z + (Math.random() - 0.5) * 0.75);
       scene.add(m);
       particles.push({ m, vx: (Math.random() - 0.5) * (fiery ? 8.5 : 4.8), vy: 2.0 + Math.random() * (fiery ? 6.8 : 3.9), vz: (Math.random() - 0.5) * (fiery ? 8.5 : 4.8), life: fiery ? 0.68 : 0.52 });
@@ -1464,8 +1479,8 @@
     if (chargeTimer > 0) {
       chargeTimer = Math.max(0, chargeTimer - dt);
       const spd = 38 * dt;
-      player.x = Math.max(-34, Math.min(34, player.x - Math.sin(player.yaw) * spd));
-      player.z = Math.max(-34, Math.min(34, player.z - Math.cos(player.yaw) * spd));
+      player.x = Math.max(-45, Math.min(45, player.x - Math.sin(player.yaw) * spd));
+      player.z = Math.max(-45, Math.min(45, player.z - Math.cos(player.yaw) * spd));
       const chRad = 2.0 + (state.upg.charge_cd || 0) * 0.25;
       if (deformAt(player.x, player.z, chRad, 0.42) > 0) {
         addGrainsRemoved(Math.round(500000 * dt / 0.48));
@@ -1474,8 +1489,8 @@
       }
     } else if (moving) {
       const spd = 8.6 * dt, s = Math.sin(player.yaw), c = Math.cos(player.yaw);
-      player.x = Math.max(-34, Math.min(34, player.x + (mx * c + mz * s) * spd));
-      player.z = Math.max(-34, Math.min(34, player.z + (mz * c - mx * s) * spd));
+      player.x = Math.max(-45, Math.min(45, player.x + (mx * c + mz * s) * spd));
+      player.z = Math.max(-45, Math.min(45, player.z + (mz * c - mx * s) * spd));
     }
     player.y = getHeightAt(player.x, player.z) + 2.3;
     if (shakeAmt > 0.001) shakeAmt *= Math.pow(0.001, dt); else shakeAmt = 0;
