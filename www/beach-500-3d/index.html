@@ -208,22 +208,22 @@
   </div>
 </div>
 
-<script src="three.min.js?v=20261231-1414"></script>
+<script src="three.min.js?v=20261231-1420"></script>
 <script>
 (() => {
   'use strict';
   if (!window.THREE) { document.getElementById('noWebgl').style.display = 'flex'; return; }
 
   const TOTAL_GRAINS = 1000000000;
-  const KEY_PREFIX = 'bnail3d_v3_';
+  const KEY_PREFIX = 'bnail3d_v4_';
 
   // ---------- 1:1 MECHANISM DEFINITIONS (Original Sand/Sea-Creature/Nail Theme) ----------
   const WEAPONS = [
-    { idx: 0, emo: '🧹', name: '미니 빗자루',    desc: '초당 500알씩 쓱싹 쓸어냄',             cost: 10,  gps: 500,   rad: 0.65, depth: 0.022, col: 0xd97706 },
-    { idx: 1, emo: '💨', name: '휴대용 송풍기',  desc: '초당 2,500알씩 바람으로 날림',         cost: 20,  gps: 2500,  rad: 0.85, depth: 0.042, col: 0x0284c7 },
-    { idx: 2, emo: '🌀', name: '모래 진공기',    desc: '초당 8,000알씩 쭉 빨아들임',           cost: 40,  gps: 8000,  rad: 1.15, depth: 0.075, col: 0x7c3aed },
-    { idx: 3, emo: '🔫', name: '고압 에어건',    desc: '초당 20,000알씩 강하게 쏴 날림',       cost: 100, gps: 20000, rad: 1.55, depth: 0.13,  col: 0xea580c },
-    { idx: 4, emo: '⚙️', name: '산업용 분쇄기',  desc: '초당 60,000알씩 무섭게 깎아냄',        cost: 200, gps: 60000, rad: 2.10, depth: 0.22,  col: 0x06b6d4 }
+    { idx: 0, emo: '🧹', name: '미니 빗자루',    desc: '초당 500알씩 쓱싹 쓸어냄',             cost: 10,  gps: 500,   rad: 0.56, depth: 0.005, col: 0xd97706 },
+    { idx: 1, emo: '💨', name: '휴대용 송풍기',  desc: '초당 2,500알씩 바람으로 날림',         cost: 20,  gps: 2500,  rad: 0.72, depth: 0.010, col: 0x0284c7 },
+    { idx: 2, emo: '🌀', name: '모래 진공기',    desc: '초당 8,000알씩 쭉 빨아들임',           cost: 40,  gps: 8000,  rad: 0.96, depth: 0.018, col: 0x7c3aed },
+    { idx: 3, emo: '🔫', name: '고압 에어건',    desc: '초당 20,000알씩 강하게 쏴 날림',       cost: 100, gps: 20000, rad: 1.30, depth: 0.032, col: 0xea580c },
+    { idx: 4, emo: '⚙️', name: '산업용 분쇄기',  desc: '초당 60,000알씩 무섭게 깎아냄',        cost: 200, gps: 60000, rad: 1.75, depth: 0.055, col: 0x06b6d4 }
   ];
 
   const HAND_UPG = [
@@ -326,7 +326,7 @@
   }
   function curDepth() {
     const w = curWeapon();
-    return (w ? w.depth : 0.012) * (1 + (state.upg.biggerArea || 0) * 0.1);
+    return (w ? w.depth : 0.0025) * (1 + (state.upg.biggerArea || 0) * 0.08);
   }
 
   // Audio (realistic noise-filtered sand/air/boom SFX)
@@ -612,15 +612,15 @@
   }
   function remainingGrains() { return Math.max(0, Math.round(TOTAL_GRAINS - state.grainsRemoved)); }
 
-  // ---------- THE ONE SINGLE REAL 3D '대못' ----------
+  // ---------- THE ONE SINGLE REAL 3D '대못' (small & buried DEEP at the bottom core!) ----------
   const nailGroup = new THREE.Group();
   {
-    const metal = new THREE.MeshStandardMaterial({ color: 0x7b8085, metalness: 0.85, roughness: 0.3, emissive: 0x220c05 });
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.03, 1.55, 10), metal);
-    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.16, 12), metal); head.position.y = 0.78;
-    const glint = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.5, 16).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({ color: 0xffe45c, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }));
-    glint.position.y = 0.88;
-    nailGroup.add(shaft, head, glint); nailGroup.rotation.set(0.38, 0.6, 0.25);
+    const metal = new THREE.MeshStandardMaterial({ color: 0x7b8085, metalness: 0.85, roughness: 0.3, emissive: 0x1a0804 });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.018, 0.62, 10), metal);
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.07, 12), metal); head.position.y = 0.31;
+    const glint = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.24, 16).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({ color: 0xffe45c, side: THREE.DoubleSide, transparent: true, opacity: 0.55 }));
+    glint.position.y = 0.36;
+    nailGroup.add(shaft, head, glint); nailGroup.rotation.set(0.45, 0.8, 0.35);
   }
   scene.add(nailGroup);
 
@@ -630,23 +630,24 @@
   );
   beaconRing.visible = false; scene.add(beaconRing);
 
-  const nailPos = { x: 0, y: 2, z: -2 };
+  const nailPos = { x: 0, y: 0.4, z: -2 };
   let nailExposed = false;
   function placeNail(seed) {
     const s = seed || Math.floor(Math.random() * 999999);
     state.nailSeed = s; lsSet('nailSeed', s);
     let t = s; const rand = () => { t = (t * 16807) % 2147483647; return (t - 1) / 2147483646; };
-    for (let k = 0; k < 20; k++) {
-      const a = rand() * Math.PI * 2, r = 2.5 + rand() * 11.5;
+    for (let k = 0; k < 40; k++) {
+      const a = rand() * Math.PI * 2, r = 1.5 + rand() * 9.5;
       const nx = Math.cos(a) * r, nz = -2 + Math.sin(a) * r, surf = getHeightAt(nx, nz);
-      if (surf > 2.2) { nailPos.x = nx; nailPos.z = nz; nailPos.y = Math.max(0.4, surf * (0.28 + rand() * 0.44)); break; }
+      // Must be buried DEEP under at least 6m of sand near the concrete floor!
+      if (surf >= 6.0) { nailPos.x = nx; nailPos.z = nz; nailPos.y = 0.22 + rand() * 0.65; break; }
     }
     nailGroup.position.set(nailPos.x, nailPos.y, nailPos.z);
     nailExposed = false; checkNailExposed();
   }
   function checkNailExposed() {
     const surf = getHeightAt(nailPos.x, nailPos.z);
-    if (surf <= nailPos.y + 0.52 || remainingGrains() <= 0) nailExposed = true;
+    if (surf <= nailPos.y + 0.14 || remainingGrains() <= 0) nailExposed = true;
     nailGroup.visible = nailExposed && !state.won;
   }
   placeNail(state.nailSeed);
@@ -1041,7 +1042,7 @@
     autoBtn.textContent = state.autoOn ? 'AUTO ON' : 'AUTO';
     chargeBtn.classList.toggle('show', (state.upg.charge || 0) > 0);
     cannonBtn.classList.toggle('show', !!curAnimal());
-    nailCtaBtn.style.display = (nailExposed && !state.won) ? 'block' : 'none';
+    nailCtaBtn.style.display = (nailExposed && !state.won && Math.hypot(nailPos.x - player.x, nailPos.z - player.z) < 5.5) ? 'block' : 'none';
     soundBtn.textContent = state.sound ? '🔊' : '🔇';
 
     let bh = '';
@@ -1267,6 +1268,10 @@
       }
     } else detBadge.style.display = 'none';
 
+    // Show nail pickup button only when actually standing close to exposed nail
+    if (nailExposed && !state.won) {
+      nailCtaBtn.style.display = Math.hypot(nailPos.x - player.x, nailPos.z - player.z) < 5.5 ? 'block' : 'none';
+    }
     // Last 100,000 grains helper beacon
     if (!state.won && !nailExposed && remainingGrains() <= 100000) {
       beaconRing.visible = true;
