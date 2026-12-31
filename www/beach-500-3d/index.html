@@ -152,7 +152,7 @@
       </div>
       <div class="bar-wrap"><div class="bar-fill" id="barFill"></div></div>
       <div class="sub-stats">
-        <span>💰 <b id="moneyTxt">0원</b></span>
+        <span>💰 <b id="moneyTxt">$0</b></span>
         <span id="dpsTxt">손 1알</span>
         <span class="nail-stat" id="nailStatTxt">📎 숨겨짐</span>
       </div>
@@ -160,6 +160,7 @@
     <div class="buff-strip" id="buffStrip"></div>
   </div>
   <div class="hud-right">
+    <button class="icon-btn" id="langBtn" type="button">EN</button>
     <button class="icon-btn" id="soundBtn" type="button">🔊</button>
     <button class="icon-btn dex" id="dexOpenBtn" type="button">📚 도감 <span id="dexCountTxt">0/6</span></button>
     <button class="icon-btn shop" id="shopOpenBtn" type="button">🌳 스킬트리</button>
@@ -170,7 +171,7 @@
 <div class="crosshair" id="crosshair"></div>
 <div class="det-badge" id="detBadge">📡 탐색 중…</div>
 <div class="toast" id="toast"></div>
-<div class="pc-hint">WASD 이동 · 클릭 시점고정(ESC 해제) · 좌클릭 파기 · Tab 스킬트리 · 1 대포 · 2 돌진 · 3 자동 · F 줍기</div>
+<div class="pc-hint" id="pcHint">WASD 이동 · 클릭 시점고정(ESC 해제) · 좌클릭 파기 · Tab 스킬트리 · 1 대포 · 2 돌진 · 3 자동 · F 줍기</div>
 
 <div class="joy-zone" id="joyZone"><div class="joy-knob" id="joyKnob"></div></div>
 
@@ -190,7 +191,7 @@
 <div class="drawer-backdrop" id="drawerBackdrop">
   <div class="drawer">
     <div class="drawer-head">
-      <div><span class="drawer-title">🌳 스킬 트리</span><span class="drawer-money" id="shopMoneyTxt">0원</span></div>
+      <div><span class="drawer-title" id="shopTitleTxt">🌳 스킬 트리</span><span class="drawer-money" id="shopMoneyTxt">$0</span></div>
       <button class="close-btn" id="drawerCloseBtn" type="button">×</button>
     </div>
     <div class="drawer-body">
@@ -204,7 +205,7 @@
 <div class="drawer-backdrop" id="dexBackdrop">
   <div class="drawer" style="max-width:520px;">
     <div class="drawer-head">
-      <div><span class="drawer-title">📚 클립 컬렉션 도감</span><span class="drawer-money" id="dexHeadBonus">영구 보너스</span></div>
+      <div><span class="drawer-title" id="dexTitleTxt">📚 클립 컬렉션 도감</span><span class="drawer-money" id="dexHeadBonus">영구 보너스</span></div>
       <button class="close-btn" id="dexCloseBtn" type="button">×</button>
     </div>
     <div class="drawer-body">
@@ -334,6 +335,104 @@
   if (!Array.isArray(state.collectedClips)) state.collectedClips = [];
   if (!Number.isFinite(state.tierIdx) || state.tierIdx < 0 || state.tierIdx >= CLIP_TIERS.length) state.tierIdx = 0;
   ALL_UPGS.forEach(u => { state.upg[u.id] = Number(lsGet('u_' + u.id, 0)) || 0; });
+
+
+  // ---------- i18n (KO / EN) & USD Currency ----------
+  let uiLang = lsGet('lang', null);
+  if (uiLang !== 'ko' && uiLang !== 'en') {
+    uiLang = (navigator.language || 'ko').toLowerCase().startsWith('ko') ? 'ko' : 'en';
+  }
+  const isEn = () => uiLang === 'en';
+  const fmtMoney = n => '$' + Math.floor(Number(n) || 0).toLocaleString('en-US');
+  const fmtNum = n => Math.round(Number(n) || 0).toLocaleString(isEn() ? 'en-US' : 'ko-KR');
+
+  const EN_CONTAINERS = [
+    { name: 'Bucket', sub: 'Default · 500 grains' },
+    { name: 'Wheelbarrow', sub: '10,000 cap' },
+    { name: 'Mini Carrier', sub: '1,000,000 cap' }
+  ];
+  const EN_TIERS = [
+    { name: 'Wood Clip', bonusTxt: 'Starter Tier' },
+    { name: 'Steel Clip', bonusTxt: 'Perm Coins +30%' },
+    { name: 'Silver Clip', bonusTxt: 'Perm Coins +60%' },
+    { name: 'Gold Clip', bonusTxt: 'Perm Coins +100%' },
+    { name: 'Diamond Clip', bonusTxt: 'Perm Dig ×1.5' },
+    { name: 'King Clip', bonusTxt: 'All Cleared!' }
+  ];
+  const EN_WEAPONS = [
+    { name: 'Teaspoon' }, { name: 'Trowel' }, { name: 'Shovel' },
+    { name: 'Big Shovel' }, { name: 'Air Blower' }, { name: 'Mini Excavator' }
+  ];
+  const EN_ANIMALS = [
+    { name: 'Sand Crab (Cannon)' }, { name: 'Hermit Crab (Cannon)' }, { name: 'Sea Turtle (Cannon)' }
+  ];
+  const EN_UPGS = {
+    holdPick: { name: 'Hold to Dig', sub: '6 hits/sec' },
+    autoToggle: { name: 'Auto Dig Toggle', sub: 'Auto ON/OFF' },
+    dualWield: { name: 'Dual Wield (Perm)', sub: 'Efficiency ×2' },
+    biggerArea: { name: 'Wide Reach', sub: 'Rad+12%·Eff+25%' },
+    animal_cd: { name: 'Swarm Attack', sub: 'CD -15%' },
+    animal_multi: { name: 'Multishot', sub: '+1 launch' },
+    animal_boom: { name: 'Bigger Boom', sub: 'Blast +25%' },
+    animal_red: { name: 'Red Mutant', sub: '2% giant 3x' },
+    charge: { name: 'Dash (Charge)', sub: '20m rush' },
+    charge_cd: { name: 'Adrenaline', sub: 'CD -18%' },
+    aura: { name: 'Electric Aura', sub: 'Auto zap 5s' },
+    detector: { name: 'Metal Detector', sub: 'Beep near metal' },
+    golden: { name: 'Golden Touch', sub: 'Coins +30%' },
+    crate_rate: { name: 'Crate Frenzy', sub: 'More crates' },
+    crate_dur: { name: 'Extended Warranty', sub: 'Buff +20%' },
+    conveyor: { name: 'Conveyor Belt', sub: 'Auto haul +12k/s' }
+  };
+  const contName = c => isEn() ? (EN_CONTAINERS[c.idx]?.name || c.name) : c.name;
+  const contSub = c => isEn() ? (EN_CONTAINERS[c.idx]?.sub || c.sub) : c.sub;
+  const tierName = t => isEn() ? (EN_TIERS[t.idx]?.name || t.name) : t.name;
+  const itemName = (item, map) => isEn() ? ((map[item.idx] || map[item.id])?.name || item.name) : item.name;
+
+  function applyStaticLang() {
+    document.documentElement.lang = uiLang;
+    const lb = document.getElementById('langBtn');
+    if (lb) lb.textContent = isEn() ? 'KO' : 'EN';
+    document.getElementById('shopTitleTxt').textContent = isEn() ? '🌳 Skill Tree' : '🌳 스킬 트리';
+    document.getElementById('shopOpenBtn').textContent = isEn() ? '🌳 Skills' : '🌳 스킬트리';
+    document.getElementById('dexTitleTxt').textContent = isEn() ? '📚 Clip Collection' : '📚 클립 컬렉션 도감';
+    document.getElementById('dexHeadBonus').textContent = isEn() ? 'Perm Bonus' : '영구 보너스';
+    document.getElementById('pcHint').textContent = isEn()
+      ? 'WASD Move · Click Lock Mouse (ESC unlock) · LMB Dig · Tab Skills · 1 Cannon · 2 Dash · 3 Auto · E Pour · F Pick'
+      : 'WASD 이동 · 클릭 시점고정(ESC 해제) · 좌클릭 파기 · Tab 스킬트리 · 1 대포 · 2 돌진 · 3 자동 · E 쏟기 · F 줍기';
+    document.getElementById('nailCtaBtn').textContent = isEn() ? '📎 Pick up Clip!!' : '📎 클립 줍기!!';
+    const dbtn = document.getElementById('digBtn');
+    if (dbtn && dbtn.firstChild) dbtn.firstChild.nodeValue = isEn() ? 'DIG' : '파기';
+    document.getElementById('dexOpenBtn').innerHTML = (isEn() ? '📚 Dex ' : '📚 도감 ') + '<span id="dexCountTxt">' + state.collectedClips.length + '/' + CLIP_TIERS.length + '</span>';
+    document.querySelector('#resetModal h3').textContent = isEn() ? 'Hide a new clip from scratch?' : '처음부터 다시 숨길까요?';
+    document.querySelector('#resetModal p').innerHTML = isEn()
+      ? 'All 1 billion sand grains & upgrades reset,<br>and 1 new clip is hidden inside.'
+      : '모래산 10억 알과 모든 업그레이드가 초기화되고,<br>새 위치에 클립 1개가 다시 묻힙니다.';
+    document.getElementById('resetCancelBtn').textContent = isEn() ? 'Cancel' : '취소';
+    document.getElementById('resetConfirmBtn').textContent = isEn() ? 'Reset' : '초기화';
+    document.querySelector('#winModal h3').textContent = isEn() ? '🎉 Clip Found!!' : '🎉 클립 발견!!';
+    document.getElementById('winCloseBtn').textContent = isEn() ? 'Keep Digging' : '더 파기';
+  }
+
+  // Realistic arm/tool reach (meters)
+  function curReach() {
+    const w = curWeapon();
+    if (!w) return 3.2; // Tweezers
+    return [3.6, 4.0, 4.5, 5.0, 6.2, 7.5][w.idx] || 4.0;
+  }
+
+  // Bucket/hopper button strictly checks distance AND that player is looking toward hopper!
+  const _tmpFwd = new THREE.Vector3(), _tmpToHop = new THREE.Vector3();
+  function facingHopper() {
+    const dist = Math.hypot(beltIntakePos.x - player.x, beltIntakePos.z - player.z);
+    if (dist >= 6.0) return false;
+    camera.getWorldDirection(_tmpFwd);
+    _tmpFwd.y = 0;
+    if (_tmpFwd.lengthSq() < 1e-6) return false;
+    _tmpFwd.normalize();
+    _tmpToHop.set(beltIntakePos.x - player.x, 0, beltIntakePos.z - player.z).normalize();
+    return _tmpFwd.dot(_tmpToHop) > 0.55;
+  }
 
   function curTier() { return CLIP_TIERS[Math.max(0, Math.min(CLIP_TIERS.length - 1, state.tierIdx))]; }
   function permCoinBonus() {
@@ -776,7 +875,7 @@
     const prog = pouredTotal % 2000;
     showToast(
       '🪣 ' + amt.toLocaleString('ko-KR') + '알 투입!' +
-      (reward > 0 ? ' (+' + reward.toLocaleString('ko-KR') + '원!)' : ' (다음 1원까지 ' + (2000 - prog).toLocaleString('ko-KR') + '알)'),
+      (reward > 0 ? ' (+' + fmtMoney(reward) + '!)' : (isEn() ? ' (' + (2000 - prog).toLocaleString('en-US') + ' left to $1)' : ' (다음 $1까지 ' + (2000 - prog).toLocaleString('ko-KR') + '알)')),
       reward > 0 ? 'rare' : ''
     );
     renderHUD();
@@ -928,7 +1027,7 @@
         m.rotation.z = Math.PI / 2;
         scene.add(m);
         poppedCoins.push({ m, vy: 4.8 + Math.random() * 1.6, life: 0.95 });
-        if (c.val >= 25) { sfxCoin(true); spawnGrainPop(gain, '✨금화 +', '#fde047'); showToast('✨ 모래 속 금화 발굴! +' + gain + '원', 'rare'); }
+        if (c.val >= 25) { sfxCoin(true); spawnGrainPop(gain, isEn() ? '✨Gold +' : '✨금화 +', '#fde047'); showToast((isEn() ? '✨ Gold Coin Found! +' : '✨ 모래 속 금화 발굴! +') + fmtMoney(gain), 'rare'); }
         else if (c.val >= 5) { sfxCoin(false); spawnGrainPop(gain, '🪙은화 +', '#e2e8f0'); }
         else { sfxCoin(false); spawnGrainPop(gain, '🪙동전 +', '#fbbf24'); }
       }
@@ -1159,7 +1258,7 @@
       const g = Math.round(Math.max(12000, singleTapGrains() * 14));
       addGrainsRemoved(g); spawnBurst(wx, getHeightAt(wx, wz) + 0.3, wz, 14, true);
       const bonus = Math.round(8 * coinMult()); state.money += bonus; state.totalCoins += bonus;
-      sfxBoom(); shakeAmt = 0.18; spawnGrainPop(g, '💣', '#fde047'); showToast('💣 폭탄 상자! 대폭발 + ' + bonus + '원', 'rare');
+      sfxBoom(); shakeAmt = 0.18; spawnGrainPop(g, '💣', '#fde047'); showToast((isEn() ? '💣 Bomb Crate! BOOM + ' : '💣 폭탄 상자! 대폭발 + ') + fmtMoney(bonus), 'rare');
     } else if (roll < 0.54) {
       buffStream = dur; sfxCoin(true); showToast('🔥 5갈래 폭주! ' + dur + '초간 무기 ×4배!', 'rare');
     } else if (roll < 0.78) {
@@ -1216,7 +1315,7 @@
       '영구 효과: <b>' + tInfo.bonusTxt + '</b><br><br>' +
       '깎아낸 모래산: <b>' + cleared + '%</b><br>' +
       '소요 시간: <b>' + Math.floor(sec / 60) + '분 ' + (sec % 60) + '초</b><br>' +
-      '총 획득 동전: <b>' + state.totalCoins.toLocaleString('ko-KR') + '원</b>';
+      (isEn() ? 'Total Earned: <b>' : '총 획득 동전: <b>') + fmtMoney(state.totalCoins) + '</b>';
     document.getElementById('winRestartBtn').textContent = hasNext ? (nextTier.emo + ' ' + nextTier.name + ' 도전!') : '👑 새 모래산 자유 도전';
     document.getElementById('winModal').classList.add('open');
     renderHUD();
@@ -1317,20 +1416,20 @@
 
   function renderHUD() {
     const rem = remainingGrains(), pct = Math.min(100, (state.grainsRemoved / TOTAL_GRAINS) * 100);
-    remainTxt.textContent = rem.toLocaleString('ko-KR') + '알';
+    remainTxt.textContent = rem.toLocaleString(isEn() ? 'en-US' : 'ko-KR') + (isEn() ? ' grains' : '알');
     barFill.style.width = (pct > 0 ? Math.max(0.35, pct) : 0) + '%';
     pctTxt.textContent = pct.toFixed(pct === 0 ? 0 : (pct < 0.01 ? 5 : (pct < 1 ? 3 : 1))) + '%';
-    moneyTxt.textContent = Math.floor(state.money).toLocaleString('ko-KR') + '원';
-    shopMoneyTxt.textContent = Math.floor(state.money).toLocaleString('ko-KR') + '원';
+    moneyTxt.textContent = fmtMoney(state.money);
+    shopMoneyTxt.textContent = fmtMoney(state.money);
     const w = curWeapon(), tInfo = curTier();
     dpsTxt.textContent = w ? (w.emo + ' ' + Math.round(w.gps * effMult()).toLocaleString('ko-KR') + '/초') : ((state.upg.pick5 ? '🥄 ' : '🤏 ') + singleTapGrains() + '알');
-    nailStatTxt.textContent = state.won ? (tInfo.emo + ' 회수!') : (nailExposed ? (tInfo.emo + ' 발견!') : (tInfo.emo + ' ' + tInfo.name));
+    nailStatTxt.textContent = state.won ? (tInfo.emo + (isEn() ? ' Claimed!' : ' 회수!')) : (nailExposed ? (tInfo.emo + (isEn() ? ' Found!' : ' 발견!')) : (tInfo.emo + ' ' + tierName(tInfo)));
     digSubTxt.textContent = w ? (isDualActive() ? '쌍수' : 'HOLD') : (state.upg.holdPick ? (singleTapGrains() * 6) + '/초' : (state.upg.pick5 ? '10알' : '1알'));
     const dexCnt = document.getElementById('dexCountTxt');
     if (dexCnt) dexCnt.textContent = state.collectedClips.length + '/' + CLIP_TIERS.length;
-    const nearHopper = Math.hypot(beltIntakePos.x - player.x, beltIntakePos.z - player.z) < 6.0;
+    const nearHopper = facingHopper();
     pourBtn.style.display = (carriedSand > 0 && nearHopper) ? 'block' : 'none';
-    if (carriedSand > 0) pourBtn.textContent = '🪣 투입구에 쏟기! (' + Math.round(carriedSand).toLocaleString('ko-KR') + '알)';
+    if (carriedSand > 0) pourBtn.textContent = (isEn() ? '🪣 Pour into Hopper! (' : '🪣 투입구에 쏟기! (') + fmtNum(carriedSand) + (isEn() ? ')' : '알)');
 
     autoBtn.classList.toggle('show', (state.upg.autoToggle || 0) > 0);
     autoBtn.classList.toggle('on', state.autoOn);
@@ -1344,7 +1443,7 @@
     if ((state.upg.conveyor || 0) <= 0) {
       const c = curContainer();
       const full = isCarryFull();
-      bh += '<span class="buff-pill ' + (full ? '' : 'gold') + '">' + c.emo + ' ' + c.name + ' ' + Math.round(carriedSand).toLocaleString('ko-KR') + '/' + c.cap.toLocaleString('ko-KR') + '알' + (full ? ' (가득!)' : '') + '</span>';
+      bh += '<span class="buff-pill ' + (full ? '' : 'gold') + '">' + c.emo + ' ' + contName(c) + ' ' + fmtNum(carriedSand) + '/' + fmtNum(c.cap) + (isEn() ? '' : '알') + (full ? (isEn() ? ' (FULL!)' : ' (가득!)') : '') + '</span>';
     }
     if (buffStream > 0) bh += '<span class="buff-pill">🔥 5갈래 ' + Math.ceil(buffStream) + 's</span>';
     if (buffDual > 0) bh += '<span class="buff-pill dual">🤲 쌍수 ' + Math.ceil(buffDual) + 's</span>';
@@ -1358,55 +1457,55 @@
     const sub = opts.sub ? '<div class="node-sub">' + opts.sub + '</div>' : '';
     const btn = opts.owned
       ? '<button class="node-btn done" disabled>' + (opts.doneText || '완료') + '</button>'
-      : '<button class="node-btn" ' + opts.attr + (opts.can ? '' : ' disabled') + '>' + opts.cost + '원</button>';
+      : '<button class="node-btn" ' + opts.attr + (opts.can ? '' : ' disabled') + '>' + fmtMoney(opts.cost) + '</button>';
     return '<div class="' + cls + '"><div class="node-emo">' + item.emo + '</div><div class="node-name">' + item.name + '</div>' + lv + sub + btn + '</div>';
   }
 
   function renderAllTabs() {
     const pct = ((state.grainsRemoved / TOTAL_GRAINS) * 100).toFixed(state.grainsRemoved < TOTAL_GRAINS * 0.01 ? 5 : 2);
     document.getElementById('treeStats').innerHTML =
-      '<span>남음 <b>' + remainingGrains().toLocaleString('ko-KR') + '알</b></span>' +
-      '<span>진행 <b>' + pct + '%</b></span>' +
-      '<span>삽질 <b>' + state.digCount.toLocaleString('ko-KR') + '회</b></span>' +
-      '<span>누적 동전 <b>' + state.totalCoins.toLocaleString('ko-KR') + '원</b></span>';
+      '<span>' + (isEn() ? 'Left' : '남음') + ' <b>' + fmtNum(remainingGrains()) + (isEn() ? '' : '알') + '</b></span>' +
+      '<span>' + (isEn() ? 'Done' : '진행') + ' <b>' + pct + '%</b></span>' +
+      '<span>' + (isEn() ? 'Digs' : '삽질') + ' <b>' + fmtNum(state.digCount) + (isEn() ? '' : '회') + '</b></span>' +
+      '<span>' + (isEn() ? 'Earned' : '누적 동전') + ' <b>' + fmtMoney(state.totalCoins) + '</b></span>';
 
     const col1 = [];
     WEAPONS.forEach(w => {
       const owned = w.idx <= state.weaponIdx, next = w.idx === state.weaponIdx + 1;
-      col1.push(nodeHTML(w, { owned, can: next && state.money >= w.cost, locked: !owned && !next, cost: w.cost, sub: w.tap.toLocaleString('ko-KR') + '알/회', doneText: '보유', attr: 'data-weapon="' + w.idx + '"' }));
+      col1.push(nodeHTML({ ...w, name: itemName(w, EN_WEAPONS) }, { owned, can: next && state.money >= w.cost, locked: !owned && !next, cost: w.cost, sub: fmtNum(w.tap) + (isEn() ? '/dig' : '알/회'), doneText: isEn() ? 'Owned' : '보유', attr: 'data-weapon="' + w.idx + '"' }));
     });
     HAND_UPG.forEach(u => {
       const lv = state.upg[u.id] || 0, max = lv >= u.max, cost = upgCost(u);
       const sub = u.id === 'holdPick' ? '초당 6회' : u.id === 'autoToggle' ? '자동 ON/OFF' : u.id === 'dualWield' ? '효율 ×2' : '반경+12%·효율+25%';
-      col1.push(nodeHTML(u, { owned: max, can: !max && state.money >= cost, cost, lvText: u.max > 1 ? 'Lv.' + lv + '/' + u.max : '', sub, doneText: max && u.max > 1 ? 'MAX' : '보유', attr: 'data-upg="' + u.id + '"' }));
+      col1.push(nodeHTML({ ...u, name: isEn() ? (EN_UPGS[u.id]?.name || u.name) : u.name }, { owned: max, can: !max && state.money >= cost, cost, lvText: u.max > 1 ? 'Lv.' + lv + '/' + u.max : '', sub: isEn() ? (EN_UPGS[u.id]?.sub || sub) : sub, doneText: max && u.max > 1 ? 'MAX' : (isEn() ? 'Owned' : '보유'), attr: 'data-upg="' + u.id + '"' }));
     });
 
     const col2 = [];
     CONTAINERS.forEach(c => {
       const owned = c.idx <= (state.containerIdx || 0), next = c.idx === (state.containerIdx || 0) + 1;
-      col2.push(nodeHTML(c, { owned, can: next && state.money >= c.cost, locked: !owned && !next, cost: c.cost, sub: c.sub, doneText: owned && c.idx === (state.containerIdx || 0) ? '장착 중' : '보유', attr: 'data-container="' + c.idx + '"' }));
+      col2.push(nodeHTML({ ...c, name: contName(c) }, { owned, can: next && state.money >= c.cost, locked: !owned && !next, cost: c.cost, sub: contSub(c), doneText: owned && c.idx === (state.containerIdx || 0) ? (isEn() ? 'Equipped' : '장착 중') : (isEn() ? 'Owned' : '보유'), attr: 'data-container="' + c.idx + '"' }));
     });
     ANIMALS.forEach(a => {
       const owned = a.idx <= state.animalIdx, next = a.idx === state.animalIdx + 1;
-      col2.push(nodeHTML(a, { owned, can: next && state.money >= a.cost, locked: !owned && !next, cost: a.cost, sub: '폭발 ' + Math.round(a.boom / 1000) + 'k', doneText: '보유', attr: 'data-animal="' + a.idx + '"' }));
+      col2.push(nodeHTML({ ...a, name: itemName(a, EN_ANIMALS) }, { owned, can: next && state.money >= a.cost, locked: !owned && !next, cost: a.cost, sub: (isEn() ? 'Boom ' : '폭발 ') + Math.round(a.boom / 1000) + 'k', doneText: isEn() ? 'Owned' : '보유', attr: 'data-animal="' + a.idx + '"' }));
     });
     ANIMAL_UPG.forEach(u => {
       const lv = state.upg[u.id] || 0, max = lv >= u.max, cost = upgCost(u);
       const sub = u.id === 'animal_cd' ? '쿨타임 -15%' : u.id === 'animal_multi' ? '동시 +1마리' : u.id === 'animal_boom' ? '폭발 +25%' : '2%+ 거대 3배';
-      col2.push(nodeHTML(u, { owned: max, can: !max && state.money >= cost, cost, lvText: 'Lv.' + lv + '/' + u.max, sub, doneText: 'MAX', attr: 'data-upg="' + u.id + '"' }));
+      col2.push(nodeHTML({ ...u, name: isEn() ? (EN_UPGS[u.id]?.name || u.name) : u.name }, { owned: max, can: !max && state.money >= cost, cost, lvText: 'Lv.' + lv + '/' + u.max, sub: isEn() ? (EN_UPGS[u.id]?.sub || sub) : sub, doneText: 'MAX', attr: 'data-upg="' + u.id + '"' }));
     });
 
     const col3 = [];
     SPECIAL_UPG.forEach(u => {
       const lv = state.upg[u.id] || 0, max = lv >= u.max, cost = upgCost(u);
       const sub = u.id === 'charge' ? '20m·50만알' : u.id === 'charge_cd' ? '쿨타임 -18%' : u.id === 'aura' ? '5초 자동 제거' : u.id === 'detector' ? '클립·상자 반응' : u.id === 'golden' ? '동전 +30%' : u.id === 'crate_rate' ? '출현율 ↑' : u.id === 'conveyor' ? '자동 이송 +1.2만/초' : '버프 +20%';
-      col3.push(nodeHTML(u, { owned: max, can: !max && state.money >= cost, cost, lvText: u.max > 1 ? 'Lv.' + lv + '/' + u.max : '', sub, doneText: max && u.max > 1 ? 'MAX' : '보유', attr: 'data-upg="' + u.id + '"' }));
+      col3.push(nodeHTML({ ...u, name: isEn() ? (EN_UPGS[u.id]?.name || u.name) : u.name }, { owned: max, can: !max && state.money >= cost, cost, lvText: u.max > 1 ? 'Lv.' + lv + '/' + u.max : '', sub: isEn() ? (EN_UPGS[u.id]?.sub || sub) : sub, doneText: max && u.max > 1 ? 'MAX' : (isEn() ? 'Owned' : '보유'), attr: 'data-upg="' + u.id + '"' }));
     });
 
     document.getElementById('treeGrid').innerHTML =
-      '<div class="tree-col"><div class="col-head">🛠️ 손·무기</div>' + col1.join('<div class="tree-arrow">↓</div>') + '</div>' +
-      '<div class="tree-col"><div class="col-head">🐾 생물 대포</div>' + col2.join('<div class="tree-arrow">↓</div>') + '</div>' +
-      '<div class="tree-col"><div class="col-head">⚡ 특수·유틸</div>' + col3.join('<div class="tree-arrow">↓</div>') + '</div>';
+      '<div class="tree-col"><div class="col-head">' + (isEn() ? '🛠️ Tools' : '🛠️ 손·무기') + '</div>' + col1.join('<div class="tree-arrow">↓</div>') + '</div>' +
+      '<div class="tree-col"><div class="col-head">' + (isEn() ? '🐾 Carry & Pets' : '🐾 운반·생물') + '</div>' + col2.join('<div class="tree-arrow">↓</div>') + '</div>' +
+      '<div class="tree-col"><div class="col-head">' + (isEn() ? '⚡ Special' : '⚡ 특수·유틸') + '</div>' + col3.join('<div class="tree-arrow">↓</div>') + '</div>';
   }
 
   const drawer = document.getElementById('drawerBackdrop');
@@ -1452,6 +1551,8 @@
       }
     }
   });
+  document.getElementById('langBtn').addEventListener('click', () => { uiLang = isEn() ? 'ko' : 'en'; lsSet('lang', uiLang); applyStaticLang(); renderHUD(); if (document.getElementById('drawerBackdrop').classList.contains('open')) renderAllTabs(); });
+  applyStaticLang();
   soundBtn.addEventListener('click', () => { state.sound = !state.sound; lsSet('sound', state.sound); renderHUD(); });
 
   const dexBackdrop = document.getElementById('dexBackdrop');
@@ -1574,7 +1675,7 @@
     // Raycast sand mountain
     raycaster.setFromCamera(centerNdc, camera);
     const hits = raycaster.intersectObject(sandMesh);
-    if (hits.length > 0 && hits[0].distance < 25 && hits[0].point.y > 0.03) {
+    if (hits.length > 0 && hits[0].distance <= curReach() && hits[0].point.y > 0.03) {
       const pt = hits[0].point; lastHit = pt;
       ringMesh.visible = true; ringMesh.position.set(pt.x, pt.y + 0.06, pt.z);
       const sc = curRadius() * 0.85; ringMesh.scale.set(sc, sc, 1);
@@ -1636,7 +1737,7 @@
     if (nailExposed && !state.won) {
       nailCtaBtn.style.display = Math.hypot(nailPos.x - player.x, nailPos.z - player.z) < 5.5 ? 'block' : 'none';
     }
-    const nearHop = Math.hypot(beltIntakePos.x - player.x, beltIntakePos.z - player.z) < 6.0;
+    const nearHop = facingHopper();
     pourBtn.style.display = (carriedSand > 0 && nearHop && !(nailExposed && !state.won && Math.hypot(nailPos.x - player.x, nailPos.z - player.z) < 5.5)) ? 'block' : 'none';
     // Last 100,000 grains helper beacon
     if (!state.won && !nailExposed && remainingGrains() <= 100000) {
