@@ -713,59 +713,19 @@
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x5ba3ec);
-  scene.fog = new THREE.FogExp2(0x9fd0f7, 0.0020);
-  // Crisp photographic blue Sky Dome with painted fluffy sunlit cumulus clouds
+  scene.fog = new THREE.FogExp2(0xcde2f4, 0.0012);
+  // REAL 99% Photorealistic 360° Korean Construction Site Equirectangular Panorama (Sky + IBL Reflections!)
   {
-    const sc = document.createElement('canvas'); sc.width = 1024; sc.height = 512;
-    const sctx = sc.getContext('2d');
-    const grad = sctx.createLinearGradient(0, 0, 0, 512);
-    grad.addColorStop(0.00, '#1d4ed8'); // deep crisp zenith blue
-    grad.addColorStop(0.28, '#3b82f6');
-    grad.addColorStop(0.48, '#7dd3fc');
-    grad.addColorStop(0.56, '#dbeafe'); // bright clear horizon haze
-    grad.addColorStop(1.00, '#cbd5e1');
-    sctx.fillStyle = grad; sctx.fillRect(0, 0, 1024, 512);
-    // Soft sun glow disk
-    const sg = sctx.createRadialGradient(780, 130, 6, 780, 130, 110);
-    sg.addColorStop(0, 'rgba(255,252,235,0.95)');
-    sg.addColorStop(0.25, 'rgba(255,244,205,0.45)');
-    sg.addColorStop(1, 'rgba(255,244,205,0)');
-    sctx.fillStyle = sg; sctx.fillRect(650, 10, 260, 260);
-    // Fluffy layered photographic cumulus clouds
-    const drawCloud = (cx, cy, cw, ch) => {
-      const puffs = 7 + Math.floor(Math.random() * 6);
-      // Cool blue-gray cloud underside
-      for (let i = 0; i < puffs; i++) {
-        const px = cx + (Math.random() - 0.5) * cw;
-        const py = cy + ch * 0.25 + (Math.random() - 0.5) * ch * 0.35;
-        const rx = 20 + Math.random() * cw * 0.28, ry = 10 + Math.random() * ch * 0.35;
-        const cg = sctx.createRadialGradient(px, py, 2, px, py, rx);
-        cg.addColorStop(0, 'rgba(195,212,232,0.52)');
-        cg.addColorStop(1, 'rgba(195,212,232,0)');
-        sctx.fillStyle = cg;
-        sctx.save(); sctx.translate(px, py); sctx.scale(1, ry / rx); sctx.beginPath(); sctx.arc(0, 0, rx, 0, Math.PI * 2); sctx.fill(); sctx.restore();
-      }
-      // Bright sunlit white cloud tops
-      for (let i = 0; i < puffs + 2; i++) {
-        const px = cx + (Math.random() - 0.5) * cw * 0.92;
-        const py = cy + (Math.random() - 0.5) * ch * 0.45;
-        const rx = 18 + Math.random() * cw * 0.26, ry = 9 + Math.random() * ch * 0.32;
-        const cg = sctx.createRadialGradient(px, py, 2, px, py, rx);
-        cg.addColorStop(0, 'rgba(255,255,255,0.88)');
-        cg.addColorStop(0.55, 'rgba(248,251,255,0.48)');
-        cg.addColorStop(1, 'rgba(255,255,255,0)');
-        sctx.fillStyle = cg;
-        sctx.save(); sctx.translate(px, py); sctx.scale(1, ry / rx); sctx.beginPath(); sctx.arc(0, 0, rx, 0, Math.PI * 2); sctx.fill(); sctx.restore();
-      }
-    };
-    [[140,145,140,34],[340,115,180,44],[580,165,165,38],[890,150,150,36],[230,205,120,26],[490,215,115,24],[730,210,130,28],[95,210,95,22]].forEach(c => drawCloud(...c));
-    const skyTex = new THREE.CanvasTexture(sc);
-    skyTex.encoding = THREE.sRGBEncoding;
-    const skyDome = new THREE.Mesh(
-      new THREE.SphereGeometry(210, 32, 20),
-      new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false })
-    );
-    scene.add(skyDome);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    new THREE.TextureLoader().load('./site-sky.jpg?v=20270101-0041', tex => {
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      tex.encoding = THREE.sRGBEncoding;
+      scene.background = tex;
+      const envRT = pmrem.fromEquirectangular(tex);
+      scene.environment = envRT.texture;
+      pmrem.dispose();
+    });
   }
 
   const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.1, 260);
@@ -842,22 +802,6 @@
     outerGround.rotation.x = -Math.PI / 2; outerGround.position.y = -0.02; outerGround.receiveShadow = true;
     scene.add(outerGround);
 
-    // Distant steel tower crane silhouette (NW construction skyline)
-    const craneMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.55, metalness: 0.55 });
-    const darkSteel = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.65 });
-    const cg = new THREE.Group();
-    cg.position.set(-64, 0, -68);
-    const mast = new THREE.Mesh(new THREE.BoxGeometry(2.4, 48, 2.4), craneMat); mast.position.y = 24;
-    const jib = new THREE.Mesh(new THREE.BoxGeometry(46, 1.8, 1.8), craneMat); jib.position.set(16, 47.5, 0);
-    const counter = new THREE.Mesh(new THREE.BoxGeometry(6.5, 3.2, 2.6), darkSteel); counter.position.set(-9.5, 47.5, 0);
-    const cab = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.6, 2.4), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45 }));
-    cab.position.set(1.8, 45.2, 0);
-    const apex = new THREE.Mesh(new THREE.ConeGeometry(1.8, 7.5, 4), craneMat); apex.position.set(0, 51.8, 0); apex.rotation.y = Math.PI / 4;
-    const hookWire = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 22, 6), darkSteel); hookWire.position.set(30, 36.2, 0);
-    cg.add(mast, jib, counter, cab, apex, hookWire);
-    cg.rotation.y = 0.25;
-    scene.add(cg);
-
     // Stacked concrete jersey barriers along the outer pit/yard edge
     const barrierMat = new THREE.MeshStandardMaterial({ color: 0x8b929b, roughness: 0.92, metalness: 0.04 });
     [[-34,44,0],[-26,44,0],[-18,44,0],[18,44,0],[26,44,0],[34,44,0]].forEach(([bx,bz,ry]) => {
@@ -911,21 +855,6 @@
       scene.add(post);
     }
   }
-
-  // Distant muted factory warehouse silhouettes behind fence
-  const wallTex = makeCorrugatedTexture();
-  const facMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.78, metalness: 0.25 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.82, metalness: 0.3 });
-  [
-    { x: -24, z: -72, w: 46, h: 14, d: 20 },
-    { x: 32,  z: -74, w: 40, h: 12, d: 18 },
-    { x: -72, z: -12, w: 20, h: 13, d: 54 }
-  ].forEach(b => {
-    const body = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), facMat);
-    body.position.set(b.x, b.h / 2, b.z); scene.add(body);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.6, 0.5, b.d + 0.6), roofMat);
-    roof.position.set(b.x, b.h + 0.25, b.z); scene.add(roof);
-  });
 
   const clouds = [];
   // Workbench prop behind spawn
