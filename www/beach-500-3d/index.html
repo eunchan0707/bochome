@@ -736,10 +736,24 @@
   const rim = new THREE.DirectionalLight(0x9ec5e8, 0.34);
   rim.position.set(-28, 20, -34); scene.add(rim);
 
-  // Solid flat concrete ground (y = 0) — pure concrete everywhere outside sand mountain
+  // Solid flat concrete ground (y = 0) with a REAL 22x22m hole carved out for the sunken pit at (63, 16)
+  const pitX = 63.0, pitZ = 16.0, pitW = 22.0, pitD = 22.0, pitDepth = 6.0;
+  const gShape = new THREE.Shape();
+  gShape.moveTo(-120, -120); gShape.lineTo(120, -120); gShape.lineTo(120, 120); gShape.lineTo(-120, 120); gShape.closePath();
+  // Shape (sx, sy) maps to world (sx, 0, -sy) after rotation.x = -Math.PI/2
+  const hx0 = pitX - pitW / 2, hx1 = pitX + pitW / 2;
+  const hy0 = -pitZ - pitD / 2, hy1 = -pitZ + pitD / 2;
+  const gHole = new THREE.Path();
+  gHole.moveTo(hx0, hy0); gHole.lineTo(hx0, hy1); gHole.lineTo(hx1, hy1); gHole.lineTo(hx1, hy0); gHole.closePath();
+  gShape.holes.push(gHole);
+  const gGeo = new THREE.ShapeGeometry(gShape);
+  // Scale UVs to match previous 240x240 concrete tile density (repeat 10 => 1 tile per 24m)
+  const guv = gGeo.attributes.uv;
+  for (let i = 0; i < guv.count; i++) guv.setXY(i, (guv.getX(i) + 120) / 24, (guv.getY(i) + 120) / 24);
+  const gTex = makeDirtTexture(); gTex.repeat.set(1, 1);
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(240, 240),
-    new THREE.MeshStandardMaterial({ map: makeDirtTexture(), roughness: 0.92, metalness: 0.02 })
+    gGeo,
+    new THREE.MeshStandardMaterial({ map: gTex, roughness: 0.92, metalness: 0.02 })
   );
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
@@ -967,49 +981,58 @@
     beltPackets.push({ mesh: ch, u: 0 });
   }
 
-  // Big Excavated Dumping Pit OUTSIDE the RIGHT fence (container removed! fills smoothly as sand arrives!)
-  const pitX = 63.0, pitZ = 16.0, pitW = 22.0, pitD = 22.0, wallH = 2.6, wallT = 1.6;
+  // TRUE Recessed Sunken Dumping Pit dug straight down into the earth (y = 0 -> y = -6.0m)
   const pitGroup = new THREE.Group();
   pitGroup.position.set(pitX, 0, pitZ);
-  const pitWallMat = new THREE.MeshStandardMaterial({ color: 0x5c636d, roughness: 0.94, metalness: 0.08 });
-  const pitInnerMat = new THREE.MeshStandardMaterial({ color: 0x3b352d, roughness: 0.98, metalness: 0.02 });
-  // Dark excavated earth basin floor (slight offset above y=0 to avoid z-fighting)
-  const pitFloor = new THREE.Mesh(new THREE.PlaneGeometry(pitW - wallT * 0.6, pitD - wallT * 0.6), pitInnerMat);
-  pitFloor.rotation.x = -Math.PI / 2; pitFloor.position.y = 0.04; pitFloor.receiveShadow = true;
+  const pitWallMat = new THREE.MeshStandardMaterial({ color: 0x4b4238, roughness: 0.96, metalness: 0.02, side: THREE.DoubleSide });
+  const pitFloorMat = new THREE.MeshStandardMaterial({ color: 0x2f2820, roughness: 0.99, metalness: 0.01 });
+  const curbRimMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9, metalness: 0.1 });
+  // Deep excavated basin floor at y = -pitDepth
+  const pitFloor = new THREE.Mesh(new THREE.PlaneGeometry(pitW, pitD), pitFloorMat);
+  pitFloor.rotation.x = -Math.PI / 2; pitFloor.position.y = -pitDepth; pitFloor.receiveShadow = true;
   pitGroup.add(pitFloor);
-  // Four thick concrete retaining walls forming a huge open pit
+  // Four recessed vertical pit walls going down from y=0 to y=-pitDepth
+  const wNorth = new THREE.Mesh(new THREE.PlaneGeometry(pitW, pitDepth), pitWallMat);
+  wNorth.position.set(0, -pitDepth / 2, -pitD / 2); wNorth.receiveShadow = true;
+  const wSouth = wNorth.clone(); wSouth.position.set(0, -pitDepth / 2, pitD / 2); wSouth.rotation.y = Math.PI;
+  const wWest = new THREE.Mesh(new THREE.PlaneGeometry(pitD, pitDepth), pitWallMat);
+  wWest.position.set(-pitW / 2, -pitDepth / 2, 0); wWest.rotation.y = Math.PI / 2; wWest.receiveShadow = true;
+  const wEast = wWest.clone(); wEast.position.set(pitW / 2, -pitDepth / 2, 0); wEast.rotation.y = -Math.PI / 2;
+  pitGroup.add(wNorth, wSouth, wWest, wEast);
+  // Low concrete safety curb framing the sunken hole (only 0.38m high so you clearly see DOWN into the pit!)
+  const curbH = 0.38, curbT = 0.7;
   [
-    { x: 0, z: -pitD / 2, w: pitW + wallT, d: wallT },
-    { x: 0, z:  pitD / 2, w: pitW + wallT, d: wallT },
-    { x: -pitW / 2, z: 0, w: wallT, d: pitD - wallT },
-    { x:  pitW / 2, z: 0, w: wallT, d: pitD - wallT }
-  ].forEach(w => {
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(w.w, wallH, w.d), pitWallMat);
-    wall.position.set(w.x, wallH / 2, w.z);
-    wall.castShadow = true; wall.receiveShadow = true;
-    pitGroup.add(wall);
+    { x: 0, z: -pitD / 2 - curbT / 2, w: pitW + curbT * 2, d: curbT },
+    { x: 0, z:  pitD / 2 + curbT / 2, w: pitW + curbT * 2, d: curbT },
+    { x: -pitW / 2 - curbT / 2, z: 0, w: curbT, d: pitD },
+    { x:  pitW / 2 + curbT / 2, z: 0, w: curbT, d: pitD }
+  ].forEach(c => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(c.w, curbH, c.d), curbRimMat);
+    m.position.set(c.x, curbH / 2, c.z); m.castShadow = true; m.receiveShadow = true;
+    pitGroup.add(m);
   });
-  // Yellow safety hazard corner bollards
+  // Yellow safety corner bollards
   const bollardMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45, metalness: 0.25 });
   [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx, sz]) => {
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, wallH + 0.95, 10), bollardMat);
-    b.position.set(sx * (pitW / 2), (wallH + 0.95) / 2, sz * (pitD / 2));
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 1.35, 10), bollardMat);
+    b.position.set(sx * (pitW / 2 + 0.45), 0.675, sz * (pitD / 2 + 0.45));
     b.castShadow = true; pitGroup.add(b);
   });
   scene.add(pitGroup);
 
-  // Rising PBR Sand Fill Layer inside the pit (flat rising bed + subtle center mound)
-  const dumpFillGeo = new THREE.BoxGeometry(pitW - wallT * 1.05, 1, pitD - wallT * 1.05, 1, 1, 1);
+  // Rising PBR Sand Fill Layer rising from y = -6.0m up to ground level (and mounding past 75%)
+  const dumpFillGeo = new THREE.PlaneGeometry(pitW - 0.1, pitD - 0.1);
   const dumpFill = new THREE.Mesh(dumpFillGeo, new THREE.MeshStandardMaterial({
-    map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(1.2, 1.2), roughnessMap: sandRough, roughness: 1.0, metalness: 0.04
+    map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(1.25, 1.25), roughnessMap: sandRough, roughness: 1.0, metalness: 0.04
   }));
-  dumpFill.position.set(pitX, 0.05, pitZ); dumpFill.receiveShadow = true;
+  dumpFill.rotation.x = -Math.PI / 2;
+  dumpFill.position.set(pitX, -pitDepth + 0.05, pitZ); dumpFill.receiveShadow = true;
   scene.add(dumpFill);
-  const dumpPileGeo = new THREE.ConeGeometry(8.8, 5.2, 28, 3);
+  const dumpPileGeo = new THREE.ConeGeometry(8.6, 5.0, 28, 3);
   const dumpPile = new THREE.Mesh(dumpPileGeo, new THREE.MeshStandardMaterial({
     map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(1.3, 1.3), roughnessMap: sandRough, roughness: 1.0, metalness: 0.04
   }));
-  dumpPile.position.set(pitX - 1.5, 0, pitZ); dumpPile.castShadow = true; dumpPile.receiveShadow = true;
+  dumpPile.position.set(pitX - 2.0, -pitDepth, pitZ); dumpPile.castShadow = true; dumpPile.receiveShadow = true;
   scene.add(dumpPile);
 
   function syncDumpPile() {
@@ -1019,14 +1042,13 @@
       dumpPile.visible = false;
       return;
     }
-    const fillH = Math.max(0.08, Math.pow(frac, 0.65) * (wallH - 0.12));
+    const levelY = -pitDepth + 0.08 + Math.pow(frac, 0.72) * (pitDepth - 0.08);
     dumpFill.visible = true;
-    dumpFill.scale.set(1, fillH, 1);
-    dumpFill.position.y = fillH / 2 + 0.04;
-    const sc = Math.max(0.08, Math.pow(frac, 0.55));
+    dumpFill.position.y = levelY;
+    const sc = Math.max(0.08, Math.pow(frac, 0.62));
     dumpPile.visible = true;
-    dumpPile.scale.set(sc, sc, sc);
-    dumpPile.position.y = fillH + (5.2 * sc) / 2 - 0.15;
+    dumpPile.scale.set(sc, sc * 0.85, sc);
+    dumpPile.position.y = levelY + (5.0 * sc * 0.85) / 2 - 0.15;
   }
   syncDumpPile();
 
