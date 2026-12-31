@@ -205,7 +205,7 @@
   </div>
 </div>
 
-<script src="three.min.js?v=20261231-1345"></script>
+<script src="three.min.js?v=20261231-1349"></script>
 <script>
 (() => {
   'use strict';
@@ -358,14 +358,21 @@
     return { map, bump };
   }
   function makeDirtTexture() {
+    // Cool-gray concrete slab texture so warm golden sand stands out clearly
     const sz = 256, c = document.createElement('canvas'); c.width = c.height = sz;
     const ctx = c.getContext('2d'), img = ctx.createImageData(sz, sz);
-    for (let i = 0; i < sz * sz * 4; i += 4) {
-      const n = (Math.random() - 0.5) * 28, p = Math.random() < 0.015 ? 40 : (Math.random() > 0.985 ? -34 : 0);
-      img.data[i] = Math.max(70, Math.min(200, 146 + n + p));
-      img.data[i + 1] = Math.max(55, Math.min(170, 118 + n * 0.9 + p * 0.85));
-      img.data[i + 2] = Math.max(40, Math.min(130, 86 + n * 0.75 + p * 0.7));
-      img.data[i + 3] = 255;
+    for (let y = 0; y < sz; y++) {
+      for (let x = 0; x < sz; x++) {
+        const i = (y * sz + x) * 4;
+        const n = (Math.random() - 0.5) * 20;
+        const speck = Math.random() < 0.02 ? -24 : (Math.random() > 0.98 ? 18 : 0);
+        const seam = (x % 128 < 2 || y % 128 < 2) ? -22 : 0;
+        const v = Math.max(75, Math.min(200, 140 + n + speck + seam));
+        img.data[i] = v - 4;
+        img.data[i + 1] = v;
+        img.data[i + 2] = v + 6;
+        img.data[i + 3] = 255;
+      }
     }
     ctx.putImageData(img, 0, 0);
     const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(14, 14);
