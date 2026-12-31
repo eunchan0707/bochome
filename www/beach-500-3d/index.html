@@ -716,7 +716,12 @@
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x6bb6ff);
-  scene.fog = null; // Crisp clear daylight sky outside warehouse — zero hazy fog or blurry panorama!
+  scene.fog = null; // Crisp clear airy sky — zero hazy fog!
+  new THREE.TextureLoader().load('./sky-airy.jpg?v=20270101-0314', tex => {
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    tex.encoding = THREE.sRGBEncoding;
+    scene.background = tex;
+  });
 
   const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.1, 260);
   camera.rotation.order = 'YXZ';
