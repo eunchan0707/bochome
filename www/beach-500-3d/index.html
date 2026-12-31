@@ -208,7 +208,7 @@
   </div>
 </div>
 
-<script src="three.min.js?v=20261231-1438"></script>
+<script src="three.min.js?v=20261231-1441"></script>
 <script>
 (() => {
   'use strict';
@@ -228,7 +228,7 @@
 
   const HAND_UPG = [
     { id: 'pick5',      emo: '🥄', name: '티스푼 뜨기',     desc: '핀셋 1알 → 티스푼으로 한 번에 10알!',    base: 10,  mult: 1,    max: 1 },
-    { id: 'holdPick',   emo: '👆', name: '꾹 누르기',       desc: '누르고 있으면 초당 50알 연속 제거!',      base: 15,  mult: 1,    max: 1 },
+    { id: 'holdPick',   emo: '👆', name: '꾹 누르기',       desc: '누르고 있으면 초당 6회 자동 클릭!',      base: 15,  mult: 1,    max: 1 },
     { id: 'autoToggle', emo: '🔁', name: '자동 파기 토글',  desc: '손 떼고 있어도 알아서 계속 파기!',        base: 35,  mult: 1,    max: 1 },
     { id: 'dualWield',  emo: '🤲', name: '쌍수 장착 (영구)', desc: '양손에 무기 착용! 효율 영구 ×2배!',      base: 400, mult: 1,    max: 1 },
     { id: 'biggerArea', emo: '⭕', name: '범위·효율 확장',  desc: '무기 반경 +12%, 초당 제거량 +25%',        base: 25,  mult: 1.58, max: 10 }
@@ -319,7 +319,7 @@
   function holdGps() {
     const w = curWeapon();
     if (w) return Math.round(w.gps * effMult());
-    if (state.upg.holdPick) return Math.round(50 * effMult());
+    if (state.upg.holdPick) return Math.round(singleTapGrains() * 6);
     return 0;
   }
   function curRadius() {
@@ -1080,7 +1080,7 @@
     const w = curWeapon();
     dpsTxt.textContent = w ? (w.emo + ' ' + Math.round(w.gps * effMult()).toLocaleString('ko-KR') + '/초') : ((state.upg.pick5 ? '🥄 ' : '🤏 ') + singleTapGrains() + '알');
     nailStatTxt.textContent = state.won ? '📎 회수!' : (nailExposed ? '📎 발견!' : '📎 숨겨짐');
-    digSubTxt.textContent = w ? (isDualActive() ? '쌍수' : 'HOLD') : (state.upg.holdPick ? '50/초' : (state.upg.pick5 ? '10알' : '1알'));
+    digSubTxt.textContent = w ? (isDualActive() ? '쌍수' : 'HOLD') : (state.upg.holdPick ? (singleTapGrains() * 6) + '/초' : (state.upg.pick5 ? '10알' : '1알'));
 
     autoBtn.classList.toggle('show', (state.upg.autoToggle || 0) > 0);
     autoBtn.classList.toggle('on', state.autoOn);
