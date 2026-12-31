@@ -1475,43 +1475,123 @@
   // First-person 3D Dual-Wield Tools (detailed multi-part models!)
   let toolSpinners = [];
   let shakeAmt = 0;
+  let leftSandFill = null;
+  function buildContainerMesh(cIdx) {
+    const g = new THREE.Group();
+    const fillMat = new THREE.MeshStandardMaterial({
+      map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(0.85, 0.85),
+      color: 0xe6c88a, roughness: 0.92, metalness: 0.04
+    });
+    const darkMetal = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.78, roughness: 0.32 });
+    const chrome = new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.9, roughness: 0.22 });
+    if (cIdx === 0) {
+      // Heavy-duty orange construction bucket with rolled rim, hollow interior, wire bail handle & rising sand!
+      const bucketMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.48, metalness: 0.12, side: THREE.DoubleSide });
+      const wall = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.145, 0.32, 20, 1, true), bucketMat);
+      const bottom = new THREE.Mesh(new THREE.CircleGeometry(0.145, 20), bucketMat);
+      bottom.rotation.x = -Math.PI / 2; bottom.position.y = -0.155;
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.014, 8, 22), bucketMat);
+      rim.rotation.x = Math.PI / 2; rim.position.y = 0.155;
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.175, 0.008, 6, 20), new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.5 }));
+      band.rotation.x = Math.PI / 2; band.position.y = 0.06;
+      const bail = new THREE.Mesh(new THREE.TorusGeometry(0.195, 0.009, 6, 18, Math.PI), chrome);
+      bail.position.y = 0.15; bail.rotation.x = 0.55;
+      leftSandFill = new THREE.Mesh(new THREE.CylinderGeometry(0.172, 0.138, 0.28, 18), fillMat);
+      leftSandFill.position.y = -0.14;
+      g.add(wall, bottom, rim, band, bail, leftSandFill);
+      g.rotation.set(0.28, 0.22, -0.06);
+    } else if (cIdx === 1) {
+      // Industrial steel wheelbarrow tray + wooden handles + front wheel + rising sand!
+      const trayMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, metalness: 0.65, roughness: 0.38, side: THREE.DoubleSide });
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x8b5e34, roughness: 0.85 });
+      const tray = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.18, 0.44), trayMat);
+      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.025, 8, 16), new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.9 }));
+      wheel.rotation.y = Math.PI / 2; wheel.position.set(0, -0.12, -0.24);
+      [-0.14, 0.14].forEach(xo => {
+        const h = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.46, 8), woodMat);
+        h.rotation.x = Math.PI / 2; h.position.set(xo, -0.02, 0.26); g.add(h);
+      });
+      leftSandFill = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.39), fillMat);
+      leftSandFill.position.y = -0.06;
+      g.add(tray, wheel, leftSandFill);
+      g.rotation.set(0.22, 0.32, -0.04);
+    } else {
+      // Yellow industrial mini carrier hopper cart + steel rails + rising sand!
+      const cartMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.45, metalness: 0.28 });
+      const bin = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.26, 0.46), cartMat);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.035, 0.49), darkMetal);
+      rail.position.y = 0.14;
+      leftSandFill = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.24, 0.42), fillMat);
+      leftSandFill.position.y = -0.08;
+      g.add(bin, rail, leftSandFill);
+      g.rotation.set(0.20, 0.30, 0);
+    }
+    return g;
+  }
+
   function buildToolMesh(wIdx) {
     const g = new THREE.Group();
     const darkMetal = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.72, roughness: 0.32 });
-    const chrome = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.88, roughness: 0.2 });
+    const chrome = new THREE.MeshStandardMaterial({ color: 0xdbe4ef, metalness: 0.92, roughness: 0.16 });
+    const steel = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.28, side: THREE.DoubleSide });
+    const wood = new THREE.MeshStandardMaterial({ color: 0x8b5e34, roughness: 0.84 });
+    const brass = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.8, roughness: 0.28 });
     const gripMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
     if (wIdx < 0) {
-      if (state.upg.pick5) {
-        // Shiny silver teaspoon (🥄 티스푼 - 10알씩 뜨기!)
-        const handle = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.016, 0.56), chrome);
-        handle.position.set(0, 0, 0.06);
-        const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 10, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5), chrome);
-        bowl.scale.set(0.75, 0.42, 1.35);
-        bowl.position.set(0, 0.025, -0.28);
-        g.add(handle, bowl);
-      } else {
-        // Precision stainless steel tweezers (🤏 핀셋 - 1알씩 집기!)
-        const back = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.022, 0.08), chrome);
-        back.position.set(0, 0, 0.24);
-        const armL = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.028, 0.58), chrome);
-        armL.position.set(-0.045, 0, -0.04); armL.rotation.y = -0.08;
-        const armR = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.028, 0.58), chrome);
-        armR.position.set( 0.045, 0, -0.04); armR.rotation.y =  0.08;
-        g.add(back, armL, armR);
-      }
+      // Precision tapered stainless-steel tweezers (🤏 핀셋 - 1알씩!)
+      const join = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.06, 8), chrome);
+      join.rotation.x = Math.PI / 2; join.position.set(0, 0, 0.24);
+      const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.013, 0.56, 6), chrome);
+      armL.rotation.x = Math.PI / 2; armL.position.set(-0.028, 0, -0.03); armL.rotation.z = -0.06;
+      const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.013, 0.56, 6), chrome);
+      armR.rotation.x = Math.PI / 2; armR.position.set( 0.028, 0, -0.03); armR.rotation.z =  0.06;
+      g.add(join, armL, armR);
       return g;
     }
     const w = WEAPONS[wIdx];
     const bodyMat = new THREE.MeshStandardMaterial({ color: w.col, roughness: 0.38, metalness: 0.35 });
     if (wIdx === 0) {
-      // Mini Broom: wooden handle + metal collar + bristle fan
-      const h = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.88, 8), new THREE.MeshStandardMaterial({ color: 0x9a6b3e, roughness: 0.85 }));
-      h.rotation.x = Math.PI / 2; h.position.z = -0.1;
-      const col = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.1), darkMetal); col.position.z = -0.52;
-      const br = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.09, 0.26), new THREE.MeshStandardMaterial({ color: 0xe6b85c, roughness: 0.96 })); br.position.z = -0.68;
-      g.add(h, col, br);
+      // Sculpted shiny curved silver teaspoon (🥄 숟가락 - 10알!)
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.52, 10), chrome);
+      handle.rotation.x = Math.PI / 2; handle.scale.set(1.3, 1, 0.55); handle.position.set(0, 0, 0.06);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.012, 0.12, 8), chrome);
+      neck.rotation.x = Math.PI / 2 + 0.15; neck.position.set(0, -0.01, -0.22);
+      const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.088, 16, 12, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5), chrome);
+      bowl.scale.set(0.76, 0.38, 1.38); bowl.position.set(0, 0.015, -0.34);
+      bowl.material.side = THREE.DoubleSide;
+      g.add(handle, neck, bowl);
     } else if (wIdx === 1) {
-      // Portable Leaf Blower: body + battery + tapered nozzle
+      // Curved steel garden trowel (🪴 모종삽 - 50알!)
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.34, 10), wood);
+      handle.rotation.x = Math.PI / 2; handle.position.z = 0.16;
+      const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.06, 10), brass);
+      ferrule.rotation.x = Math.PI / 2; ferrule.position.z = -0.02;
+      const shank = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.14, 8), steel);
+      shank.rotation.x = Math.PI / 2 + 0.2; shank.position.set(0, -0.01, -0.10);
+      const blade = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.015, 0.36, 12, 1, true, Math.PI * 0.2, Math.PI * 0.6), steel);
+      blade.rotation.x = -Math.PI / 2; blade.position.set(0, -0.015, -0.32);
+      g.add(handle, ferrule, shank, blade);
+    } else if (wIdx === 2) {
+      // Classic curved steel shovel (🪏 그냥 삽 - 100알!)
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.78, 10), wood);
+      shaft.rotation.x = Math.PI / 2; shaft.position.z = 0.04;
+      const socket = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.028, 0.16, 10), darkMetal);
+      socket.rotation.x = Math.PI / 2; socket.position.z = -0.34;
+      const blade = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.06, 0.38, 12, 1, true, Math.PI * 0.18, Math.PI * 0.64), steel);
+      blade.rotation.x = -Math.PI / 2; blade.position.set(0, -0.02, -0.56);
+      g.add(shaft, socket, blade);
+    } else if (wIdx === 3) {
+      // Wide heavy-duty flat spade (🛠️ 대형 각삽 - 500알!)
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.032, 0.80, 10), darkMetal);
+      shaft.rotation.x = Math.PI / 2; shaft.position.z = 0.04;
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.025, 0.38), steel);
+      plate.position.set(0, -0.02, -0.54);
+      const lipL = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.06, 0.38), darkMetal);
+      lipL.position.set(-0.155, 0.01, -0.54);
+      const lipR = lipL.clone(); lipR.position.x = 0.155;
+      g.add(shaft, plate, lipL, lipR);
+    } else if (wIdx === 4) {
+      // Portable Air Blower (💨 공기 송풍기 - 3,000알!)
       const body = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.44), bodyMat);
       const bat = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.18), gripMat); bat.position.set(0, -0.14, 0.08);
       const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.095, 0.58, 10), darkMetal);
@@ -1519,27 +1599,8 @@
       const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.055, 0.14, 10), chrome);
       tip.rotation.x = Math.PI / 2; tip.position.z = -0.78;
       g.add(body, bat, tube, tip);
-    } else if (wIdx === 2) {
-      // Sand Vacuum: cylindrical canister + top grip + suction ring
-      const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.52, 12), bodyMat);
-      tank.rotation.x = Math.PI / 2; tank.position.z = -0.02;
-      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.08, 0.3), gripMat); handle.position.set(0, 0.18, -0.02);
-      const hose = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.46, 10), darkMetal);
-      hose.rotation.x = Math.PI / 2; hose.position.z = -0.48;
-      const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.02, 8, 14), chrome); mouth.position.z = -0.71;
-      g.add(tank, handle, hose, mouth);
-    } else if (wIdx === 3) {
-      // High-pressure Airgun: tank + pressure gauge + steel barrel
-      const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.56, 12), bodyMat);
-      tank.rotation.x = Math.PI / 2; tank.position.set(0, -0.02, 0.05);
-      const gauge = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.04, 10), new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0x332200 }));
-      gauge.position.set(0.12, 0.12, -0.1); gauge.rotation.z = Math.PI / 2;
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.065, 0.68, 10), chrome);
-      barrel.rotation.x = Math.PI / 2; barrel.position.z = -0.5;
-      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.16), darkMetal); guard.position.z = -0.26;
-      g.add(tank, gauge, barrel, guard);
     } else {
-      // Industrial Grinder: heavy body + twin rails + SPINNING AUGER HEAD!
+      // Mini Excavator Auger (🚜 미니 굴삭기 - 25,000알!)
       const housing = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 0.54), bodyMat);
       const rail = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.06, 0.12), gripMat); rail.position.set(0, 0.16, -0.06);
       const head = new THREE.Group(); head.position.z = -0.52;
@@ -1554,15 +1615,15 @@
     }
     return g;
   }
-  const toolPivotR = new THREE.Group(); toolPivotR.position.set(0.54, -0.44, -0.82); camera.add(toolPivotR);
-  const toolPivotL = new THREE.Group(); toolPivotL.position.set(-0.54, -0.44, -0.82); camera.add(toolPivotL);
+  const toolPivotR = new THREE.Group(); toolPivotR.position.set(0.46, -0.38, -0.74); camera.add(toolPivotR);
+  const toolPivotL = new THREE.Group(); toolPivotL.position.set(-0.42, -0.42, -0.76); camera.add(toolPivotL);
   function syncToolMeshes() {
     toolSpinners = [];
     while (toolPivotR.children.length) toolPivotR.remove(toolPivotR.children[0]);
     while (toolPivotL.children.length) toolPivotL.remove(toolPivotL.children[0]);
     toolPivotR.add(buildToolMesh(state.weaponIdx));
-    toolPivotL.add(buildToolMesh(state.weaponIdx));
-    toolPivotL.visible = isDualActive();
+    toolPivotL.add(buildContainerMesh(state.containerIdx || 0));
+    toolPivotL.visible = true; // ALWAYS show left-hand bucket/wheelbarrow/carrier filling up!
   }
   syncToolMeshes();
 
@@ -1934,7 +1995,7 @@
     if (cb && !cb.disabled) {
       const idx = Number(cb.dataset.container), c = CONTAINERS[idx];
       if (state.money >= c.cost && idx === (state.containerIdx || 0) + 1) {
-        state.money -= c.cost; state.containerIdx = idx; saveState();
+        state.money -= c.cost; state.containerIdx = idx; saveState(); syncToolMeshes();
         sfxCoin(true); showToast(c.emo + ' ' + c.name + ' 업그레이드! (' + c.cap.toLocaleString('ko-KR') + '알 적재)'); renderHUD(); renderAllTabs();
       }
       return;
@@ -2087,9 +2148,22 @@
     // Tool swing animation (both hands!)
     const bob = moving ? Math.sin(t * 10) * 0.032 : Math.sin(t * 2) * 0.01;
     if (swingAnim > 0) swingAnim = Math.max(0, swingAnim - dt * 5.2);
-    const dip = Math.sin(swingAnim * Math.PI) * 0.13, rot = -Math.sin(swingAnim * Math.PI) * 0.55;
-    toolPivotR.position.y = -0.44 + bob - dip; toolPivotR.rotation.x = rot;
-    toolPivotL.position.y = -0.44 - bob - dip; toolPivotL.rotation.x = rot;
+    const dip = Math.sin(swingAnim * Math.PI) * 0.14, rot = -Math.sin(swingAnim * Math.PI) * 0.52;
+    const sweepLeft = Math.sin(swingAnim * Math.PI) * 0.16;
+    toolPivotR.position.set(0.46 - sweepLeft, -0.38 + bob - dip, -0.74);
+    toolPivotR.rotation.set(rot, sweepLeft * 1.1, sweepLeft * 0.55);
+    toolPivotL.position.set(-0.42, -0.42 + bob * 0.55, -0.76);
+    toolPivotL.rotation.set(0.06, 0, Math.sin(swingAnim * Math.PI) * 0.04);
+    if (leftSandFill) {
+      const cap = Math.max(1, carryCap());
+      const fillFrac = Math.min(1, (state.carriedSand || 0) / cap);
+      leftSandFill.visible = fillFrac > 0.002;
+      if (leftSandFill.visible) {
+        const sY = Math.max(0.04, fillFrac);
+        leftSandFill.scale.set(1, sY, 1);
+        leftSandFill.position.y = -0.14 + (0.26 * sY) * 0.5;
+      }
+    }
 
     // Raycast sand mountain
     raycaster.setFromCamera(centerNdc, camera);
