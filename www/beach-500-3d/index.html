@@ -205,7 +205,7 @@
   </div>
 </div>
 
-<script src="three.min.js?v=20261231-1356"></script>
+<script src="three.min.js?v=20261231-1402"></script>
 <script>
 (() => {
   'use strict';
@@ -335,27 +335,78 @@
   function sfxBeep(pitch) { const c = getAudio(); if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(pitch, t); g.gain.setValueAtTime(0.038, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.055); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.065); }
   function sfxWin() { const c = getAudio(); if (!c) return; const t = c.currentTime; [523, 659, 784, 1046].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f, t + i * 0.1); g.gain.setValueAtTime(0.09, t + i * 0.1); g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.1 + 0.35); o.connect(g).connect(c.destination); o.start(t + i * 0.1); o.stop(t + i * 0.1 + 0.36); }); }
 
-  // ---------- Procedural Sand & Dirt Textures ----------
+  // ---------- Procedural Realistic Sand, Concrete & Factory Fence Textures ----------
   function makeSandTextures() {
-    const sz = 256, c = document.createElement('canvas'), b = document.createElement('canvas');
+    const sz = 512, c = document.createElement('canvas'), b = document.createElement('canvas');
     c.width = c.height = b.width = b.height = sz;
     const ctx = c.getContext('2d'), bctx = b.getContext('2d');
     const img = ctx.createImageData(sz, sz), bimg = bctx.createImageData(sz, sz);
     for (let y = 0; y < sz; y++) {
-      const ripple = Math.sin((y / sz) * Math.PI * 10) * 7;
+      const ripple = Math.sin((y / sz) * Math.PI * 14 + Math.sin(y * 0.04) * 0.8) * 6;
       for (let x = 0; x < sz; x++) {
-        const i = (y * sz + x) * 4, n = (Math.random() - 0.5) * 42;
-        const speck = Math.random() < 0.03 ? -45 : (Math.random() > 0.975 ? 34 : 0);
-        const v = Math.max(150, Math.min(255, 224 + n + ripple * 0.6 + speck));
-        img.data[i] = v; img.data[i + 1] = Math.max(130, v * 0.95); img.data[i + 2] = Math.max(110, v * 0.86); img.data[i + 3] = 255;
-        const bv = Math.max(0, Math.min(255, 128 + n * 2.1 + ripple * 2.5 + speck * 1.5));
+        const i = (y * sz + x) * 4;
+        const fine = (Math.random() - 0.5) * 34;
+        const clump = Math.sin(x * 0.13 + y * 0.09) * 9 + Math.cos(x * 0.07 - y * 0.17) * 7;
+        const rnd = Math.random();
+        // Realistic quartz / amber / dark mineral sand grains
+        let dr = 0, dg = 0, db = 0, bh = 0;
+        if (rnd < 0.065) { dr = -58; dg = -54; db = -48; bh = -55; }       // dark mica/pebble grain
+        else if (rnd < 0.14) { dr = -28; dg = -26; db = -24; bh = -22; }   // medium brown grain
+        else if (rnd > 0.945) { dr = 36; dg = 34; db = 26; bh = 52; }      // bright quartz glint grain
+        else if (rnd > 0.85) { dr = 14; dg = 10; db = 4; bh = 24; }        // warm golden grain
+        const base = 212 + fine + clump * 0.55 + ripple * 0.65;
+        img.data[i] = Math.max(90, Math.min(255, base + dr));
+        img.data[i + 1] = Math.max(82, Math.min(250, base * 0.92 + dg));
+        img.data[i + 2] = Math.max(66, Math.min(230, base * 0.78 + db));
+        img.data[i + 3] = 255;
+        const bv = Math.max(0, Math.min(255, 128 + fine * 2.4 + ripple * 2.8 + clump * 1.4 + bh * 1.6));
         bimg.data[i] = bimg.data[i + 1] = bimg.data[i + 2] = bv; bimg.data[i + 3] = 255;
       }
     }
     ctx.putImageData(img, 0, 0); bctx.putImageData(bimg, 0, 0);
-    const map = new THREE.CanvasTexture(c); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(7, 7);
-    const bump = new THREE.CanvasTexture(b); bump.wrapS = bump.wrapT = THREE.RepeatWrapping; bump.repeat.set(7, 7);
+    const map = new THREE.CanvasTexture(c);
+    map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(12, 12);
+    map.minFilter = THREE.LinearMipmapLinearFilter; map.anisotropy = 4;
+    const bump = new THREE.CanvasTexture(b);
+    bump.wrapS = bump.wrapT = THREE.RepeatWrapping; bump.repeat.set(12, 12);
+    bump.minFilter = THREE.LinearMipmapLinearFilter; bump.anisotropy = 4;
     return { map, bump };
+  }
+  function makeChainLinkTexture() {
+    const sz = 128, c = document.createElement('canvas'); c.width = c.height = sz;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, sz, sz);
+    ctx.strokeStyle = 'rgba(195,204,214,0.88)';
+    ctx.lineWidth = 4;
+    const step = 32;
+    for (let i = -sz; i <= sz * 2; i += step) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + sz, sz); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(i + sz, 0); ctx.lineTo(i, sz); ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(18, 2.2);
+    tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 4;
+    return tex;
+  }
+  function makeCorrugatedTexture() {
+    const sz = 128, c = document.createElement('canvas'); c.width = c.height = sz;
+    const ctx = c.getContext('2d'), img = ctx.createImageData(sz, sz);
+    for (let y = 0; y < sz; y++) {
+      for (let x = 0; x < sz; x++) {
+        const i = (y * sz + x) * 4;
+        const rib = Math.sin((x / sz) * Math.PI * 16) * 18;
+        const gr = (Math.random() - 0.5) * 10;
+        const grime = Math.max(0, (y / sz - 0.65) * 48);
+        const v = Math.max(55, Math.min(180, 122 + rib + gr - grime));
+        img.data[i] = v - 4; img.data[i + 1] = v; img.data[i + 2] = v + 7; img.data[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(6, 1);
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    return tex;
   }
   function makeDirtTexture() {
     // Smooth cool-gray concrete slab texture (no moire, clear sand contrast)
@@ -395,16 +446,16 @@
   renderer.setSize(window.innerWidth, window.innerHeight);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x8ecae6);
-  scene.fog = new THREE.FogExp2(0x9bd2ea, 0.0082);
+  scene.background = new THREE.Color(0xc2ced8);
+  scene.fog = new THREE.FogExp2(0xc4cfd8, 0.0085);
 
   const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.1, 260);
   camera.rotation.order = 'YXZ';
   scene.add(camera);
   const player = { x: 0, y: 2.3, z: 22.5, yaw: 0, pitch: 0.06 };
 
-  scene.add(new THREE.HemisphereLight(0xfff7e6, 0x8f6b43, 0.92));
-  const sun = new THREE.DirectionalLight(0xfff0cc, 0.95);
+  scene.add(new THREE.HemisphereLight(0xf1f5f9, 0x64748b, 0.88));
+  const sun = new THREE.DirectionalLight(0xfff4df, 1.05);
   sun.position.set(28, 42, 22); scene.add(sun);
 
   // Solid flat concrete ground (y = 0) — pure concrete everywhere outside sand mountain
@@ -414,27 +465,62 @@
   );
   ground.rotation.x = -Math.PI / 2; scene.add(ground);
 
-  // Distant green hills & fence
-  const hillMat = new THREE.MeshStandardMaterial({ color: 0x6ea055, roughness: 0.95 });
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2, rad = 64 + (i % 3) * 14;
-    const h = new THREE.Mesh(new THREE.SphereGeometry(18 + (i % 4) * 5, 16, 10), hillMat);
-    h.scale.set(1.4, 0.48, 1.1); h.position.set(Math.cos(a) * rad, -2.5, Math.sin(a) * rad);
-    scene.add(h);
-  }
-  const fenceMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.92 });
+  // Realistic Factory Steel Chain-Link Fence Perimeter + Concrete Curb
+  const curbMat = new THREE.MeshStandardMaterial({ color: 0x7a828c, roughness: 0.95 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0x9aa4b2, metalness: 0.72, roughness: 0.38 });
+  const meshMat = new THREE.MeshStandardMaterial({
+    map: makeChainLinkTexture(),
+    transparent: true,
+    alphaTest: 0.25,
+    side: THREE.DoubleSide,
+    metalness: 0.55,
+    roughness: 0.48
+  });
   const fp = [[-36,-36],[36,-36],[36,36],[-36,36],[-36,-36]];
   for (let s = 0; s < 4; s++) {
     const [x0,z0] = fp[s], [x1,z1] = fp[s+1], len = Math.hypot(x1-x0,z1-z0), ang = Math.atan2(x1-x0,z1-z0);
-    [0.7, 1.38].forEach(ry => { const r = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, len), fenceMat); r.position.set((x0+x1)/2, ry, (z0+z1)/2); r.rotation.y = ang; scene.add(r); });
-    for (let k = 0; k <= 8; k++) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.8, 0.24), fenceMat); post.position.set(x0+(x1-x0)*(k/8), 0.9, z0+(z1-z0)*(k/8)); scene.add(post); }
+    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+    // Concrete curb base
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.55, len + 0.46), curbMat);
+    curb.position.set(mx, 0.275, mz); curb.rotation.y = ang; scene.add(curb);
+    // Galvanized steel chain-link panel
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(len, 2.95), meshMat);
+    panel.position.set(mx, 2.02, mz); panel.rotation.y = ang + Math.PI / 2; scene.add(panel);
+    // Top & mid steel rails
+    [1.95, 3.5].forEach(ry => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, len), steelMat);
+      rail.position.set(mx, ry, mz); rail.rotation.y = ang; scene.add(rail);
+    });
+    // Steel pipe posts
+    for (let k = 0; k <= 12; k++) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 3.7, 8), steelMat);
+      post.position.set(x0 + (x1 - x0) * (k / 12), 1.85, z0 + (z1 - z0) * (k / 12));
+      scene.add(post);
+    }
   }
+
+  // Distant muted factory warehouse silhouettes behind fence
+  const wallTex = makeCorrugatedTexture();
+  const facMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.78, metalness: 0.25 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.82, metalness: 0.3 });
+  [
+    { x: -18, z: -56, w: 38, h: 12, d: 18 },
+    { x: 26,  z: -58, w: 34, h: 10, d: 16 },
+    { x: -58, z: -10, w: 18, h: 11, d: 44 },
+    { x: 58,  z: 8,   w: 16, h: 9,  d: 40 }
+  ].forEach(b => {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), facMat);
+    body.position.set(b.x, b.h / 2, b.z); scene.add(body);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.6, 0.5, b.d + 0.6), roofMat);
+    roof.position.set(b.x, b.h + 0.25, b.z); scene.add(roof);
+  });
+
   const clouds = [];
-  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
-  for (let i = 0; i < 8; i++) {
+  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xeef2f6, transparent: true, opacity: 0.58 });
+  for (let i = 0; i < 6; i++) {
     const cg = new THREE.Group();
-    for (let j = 0; j < 3; j++) { const b = new THREE.Mesh(new THREE.SphereGeometry(2.6 + (j%2)*1.1, 10, 8), cloudMat); b.position.set((j-1)*2.4, (j===1?0.7:0), 0); b.scale.set(1.25, 0.65, 0.9); cg.add(b); }
-    cg.position.set(-70 + i * 20, 26 + (i%3)*5, -48 - (i%2)*14); scene.add(cg); clouds.push(cg);
+    for (let j = 0; j < 3; j++) { const b = new THREE.Mesh(new THREE.SphereGeometry(3.2 + (j%2)*1.3, 10, 8), cloudMat); b.position.set((j-1)*2.9, (j===1?0.5:0), 0); b.scale.set(1.4, 0.48, 0.9); cg.add(b); }
+    cg.position.set(-70 + i * 24, 28 + (i%3)*4, -52 - (i%2)*14); scene.add(cg); clouds.push(cg);
   }
   // Workbench prop behind spawn
   {
@@ -487,7 +573,7 @@
   initMountainHeights();
 
   const { map: sandMap, bump: sandBump } = makeSandTextures();
-  const sandMesh = new THREE.Mesh(sandGeo, new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.14, vertexColors: true, roughness: 0.93, flatShading: false }));
+  const sandMesh = new THREE.Mesh(sandGeo, new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.24, vertexColors: true, roughness: 0.96, metalness: 0.03, flatShading: false }));
   scene.add(sandMesh);
 
   function getHeightAt(x, z) {
