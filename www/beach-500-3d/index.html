@@ -676,54 +676,10 @@
   const sandMesh = new THREE.Mesh(sandGeo, new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.44, vertexColors: true, roughness: 0.94, metalness: 0.04, flatShading: false }));
   scene.add(sandMesh);
 
-  // ---------- VISIBLE ROUND 3D SURFACE SAND GRAINS (Smooth circular texture — NO squares!) ----------
-  function makeRoundGrainTexture() {
-    const sz = 64, c = document.createElement('canvas'); c.width = c.height = sz;
-    const ctx = c.getContext('2d');
-    const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-    g.addColorStop(0, 'rgba(255,255,255,1)');
-    g.addColorStop(0.55, 'rgba(255,255,255,0.92)');
-    g.addColorStop(0.82, 'rgba(255,255,255,0.35)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(32, 32, 30, 0, Math.PI * 2); ctx.fill();
-    return new THREE.CanvasTexture(c);
-  }
-  const roundGrainTex = makeRoundGrainTexture();
-  const grainDotGeo = new THREE.BufferGeometry();
-  const GRAIN_DOTS = 2800;
-  const gPos = new Float32Array(GRAIN_DOTS * 3);
-  const gCol = new Float32Array(GRAIN_DOTS * 3);
-  for (let i = 0; i < GRAIN_DOTS; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const r = Math.sqrt(Math.random()) * 29.0;
-    const gx = Math.cos(a) * r, gz = -2 + Math.sin(a) * r;
-    const gy = getHeightAt(gx, gz) + 0.055 + Math.random() * 0.03;
-    gPos[i * 3] = gx; gPos[i * 3 + 1] = gy; gPos[i * 3 + 2] = gz;
-    const p = Math.random();
-    if (p < 0.32) { gCol[i * 3] = 0.45; gCol[i * 3 + 1] = 0.32; gCol[i * 3 + 2] = 0.18; }
-    else if (p < 0.72) { gCol[i * 3] = 0.96; gCol[i * 3 + 1] = 0.87; gCol[i * 3 + 2] = 0.62; }
-    else { gCol[i * 3] = 1.0; gCol[i * 3 + 1] = 0.98; gCol[i * 3 + 2] = 0.88; }
-  }
-  grainDotGeo.setAttribute('position', new THREE.BufferAttribute(gPos, 3));
-  grainDotGeo.setAttribute('color', new THREE.BufferAttribute(gCol, 3));
-  const grainDots = new THREE.Points(grainDotGeo, new THREE.PointsMaterial({ map: roundGrainTex, size: 0.18, vertexColors: true, transparent: true, alphaTest: 0.08, depthWrite: false, opacity: 0.94, sizeAttenuation: true }));
-  scene.add(grainDots);
-  function syncGrainDotsNear(wx, wz, rad) {
-    const pad = rad + 0.6;
-    const arr = grainDotGeo.attributes.position.array;
-    let changed = false;
-    for (let i = 0; i < GRAIN_DOTS; i++) {
-      const gx = arr[i * 3], gz = arr[i * 3 + 2];
-      if (Math.abs(gx - wx) > pad || Math.abs(gz - wz) > pad) continue;
-      const h = getHeightAt(gx, gz);
-      arr[i * 3 + 1] = h > 0.04 ? h + 0.045 : -2;
-      changed = true;
-    }
-    if (changed) grainDotGeo.attributes.position.needsUpdate = true;
-  }
+  // ---------- (Removed floating billboard Points sprites — clean pure textured mesh only!) ----------
+  function syncGrainDotsNear() {}
 
-  // ---------- INDUSTRIAL CONVEYOR BELT & GROWING DISCHARGE SAND PILE ----------
+  // ---------- LONG INDUSTRIAL CONVEYOR BELT (Reaches all the way to the RIGHT factory fence!) ----------
   const convGroup = new THREE.Group();
   const beltTex = (() => {
     const sz = 64, c = document.createElement('canvas'); c.width = c.height = sz;
@@ -732,51 +688,57 @@
     ctx.fillStyle = '#52525b';
     for (let y = 0; y < sz; y += 16) ctx.fillRect(0, y, sz, 4);
     const t = new THREE.CanvasTexture(c);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 8);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 14);
     return t;
   })();
-  const convLen = 15.5;
-  const convBase = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.24, convLen), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.65, roughness: 0.4 }));
-  const convBelt = new THREE.Mesh(new THREE.PlaneGeometry(1.38, convLen - 0.3), new THREE.MeshStandardMaterial({ map: beltTex, roughness: 0.9 }));
-  convBelt.rotation.x = -Math.PI / 2; convBelt.position.y = 0.13;
-  const railL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.42, convLen), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.55, metalness: 0.3 }));
-  railL.position.set(-0.82, 0.2, 0);
-  const railR = railL.clone(); railR.position.x = 0.82;
+  const convLen = 30.0;
+  const convBase = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.26, convLen), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.65, roughness: 0.4 }));
+  const convBelt = new THREE.Mesh(new THREE.PlaneGeometry(1.5, convLen - 0.3), new THREE.MeshStandardMaterial({ map: beltTex, roughness: 0.9 }));
+  convBelt.rotation.x = -Math.PI / 2; convBelt.position.y = 0.14;
+  const railL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.44, convLen), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.55, metalness: 0.3 }));
+  railL.position.set(-0.88, 0.22, 0);
+  const railR = railL.clone(); railR.position.x = 0.88;
   convGroup.add(convBase, convBelt, railL, railR);
-  // Steel legs along belt
-  for (let lz = -6; lz <= 6; lz += 4) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.8, 0.16), new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.7, roughness: 0.4 }));
-    leg.position.set(-0.7, -1.45, lz);
-    const leg2 = leg.clone(); leg2.position.x = 0.7;
+  // Steel hopper funnel at the mountain intake end (player digs & feeds sand here!)
+  const hopperMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.45, roughness: 0.5 });
+  const hopper = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 0.95, 1.35, 4, 1, true), hopperMat);
+  hopper.rotation.y = Math.PI / 4; hopper.position.set(0, 0.72, -convLen / 2 + 0.5);
+  convGroup.add(hopper);
+  // Steel legs along long belt
+  for (let lz = -13; lz <= 13; lz += 6.5) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.4, 0.18), new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.7, roughness: 0.4 }));
+    leg.position.set(-0.76, -1.7, lz);
+    const leg2 = leg.clone(); leg2.position.x = 0.76;
     convGroup.add(leg, leg2);
   }
-  convGroup.position.set(26.5, 2.5, -4);
+  convGroup.position.set(31.5, 2.2, -4);
   convGroup.rotation.y = Math.PI / 2;
-  convGroup.rotation.z = -0.18;
+  convGroup.rotation.z = -0.09;
   scene.add(convGroup);
+  const beltIntakePos = new THREE.Vector3(16.8, 3.0, -4);
 
-  // Moving sand chunks riding on the conveyor belt
+  // Moving sand chunks riding all the way down the long belt to the side fence
   const convChunks = [];
-  const chunkGeo = new THREE.DodecahedronGeometry(0.32, 0);
-  const chunkMat = new THREE.MeshStandardMaterial({ map: sandMap, color: 0xe8c788, roughness: 0.95 });
-  for (let i = 0; i < 8; i++) {
+  const chunkGeo = new THREE.DodecahedronGeometry(0.38, 0);
+  const chunkMat = new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.35, color: 0xe3c282, roughness: 0.96, metalness: 0.02 });
+  for (let i = 0; i < 14; i++) {
     const ch = new THREE.Mesh(chunkGeo, chunkMat);
-    ch.scale.set(1.2, 0.65, 1.1);
-    ch.position.set((Math.random() - 0.5) * 0.6, 0.32, -convLen / 2 + i * (convLen / 8));
+    ch.scale.set(1.25, 0.62, 1.15);
+    ch.position.set((Math.random() - 0.5) * 0.65, 0.34, -convLen / 2 + i * (convLen / 14));
     convGroup.add(ch);
-    convChunks.push({ mesh: ch, u: i / 8 });
+    convChunks.push({ mesh: ch, u: i / 14 });
   }
 
-  // Discharge Sand Pile (grows in real time on the right concrete pad as grains are removed!)
-  const dumpPileGeo = new THREE.ConeGeometry(10.5, 13.5, 32, 4);
-  const dumpPile = new THREE.Mesh(dumpPileGeo, new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.38, color: 0xe4c282, roughness: 0.96 }));
-  dumpPile.position.set(37.5, 0, -4);
+  // Discharge Sand Pile right beside the RIGHT factory fence (grows as grains are moved!)
+  const dumpPileGeo = new THREE.ConeGeometry(9.5, 11.5, 32, 4);
+  const dumpPile = new THREE.Mesh(dumpPileGeo, new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.42, color: 0xe3c282, roughness: 0.96 }));
+  dumpPile.position.set(43.0, 0, -4);
   scene.add(dumpPile);
   function syncDumpPile() {
     const frac = Math.min(1, state.grainsRemoved / TOTAL_GRAINS);
-    const sc = Math.max(0.06, Math.pow(frac, 0.55) * 0.95 + 0.06);
+    const sc = Math.max(0.06, Math.pow(frac, 0.55) * 0.92 + 0.06);
     dumpPile.scale.set(sc, sc, sc);
-    dumpPile.position.y = (13.5 * sc) / 2 - 0.05;
+    dumpPile.position.y = (11.5 * sc) / 2 - 0.05;
   }
   syncDumpPile();
 
@@ -1046,22 +1008,34 @@
     projectiles.push({ mesh: g, yaw, life: 3.4, nib: 0, isRed, animal: a });
   }
 
-  // Particles (smooth ROUNDED pebble sand grains — NO square boxes!)
-  const particles = [], pGeo = new THREE.SphereGeometry(0.058, 7, 5), pMats = [
-    new THREE.MeshStandardMaterial({ color: 0xf4e3b8, roughness: 0.9 }),
-    new THREE.MeshStandardMaterial({ color: 0xd9b06a, roughness: 0.92 }),
-    new THREE.MeshStandardMaterial({ color: 0x8f6737, roughness: 0.95 }),
-    new THREE.MeshStandardMaterial({ color: 0xfff8e1, roughness: 0.85 })
-  ], fMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+  // Particles (EXACT same textured sand mountain clods that scatter & feed toward the long conveyor belt!)
+  const particles = [], pGeo = new THREE.DodecahedronGeometry(0.09, 0);
+  const sandClodMat = new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.38, color: 0xe3c282, roughness: 0.96, metalness: 0.02 });
+  const sandClodDarkMat = new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.38, color: 0xc89a59, roughness: 0.96, metalness: 0.02 });
+  const fMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+  let digBeltKick = 0;
   function spawnBurst(x, y, z, n, fiery) {
-    const cnt = Math.round(n * 1.85);
+    digBeltKick = Math.min(1.5, digBeltKick + 0.65);
+    const cnt = Math.round(n * 1.4);
     for (let i = 0; i < cnt; i++) {
-      const m = new THREE.Mesh(pGeo, fiery ? fMat : pMats[i % pMats.length]);
-      const sc = 0.65 + Math.random() * 0.85;
-      m.scale.set(sc * (0.85 + Math.random() * 0.35), sc * 0.78, sc);
-      m.position.set(x + (Math.random() - 0.5) * 0.75, y + 0.1, z + (Math.random() - 0.5) * 0.75);
+      const m = new THREE.Mesh(pGeo, fiery ? fMat : (i % 3 === 0 ? sandClodDarkMat : sandClodMat));
+      const sc = 0.65 + Math.random() * 0.95;
+      m.scale.set(sc * (0.85 + Math.random() * 0.4), sc * (0.62 + Math.random() * 0.35), sc * (0.8 + Math.random() * 0.4));
+      m.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+      m.position.set(x + (Math.random() - 0.5) * 0.7, y + 0.08, z + (Math.random() - 0.5) * 0.7);
       scene.add(m);
-      particles.push({ m, vx: (Math.random() - 0.5) * (fiery ? 8.5 : 4.8), vy: 2.0 + Math.random() * (fiery ? 6.8 : 3.9), vz: (Math.random() - 0.5) * (fiery ? 8.5 : 4.8), life: fiery ? 0.68 : 0.52 });
+      // Slight pull toward the conveyor hopper when digging!
+      const toBeltX = (beltIntakePos.x - x) * 0.14;
+      const toBeltZ = (beltIntakePos.z - z) * 0.14;
+      particles.push({
+        m,
+        vx: (Math.random() - 0.5) * (fiery ? 8.0 : 4.2) + (fiery ? 0 : toBeltX),
+        vy: 1.8 + Math.random() * (fiery ? 6.5 : 3.6),
+        vz: (Math.random() - 0.5) * (fiery ? 8.0 : 4.2) + (fiery ? 0 : toBeltZ),
+        rx: (Math.random() - 0.5) * 8,
+        ry: (Math.random() - 0.5) * 8,
+        life: fiery ? 0.68 : 0.62
+      });
     }
   }
 
@@ -1615,17 +1589,19 @@
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i]; p.life -= dt; if (p.life <= 0) { scene.remove(p.m); particles.splice(i, 1); continue; }
       p.vy -= 11 * dt; p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt;
+      if (p.rx) { p.m.rotation.x += p.rx * dt; p.m.rotation.y += p.ry * dt; }
     }
     clouds.forEach(c => { c.position.x += dt * 0.55; if (c.position.x > 85) c.position.x = -85; });
 
-    // Conveyor Belt visual scrolling & real automatic sand transfer!
+    // Conveyor Belt visual scrolling & real automatic sand transfer all the way to the right fence!
+    if (digBeltKick > 0) digBeltKick = Math.max(0, digBeltKick - dt * 1.4);
     const convLv = state.upg.conveyor || 0;
-    const beltSpeed = convLv > 0 ? (0.45 + convLv * 0.25) : ((holdDig || state.autoOn) ? 0.35 : 0.06);
-    beltTex.offset.y -= dt * beltSpeed * 2.2;
+    const beltSpeed = convLv > 0 ? (0.45 + convLv * 0.25 + digBeltKick * 0.3) : (digBeltKick > 0.05 || holdDig || state.autoOn ? 0.55 : 0.05);
+    beltTex.offset.y -= dt * beltSpeed * 2.4;
     convChunks.forEach(ck => {
-      ck.u = (ck.u + dt * beltSpeed * 0.32) % 1;
-      ck.mesh.position.z = -convLen / 2 + 0.6 + ck.u * (convLen - 1.2);
-      ck.mesh.visible = convLv > 0 || holdDig || state.autoOn || state.grainsRemoved > 0;
+      ck.u = (ck.u + dt * beltSpeed * 0.28) % 1;
+      ck.mesh.position.z = -convLen / 2 + 0.8 + ck.u * (convLen - 1.6);
+      ck.mesh.visible = convLv > 0 || digBeltKick > 0.05 || holdDig || state.autoOn || state.grainsRemoved > 0;
     });
     if (convLv > 0 && !state.won && remainingGrains() > 0) {
       convAcc += dt;
