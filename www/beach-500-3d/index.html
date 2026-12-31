@@ -42,9 +42,23 @@
   .buff-pill.gold { background: rgba(234,179,8,0.9); color: #1e293b; }
 
   .hud-right { display: flex; gap: 5px; pointer-events: auto; align-items: center; }
-  .icon-btn { border: 1px solid var(--line); background: var(--glass); color: #fff; border-radius: 12px; height: 36px; padding: 0 10px; font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 4px; backdrop-filter: blur(8px); cursor: pointer; }
+  .icon-btn { border: 1px solid var(--line); background: var(--glass); color: #fff; border-radius: 12px; height: 36px; padding: 0 9px; font-size: 12.5px; font-weight: 800; display: flex; align-items: center; gap: 4px; backdrop-filter: blur(8px); cursor: pointer; white-space: nowrap; }
   .icon-btn.shop { background: linear-gradient(135deg, #f59e0b, #ea580c); border-color: rgba(255,255,255,0.35); color: #fff; }
+  .icon-btn.dex { background: linear-gradient(135deg, #0284c7, #0369a1); border-color: rgba(186,230,253,0.45); color: #fff; }
   .icon-btn:active { transform: scale(0.94); }
+  .dex-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .dex-card { background: rgba(30,41,59,0.7); border: 1.5px solid rgba(255,255,255,0.14); border-radius: 14px; padding: 12px 10px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .dex-card.got { border-color: #22c55e; background: rgba(20,83,45,0.36); }
+  .dex-card.active { border-color: #fbbf24; box-shadow: 0 0 14px rgba(251,191,36,0.3); }
+  .dex-card.locked { opacity: 0.52; }
+  .dex-emo { font-size: 30px; line-height: 1.1; }
+  .dex-name { font-size: 13px; font-weight: 900; color: #f8fafc; }
+  .dex-bonus { font-size: 11px; font-weight: 800; color: #fde68a; }
+  .dex-status { font-size: 10px; font-weight: 800; color: #94a3b8; }
+  .dex-card.got .dex-status { color: #86efac; }
+  .dex-card.active .dex-status { color: #fcd34d; }
+  .dex-summary { background: rgba(30,41,59,0.65); border: 1px dashed rgba(255,255,255,0.2); border-radius: 12px; padding: 9px 11px; margin-bottom: 10px; font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+  .dex-summary b { color: #fde68a; }
 
   /* Center crosshair & metal detector */
   .crosshair { position: fixed; left: 50%; top: 50%; width: 14px; height: 14px; transform: translate(-50%, -50%); border: 2px solid rgba(255,255,255,0.65); border-radius: 50%; z-index: 10; pointer-events: none; transition: transform 0.08s, border-color 0.08s; }
@@ -147,6 +161,7 @@
   </div>
   <div class="hud-right">
     <button class="icon-btn" id="soundBtn" type="button">🔊</button>
+    <button class="icon-btn dex" id="dexOpenBtn" type="button">📚 도감 <span id="dexCountTxt">0/6</span></button>
     <button class="icon-btn shop" id="shopOpenBtn" type="button">🌳 스킬트리</button>
     <button class="icon-btn" id="resetOpenBtn" type="button">↻</button>
   </div>
@@ -184,6 +199,20 @@
   </div>
 </div>
 
+<!-- Collection Dex Modal -->
+<div class="drawer-backdrop" id="dexBackdrop">
+  <div class="drawer" style="max-width:520px;">
+    <div class="drawer-head">
+      <div><span class="drawer-title">📚 클립 컬렉션 도감</span><span class="drawer-money" id="dexHeadBonus">영구 보너스</span></div>
+      <button class="close-btn" id="dexCloseBtn" type="button">×</button>
+    </div>
+    <div class="drawer-body">
+      <div class="dex-summary" id="dexSummary"></div>
+      <div class="dex-grid" id="dexGrid"></div>
+    </div>
+  </div>
+</div>
+
 <!-- Reset Modal -->
 <div class="modal-bg" id="resetModal">
   <div class="modal">
@@ -208,14 +237,24 @@
   </div>
 </div>
 
-<script src="three.min.js?v=20261231-1441"></script>
+<script src="three.min.js?v=20261231-1610"></script>
 <script>
 (() => {
   'use strict';
   if (!window.THREE) { document.getElementById('noWebgl').style.display = 'flex'; return; }
 
   const TOTAL_GRAINS = 1000000000;
-  const KEY_PREFIX = 'bnail3d_v6_';
+  const KEY_PREFIX = 'bnail3d_v7_';
+
+  // ---------- 6-TIER CLIP COLLECTION ----------
+  const CLIP_TIERS = [
+    { idx: 0, emo: '🪵', name: '나무 클립',       bonusTxt: '입문 티어',       coinBonus: 0,   digMult: 1.0, col: 0xa16207, metal: 0.08, rough: 0.88, emis: 0x2b1600, ringCol: 0xd97706 },
+    { idx: 1, emo: '📎', name: '철제 클립',       bonusTxt: '영구 동전 +30%',  coinBonus: 0.3, digMult: 1.0, col: 0xe2e8f0, metal: 0.92, rough: 0.22, emis: 0x1e293b, ringCol: 0x94a3b8 },
+    { idx: 2, emo: '🥈', name: '은 클립',         bonusTxt: '영구 동전 +60%',  coinBonus: 0.6, digMult: 1.0, col: 0xf8fafc, metal: 0.96, rough: 0.14, emis: 0x334155, ringCol: 0xe2e8f0 },
+    { idx: 3, emo: '🥇', name: '금 클립',         bonusTxt: '영구 동전 +100%', coinBonus: 1.0, digMult: 1.0, col: 0xfbbf24, metal: 0.94, rough: 0.16, emis: 0x4a3000, ringCol: 0xfde047 },
+    { idx: 4, emo: '💎', name: '다이아 클립',     bonusTxt: '영구 파기 ×1.5',  coinBonus: 0,   digMult: 1.5, col: 0x38bdf8, metal: 0.88, rough: 0.08, emis: 0x0c4a6e, ringCol: 0x7dd3fc },
+    { idx: 5, emo: '👑', name: '전설의 왕클립',   bonusTxt: '도감 올클리어!',  coinBonus: 1.0, digMult: 1.5, col: 0xfde047, metal: 0.95, rough: 0.12, emis: 0x713f12, ringCol: 0xf472b6 }
+  ];
 
   // ---------- 1:1 MECHANISM DEFINITIONS (Original Sand/Sea-Creature/Nail Theme) ----------
   const WEAPONS = [
@@ -254,7 +293,8 @@
     { id: 'detector',   emo: '📡', name: '금속탐지기',      desc: '클립과 상자 금속에 삐삐 반응! (낚시 주의)', base: 80, mult: 1,    max: 1 },
     { id: 'golden',     emo: '🪙', name: '황금 손길',       desc: '모래 속 동전 보상 +30%',                   base: 30,  mult: 1.62, max: 10 },
     { id: 'crate_rate', emo: '📦', name: '쇼핑 폭주',       desc: '보급 상자 출현 빈도 증가',                 base: 50,  mult: 1.7,  max: 6 },
-    { id: 'crate_dur',  emo: '⏳', name: '보증 연장',       desc: '상자 버프 지속시간 +20% (기본 30초)',      base: 65,  mult: 1.75, max: 5 }
+    { id: 'crate_dur',  emo: '⏳', name: '보증 연장',       desc: '상자 버프 지속시간 +20% (기본 30초)',      base: 65,  mult: 1.75, max: 5 },
+    { id: 'conveyor',   emo: '🏗️', name: '컨베이어 벨트',   desc: '옆 배출 더미로 모래 자동 이송 (+1.2만/초)', base: 60,  mult: 1.72, max: 5 }
   ];
 
   const ALL_UPGS = [...HAND_UPG, ...ANIMAL_UPG, ...SPECIAL_UPG];
@@ -276,11 +316,29 @@
     startMs: Number(lsGet('startMs', Date.now())) || Date.now(),
     upg: {},
     nailSeed: lsGet('nailSeed', null),
-    foundCoins: lsGet('foundCoins', [])
+    foundCoins: lsGet('foundCoins', []),
+    tierIdx: Number(lsGet('tierIdx', 0)) || 0,
+    collectedClips: lsGet('collectedClips', [])
   };
   if (!Number.isFinite(state.weaponIdx)) state.weaponIdx = -1;
   if (!Number.isFinite(state.animalIdx)) state.animalIdx = -1;
+  if (!Array.isArray(state.collectedClips)) state.collectedClips = [];
+  if (!Number.isFinite(state.tierIdx) || state.tierIdx < 0 || state.tierIdx >= CLIP_TIERS.length) state.tierIdx = 0;
   ALL_UPGS.forEach(u => { state.upg[u.id] = Number(lsGet('u_' + u.id, 0)) || 0; });
+
+  function curTier() { return CLIP_TIERS[Math.max(0, Math.min(CLIP_TIERS.length - 1, state.tierIdx))]; }
+  function permCoinBonus() {
+    let sum = 0;
+    const set = new Set(state.collectedClips);
+    CLIP_TIERS.forEach(t => { if (set.has(t.idx)) sum += t.coinBonus; });
+    return sum;
+  }
+  function permDigMult() {
+    let m = 1.0;
+    const set = new Set(state.collectedClips);
+    CLIP_TIERS.forEach(t => { if (set.has(t.idx)) m *= t.digMult; });
+    return m;
+  }
 
   function saveState() {
     lsSet('money', Math.floor(state.money));
@@ -293,6 +351,8 @@
     lsSet('won', state.won);
     lsSet('startMs', state.startMs);
     lsSet('foundCoins', state.foundCoins);
+    lsSet('tierIdx', state.tierIdx);
+    lsSet('collectedClips', state.collectedClips);
     ALL_UPGS.forEach(u => lsSet('u_' + u.id, state.upg[u.id] || 0));
   }
 
@@ -304,9 +364,9 @@
 
   function buffDur() { return Math.round(30 * (1 + (state.upg.crate_dur || 0) * 0.2)); }
   function isDualActive() { return (state.upg.dualWield || 0) > 0 || buffDual > 0; }
-  function coinMult() { return (1 + (state.upg.golden || 0) * 0.3) * (buffGold > 0 ? 2 : 1); }
+  function coinMult() { return (1 + (state.upg.golden || 0) * 0.3 + permCoinBonus()) * (buffGold > 0 ? 2 : 1); }
   function areaMult() { return 1 + (state.upg.biggerArea || 0) * 0.12; }
-  function effMult() { return (1 + (state.upg.biggerArea || 0) * 0.25) * (isDualActive() ? 2 : 1) * (buffStream > 0 ? 4 : 1); }
+  function effMult() { return (1 + (state.upg.biggerArea || 0) * 0.25) * permDigMult() * (isDualActive() ? 2 : 1) * (buffStream > 0 ? 4 : 1); }
   function curWeapon() { return state.weaponIdx >= 0 ? WEAPONS[state.weaponIdx] : null; }
   function curAnimal() { return state.animalIdx >= 0 ? ANIMALS[state.animalIdx] : null; }
   function upgCost(u) { return Math.floor(u.base * Math.pow(u.mult, state.upg[u.id] || 0)); }
@@ -378,27 +438,37 @@
         const fine = (Math.random() - 0.5) * 34;
         const clump = Math.sin(x * 0.13 + y * 0.09) * 9 + Math.cos(x * 0.07 - y * 0.17) * 7;
         const rnd = Math.random();
-        // Realistic quartz / amber / dark mineral sand grains
+        // Realistic quartz / amber / dark mineral sand grains (CRISP & VISIBLE!)
         let dr = 0, dg = 0, db = 0, bh = 0;
-        if (rnd < 0.065) { dr = -58; dg = -54; db = -48; bh = -55; }       // dark mica/pebble grain
-        else if (rnd < 0.14) { dr = -28; dg = -26; db = -24; bh = -22; }   // medium brown grain
-        else if (rnd > 0.945) { dr = 36; dg = 34; db = 26; bh = 52; }      // bright quartz glint grain
-        else if (rnd > 0.85) { dr = 14; dg = 10; db = 4; bh = 24; }        // warm golden grain
-        const base = 212 + fine + clump * 0.55 + ripple * 0.65;
-        img.data[i] = Math.max(90, Math.min(255, base + dr));
-        img.data[i + 1] = Math.max(82, Math.min(250, base * 0.92 + dg));
-        img.data[i + 2] = Math.max(66, Math.min(230, base * 0.78 + db));
+        if (rnd < 0.11) { dr = -76; dg = -70; db = -62; bh = -75; }       // crisp dark mica/pebble grain
+        else if (rnd < 0.24) { dr = -38; dg = -34; db = -30; bh = -32; }   // medium brown grain
+        else if (rnd > 0.90) { dr = 52; dg = 48; db = 36; bh = 78; }       // bright quartz glint grain
+        else if (rnd > 0.78) { dr = 24; dg = 18; db = 8; bh = 38; }        // warm golden grain
+        const base = 212 + fine * 1.35 + clump * 0.65 + ripple * 0.7;
+        img.data[i] = Math.max(70, Math.min(255, base + dr));
+        img.data[i + 1] = Math.max(64, Math.min(252, base * 0.91 + dg));
+        img.data[i + 2] = Math.max(50, Math.min(235, base * 0.77 + db));
         img.data[i + 3] = 255;
-        const bv = Math.max(0, Math.min(255, 128 + fine * 2.4 + ripple * 2.8 + clump * 1.4 + bh * 1.6));
+        const bv = Math.max(0, Math.min(255, 128 + fine * 3.0 + ripple * 3.0 + clump * 1.6 + bh * 2.1));
         bimg.data[i] = bimg.data[i + 1] = bimg.data[i + 2] = bv; bimg.data[i + 3] = 255;
       }
     }
     ctx.putImageData(img, 0, 0); bctx.putImageData(bimg, 0, 0);
+    // Stamp discrete macro sand grains so individual pebbles & quartz crystals read cleanly up close!
+    for (let g = 0; g < 1600; g++) {
+      const gx = Math.random() * sz, gy = Math.random() * sz;
+      const gr = 1.0 + Math.random() * 1.9;
+      const pick = Math.random();
+      ctx.fillStyle = pick < 0.34 ? 'rgba(92,66,38,0.68)' : (pick < 0.68 ? 'rgba(255,244,210,0.82)' : 'rgba(176,128,70,0.58)');
+      ctx.beginPath(); ctx.arc(gx, gy, gr, 0, Math.PI * 2); ctx.fill();
+      bctx.fillStyle = pick < 0.34 ? 'rgba(40,40,40,0.75)' : 'rgba(245,245,245,0.85)';
+      bctx.beginPath(); bctx.arc(gx, gy, gr, 0, Math.PI * 2); bctx.fill();
+    }
     const map = new THREE.CanvasTexture(c);
-    map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(12, 12);
+    map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(16, 16);
     map.minFilter = THREE.LinearMipmapLinearFilter; map.anisotropy = 4;
     const bump = new THREE.CanvasTexture(b);
-    bump.wrapS = bump.wrapT = THREE.RepeatWrapping; bump.repeat.set(12, 12);
+    bump.wrapS = bump.wrapT = THREE.RepeatWrapping; bump.repeat.set(16, 16);
     bump.minFilter = THREE.LinearMipmapLinearFilter; bump.anisotropy = 4;
     return { map, bump };
   }
@@ -603,8 +673,99 @@
   initMountainHeights();
 
   const { map: sandMap, bump: sandBump } = makeSandTextures();
-  const sandMesh = new THREE.Mesh(sandGeo, new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.24, vertexColors: true, roughness: 0.96, metalness: 0.03, flatShading: false }));
+  const sandMesh = new THREE.Mesh(sandGeo, new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.44, vertexColors: true, roughness: 0.94, metalness: 0.04, flatShading: false }));
   scene.add(sandMesh);
+
+  // ---------- VISIBLE 3D SURFACE SAND GRAINS (Sparkling quartz & mica speckles!) ----------
+  const grainDotGeo = new THREE.BufferGeometry();
+  const GRAIN_DOTS = 2400;
+  const gPos = new Float32Array(GRAIN_DOTS * 3);
+  const gCol = new Float32Array(GRAIN_DOTS * 3);
+  for (let i = 0; i < GRAIN_DOTS; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.sqrt(Math.random()) * 23.2;
+    const gx = Math.cos(a) * r, gz = -2 + Math.sin(a) * r;
+    const gy = getHeightAt(gx, gz) + 0.045 + Math.random() * 0.03;
+    gPos[i * 3] = gx; gPos[i * 3 + 1] = gy; gPos[i * 3 + 2] = gz;
+    const p = Math.random();
+    if (p < 0.32) { gCol[i * 3] = 0.45; gCol[i * 3 + 1] = 0.32; gCol[i * 3 + 2] = 0.18; }
+    else if (p < 0.72) { gCol[i * 3] = 0.96; gCol[i * 3 + 1] = 0.87; gCol[i * 3 + 2] = 0.62; }
+    else { gCol[i * 3] = 1.0; gCol[i * 3 + 1] = 0.98; gCol[i * 3 + 2] = 0.88; }
+  }
+  grainDotGeo.setAttribute('position', new THREE.BufferAttribute(gPos, 3));
+  grainDotGeo.setAttribute('color', new THREE.BufferAttribute(gCol, 3));
+  const grainDots = new THREE.Points(grainDotGeo, new THREE.PointsMaterial({ size: 0.13, vertexColors: true, transparent: true, opacity: 0.92, sizeAttenuation: true }));
+  scene.add(grainDots);
+  function syncGrainDotsNear(wx, wz, rad) {
+    const pad = rad + 0.6;
+    const arr = grainDotGeo.attributes.position.array;
+    let changed = false;
+    for (let i = 0; i < GRAIN_DOTS; i++) {
+      const gx = arr[i * 3], gz = arr[i * 3 + 2];
+      if (Math.abs(gx - wx) > pad || Math.abs(gz - wz) > pad) continue;
+      const h = getHeightAt(gx, gz);
+      arr[i * 3 + 1] = h > 0.04 ? h + 0.045 : -2;
+      changed = true;
+    }
+    if (changed) grainDotGeo.attributes.position.needsUpdate = true;
+  }
+
+  // ---------- INDUSTRIAL CONVEYOR BELT & GROWING DISCHARGE SAND PILE ----------
+  const convGroup = new THREE.Group();
+  const beltTex = (() => {
+    const sz = 64, c = document.createElement('canvas'); c.width = c.height = sz;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#27272a'; ctx.fillRect(0, 0, sz, sz);
+    ctx.fillStyle = '#52525b';
+    for (let y = 0; y < sz; y += 16) ctx.fillRect(0, y, sz, 4);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 8);
+    return t;
+  })();
+  const convLen = 15.5;
+  const convBase = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.24, convLen), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.65, roughness: 0.4 }));
+  const convBelt = new THREE.Mesh(new THREE.PlaneGeometry(1.38, convLen - 0.3), new THREE.MeshStandardMaterial({ map: beltTex, roughness: 0.9 }));
+  convBelt.rotation.x = -Math.PI / 2; convBelt.position.y = 0.13;
+  const railL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.42, convLen), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.55, metalness: 0.3 }));
+  railL.position.set(-0.82, 0.2, 0);
+  const railR = railL.clone(); railR.position.x = 0.82;
+  convGroup.add(convBase, convBelt, railL, railR);
+  // Steel legs along belt
+  for (let lz = -6; lz <= 6; lz += 4) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.8, 0.16), new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.7, roughness: 0.4 }));
+    leg.position.set(-0.7, -1.45, lz);
+    const leg2 = leg.clone(); leg2.position.x = 0.7;
+    convGroup.add(leg, leg2);
+  }
+  convGroup.position.set(19.5, 2.3, -4);
+  convGroup.rotation.y = Math.PI / 2;
+  convGroup.rotation.z = -0.18;
+  scene.add(convGroup);
+
+  // Moving sand chunks riding on the conveyor belt
+  const convChunks = [];
+  const chunkGeo = new THREE.DodecahedronGeometry(0.32, 0);
+  const chunkMat = new THREE.MeshStandardMaterial({ map: sandMap, color: 0xe8c788, roughness: 0.95 });
+  for (let i = 0; i < 8; i++) {
+    const ch = new THREE.Mesh(chunkGeo, chunkMat);
+    ch.scale.set(1.2, 0.65, 1.1);
+    ch.position.set((Math.random() - 0.5) * 0.6, 0.32, -convLen / 2 + i * (convLen / 8));
+    convGroup.add(ch);
+    convChunks.push({ mesh: ch, u: i / 8 });
+  }
+
+  // Discharge Sand Pile (grows in real time on the right concrete pad as grains are removed!)
+  const dumpPileGeo = new THREE.ConeGeometry(8.5, 10.5, 28, 4);
+  const dumpPile = new THREE.Mesh(dumpPileGeo, new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.35, color: 0xe4c282, roughness: 0.96 }));
+  dumpPile.position.set(28.5, 0, -4);
+  scene.add(dumpPile);
+  function syncDumpPile() {
+    const frac = Math.min(1, state.grainsRemoved / TOTAL_GRAINS);
+    const sc = Math.max(0.06, Math.pow(frac, 0.55) * 0.95 + 0.06);
+    dumpPile.scale.set(sc, sc, sc);
+    dumpPile.position.y = (10.5 * sc) / 2 - 0.05;
+  }
+  syncDumpPile();
 
   function getHeightAt(x, z) {
     if (Math.abs(x) > M_SIZE / 2 || Math.abs(z) > M_SIZE / 2) return 0;
@@ -614,10 +775,11 @@
   }
   function remainingGrains() { return Math.max(0, Math.round(TOTAL_GRAINS - state.grainsRemoved)); }
 
-  // ---------- THE ONE SINGLE REAL 3D '클립' (small shiny paperclip buried DEEP at the bottom core!) ----------
+  // ---------- THE ONE SINGLE REAL 3D '클립' (Material changes per tier: Wood -> Iron -> Silver -> Gold -> Diamond -> Royal!) ----------
   const nailGroup = new THREE.Group();
+  let clipMetalMat = null, clipGlintMat = null;
   {
-    const metal = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.92, roughness: 0.2, emissive: 0x1e293b });
+    clipMetalMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.92, roughness: 0.2, emissive: 0x1e293b });
     const wire = new THREE.CatmullRomCurve3([
       new THREE.Vector3(-0.07, -0.22, 0),
       new THREE.Vector3(-0.07,  0.22, 0),
@@ -631,12 +793,22 @@
       new THREE.Vector3( 0.04,  0.14, 0),
       new THREE.Vector3( 0.04, -0.10, 0)
     ]);
-    const clipMesh = new THREE.Mesh(new THREE.TubeGeometry(wire, 44, 0.02, 10, false), metal);
-    const glint = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.26, 16).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({ color: 0xffe45c, side: THREE.DoubleSide, transparent: true, opacity: 0.6 }));
+    const clipMesh = new THREE.Mesh(new THREE.TubeGeometry(wire, 44, 0.022, 10, false), clipMetalMat);
+    clipGlintMat = new THREE.MeshBasicMaterial({ color: 0xffe45c, side: THREE.DoubleSide, transparent: true, opacity: 0.7 });
+    const glint = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.28, 16).rotateX(-Math.PI/2), clipGlintMat);
     glint.position.y = 0.02;
     nailGroup.add(clipMesh, glint);
     nailGroup.rotation.set(Math.PI / 2 - 0.18, 0.7, 0.35);
   }
+  function syncClipMaterial() {
+    const tInfo = curTier();
+    clipMetalMat.color.setHex(tInfo.col);
+    clipMetalMat.metalness = tInfo.metal;
+    clipMetalMat.roughness = tInfo.rough;
+    clipMetalMat.emissive.setHex(tInfo.emis);
+    clipGlintMat.color.setHex(tInfo.ringCol);
+  }
+  syncClipMaterial();
   scene.add(nailGroup);
 
   const beaconRing = new THREE.Mesh(
@@ -861,14 +1033,20 @@
     projectiles.push({ mesh: g, yaw, life: 3.4, nib: 0, isRed, animal: a });
   }
 
-  // Particles
-  const particles = [], pGeo = new THREE.BoxGeometry(0.11, 0.11, 0.11), pMat = new THREE.MeshBasicMaterial({ color: 0xebd09a }), fMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+  // Particles (denser, crisper multi-shade flying sand grains!)
+  const particles = [], pGeo = new THREE.BoxGeometry(0.085, 0.085, 0.085), pMats = [
+    new THREE.MeshBasicMaterial({ color: 0xf4e3b8 }),
+    new THREE.MeshBasicMaterial({ color: 0xd9b06a }),
+    new THREE.MeshBasicMaterial({ color: 0x8f6737 }),
+    new THREE.MeshBasicMaterial({ color: 0xfff8e1 })
+  ], fMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
   function spawnBurst(x, y, z, n, fiery) {
-    for (let i = 0; i < n; i++) {
-      const m = new THREE.Mesh(pGeo, fiery ? fMat : pMat);
-      m.position.set(x + (Math.random() - 0.5) * 0.6, y + 0.12, z + (Math.random() - 0.5) * 0.6);
+    const cnt = Math.round(n * 1.85);
+    for (let i = 0; i < cnt; i++) {
+      const m = new THREE.Mesh(pGeo, fiery ? fMat : pMats[i % pMats.length]);
+      m.position.set(x + (Math.random() - 0.5) * 0.75, y + 0.1, z + (Math.random() - 0.5) * 0.75);
       scene.add(m);
-      particles.push({ m, vx: (Math.random() - 0.5) * (fiery ? 8 : 4.2), vy: 2.2 + Math.random() * (fiery ? 6.5 : 3.5), vz: (Math.random() - 0.5) * (fiery ? 8 : 4.2), life: fiery ? 0.65 : 0.42 });
+      particles.push({ m, vx: (Math.random() - 0.5) * (fiery ? 8.5 : 4.8), vy: 2.0 + Math.random() * (fiery ? 6.8 : 3.9), vz: (Math.random() - 0.5) * (fiery ? 8.5 : 4.8), life: fiery ? 0.68 : 0.52 });
     }
   }
 
@@ -910,6 +1088,8 @@
     if (removed > 0) {
       curVol = Math.max(0, curVol - removed);
       posAttr.needsUpdate = true; sandGeo.attributes.color.needsUpdate = true; sandGeo.computeVertexNormals();
+      syncGrainDotsNear(wx, wz, rad);
+      syncDumpPile();
       checkNailExposed();
       checkBuriedCoins(wx, wz, rad);
     }
@@ -967,14 +1147,21 @@
 
   function pickUpNail() {
     if (!nailExposed || state.won) return;
-    state.won = true; saveState(); sfxWin();
+    state.won = true;
+    const tInfo = curTier();
+    if (!state.collectedClips.includes(tInfo.idx)) state.collectedClips.push(tInfo.idx);
+    saveState(); sfxWin();
     const sec = Math.max(1, Math.round((Date.now() - state.startMs) / 1000));
     const cleared = ((state.grainsRemoved / TOTAL_GRAINS) * 100).toFixed(state.grainsRemoved < TOTAL_GRAINS * 0.01 ? 4 : 2);
+    const hasNext = tInfo.idx + 1 < CLIP_TIERS.length;
+    const nextTier = hasNext ? CLIP_TIERS[tInfo.idx + 1] : null;
     document.getElementById('winDesc').innerHTML =
-      '10억 모래알 속에 숨겨진 <b>단 하나의 클립</b>을 찾았습니다!<br><br>' +
+      tInfo.emo + ' <b>' + tInfo.name + '</b> 도감 등록 완료! (' + state.collectedClips.length + '/' + CLIP_TIERS.length + ')<br>' +
+      '영구 효과: <b>' + tInfo.bonusTxt + '</b><br><br>' +
       '깎아낸 모래산: <b>' + cleared + '%</b><br>' +
       '소요 시간: <b>' + Math.floor(sec / 60) + '분 ' + (sec % 60) + '초</b><br>' +
       '총 획득 동전: <b>' + state.totalCoins.toLocaleString('ko-KR') + '원</b>';
+    document.getElementById('winRestartBtn').textContent = hasNext ? (nextTier.emo + ' ' + nextTier.name + ' 도전!') : '👑 새 모래산 자유 도전';
     document.getElementById('winModal').classList.add('open');
     renderHUD();
   }
@@ -1077,10 +1264,12 @@
     pctTxt.textContent = pct.toFixed(pct === 0 ? 0 : (pct < 0.01 ? 5 : (pct < 1 ? 3 : 1))) + '%';
     moneyTxt.textContent = Math.floor(state.money).toLocaleString('ko-KR') + '원';
     shopMoneyTxt.textContent = Math.floor(state.money).toLocaleString('ko-KR') + '원';
-    const w = curWeapon();
+    const w = curWeapon(), tInfo = curTier();
     dpsTxt.textContent = w ? (w.emo + ' ' + Math.round(w.gps * effMult()).toLocaleString('ko-KR') + '/초') : ((state.upg.pick5 ? '🥄 ' : '🤏 ') + singleTapGrains() + '알');
-    nailStatTxt.textContent = state.won ? '📎 회수!' : (nailExposed ? '📎 발견!' : '📎 숨겨짐');
+    nailStatTxt.textContent = state.won ? (tInfo.emo + ' 회수!') : (nailExposed ? (tInfo.emo + ' 발견!') : (tInfo.emo + ' ' + tInfo.name));
     digSubTxt.textContent = w ? (isDualActive() ? '쌍수' : 'HOLD') : (state.upg.holdPick ? (singleTapGrains() * 6) + '/초' : (state.upg.pick5 ? '10알' : '1알'));
+    const dexCnt = document.getElementById('dexCountTxt');
+    if (dexCnt) dexCnt.textContent = state.collectedClips.length + '/' + CLIP_TIERS.length;
 
     autoBtn.classList.toggle('show', (state.upg.autoToggle || 0) > 0);
     autoBtn.classList.toggle('on', state.autoOn);
@@ -1140,7 +1329,7 @@
     const col3 = [];
     SPECIAL_UPG.forEach(u => {
       const lv = state.upg[u.id] || 0, max = lv >= u.max, cost = upgCost(u);
-      const sub = u.id === 'charge' ? '20m·50만알' : u.id === 'charge_cd' ? '쿨타임 -18%' : u.id === 'aura' ? '5초 자동 제거' : u.id === 'detector' ? '클립·상자 반응' : u.id === 'golden' ? '동전 +30%' : u.id === 'crate_rate' ? '출현율 ↑' : '버프 +20%';
+      const sub = u.id === 'charge' ? '20m·50만알' : u.id === 'charge_cd' ? '쿨타임 -18%' : u.id === 'aura' ? '5초 자동 제거' : u.id === 'detector' ? '클립·상자 반응' : u.id === 'golden' ? '동전 +30%' : u.id === 'crate_rate' ? '출현율 ↑' : u.id === 'conveyor' ? '자동 이송 +1.2만/초' : '버프 +20%';
       col3.push(nodeHTML(u, { owned: max, can: !max && state.money >= cost, cost, lvText: u.max > 1 ? 'Lv.' + lv + '/' + u.max : '', sub, doneText: max && u.max > 1 ? 'MAX' : '보유', attr: 'data-upg="' + u.id + '"' }));
     });
 
@@ -1186,15 +1375,53 @@
   });
   soundBtn.addEventListener('click', () => { state.sound = !state.sound; lsSet('sound', state.sound); renderHUD(); });
 
+  const dexBackdrop = document.getElementById('dexBackdrop');
+  function renderDex() {
+    const gotSet = new Set(state.collectedClips);
+    const cb = Math.round(permCoinBonus() * 100);
+    const dm = permDigMult().toFixed(2).replace(/\.00$/, '');
+    document.getElementById('dexHeadBonus').textContent = '동전 +' + cb + '% · 파기 ×' + dm;
+    document.getElementById('dexSummary').innerHTML =
+      '<span>수집 <b>' + state.collectedClips.length + ' / ' + CLIP_TIERS.length + '종</b></span>' +
+      '<span>현재 도전 <b>' + curTier().emo + ' ' + curTier().name + '</b></span>' +
+      '<span>영구 동전 <b>+' + cb + '%</b> · 영구 파기 <b>×' + dm + '</b></span>';
+    document.getElementById('dexGrid').innerHTML = CLIP_TIERS.map(t => {
+      const got = gotSet.has(t.idx), active = state.tierIdx === t.idx;
+      const cls = 'dex-card' + (got ? ' got' : '') + (active ? ' active' : (!got && !active ? ' locked' : ''));
+      const status = active ? '🔥 도전 중' : (got ? '✅ 수집 완료' : '미수집');
+      return '<div class="' + cls + '" data-tier="' + t.idx + '" style="cursor:pointer;">' +
+        '<div class="dex-emo">' + t.emo + '</div>' +
+        '<div class="dex-name">' + t.name + '</div>' +
+        '<div class="dex-bonus">' + t.bonusTxt + '</div>' +
+        '<div class="dex-status">' + status + '</div>' +
+      '</div>';
+    }).join('');
+  }
+  document.getElementById('dexOpenBtn').addEventListener('click', () => { renderDex(); dexBackdrop.classList.add('open'); });
+  document.getElementById('dexCloseBtn').addEventListener('click', () => dexBackdrop.classList.remove('open'));
+  dexBackdrop.addEventListener('click', e => {
+    if (e.target === dexBackdrop) { dexBackdrop.classList.remove('open'); return; }
+    const card = e.target.closest('[data-tier]');
+    if (!card) return;
+    const ti = Number(card.dataset.tier);
+    if (ti === state.tierIdx) return;
+    state.tierIdx = ti;
+    startRoundKeepingDex();
+    dexBackdrop.classList.remove('open');
+  });
+
   const resetModal = document.getElementById('resetModal');
   document.getElementById('resetOpenBtn').addEventListener('click', () => resetModal.classList.add('open'));
   document.getElementById('resetCancelBtn').addEventListener('click', () => resetModal.classList.remove('open'));
   document.getElementById('resetConfirmBtn').addEventListener('click', () => { fullReset(); resetModal.classList.remove('open'); });
   document.getElementById('winCloseBtn').addEventListener('click', () => document.getElementById('winModal').classList.remove('open'));
-  document.getElementById('winRestartBtn').addEventListener('click', () => { fullReset(); document.getElementById('winModal').classList.remove('open'); });
+  document.getElementById('winRestartBtn').addEventListener('click', () => {
+    if (state.tierIdx + 1 < CLIP_TIERS.length) state.tierIdx += 1;
+    startRoundKeepingDex();
+    document.getElementById('winModal').classList.remove('open');
+  });
 
-  function fullReset() {
-    lsClear();
+  function startRoundKeepingDex() {
     state.money = 0; state.totalCoins = 0; state.digCount = 0; state.grainsRemoved = 0;
     state.weaponIdx = -1; state.animalIdx = -1; state.autoOn = false; state.won = false; state.startMs = Date.now();
     state.foundCoins = [];
@@ -1203,13 +1430,24 @@
     projectiles.forEach(p => scene.remove(p.mesh)); projectiles.length = 0;
     crates.forEach(c => scene.remove(c.mesh)); crates.length = 0;
     poppedCoins.forEach(pc => scene.remove(pc.m)); poppedCoins.length = 0;
-    initMountainHeights(); placeNail(null); scatterBuriedCoins(state.nailSeed); spawnCrate(); syncToolMeshes(); saveState(); renderHUD(); renderAllTabs();
-    showToast('새 모래산 10억 알과 클립 1개를 다시 숨겼어요!');
+    initMountainHeights();
+    syncGrainDotsNear(0, 0, 60);
+    syncDumpPile();
+    syncClipMaterial();
+    placeNail(null); scatterBuriedCoins(state.nailSeed); spawnCrate(); syncToolMeshes(); saveState(); renderHUD(); renderAllTabs();
+    showToast(curTier().emo + ' ' + curTier().name + ' 도전 시작! (도감 보너스 유지)', 'rare');
+  }
+
+  function fullReset() {
+    lsClear();
+    state.tierIdx = 0; state.collectedClips = [];
+    startRoundKeepingDex();
+    showToast('전체 초기화 완료! 나무 클립부터 다시 시작해요.');
   }
 
   window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
 
-  let prev = performance.now(), t = 0, beepAcc = 0, lastDualVis = isDualActive();
+  let prev = performance.now(), t = 0, beepAcc = 0, convAcc = 0, lastDualVis = isDualActive();
   function animate(now) {
     requestAnimationFrame(animate);
     const dt = Math.min(0.05, (now - prev) / 1000); prev = now; t += dt;
@@ -1364,6 +1602,33 @@
       p.vy -= 11 * dt; p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.position.z += p.vz * dt;
     }
     clouds.forEach(c => { c.position.x += dt * 0.55; if (c.position.x > 85) c.position.x = -85; });
+
+    // Conveyor Belt visual scrolling & real automatic sand transfer!
+    const convLv = state.upg.conveyor || 0;
+    const beltSpeed = convLv > 0 ? (0.45 + convLv * 0.25) : ((holdDig || state.autoOn) ? 0.35 : 0.06);
+    beltTex.offset.y -= dt * beltSpeed * 2.2;
+    convChunks.forEach(ck => {
+      ck.u = (ck.u + dt * beltSpeed * 0.32) % 1;
+      ck.mesh.position.z = -convLen / 2 + 0.6 + ck.u * (convLen - 1.2);
+      ck.mesh.visible = convLv > 0 || holdDig || state.autoOn || state.grainsRemoved > 0;
+    });
+    if (convLv > 0 && !state.won && remainingGrains() > 0) {
+      convAcc += dt;
+      if (convAcc >= 0.4) {
+        const sec = convAcc; convAcc = 0;
+        const g = Math.round(12000 * convLv * permDigMult() * sec);
+        addGrainsRemoved(g);
+        const rx = 11 + Math.random() * 5, rz = -7 + Math.random() * 6;
+        deformAt(rx, rz, 1.4, 0.008 * convLv);
+        syncDumpPile();
+        renderHUD();
+      }
+    }
+    // Rainbow royal shimmer for tier 5 clip
+    if (state.tierIdx === 5 && nailGroup.visible) {
+      clipMetalMat.color.setHSL((t * 0.35) % 1, 0.9, 0.62);
+      clipGlintMat.color.setHSL((t * 0.35 + 0.5) % 1, 0.95, 0.68);
+    }
 
     renderer.render(scene, camera);
   }
