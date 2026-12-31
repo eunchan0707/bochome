@@ -713,7 +713,7 @@
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x5ba3ec);
-  scene.fog = new THREE.FogExp2(0xcde2f4, 0.0012);
+  scene.fog = new THREE.FogExp2(0x9aa6b4, 0.0028);
   // REAL 99% Photorealistic 360° Korean Construction Site Equirectangular Panorama (Sky + IBL Reflections!)
   {
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -823,37 +823,81 @@
     });
   }
 
-  // Realistic Factory Steel Chain-Link Fence Perimeter + Concrete Curb
-  const curbMat = new THREE.MeshStandardMaterial({ color: 0x7a828c, roughness: 0.95 });
-  const steelMat = new THREE.MeshStandardMaterial({ color: 0x9aa4b2, metalness: 0.72, roughness: 0.38 });
-  const meshMat = new THREE.MeshStandardMaterial({
-    map: makeChainLinkTexture(),
-    transparent: true,
-    alphaTest: 0.25,
-    side: THREE.DoubleSide,
-    metalness: 0.55,
-    roughness: 0.48
-  });
-  const fp = [[-48,-48],[48,-48],[48,48],[-48,48],[-48,-48]];
-  for (let s = 0; s < 4; s++) {
-    const [x0,z0] = fp[s], [x1,z1] = fp[s+1], len = Math.hypot(x1-x0,z1-z0), ang = Math.atan2(x1-x0,z1-z0);
-    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
-    // Concrete curb base
-    const curb = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.55, len + 0.46), curbMat);
-    curb.position.set(mx, 0.275, mz); curb.rotation.y = ang; scene.add(curb);
-    // Galvanized steel chain-link panel
-    const panel = new THREE.Mesh(new THREE.PlaneGeometry(len, 2.95), meshMat);
-    panel.position.set(mx, 2.02, mz); panel.rotation.y = ang + Math.PI / 2; scene.add(panel);
-    // Top & mid steel rails
-    [1.95, 3.5].forEach(ry => {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, len), steelMat);
-      rail.position.set(mx, ry, mz); rail.rotation.y = ang; scene.add(rail);
-    });
-    // Steel pipe posts
-    for (let k = 0; k <= 12; k++) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 3.7, 8), steelMat);
-      post.position.set(x0 + (x1 - x0) * (k / 12), 1.85, z0 + (z1 - z0) * (k / 12));
-      scene.add(post);
+  // HUGE Industrial Concrete & Ribbed-Steel Warehouse Hall (conveyor belt punches straight out through East shutter!)
+  {
+    const W = 48, H = 26, lowerH = 5.5;
+    const concTex = (() => {
+      const sz = 256, c = document.createElement('canvas'); c.width = c.height = sz;
+      const ctx = c.getContext('2d'), img = ctx.createImageData(sz, sz);
+      for (let y = 0; y < sz; y++) for (let x = 0; x < sz; x++) {
+        const i = (y * sz + x) * 4;
+        const n = (Math.random() - 0.5) * 18;
+        const grime = Math.max(0, (y / sz - 0.55) * 42);
+        const seam = (x % 128 < 2 || y % 128 < 2) ? -18 : 0;
+        const v = Math.max(60, Math.min(185, 132 + n - grime + seam));
+        img.data[i] = v; img.data[i + 1] = v + 1; img.data[i + 2] = v + 4; img.data[i + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 1); t.encoding = THREE.sRGBEncoding;
+      return t;
+    })();
+    const corrTex = makeCorrugatedTexture(); corrTex.repeat.set(14, 2); corrTex.encoding = THREE.sRGBEncoding;
+    const lowerMat = new THREE.MeshStandardMaterial({ map: concTex, roughness: 0.94, metalness: 0.04, side: THREE.DoubleSide });
+    const upperMat = new THREE.MeshStandardMaterial({ map: corrTex, color: 0x64748b, roughness: 0.78, metalness: 0.32, side: THREE.DoubleSide });
+    const steelBeamMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55, metalness: 0.72 });
+    const shutterMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.48, metalness: 0.35 });
+    const roofTex = makeCorrugatedTexture(); roofTex.repeat.set(10, 10);
+    const roofMat = new THREE.MeshStandardMaterial({ map: roofTex, color: 0x3b4654, roughness: 0.85, metalness: 0.3, side: THREE.DoubleSide });
+
+    const addSolidWall = (w, cx, cz, ry) => {
+      const lw = new THREE.Mesh(new THREE.BoxGeometry(w, lowerH, 0.8), lowerMat);
+      lw.position.set(cx, lowerH / 2, cz); lw.rotation.y = ry; lw.receiveShadow = true; scene.add(lw);
+      const uw = new THREE.Mesh(new THREE.BoxGeometry(w, H - lowerH, 0.8), upperMat);
+      uw.position.set(cx, lowerH + (H - lowerH) / 2, cz); uw.rotation.y = ry; uw.receiveShadow = true; scene.add(uw);
+    };
+    // North, South, West full walls
+    addSolidWall(W * 2, 0, -W, 0);
+    addSolidWall(W * 2, 0,  W, 0);
+    addSolidWall(W * 2, -W, 0, Math.PI / 2);
+
+    // East wall split around the Conveyor Belt Exit Portal (z = 16, width 8m, height 10.5m)
+    const portalZ = 16, pHalf = 4.2, pTop = 10.8;
+    const zMin = -W, zMax = portalZ - pHalf;
+    const lenL = zMax - zMin, cL = (zMin + zMax) / 2;
+    addSolidWall(lenL, W, cL, Math.PI / 2);
+    const zMinR = portalZ + pHalf, zMaxR = W;
+    const lenR = zMaxR - zMinR, cR = (zMinR + zMaxR) / 2;
+    addSolidWall(lenR, W, cR, Math.PI / 2);
+    // Header wall above the conveyor shutter portal
+    const headerH = H - pTop;
+    const header = new THREE.Mesh(new THREE.BoxGeometry(pHalf * 2 + 0.4, headerH, 0.8), upperMat);
+    header.position.set(W, pTop + headerH / 2, portalZ); header.rotation.y = Math.PI / 2; scene.add(header);
+    // Yellow safety portal frame around the conveyor wall opening
+    const frameL = new THREE.Mesh(new THREE.BoxGeometry(1.15, pTop, 0.65), shutterMat);
+    frameL.position.set(W, pTop / 2, portalZ - pHalf); scene.add(frameL);
+    const frameR = frameL.clone(); frameR.position.z = portalZ + pHalf; scene.add(frameR);
+    const frameT = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.75, pHalf * 2 + 0.65), shutterMat);
+    frameT.position.set(W, pTop, portalZ); scene.add(frameT);
+
+    // Vertical structural H-beam columns along inner walls
+    for (let x = -W; x <= W; x += 16) {
+      [-W + 0.55, W - 0.55].forEach(z => {
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.9, H, 0.9), steelBeamMat);
+        col.position.set(x, H / 2, z); scene.add(col);
+      });
+    }
+    // Roof ceiling + overhead steel trusses + bright high-bay LED factory lights
+    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, W * 2), roofMat);
+    ceiling.rotation.x = Math.PI / 2; ceiling.position.y = H; scene.add(ceiling);
+    const ledMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+    for (let z = -32; z <= 32; z += 16) {
+      const truss = new THREE.Mesh(new THREE.BoxGeometry(W * 2, 1.1, 0.85), steelBeamMat);
+      truss.position.set(0, H - 0.8, z); scene.add(truss);
+      [-24, 0, 24].forEach(lx => {
+        const fix = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.25, 1.4), ledMat);
+        fix.position.set(lx, H - 1.38, z); scene.add(fix);
+      });
     }
   }
 
