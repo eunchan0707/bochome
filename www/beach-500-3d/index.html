@@ -978,36 +978,88 @@
   const convMid = new THREE.Vector3().addVectors(beltIntakePos, beltExitPos).multiplyScalar(0.5);
 
   const convGroup = new THREE.Group();
+  // Realistic chevron V-cleat vulcanized rubber conveyor belt texture
   const beltTex = (() => {
-    const sz = 64, c = document.createElement('canvas'); c.width = c.height = sz;
+    const sz = 256, c = document.createElement('canvas'); c.width = c.height = sz;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#27272a'; ctx.fillRect(0, 0, sz, sz);
-    ctx.fillStyle = '#52525b';
-    for (let y = 0; y < sz; y += 16) ctx.fillRect(0, y, sz, 4);
+    ctx.fillStyle = '#1f2328'; ctx.fillRect(0, 0, sz, sz);
+    for (let y = 0; y < sz; y += 3) for (let x = 0; x < sz; x += 3) {
+      const n = (Math.random() - 0.5) * 16;
+      const v = Math.max(18, Math.min(58, 34 + n));
+      ctx.fillStyle = `rgb(${v},${v + 2},${v + 4})`; ctx.fillRect(x, y, 3, 3);
+    }
+    ctx.strokeStyle = '#475569'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+    for (let y = 24; y < sz; y += 64) {
+      ctx.beginPath(); ctx.moveTo(22, y + 26); ctx.lineTo(sz / 2, y); ctx.lineTo(sz - 22, y + 26); ctx.stroke();
+    }
+    ctx.strokeStyle = '#64748b'; ctx.lineWidth = 3;
+    for (let y = 24; y < sz; y += 64) {
+      ctx.beginPath(); ctx.moveTo(22, y + 23); ctx.lineTo(sz / 2, y - 3); ctx.lineTo(sz - 22, y + 23); ctx.stroke();
+    }
     const t = new THREE.CanvasTexture(c);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 14);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 10); t.anisotropy = 4; t.encoding = THREE.sRGBEncoding;
     return t;
   })();
-  const convBase = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.28, convLen), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.65, roughness: 0.4 }));
-  const convBelt = new THREE.Mesh(new THREE.PlaneGeometry(1.5, convLen - 0.2), new THREE.MeshStandardMaterial({ map: beltTex, roughness: 0.9 }));
-  convBelt.rotation.x = -Math.PI / 2; convBelt.position.y = 0.15;
-  const railL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.48, convLen), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.55, metalness: 0.3 }));
-  railL.position.set(-0.88, 0.24, 0);
-  const railR = railL.clone(); railR.position.x = 0.88;
-  convGroup.add(convBase, convBelt, railL, railR);
+  const frameSteelMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.72, roughness: 0.36 });
+  const rollerMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.25 });
+  const safetyYellowMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.48, metalness: 0.22 });
+  const motorMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, metalness: 0.65, roughness: 0.38 });
+
+  const convBase = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.32, convLen), frameSteelMat);
+  convBase.castShadow = true; convBase.receiveShadow = true;
+  const convBelt = new THREE.Mesh(new THREE.PlaneGeometry(1.56, convLen - 0.15), new THREE.MeshStandardMaterial({ map: beltTex, roughness: 0.86, metalness: 0.08 }));
+  convBelt.rotation.x = -Math.PI / 2; convBelt.position.y = 0.175; convBelt.receiveShadow = true;
+  // Yellow steel side skirtboards + upper safety handrails
+  const railL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.48, convLen), safetyYellowMat);
+  railL.position.set(-0.92, 0.26, 0); railL.castShadow = true;
+  const railR = railL.clone(); railR.position.x = 0.92;
+  const topBarL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, convLen), frameSteelMat);
+  topBarL.position.set(-0.96, 0.78, 0);
+  const topBarR = topBarL.clone(); topBarR.position.x = 0.96;
+  convGroup.add(convBase, convBelt, railL, railR, topBarL, topBarR);
+  // Spaced idler rollers + side handrail posts along entire belt length
+  for (let z = -convLen / 2 + 1.2; z <= convLen / 2 - 1.2; z += 2.4) {
+    const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.98, 12), rollerMat);
+    roller.rotation.z = Math.PI / 2; roller.position.set(0, -0.14, z);
+    convGroup.add(roller);
+    [-0.96, 0.96].forEach(xo => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.56, 0.07), frameSteelMat);
+      post.position.set(xo, 0.50, z); convGroup.add(post);
+    });
+  }
+  // Crowned head & tail steel drums + electric drive motor box at discharge head
+  [-convLen / 2, convLen / 2].forEach(ez => {
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 1.92, 16), rollerMat);
+    drum.rotation.z = Math.PI / 2; drum.position.set(0, -0.02, ez);
+    convGroup.add(drum);
+  });
+  const motorBox = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.58, 0.88), motorMat);
+  motorBox.position.set(1.32, 0.05, convLen / 2 - 0.35); convGroup.add(motorBox);
+  const chuteHood = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.95, 1.15), frameSteelMat);
+  chuteHood.position.set(0, -0.45, convLen / 2 + 0.35); chuteHood.rotation.x = 0.42; convGroup.add(chuteHood);
+
   convGroup.position.copy(convMid);
   convGroup.lookAt(beltExitPos);
   scene.add(convGroup);
 
-  // Vertical grounded steel support legs from belt down to y = 0 concrete floor
-  const legMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.72, roughness: 0.38 });
-  [0.25, 0.55, 0.82].forEach(u => {
+  // Heavy-duty vertical steel A-frame support legs with concrete anchor footings & cross-braces
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.72, roughness: 0.38 });
+  const padMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.92 });
+  [0.24, 0.52, 0.80].forEach(u => {
     const p = new THREE.Vector3().lerpVectors(beltIntakePos, beltExitPos, u);
-    [-0.78, 0.78].forEach(zo => {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.22, p.y, 0.22), legMat);
-      leg.position.set(p.x, p.y / 2, p.z + zo);
-      scene.add(leg);
+    [-0.86, 0.86].forEach(zo => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.24, p.y, 0.24), legMat);
+      leg.position.set(p.x, p.y / 2, p.z + zo); leg.castShadow = true; scene.add(leg);
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.24, 0.58), padMat);
+      pad.position.set(p.x, 0.12, p.z + zo); scene.add(pad);
     });
+    const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 1.72), legMat);
+    crossH.position.set(p.x, p.y * 0.48, p.z); scene.add(crossH);
+    const diagLen = Math.hypot(1.72, p.y * 0.46);
+    const diag = new THREE.Mesh(new THREE.BoxGeometry(0.11, diagLen, 0.11), safetyYellowMat);
+    diag.position.set(p.x, p.y * 0.72, p.z);
+    diag.rotation.x = Math.atan2(1.72, p.y * 0.46);
+    scene.add(diag);
   });
 
   // Low orange feeding hopper resting cleanly on the concrete floor at intake (OUTSIDE the sand slope!)
@@ -1062,7 +1114,9 @@
   labelBar.position.set(0, 2.06, 0);
   cctvGroup.add(foot, pole, housing, hood, cctvScreen, recDot, labelBar);
   cctvGroup.position.set(beltIntakePos.x + 0.5, 0, beltIntakePos.z + 3.0);
-  cctvGroup.lookAt(beltIntakePos.x - 4.2, 3.4, beltIntakePos.z + 8.5);
+  cctvGroup.lookAt(beltIntakePos.x - 4.2, 0, beltIntakePos.z + 8.5);
+  cctvGroup.rotation.x = 0;
+  cctvGroup.rotation.z = 0;
   scene.add(cctvGroup);
   let cctvFrame = 0;
 
