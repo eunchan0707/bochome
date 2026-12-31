@@ -809,68 +809,73 @@
   );
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
-  // Natural outer terrain (dry grass & earth) surrounding the concrete yard so horizon blends organically!
+  // Real Industrial Construction Site Outer Yard (compacted crushed gravel + dirt, zero cartoon hills/trees!)
   {
     const oShape = new THREE.Shape();
-    oShape.moveTo(-220, -220); oShape.lineTo(220, -220); oShape.lineTo(220, 220); oShape.lineTo(-220, 220); oShape.closePath();
+    oShape.moveTo(-240, -240); oShape.lineTo(240, -240); oShape.lineTo(240, 240); oShape.lineTo(-240, 240); oShape.closePath();
     const oHole = new THREE.Path();
     oHole.moveTo(-48.8, -48.8); oHole.lineTo(-48.8, 48.8); oHole.lineTo(79.8, 48.8); oHole.lineTo(79.8, -48.8); oHole.closePath();
     oShape.holes.push(oHole);
     const oGeo = new THREE.ShapeGeometry(oShape);
-    const otc = document.createElement('canvas'); otc.width = otc.height = 256;
-    const octx = otc.getContext('2d'), oimg = octx.createImageData(256, 256);
-    for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
-      const i = (y * 256 + x) * 4;
-      const n = (Math.random() - 0.5) * 20;
-      const patch = Math.sin(x * 0.06) * Math.cos(y * 0.07) * 14;
-      oimg.data[i]     = Math.max(60, Math.min(200, 126 + n + patch * 0.6));
-      oimg.data[i + 1] = Math.max(70, Math.min(210, 136 + n + patch));
-      oimg.data[i + 2] = Math.max(45, Math.min(160, 88 + n * 0.7));
+    const otc = document.createElement('canvas'); otc.width = otc.height = 512;
+    const octx = otc.getContext('2d'), oimg = octx.createImageData(512, 512);
+    for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) {
+      const i = (y * 512 + x) * 4;
+      const fine = (Math.random() - 0.5) * 34;
+      const stone = Math.random() < 0.08 ? (Math.random() < 0.5 ? -32 : 28) : 0;
+      const patch = Math.sin(x * 0.032) * Math.cos(y * 0.028) * 14 + Math.sin((x + y) * 0.015) * 8;
+      const v = Math.max(55, Math.min(185, 118 + fine + stone + patch));
+      oimg.data[i]     = v + 5;  // warm dusty gray-brown gravel
+      oimg.data[i + 1] = v + 1;
+      oimg.data[i + 2] = v - 6;
       oimg.data[i + 3] = 255;
     }
     octx.putImageData(oimg, 0, 0);
     const oTex = new THREE.CanvasTexture(otc);
-    oTex.wrapS = oTex.wrapT = THREE.RepeatWrapping; oTex.encoding = THREE.sRGBEncoding;
+    oTex.wrapS = oTex.wrapT = THREE.RepeatWrapping; oTex.encoding = THREE.sRGBEncoding; oTex.anisotropy = 4;
     const ouv = oGeo.attributes.uv;
-    for (let i = 0; i < ouv.count; i++) ouv.setXY(i, (ouv.getX(i) + 220) / 36, (ouv.getY(i) + 220) / 36);
+    for (let i = 0; i < ouv.count; i++) ouv.setXY(i, (ouv.getX(i) + 240) / 28, (ouv.getY(i) + 240) / 28);
     const outerGround = new THREE.Mesh(
       oGeo,
-      new THREE.MeshStandardMaterial({ map: oTex, roughness: 0.98, metalness: 0.0 })
+      new THREE.MeshStandardMaterial({ map: oTex, roughness: 0.96, metalness: 0.02 })
     );
     outerGround.rotation.x = -Math.PI / 2; outerGround.position.y = -0.02; outerGround.receiveShadow = true;
     scene.add(outerGround);
 
-    // Distant rolling sunlit hills ring around horizon (prevents hard flat horizon cut)
-    const hillMat = new THREE.MeshStandardMaterial({ color: 0x6b8258, roughness: 0.96, metalness: 0.0 });
-    const hillMatFar = new THREE.MeshStandardMaterial({ color: 0x7b9682, roughness: 0.96, metalness: 0.0 });
-    for (let i = 0; i < 18; i++) {
-      const ang = (i / 18) * Math.PI * 2;
-      const dist = 135 + (i % 3) * 18;
-      const h = 16 + (i % 4) * 8;
-      const r = 34 + (i % 3) * 12;
-      const hill = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), i % 2 ? hillMat : hillMatFar);
-      hill.scale.set(1.4, h / r, 1.0);
-      hill.position.set(Math.cos(ang) * dist, -2, Math.sin(ang) * dist);
-      hill.rotation.y = -ang + Math.PI / 2;
-      scene.add(hill);
-    }
-    // Natural outer treeline silhouettes around yard perimeter (skip east pit exit sightline)
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4632, roughness: 0.95 });
-    const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x4b6e3a, roughness: 0.9 });
-    const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x5e8246, roughness: 0.9 });
-    for (let i = 0; i < 28; i++) {
-      const ang = (i / 28) * Math.PI * 2;
-      const tx = Math.cos(ang) * 92, tz = Math.sin(ang) * 92;
-      if (tx > 35 && Math.abs(tz - 16) < 28) continue; // keep pit side clear!
-      const tg = new THREE.Group();
-      const sc = 0.8 + (i % 4) * 0.22;
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.42 * sc, 0.6 * sc, 4.2 * sc, 7), trunkMat);
-      trunk.position.y = 2.1 * sc;
-      const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(3.2 * sc, 1), i % 2 ? leafMat1 : leafMat2);
-      crown.position.y = 5.6 * sc; crown.scale.set(1.0, 1.15, 1.0);
-      tg.add(trunk, crown); tg.position.set(tx, -0.02, tz);
-      scene.add(tg);
-    }
+    // Distant steel tower crane silhouette (NW construction skyline)
+    const craneMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.55, metalness: 0.55 });
+    const darkSteel = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.65 });
+    const cg = new THREE.Group();
+    cg.position.set(-64, 0, -68);
+    const mast = new THREE.Mesh(new THREE.BoxGeometry(2.4, 48, 2.4), craneMat); mast.position.y = 24;
+    const jib = new THREE.Mesh(new THREE.BoxGeometry(46, 1.8, 1.8), craneMat); jib.position.set(16, 47.5, 0);
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(6.5, 3.2, 2.6), darkSteel); counter.position.set(-9.5, 47.5, 0);
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.6, 2.4), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45 }));
+    cab.position.set(1.8, 45.2, 0);
+    const apex = new THREE.Mesh(new THREE.ConeGeometry(1.8, 7.5, 4), craneMat); apex.position.set(0, 51.8, 0); apex.rotation.y = Math.PI / 4;
+    const hookWire = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 22, 6), darkSteel); hookWire.position.set(30, 36.2, 0);
+    cg.add(mast, jib, counter, cab, apex, hookWire);
+    cg.rotation.y = 0.25;
+    scene.add(cg);
+
+    // Stacked concrete jersey barriers along the outer pit/yard edge
+    const barrierMat = new THREE.MeshStandardMaterial({ color: 0x8b929b, roughness: 0.92, metalness: 0.04 });
+    [[-34,44,0],[-26,44,0],[-18,44,0],[18,44,0],[26,44,0],[34,44,0]].forEach(([bx,bz,ry]) => {
+      const bm = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.95, 0.65), barrierMat);
+      bm.position.set(bx, 0.475, bz); bm.rotation.y = ry; bm.castShadow = true; bm.receiveShadow = true;
+      scene.add(bm);
+    });
+
+    // Real orange construction safety cones with white reflective collars near hopper & CCTV
+    const coneMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.45, metalness: 0.05 });
+    const collarMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.35, metalness: 0.1 });
+    [[25.8,14.2],[25.8,19.8],[32.8,12.8],[32.8,20.2],[51.2,4.8],[51.2,27.2]].forEach(([cx,cz]) => {
+      const cn = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.08, 0.52), darkSteel); base.position.y = 0.04;
+      const body = new THREE.Mesh(new THREE.ConeGeometry(0.20, 0.72, 12), coneMat); body.position.y = 0.42; body.castShadow = true;
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.15, 0.14, 12), collarMat); band.position.y = 0.48;
+      cn.add(base, body, band); cn.position.set(cx, 0, cz); scene.add(cn);
+    });
   }
 
   // Realistic Factory Steel Chain-Link Fence Perimeter + Concrete Curb
