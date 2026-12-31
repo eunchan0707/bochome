@@ -984,9 +984,17 @@
 
   function getHeightAt(x, z) {
     if (Math.abs(x) > M_SIZE / 2 || Math.abs(z) > M_SIZE / 2) return 0;
-    const gx = Math.max(0, Math.min(M_SEG, Math.round((x + M_SIZE / 2) / M_SIZE * M_SEG)));
-    const gz = Math.max(0, Math.min(M_SEG, Math.round((z + M_SIZE / 2) / M_SIZE * M_SEG)));
-    return Math.max(0, posAttr.getY(gz * (M_SEG + 1) + gx));
+    const fx = Math.max(0, Math.min(M_SEG - 1e-6, (x + M_SIZE / 2) / M_SIZE * M_SEG));
+    const fz = Math.max(0, Math.min(M_SEG - 1e-6, (z + M_SIZE / 2) / M_SIZE * M_SEG));
+    const x0 = Math.floor(fx), z0 = Math.floor(fz);
+    const x1 = Math.min(M_SEG, x0 + 1), z1 = Math.min(M_SEG, z0 + 1);
+    const tx = fx - x0, tz = fz - z0;
+    const stride = M_SEG + 1;
+    const h00 = Math.max(0, posAttr.getY(z0 * stride + x0));
+    const h10 = Math.max(0, posAttr.getY(z0 * stride + x1));
+    const h01 = Math.max(0, posAttr.getY(z1 * stride + x0));
+    const h11 = Math.max(0, posAttr.getY(z1 * stride + x1));
+    return (h00 * (1 - tx) + h10 * tx) * (1 - tz) + (h01 * (1 - tx) + h11 * tx) * tz;
   }
   function remainingGrains() { return Math.max(0, Math.round(TOTAL_GRAINS - state.grainsRemoved)); }
 
@@ -1735,7 +1743,8 @@
       player.x = Math.max(-45, Math.min(45, player.x + (mx * c + mz * s) * spd));
       player.z = Math.max(-45, Math.min(45, player.z + (mz * c - mx * s) * spd));
     }
-    player.y = getHeightAt(player.x, player.z) + 2.3;
+    const targetY = getHeightAt(player.x, player.z) + 2.3;
+    player.y += (targetY - player.y) * (1 - Math.exp(-14 * dt));
     if (shakeAmt > 0.001) shakeAmt *= Math.pow(0.001, dt); else shakeAmt = 0;
     const sx = (Math.random() - 0.5) * shakeAmt, sy = (Math.random() - 0.5) * shakeAmt;
     camera.position.set(player.x + sx, player.y + sy, player.z);
