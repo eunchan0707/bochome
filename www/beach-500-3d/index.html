@@ -117,6 +117,8 @@
   .modal p { margin: 0 0 16px; font-size: 13px; color: var(--muted); line-height: 1.5; }
   .modal-btns { display: flex; gap: 8px; }
   .modal-btns button { flex: 1; border: none; border-radius: 12px; padding: 11px; font-size: 13.5px; font-weight: 900; cursor: pointer; }
+  .pc-hint { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); background: rgba(15,23,42,0.72); border: 1px solid rgba(255,255,255,0.16); color: #e2e8f0; font-size: 11px; font-weight: 700; padding: 5px 12px; border-radius: 99px; z-index: 19; pointer-events: none; display: none; white-space: nowrap; }
+  @media (hover: hover) and (pointer: fine) { .pc-hint { display: block; } }
   .m-cancel { background: #475569; color: #fff; }
   .m-ok { background: #ea580c; color: #fff; }
   .m-win { background: #16a34a; color: #fff; }
@@ -153,6 +155,7 @@
 <div class="crosshair" id="crosshair"></div>
 <div class="det-badge" id="detBadge">📡 탐색 중…</div>
 <div class="toast" id="toast"></div>
+<div class="pc-hint">WASD 이동 · 클릭 시점고정(ESC 해제) · 좌클릭 파기 · Tab 스킬트리 · 1 대포 · 2 돌진 · 3 자동 · F 줍기</div>
 
 <div class="joy-zone" id="joyZone"><div class="joy-knob" id="joyKnob"></div></div>
 
@@ -205,7 +208,7 @@
   </div>
 </div>
 
-<script src="three.min.js?v=20261231-1402"></script>
+<script src="three.min.js?v=20261231-1408"></script>
 <script>
 (() => {
   'use strict';
@@ -326,12 +329,37 @@
     return (w ? w.depth : 0.045) * (1 + (state.upg.biggerArea || 0) * 0.1);
   }
 
-  // Audio
-  let actx = null;
-  function getAudio() { if (!state.sound) return null; try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; if (!actx) actx = new AC(); if (actx.state === 'suspended') actx.resume(); return actx; } catch { return null; } }
-  function sfxDig() { const c = getAudio(); if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(115 + Math.random() * 40, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.055); g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.065); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.075); }
-  function sfxCoin(big) { const c = getAudio(); if (!c) return; const t = c.currentTime; (big ? [784, 1046] : [659]).forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f, t + i * 0.045); g.gain.setValueAtTime(0.055, t + i * 0.045); g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.045 + 0.13); o.connect(g).connect(c.destination); o.start(t + i * 0.045); o.stop(t + i * 0.045 + 0.15); }); }
-  function sfxBoom() { const c = getAudio(); if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(24, t + 0.28); g.gain.setValueAtTime(0.11, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.32); }
+  // Audio (realistic noise-filtered sand/air/boom SFX)
+  let actx = null, noiseBuf = null;
+  function getAudio() { if (!state.sound) return null; try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; if (!actx) actx = new AC(); if (actx.state === 'suspended') actx.resume(); if (!noiseBuf) { const len = actx.sampleRate * 0.6; noiseBuf = actx.createBuffer(1, len, actx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; } return actx; } catch { return null; } }
+  function sfxDig() {
+    const c = getAudio(); if (!c || !noiseBuf) return;
+    const t = c.currentTime, w = state.weaponIdx;
+    const src = c.createBufferSource(); src.buffer = noiseBuf;
+    const flt = c.createBiquadFilter();
+    flt.type = w === 1 || w === 3 ? 'highpass' : 'bandpass';
+    flt.frequency.setValueAtTime(w < 0 ? 900 + Math.random() * 350 : (w === 0 ? 1500 : w === 1 ? 2200 : w === 2 ? 600 : w === 3 ? 2800 : 420), t);
+    flt.Q.setValueAtTime(w === 4 ? 2.0 : 1.1, t);
+    const g = c.createGain();
+    g.gain.setValueAtTime(w < 0 ? 0.08 : (w === 4 ? 0.14 : 0.1), t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + (w >= 1 ? 0.12 : 0.075));
+    src.connect(flt).connect(g).connect(c.destination);
+    src.start(t, Math.random() * 0.25, 0.14);
+  }
+  function sfxCoin(big) { const c = getAudio(); if (!c) return; const t = c.currentTime; (big ? [784, 1046, 1318] : [659, 880]).forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f, t + i * 0.045); g.gain.setValueAtTime(0.055, t + i * 0.045); g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.045 + 0.14); o.connect(g).connect(c.destination); o.start(t + i * 0.045); o.stop(t + i * 0.045 + 0.16); }); }
+  function sfxBoom() {
+    const c = getAudio(); if (!c) return; const t = c.currentTime;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(105, t); o.frequency.exponentialRampToValueAtTime(22, t + 0.34);
+    g.gain.setValueAtTime(0.14, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.38);
+    if (noiseBuf) {
+      const ns = c.createBufferSource(); ns.buffer = noiseBuf;
+      const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.setValueAtTime(680, t); fl.frequency.exponentialRampToValueAtTime(120, t + 0.34);
+      const ng = c.createGain(); ng.gain.setValueAtTime(0.18, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+      ns.connect(fl).connect(ng).connect(c.destination); ns.start(t, 0, 0.38);
+    }
+  }
   function sfxBeep(pitch) { const c = getAudio(); if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(pitch, t); g.gain.setValueAtTime(0.038, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.055); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.065); }
   function sfxWin() { const c = getAudio(); if (!c) return; const t = c.currentTime; [523, 659, 784, 1046].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f, t + i * 0.1); g.gain.setValueAtTime(0.09, t + i * 0.1); g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.1 + 0.35); o.connect(g).connect(c.destination); o.start(t + i * 0.1); o.stop(t + i * 0.1 + 0.36); }); }
 
@@ -643,23 +671,86 @@
   }
   spawnCrate();
 
-  // First-person 3D Dual-Wield Tools
+  // First-person 3D Dual-Wield Tools (detailed multi-part models!)
+  let toolSpinners = [];
+  let shakeAmt = 0;
   function buildToolMesh(wIdx) {
     const g = new THREE.Group();
+    const darkMetal = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.72, roughness: 0.32 });
+    const chrome = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.88, roughness: 0.2 });
+    const gripMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
     if (wIdx < 0) {
-      const palm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.11, 0.28), new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.85 }));
-      g.add(palm); return g;
+      // Detailed bare hand (palm + cuff + 5 fingers)
+      const skin = new THREE.MeshStandardMaterial({ color: 0xebb982, roughness: 0.82 });
+      const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.22), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 }));
+      cuff.position.set(0, -0.02, 0.18);
+      const palm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 0.24), skin);
+      g.add(cuff, palm);
+      for (let i = 0; i < 4; i++) {
+        const f = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.055, 0.14), skin);
+        f.position.set(-0.075 + i * 0.05, -0.005, -0.17); f.rotation.x = 0.18; g.add(f);
+      }
+      const th = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.055, 0.11), skin);
+      th.position.set(-0.13, -0.01, -0.03); th.rotation.y = 0.5; g.add(th);
+      return g;
     }
     const w = WEAPONS[wIdx];
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.22, 0.78), new THREE.MeshStandardMaterial({ color: w.col, roughness: 0.4, metalness: 0.35 }));
-    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.08 + wIdx * 0.015, 0.12 + wIdx * 0.015, 0.42, 10), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 }));
-    nozzle.rotation.x = Math.PI / 2; nozzle.position.z = -0.52;
-    g.add(body, nozzle);
+    const bodyMat = new THREE.MeshStandardMaterial({ color: w.col, roughness: 0.38, metalness: 0.35 });
+    if (wIdx === 0) {
+      // Mini Broom: wooden handle + metal collar + bristle fan
+      const h = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.88, 8), new THREE.MeshStandardMaterial({ color: 0x9a6b3e, roughness: 0.85 }));
+      h.rotation.x = Math.PI / 2; h.position.z = -0.1;
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.1), darkMetal); col.position.z = -0.52;
+      const br = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.09, 0.26), new THREE.MeshStandardMaterial({ color: 0xe6b85c, roughness: 0.96 })); br.position.z = -0.68;
+      g.add(h, col, br);
+    } else if (wIdx === 1) {
+      // Portable Leaf Blower: body + battery + tapered nozzle
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.44), bodyMat);
+      const bat = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.18), gripMat); bat.position.set(0, -0.14, 0.08);
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.095, 0.58, 10), darkMetal);
+      tube.rotation.x = Math.PI / 2; tube.position.z = -0.46;
+      const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.055, 0.14, 10), chrome);
+      tip.rotation.x = Math.PI / 2; tip.position.z = -0.78;
+      g.add(body, bat, tube, tip);
+    } else if (wIdx === 2) {
+      // Sand Vacuum: cylindrical canister + top grip + suction ring
+      const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.52, 12), bodyMat);
+      tank.rotation.x = Math.PI / 2; tank.position.z = -0.02;
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.08, 0.3), gripMat); handle.position.set(0, 0.18, -0.02);
+      const hose = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.46, 10), darkMetal);
+      hose.rotation.x = Math.PI / 2; hose.position.z = -0.48;
+      const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.02, 8, 14), chrome); mouth.position.z = -0.71;
+      g.add(tank, handle, hose, mouth);
+    } else if (wIdx === 3) {
+      // High-pressure Airgun: tank + pressure gauge + steel barrel
+      const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.56, 12), bodyMat);
+      tank.rotation.x = Math.PI / 2; tank.position.set(0, -0.02, 0.05);
+      const gauge = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.04, 10), new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0x332200 }));
+      gauge.position.set(0.12, 0.12, -0.1); gauge.rotation.z = Math.PI / 2;
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.065, 0.68, 10), chrome);
+      barrel.rotation.x = Math.PI / 2; barrel.position.z = -0.5;
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.16), darkMetal); guard.position.z = -0.26;
+      g.add(tank, gauge, barrel, guard);
+    } else {
+      // Industrial Grinder: heavy body + twin rails + SPINNING AUGER HEAD!
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 0.54), bodyMat);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.06, 0.12), gripMat); rail.position.set(0, 0.16, -0.06);
+      const head = new THREE.Group(); head.position.z = -0.52;
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.04, 0.44, 10), chrome);
+      core.rotation.x = Math.PI / 2; head.add(core);
+      for (let i = 0; i < 4; i++) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.04, 0.09), darkMetal);
+        fin.rotation.z = (i * Math.PI) / 4; fin.position.z = -0.06 + i * 0.07; head.add(fin);
+      }
+      g.add(housing, rail, head);
+      toolSpinners.push(head);
+    }
     return g;
   }
   const toolPivotR = new THREE.Group(); toolPivotR.position.set(0.54, -0.44, -0.82); camera.add(toolPivotR);
   const toolPivotL = new THREE.Group(); toolPivotL.position.set(-0.54, -0.44, -0.82); camera.add(toolPivotL);
   function syncToolMeshes() {
+    toolSpinners = [];
     while (toolPivotR.children.length) toolPivotR.remove(toolPivotR.children[0]);
     while (toolPivotL.children.length) toolPivotL.remove(toolPivotL.children[0]);
     toolPivotR.add(buildToolMesh(state.weaponIdx));
@@ -791,7 +882,7 @@
       const g = Math.round(Math.max(12000, singleTapGrains() * 14));
       addGrainsRemoved(g); spawnBurst(wx, getHeightAt(wx, wz) + 0.3, wz, 14, true);
       const bonus = Math.round(8 * coinMult()); state.money += bonus; state.totalCoins += bonus;
-      sfxBoom(); spawnGrainPop(g, '💣', '#fde047'); showToast('💣 폭탄 상자! 대폭발 + ' + bonus + '원', 'rare');
+      sfxBoom(); shakeAmt = 0.18; spawnGrainPop(g, '💣', '#fde047'); showToast('💣 폭탄 상자! 대폭발 + ' + bonus + '원', 'rare');
     } else if (roll < 0.54) {
       buffStream = dur; sfxCoin(true); showToast('🔥 5갈래 폭주! ' + dur + '초간 무기 ×4배!', 'rare');
     } else if (roll < 0.78) {
@@ -820,8 +911,8 @@
     const g = Math.max(1, Math.round(singleTapGrains() * (mult || 1)));
     addGrainsRemoved(g);
     if (showPop) spawnGrainPop(g, '', '#fff6d1');
-    spawnBurst(wx, wy, wz, buffStream > 0 ? 9 : 5, buffStream > 0);
-    swingAnim = 1; sfxDig();
+    spawnBurst(wx, wy, wz, buffStream > 0 ? 12 : 7, buffStream > 0);
+    swingAnim = 1; shakeAmt = Math.min(0.11, shakeAmt + (state.weaponIdx >= 3 ? 0.045 : 0.022)); sfxDig();
     tryDropCoin(1);
     checkCratesHit(wx, wz, curRadius());
     if (nailExposed && !state.won) showToast('🔩 앗!! 모래 속에서 대못이 튀어나왔어요!!', 'rare');
@@ -856,15 +947,42 @@
   joyZone.addEventListener('pointermove', e => { if (e.pointerId === joyId) updJoy(e); });
   joyZone.addEventListener('pointerup', e => { if (e.pointerId === joyId) { joyId = null; joyX = joyY = 0; joyKnob.style.transform = 'translate(0,0)'; } });
 
-  canvas.addEventListener('pointerdown', e => { lookId = e.pointerId; lookLX = e.clientX; lookLY = e.clientY; });
+  canvas.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && !drawer.classList.contains('open')) {
+      if (document.pointerLockElement === canvas) {
+        if (e.button === 0) { holdDig = true; if (lastHit) performDig(lastHit.x, lastHit.z, lastHit.y, 1, true); }
+        return;
+      }
+      if (canvas.requestPointerLock) { try { canvas.requestPointerLock(); } catch {} }
+    }
+    lookId = e.pointerId; lookLX = e.clientX; lookLY = e.clientY;
+  });
   canvas.addEventListener('pointermove', e => {
+    if (document.pointerLockElement === canvas && e.pointerType === 'mouse') {
+      player.yaw -= e.movementX * 0.0024;
+      player.pitch = Math.max(-0.92, Math.min(0.92, player.pitch - e.movementY * 0.0022));
+      return;
+    }
     if (e.pointerId !== lookId) return;
     player.yaw -= (e.clientX - lookLX) * 0.006;
     player.pitch = Math.max(-0.92, Math.min(0.92, player.pitch - (e.clientY - lookLY) * 0.0055));
     lookLX = e.clientX; lookLY = e.clientY;
   });
-  canvas.addEventListener('pointerup', e => { if (e.pointerId === lookId) lookId = null; });
-  window.addEventListener('keydown', e => { keys[e.code] = true; });
+  canvas.addEventListener('pointerup', e => {
+    if (e.pointerType === 'mouse' && document.pointerLockElement === canvas) holdDig = false;
+    if (e.pointerId === lookId) lookId = null;
+  });
+  window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (e.code === 'Tab') {
+      e.preventDefault();
+      if (drawer.classList.contains('open')) drawer.classList.remove('open');
+      else { if (document.pointerLockElement) document.exitPointerLock(); renderAllTabs(); drawer.classList.add('open'); }
+    } else if (e.code === 'Digit1') { cannonBtn.click(); }
+    else if (e.code === 'Digit2') { chargeBtn.click(); }
+    else if (e.code === 'Digit3') { autoBtn.click(); }
+    else if (e.code === 'KeyF') { pickUpNail(); }
+  });
   window.addEventListener('keyup', e => { keys[e.code] = false; });
 
   digBtn.addEventListener('pointerdown', e => {
@@ -1075,8 +1193,11 @@
       player.z = Math.max(-34, Math.min(34, player.z + (mz * c - mx * s) * spd));
     }
     player.y = getHeightAt(player.x, player.z) + 2.3;
-    camera.position.set(player.x, player.y, player.z);
+    if (shakeAmt > 0.001) shakeAmt *= Math.pow(0.001, dt); else shakeAmt = 0;
+    const sx = (Math.random() - 0.5) * shakeAmt, sy = (Math.random() - 0.5) * shakeAmt;
+    camera.position.set(player.x + sx, player.y + sy, player.z);
     camera.rotation.y = player.yaw; camera.rotation.x = player.pitch;
+    toolSpinners.forEach(sp => { sp.rotation.z += dt * (holdDig || state.autoOn ? 18 : 2.2); });
 
     // Tool swing animation (both hands!)
     const bob = moving ? Math.sin(t * 10) * 0.032 : Math.sin(t * 2) * 0.01;
@@ -1176,7 +1297,7 @@
         const boomG = Math.round(p.animal.boom * boomMult);
         addGrainsRemoved(boomG); checkCratesHit(bx, bz, p.animal.rad * boomMult);
         spawnBurst(bx, getHeightAt(bx, bz) + 0.4, bz, p.isRed ? 18 : 10, true);
-        sfxBoom(); spawnGrainPop(boomG, p.isRed ? '🔴💥' : '💥', p.isRed ? '#f87171' : '#fde047');
+        sfxBoom(); shakeAmt = Math.min(0.24, shakeAmt + (p.isRed ? 0.2 : 0.1)); spawnGrainPop(boomG, p.isRed ? '🔴💥' : '💥', p.isRed ? '#f87171' : '#fde047');
         const cGain = Math.round((p.isRed ? 6 : 2) * coinMult()); state.money += cGain; state.totalCoins += cGain;
         scene.remove(p.mesh); projectiles.splice(i, 1); saveState(); renderHUD();
       }
