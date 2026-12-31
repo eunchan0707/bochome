@@ -245,7 +245,14 @@
   if (!window.THREE) { document.getElementById('noWebgl').style.display = 'flex'; return; }
 
   const TOTAL_GRAINS = 1000000000;
-  const KEY_PREFIX = 'bnail3d_v7_';
+  const KEY_PREFIX = 'bnail3d_v8_';
+
+  // ---------- CONTAINERS (Realistic one-hand bucket -> wheeled wheelbarrow -> mini carrier -> conveyor direct!) ----------
+  const CONTAINERS = [
+    { idx: 0, emo: '🪣', name: '바케스',          cap: 500,     cost: 0,   sub: '기본 · 500알' },
+    { idx: 1, emo: '🛒', name: '구루마 (손수레)', cap: 10000,   cost: 35,  sub: '10,000알 적재' },
+    { idx: 2, emo: '🚜', name: '미니 캐리어',     cap: 1000000, cost: 180, sub: '1,000,000알 적재' }
+  ];
 
   // ---------- 6-TIER CLIP COLLECTION ----------
   const CLIP_TIERS = [
@@ -259,15 +266,15 @@
 
   // ---------- 1:1 MECHANISM DEFINITIONS (Original Sand/Sea-Creature/Nail Theme) ----------
   const WEAPONS = [
-    { idx: 0, emo: '🧹', name: '미니 빗자루',    desc: '초당 500알씩 쓱싹 쓸어냄',             cost: 10,  gps: 500,   rad: 0.56, depth: 0.005, col: 0xd97706 },
-    { idx: 1, emo: '💨', name: '휴대용 송풍기',  desc: '초당 2,500알씩 바람으로 날림',         cost: 20,  gps: 2500,  rad: 0.72, depth: 0.010, col: 0x0284c7 },
-    { idx: 2, emo: '🌀', name: '모래 진공기',    desc: '초당 8,000알씩 쭉 빨아들임',           cost: 40,  gps: 8000,  rad: 0.96, depth: 0.018, col: 0x7c3aed },
-    { idx: 3, emo: '🔫', name: '고압 에어건',    desc: '초당 20,000알씩 강하게 쏴 날림',       cost: 100, gps: 20000, rad: 1.30, depth: 0.032, col: 0xea580c },
-    { idx: 4, emo: '⚙️', name: '산업용 분쇄기',  desc: '초당 60,000알씩 무섭게 깎아냄',        cost: 200, gps: 60000, rad: 1.75, depth: 0.055, col: 0x06b6d4 }
+    { idx: 0, emo: '🥄', name: '숟가락',          desc: '한 번에 10알씩 뜨기',                   cost: 8,   gps: 60,     tap: 10,    rad: 0.50, depth: 0.003, col: 0xe2e8f0 },
+    { idx: 1, emo: '🪴', name: '모종삽',          desc: '한 번에 50알씩 파내기',                 cost: 22,  gps: 300,    tap: 50,    rad: 0.62, depth: 0.006, col: 0xd97706 },
+    { idx: 2, emo: '🪏', name: '그냥 삽',         desc: '한 번에 100알씩 듬뿍',                  cost: 55,  gps: 600,    tap: 100,   rad: 0.78, depth: 0.010, col: 0x64748b },
+    { idx: 3, emo: '⛏️', name: '대형 각삽',       desc: '한 번에 500알씩 크게',                  cost: 120, gps: 3000,   tap: 500,   rad: 1.02, depth: 0.018, col: 0x475569 },
+    { idx: 4, emo: '💨', name: '공기 송풍기',     desc: '한 번에 3,000알씩 날리기',              cost: 240, gps: 18000,  tap: 3000,  rad: 1.32, depth: 0.032, col: 0x0284c7 },
+    { idx: 5, emo: '🚧', name: '미니 굴삭기',     desc: '한 번에 25,000알씩 깎기',               cost: 480, gps: 150000, tap: 25000, rad: 1.78, depth: 0.055, col: 0xf59e0b }
   ];
 
   const HAND_UPG = [
-    { id: 'pick5',      emo: '🥄', name: '티스푼 뜨기',     desc: '핀셋 1알 → 티스푼으로 한 번에 10알!',    base: 10,  mult: 1,    max: 1 },
     { id: 'holdPick',   emo: '👆', name: '꾹 누르기',       desc: '누르고 있으면 초당 6회 자동 클릭!',      base: 15,  mult: 1,    max: 1 },
     { id: 'autoToggle', emo: '🔁', name: '자동 파기 토글',  desc: '손 떼고 있어도 알아서 계속 파기!',        base: 35,  mult: 1,    max: 1 },
     { id: 'dualWield',  emo: '🤲', name: '쌍수 장착 (영구)', desc: '양손에 무기 착용! 효율 영구 ×2배!',      base: 400, mult: 1,    max: 1 },
@@ -310,6 +317,7 @@
     digCount: Number(lsGet('digCount', 0)) || 0,
     grainsRemoved: Number(lsGet('grainsRemoved', 0)) || 0,
     weaponIdx: Number(lsGet('weaponIdx', -1)),
+    containerIdx: Number(lsGet('containerIdx', 0)) || 0,
     animalIdx: Number(lsGet('animalIdx', -1)),
     autoOn: Boolean(lsGet('autoOn', false)),
     sound: lsGet('sound', true) !== false,
@@ -347,6 +355,7 @@
     lsSet('digCount', state.digCount);
     lsSet('grainsRemoved', Math.floor(state.grainsRemoved));
     lsSet('weaponIdx', state.weaponIdx);
+    lsSet('containerIdx', state.containerIdx);
     lsSet('animalIdx', state.animalIdx);
     lsSet('autoOn', state.autoOn);
     lsSet('won', state.won);
@@ -372,10 +381,13 @@
   function curAnimal() { return state.animalIdx >= 0 ? ANIMALS[state.animalIdx] : null; }
   function upgCost(u) { return Math.floor(u.base * Math.pow(u.mult, state.upg[u.id] || 0)); }
 
+  function curContainer() { return CONTAINERS[Math.max(0, Math.min(CONTAINERS.length - 1, state.containerIdx || 0))]; }
+  function carryCap() { return (state.upg.conveyor || 0) > 0 ? Infinity : curContainer().cap; }
+  function isCarryFull() { return (state.upg.conveyor || 0) <= 0 && carriedSand >= carryCap(); }
   function singleTapGrains() {
     const w = curWeapon();
     if (!w) return (state.upg.pick5 ? 10 : 1) * (buffStream > 0 ? 4 : 1) * (isDualActive() ? 2 : 1);
-    return Math.round(w.gps * 0.22 * effMult());
+    return Math.round((w.tap || Math.max(1, w.gps * 0.22)) * effMult());
   }
   function holdGps() {
     const w = curWeapon();
@@ -742,9 +754,9 @@
   const chunkGeo = new THREE.DodecahedronGeometry(0.42, 0);
   const chunkMat = new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.38, color: 0xe3c282, roughness: 0.96, metalness: 0.02 });
   function feedBeltSand(grains) {
-    // Player carries dug sand manually; auto-feeds only once conveyor upgrade is owned
+    // Player carries dug sand manually up to container cap; auto-feeds only once conveyor upgrade is owned
     if ((state.upg.conveyor || 0) > 0) pendingBeltGrains += Math.max(0, grains);
-    else carriedSand += Math.max(0, grains);
+    else carriedSand = Math.min(carryCap(), carriedSand + Math.max(0, grains));
   }
   function pourCarriedSand() {
     if (carriedSand <= 0) return;
@@ -752,10 +764,14 @@
     carriedSand = 0;
     pouredTotal += amt;
     pendingBeltGrains += amt;
+    // Pour reward: 1 coin per 50 grains (min 1 coin if >= 10 grains, boosted by Golden Hand & Clip Dex!)
+    const baseReward = Math.max(amt >= 10 ? 1 : 0, Math.floor(amt / 50));
+    const reward = Math.round(baseReward * coinMult());
+    if (reward > 0) { state.money += reward; state.totalCoins += reward; saveState(); }
     digBeltKick = 1.2;
-    sfxDig();
+    if (reward > 0) sfxCoin(reward >= 10); else sfxDig();
     spawnGrainPop(amt, '🪣 투입!', '#fde047');
-    showToast('🪣 ' + amt.toLocaleString('ko-KR') + '알 컨베이어 투입! 철조망 너머로 이동 중');
+    showToast('🪣 ' + amt.toLocaleString('ko-KR') + '알 투입!' + (reward > 0 ? ' (+' + reward.toLocaleString('ko-KR') + '원 보상!)' : ''), reward > 0 ? 'rare' : '');
     renderHUD();
   }
   function spawnBeltPacket(grains) {
@@ -1159,6 +1175,11 @@
   let swingAnim = 0;
   function performDig(wx, wz, wy, mult, showPop) {
     if (state.won || wy <= 0.03) return;
+    if (isCarryFull()) {
+      const c = curContainer();
+      showToast(c.emo + ' ' + c.name + ' 가득 참! (' + Math.round(carriedSand).toLocaleString('ko-KR') + '/' + c.cap.toLocaleString('ko-KR') + '알) 투입구로 가세요!', 'rare');
+      return;
+    }
     const removed = deformAt(wx, wz, curRadius(), curDepth() * Math.min(2, mult || 1));
     if (removed <= 0) return;
     state.digCount++;
@@ -1313,7 +1334,11 @@
     soundBtn.textContent = state.sound ? '🔊' : '🔇';
 
     let bh = '';
-    if (carriedSand > 0) bh += '<span class="buff-pill gold">🪣 들고 있음 ' + Math.round(carriedSand).toLocaleString('ko-KR') + '알</span>';
+    if ((state.upg.conveyor || 0) <= 0) {
+      const c = curContainer();
+      const full = isCarryFull();
+      bh += '<span class="buff-pill ' + (full ? '' : 'gold') + '">' + c.emo + ' ' + c.name + ' ' + Math.round(carriedSand).toLocaleString('ko-KR') + '/' + c.cap.toLocaleString('ko-KR') + '알' + (full ? ' (가득!)' : '') + '</span>';
+    }
     if (buffStream > 0) bh += '<span class="buff-pill">🔥 5갈래 ' + Math.ceil(buffStream) + 's</span>';
     if (buffDual > 0) bh += '<span class="buff-pill dual">🤲 쌍수 ' + Math.ceil(buffDual) + 's</span>';
     if (buffRage > 0) bh += '<span class="buff-pill rage">⚡ 광란 ' + Math.ceil(buffRage) + 's</span>';
@@ -1339,17 +1364,21 @@
       '<span>누적 동전 <b>' + state.totalCoins.toLocaleString('ko-KR') + '원</b></span>';
 
     const col1 = [];
-    HAND_UPG.forEach(u => {
-      const lv = state.upg[u.id] || 0, max = lv >= u.max, cost = upgCost(u);
-      const sub = u.id === 'pick5' ? '1→5알' : u.id === 'holdPick' ? '50알/초' : u.id === 'autoToggle' ? '자동 ON/OFF' : u.id === 'dualWield' ? '효율 ×2' : '반경+12%·효율+25%';
-      col1.push(nodeHTML(u, { owned: max, can: !max && state.money >= cost, cost, lvText: u.max > 1 ? 'Lv.' + lv + '/' + u.max : '', sub, doneText: max && u.max > 1 ? 'MAX' : '보유', attr: 'data-upg="' + u.id + '"' }));
-    });
     WEAPONS.forEach(w => {
       const owned = w.idx <= state.weaponIdx, next = w.idx === state.weaponIdx + 1;
-      col1.push(nodeHTML(w, { owned, can: next && state.money >= w.cost, locked: !owned && !next, cost: w.cost, sub: w.gps.toLocaleString('ko-KR') + '/초', doneText: '보유', attr: 'data-weapon="' + w.idx + '"' }));
+      col1.push(nodeHTML(w, { owned, can: next && state.money >= w.cost, locked: !owned && !next, cost: w.cost, sub: w.tap.toLocaleString('ko-KR') + '알/회', doneText: '보유', attr: 'data-weapon="' + w.idx + '"' }));
+    });
+    HAND_UPG.forEach(u => {
+      const lv = state.upg[u.id] || 0, max = lv >= u.max, cost = upgCost(u);
+      const sub = u.id === 'holdPick' ? '초당 6회' : u.id === 'autoToggle' ? '자동 ON/OFF' : u.id === 'dualWield' ? '효율 ×2' : '반경+12%·효율+25%';
+      col1.push(nodeHTML(u, { owned: max, can: !max && state.money >= cost, cost, lvText: u.max > 1 ? 'Lv.' + lv + '/' + u.max : '', sub, doneText: max && u.max > 1 ? 'MAX' : '보유', attr: 'data-upg="' + u.id + '"' }));
     });
 
     const col2 = [];
+    CONTAINERS.forEach(c => {
+      const owned = c.idx <= (state.containerIdx || 0), next = c.idx === (state.containerIdx || 0) + 1;
+      col2.push(nodeHTML(c, { owned, can: next && state.money >= c.cost, locked: !owned && !next, cost: c.cost, sub: c.sub, doneText: owned && c.idx === (state.containerIdx || 0) ? '장착 중' : '보유', attr: 'data-container="' + c.idx + '"' }));
+    });
     ANIMALS.forEach(a => {
       const owned = a.idx <= state.animalIdx, next = a.idx === state.animalIdx + 1;
       col2.push(nodeHTML(a, { owned, can: next && state.money >= a.cost, locked: !owned && !next, cost: a.cost, sub: '폭발 ' + Math.round(a.boom / 1000) + 'k', doneText: '보유', attr: 'data-animal="' + a.idx + '"' }));
@@ -1378,6 +1407,15 @@
   document.getElementById('drawerCloseBtn').addEventListener('click', () => drawer.classList.remove('open'));
   drawer.addEventListener('click', e => { if (e.target === drawer) drawer.classList.remove('open'); });
   drawer.addEventListener('click', e => {
+    const cb = e.target.closest('[data-container]');
+    if (cb && !cb.disabled) {
+      const idx = Number(cb.dataset.container), c = CONTAINERS[idx];
+      if (state.money >= c.cost && idx === (state.containerIdx || 0) + 1) {
+        state.money -= c.cost; state.containerIdx = idx; saveState();
+        sfxCoin(true); showToast(c.emo + ' ' + c.name + ' 업그레이드! (' + c.cap.toLocaleString('ko-KR') + '알 적재)'); renderHUD(); renderAllTabs();
+      }
+      return;
+    }
     const wb = e.target.closest('[data-weapon]');
     if (wb && !wb.disabled) {
       const idx = Number(wb.dataset.weapon), w = WEAPONS[idx];
@@ -1457,7 +1495,8 @@
 
   function startRoundKeepingDex() {
     state.money = 0; state.totalCoins = 0; state.digCount = 0; state.grainsRemoved = 0;
-    state.weaponIdx = -1; state.animalIdx = -1; state.autoOn = false; state.won = false; state.startMs = Date.now();
+    state.weaponIdx = -1; state.containerIdx = 0; state.animalIdx = -1; state.autoOn = false; state.won = false; state.startMs = Date.now();
+    carriedSand = 0; pendingBeltGrains = 0;
     state.foundCoins = [];
     buffStream = buffDual = buffRage = buffGold = 0;
     ALL_UPGS.forEach(u => { state.upg[u.id] = 0; });
