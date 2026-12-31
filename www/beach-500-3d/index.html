@@ -539,50 +539,99 @@
 
   // ---------- Procedural Realistic Sand, Concrete & Factory Fence Textures ----------
   function makeSandTextures() {
-    const sz = 512, c = document.createElement('canvas'), b = document.createElement('canvas');
-    c.width = c.height = b.width = b.height = sz;
-    const ctx = c.getContext('2d'), bctx = b.getContext('2d');
-    const img = ctx.createImageData(sz, sz), bimg = bctx.createImageData(sz, sz);
+    // True tileable multi-octave PBR construction sand: Albedo + Tangent-Space Normal Map + Roughness Map (ZERO cartoon dots!)
+    const sz = 512;
+    const periodHash = (x, y, p) => {
+      const px = ((x % p) + p) % p, py = ((y % p) + p) % p;
+      let n = Math.sin(px * 127.1 + py * 311.7) * 43758.5453123;
+      return n - Math.floor(n);
+    };
+    const tileNoise = (u, v, p) => {
+      const x = u * p, y = v * p;
+      const x0 = Math.floor(x), y0 = Math.floor(y);
+      const fx = x - x0, fy = y - y0;
+      const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+      const a = periodHash(x0, y0, p), b = periodHash(x0 + 1, y0, p);
+      const c = periodHash(x0, y0 + 1, p), d = periodHash(x0 + 1, y0 + 1, p);
+      return (a * (1 - sx) + b * sx) * (1 - sy) + (c * (1 - sx) + d * sx) * sy;
+    };
+    const heightF = new Float32Array(sz * sz);
+    const colC = document.createElement('canvas'), normC = document.createElement('canvas'), roughC = document.createElement('canvas');
+    colC.width = colC.height = normC.width = normC.height = roughC.width = roughC.height = sz;
+    const colCtx = colC.getContext('2d'), normCtx = normC.getContext('2d'), roughCtx = roughC.getContext('2d');
+    const colImg = colCtx.createImageData(sz, sz), normImg = normCtx.createImageData(sz, sz), roughImg = roughCtx.createImageData(sz, sz);
+
     for (let y = 0; y < sz; y++) {
-      const ripple = Math.sin((y / sz) * Math.PI * 14 + Math.sin(y * 0.04) * 0.8) * 6;
+      const v = y / sz;
       for (let x = 0; x < sz; x++) {
-        const i = (y * sz + x) * 4;
-        const fine = (Math.random() - 0.5) * 34;
-        const clump = Math.sin(x * 0.13 + y * 0.09) * 9 + Math.cos(x * 0.07 - y * 0.17) * 7;
-        const rnd = Math.random();
-        // Realistic quartz / amber / dark mineral sand grains (CRISP & VISIBLE!)
-        let dr = 0, dg = 0, db = 0, bh = 0;
-        if (rnd < 0.11) { dr = -76; dg = -70; db = -62; bh = -75; }       // crisp dark mica/pebble grain
-        else if (rnd < 0.24) { dr = -38; dg = -34; db = -30; bh = -32; }   // medium brown grain
-        else if (rnd > 0.90) { dr = 52; dg = 48; db = 36; bh = 78; }       // bright quartz glint grain
-        else if (rnd > 0.78) { dr = 24; dg = 18; db = 8; bh = 38; }        // warm golden grain
-        const base = 212 + fine * 1.35 + clump * 0.65 + ripple * 0.7;
-        img.data[i] = Math.max(70, Math.min(255, base + dr));
-        img.data[i + 1] = Math.max(64, Math.min(252, base * 0.91 + dg));
-        img.data[i + 2] = Math.max(50, Math.min(235, base * 0.77 + db));
-        img.data[i + 3] = 255;
-        const bv = Math.max(0, Math.min(255, 128 + fine * 3.0 + ripple * 3.0 + clump * 1.6 + bh * 2.1));
-        bimg.data[i] = bimg.data[i + 1] = bimg.data[i + 2] = bv; bimg.data[i + 3] = 255;
+        const u = x / sz;
+        const idx = y * sz + x, p4 = idx * 4;
+        // Multi-octave organic sand clumps & wind-blown ripples
+        const fbm =
+          tileNoise(u, v, 8) * 0.42 +
+          tileNoise(u, v, 16) * 0.24 +
+          tileNoise(u, v, 32) * 0.16 +
+          tileNoise(u, v, 64) * 0.11 +
+          tileNoise(u, v, 128) * 0.07;
+        const warp = (tileNoise(u, v, 6) - 0.5) * 0.18;
+        const ripple = Math.sin((v * 14 + u * 3 + warp * 5) * Math.PI * 2) * 0.5 + 0.5;
+        const micro = periodHash(x, y, sz); // ultra-fine mineral grain per texel
+        const glint = micro > 0.965 ? (micro - 0.965) / 0.035 : 0; // quartz crystal sparkle
+        const darkFleck = micro < 0.075 ? (0.075 - micro) / 0.075 : 0; // dark mica/basalt fleck
+
+        const h = fbm * 0.55 + ripple * 0.17 + micro * 0.28 + glint * 0.18 - darkFleck * 0.16;
+        heightF[idx] = h;
+
+        // Natural desaturated photographic river/construction sand palette
+        const luma = 166 + (fbm - 0.5) * 44 + (ripple - 0.5) * 14 + (micro - 0.5) * 38;
+        const r = luma * 1.07 + glint * 46 - darkFleck * 68;
+        const g = luma * 0.96 + glint * 44 - darkFleck * 64;
+        const b = luma * 0.79 + glint * 38 - darkFleck * 56;
+        colImg.data[p4]     = Math.max(48, Math.min(248, r));
+        colImg.data[p4 + 1] = Math.max(44, Math.min(242, g));
+        colImg.data[p4 + 2] = Math.max(36, Math.min(228, b));
+        colImg.data[p4 + 3] = 255;
+
+        // Roughness: matte dusty sand (235-250) with sparkling low-roughness quartz flecks (110-150)
+        const rv = Math.max(95, Math.min(252, 238 - glint * 125 + (1 - fbm) * 14));
+        roughImg.data[p4] = roughImg.data[p4 + 1] = roughImg.data[p4 + 2] = rv;
+        roughImg.data[p4 + 3] = 255;
       }
     }
-    ctx.putImageData(img, 0, 0); bctx.putImageData(bimg, 0, 0);
-    // Stamp discrete macro sand grains so individual pebbles & quartz crystals read cleanly up close!
-    for (let g = 0; g < 1600; g++) {
-      const gx = Math.random() * sz, gy = Math.random() * sz;
-      const gr = 1.0 + Math.random() * 1.9;
-      const pick = Math.random();
-      ctx.fillStyle = pick < 0.34 ? 'rgba(92,66,38,0.68)' : (pick < 0.68 ? 'rgba(255,244,210,0.82)' : 'rgba(176,128,70,0.58)');
-      ctx.beginPath(); ctx.arc(gx, gy, gr, 0, Math.PI * 2); ctx.fill();
-      bctx.fillStyle = pick < 0.34 ? 'rgba(40,40,40,0.75)' : 'rgba(245,245,245,0.85)';
-      bctx.beginPath(); bctx.arc(gx, gy, gr, 0, Math.PI * 2); bctx.fill();
+
+    // Compute true RGB Tangent-Space Normal Map from heightfield gradients (tile-wrapping)
+    const strength = 5.4;
+    for (let y = 0; y < sz; y++) {
+      const ym = (y - 1 + sz) % sz, yp = (y + 1) % sz;
+      for (let x = 0; x < sz; x++) {
+        const xm = (x - 1 + sz) % sz, xp = (x + 1) % sz;
+        const dX = (heightF[y * sz + xp] - heightF[y * sz + xm]) * strength;
+        const dY = (heightF[yp * sz + x] - heightF[ym * sz + x]) * strength;
+        let nx = -dX, ny = -dY, nz = 1.0;
+        const inv = 1.0 / Math.hypot(nx, ny, nz);
+        const p4 = (y * sz + x) * 4;
+        normImg.data[p4]     = Math.round((nx * inv * 0.5 + 0.5) * 255);
+        normImg.data[p4 + 1] = Math.round((ny * inv * 0.5 + 0.5) * 255);
+        normImg.data[p4 + 2] = Math.round((nz * inv * 0.5 + 0.5) * 255);
+        normImg.data[p4 + 3] = 255;
+      }
     }
-    const map = new THREE.CanvasTexture(c);
-    map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(16, 16);
-    map.minFilter = THREE.LinearMipmapLinearFilter; map.anisotropy = 4;
-    const bump = new THREE.CanvasTexture(b);
-    bump.wrapS = bump.wrapT = THREE.RepeatWrapping; bump.repeat.set(16, 16);
-    bump.minFilter = THREE.LinearMipmapLinearFilter; bump.anisotropy = 4;
-    return { map, bump };
+
+    colCtx.putImageData(colImg, 0, 0);
+    normCtx.putImageData(normImg, 0, 0);
+    roughCtx.putImageData(roughImg, 0, 0);
+
+    const prep = (cv, isColor) => {
+      const t = new THREE.CanvasTexture(cv);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(22, 22);
+      t.generateMipmaps = true;
+      t.minFilter = THREE.LinearMipmapLinearFilter;
+      t.anisotropy = 8;
+      if (isColor) t.encoding = THREE.sRGBEncoding;
+      return t;
+    };
+    return { map: prep(colC, true), normalMap: prep(normC, false), roughnessMap: prep(roughC, false), bump: prep(roughC, false) };
   }
   function makeChainLinkTexture() {
     const sz = 128, c = document.createElement('canvas'); c.width = c.height = sz;
@@ -656,6 +705,11 @@
   catch { document.getElementById('noWebgl').style.display = 'flex'; return; }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.06;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xc2ced8);
@@ -666,16 +720,28 @@
   scene.add(camera);
   const player = { x: 0, y: 2.3, z: 32.5, yaw: 0, pitch: 0.14 };
 
-  scene.add(new THREE.HemisphereLight(0xf1f5f9, 0x64748b, 0.88));
-  const sun = new THREE.DirectionalLight(0xfff4df, 1.05);
-  sun.position.set(28, 42, 22); scene.add(sun);
+  scene.add(new THREE.HemisphereLight(0xbfd8f5, 0x6b5b49, 0.68));
+  const sun = new THREE.DirectionalLight(0xffe9c6, 1.55);
+  sun.position.set(36, 38, 28);
+  sun.castShadow = true;
+  sun.shadow.mapSize.width = 2048;
+  sun.shadow.mapSize.height = 2048;
+  sun.shadow.camera.near = 10;
+  sun.shadow.camera.far = 140;
+  const sc = 46;
+  sun.shadow.camera.left = -sc; sun.shadow.camera.right = sc;
+  sun.shadow.camera.top = sc; sun.shadow.camera.bottom = -sc;
+  sun.shadow.bias = -0.0006;
+  scene.add(sun);
+  const rim = new THREE.DirectionalLight(0x9ec5e8, 0.34);
+  rim.position.set(-28, 20, -34); scene.add(rim);
 
   // Solid flat concrete ground (y = 0) — pure concrete everywhere outside sand mountain
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(240, 240),
     new THREE.MeshStandardMaterial({ map: makeDirtTexture(), roughness: 0.92, metalness: 0.02 })
   );
-  ground.rotation.x = -Math.PI / 2; scene.add(ground);
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
   // Realistic Factory Steel Chain-Link Fence Perimeter + Concrete Curb
   const curbMat = new THREE.MeshStandardMaterial({ color: 0x7a828c, roughness: 0.95 });
@@ -784,8 +850,19 @@
   }
   initMountainHeights();
 
-  const { map: sandMap, bump: sandBump } = makeSandTextures();
-  const sandMesh = new THREE.Mesh(sandGeo, new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.44, vertexColors: true, roughness: 0.94, metalness: 0.04, flatShading: false }));
+  const { map: sandMap, normalMap: sandNormal, roughnessMap: sandRough, bump: sandBump } = makeSandTextures();
+  const sandMesh = new THREE.Mesh(sandGeo, new THREE.MeshStandardMaterial({
+    map: sandMap,
+    normalMap: sandNormal,
+    normalScale: new THREE.Vector2(1.45, 1.45),
+    roughnessMap: sandRough,
+    roughness: 1.0,
+    metalness: 0.05,
+    vertexColors: true,
+    flatShading: false
+  }));
+  sandMesh.castShadow = true;
+  sandMesh.receiveShadow = true;
   scene.add(sandMesh);
 
   // ---------- (Removed floating billboard Points sprites — clean pure textured mesh only!) ----------
