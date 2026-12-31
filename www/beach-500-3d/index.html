@@ -183,6 +183,7 @@
   <button class="dig-btn" id="digBtn" type="button">파기<span id="digSubTxt">1알</span></button>
 </div>
 
+<button class="nail-cta" id="pourBtn" type="button" style="background:linear-gradient(135deg,#f59e0b,#d97706);border-color:#fde68a;">🪣 투입구에 쏟기!</button>
 <button class="nail-cta" id="nailCtaBtn" type="button">📎 클립 줍기!!</button>
 
 <!-- Skill Tree Modal (All paths visible at once like Hay! One Billion!) -->
@@ -679,9 +680,9 @@
   // ---------- (Removed floating billboard Points sprites — clean pure textured mesh only!) ----------
   function syncGrainDotsNear() {}
 
-  // ---------- 45-DEGREE INCLINED CONVEYOR BELT (Concrete floor intake -> OVER the right fence!) ----------
-  const beltIntakePos = new THREE.Vector3(31.0, 0.85, 16.0);
-  const beltExitPos   = new THREE.Vector3(50.5, 19.5, 16.0); // ~43.7° slope right over the x=48 fence!
+  // ---------- 20-DEGREE INCLINED CONVEYOR BELT (Concrete floor intake -> gently OVER the right fence!) ----------
+  const beltIntakePos = new THREE.Vector3(29.0, 0.85, 16.0);
+  const beltExitPos   = new THREE.Vector3(53.0, 9.6, 16.0); // ~20.0° gentle industrial incline over x=48 fence!
   const convVec = new THREE.Vector3().subVectors(beltExitPos, beltIntakePos);
   const convLen = convVec.length();
   const convMid = new THREE.Vector3().addVectors(beltIntakePos, beltExitPos).multiplyScalar(0.5);
@@ -732,14 +733,30 @@
   hopperGroup.position.set(beltIntakePos.x, 0, beltIntakePos.z);
   scene.add(hopperGroup);
 
-  // Dynamic sand packets on belt — EMPTY by default! Only appears proportionally when sand is actually fed in!
+  // Dynamic sand packets on belt — EMPTY by default! Only appears when sand is POURED into hopper (or auto conveyor)!
+  let carriedSand = 0;
+  let pouredTotal = 0;
   const beltPackets = [];
   let pendingBeltGrains = 0;
   let lastBeltSpawn = 0;
   const chunkGeo = new THREE.DodecahedronGeometry(0.42, 0);
   const chunkMat = new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.38, color: 0xe3c282, roughness: 0.96, metalness: 0.02 });
   function feedBeltSand(grains) {
-    pendingBeltGrains += Math.max(0, grains);
+    // Player carries dug sand manually; auto-feeds only once conveyor upgrade is owned
+    if ((state.upg.conveyor || 0) > 0) pendingBeltGrains += Math.max(0, grains);
+    else carriedSand += Math.max(0, grains);
+  }
+  function pourCarriedSand() {
+    if (carriedSand <= 0) return;
+    const amt = Math.round(carriedSand);
+    carriedSand = 0;
+    pouredTotal += amt;
+    pendingBeltGrains += amt;
+    digBeltKick = 1.2;
+    sfxDig();
+    spawnGrainPop(amt, '🪣 투입!', '#fde047');
+    showToast('🪣 ' + amt.toLocaleString('ko-KR') + '알 컨베이어 투입! 철조망 너머로 이동 중');
+    renderHUD();
   }
   function spawnBeltPacket(grains) {
     if (beltPackets.length >= 24) return;
@@ -755,7 +772,7 @@
   // Discharge Sand Pile OUTSIDE the RIGHT factory fence (grows as sand actually arrives over the belt!)
   const dumpPileGeo = new THREE.ConeGeometry(9.5, 11.5, 32, 4);
   const dumpPile = new THREE.Mesh(dumpPileGeo, new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.42, color: 0xe3c282, roughness: 0.96 }));
-  dumpPile.position.set(55.5, 0, 16.0);
+  dumpPile.position.set(57.0, 0, 16.0);
   scene.add(dumpPile);
   function syncDumpPile() {
     const frac = Math.min(1, state.grainsRemoved / TOTAL_GRAINS);
@@ -1032,33 +1049,30 @@
     projectiles.push({ mesh: g, yaw, life: 3.4, nib: 0, isRed, animal: a });
   }
 
-  // Particles (EXACT same textured sand mountain clods that scatter & feed toward the long conveyor belt!)
-  const particles = [], pGeo = new THREE.DodecahedronGeometry(0.09, 0);
-  const sandClodMat = new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.38, color: 0xe3c282, roughness: 0.96, metalness: 0.02 });
-  const sandClodDarkMat = new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.38, color: 0xc89a59, roughness: 0.96, metalness: 0.02 });
+  // Particles (single delicate, thin realistic sand speck on hand dig; burst for explosions!)
+  const particles = [], pGeo = new THREE.SphereGeometry(0.022, 6, 4);
+  const sandClodMat = new THREE.MeshStandardMaterial({ map: sandMap, color: 0xe3c282, roughness: 0.96, metalness: 0.02 });
+  const sandClodDarkMat = new THREE.MeshStandardMaterial({ map: sandMap, color: 0xc89a59, roughness: 0.96, metalness: 0.02 });
   const fMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
   let digBeltKick = 0;
   function spawnBurst(x, y, z, n, fiery) {
-    digBeltKick = Math.min(1.5, digBeltKick + 0.65);
-    const cnt = Math.round(n * 1.4);
+    if (fiery) digBeltKick = Math.min(1.5, digBeltKick + 0.5);
+    // Hand/normal dig spawns just ONE thin fine sand grain! Explosions keep a light burst.
+    const cnt = fiery ? Math.min(10, Math.max(3, Math.round(n * 0.6))) : 1;
     for (let i = 0; i < cnt; i++) {
-      const m = new THREE.Mesh(pGeo, fiery ? fMat : (i % 3 === 0 ? sandClodDarkMat : sandClodMat));
-      const sc = 0.65 + Math.random() * 0.95;
-      m.scale.set(sc * (0.85 + Math.random() * 0.4), sc * (0.62 + Math.random() * 0.35), sc * (0.8 + Math.random() * 0.4));
-      m.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
-      m.position.set(x + (Math.random() - 0.5) * 0.7, y + 0.08, z + (Math.random() - 0.5) * 0.7);
+      const m = new THREE.Mesh(pGeo, fiery ? fMat : (Math.random() < 0.35 ? sandClodDarkMat : sandClodMat));
+      const sc = fiery ? (1.4 + Math.random() * 1.1) : (0.78 + Math.random() * 0.42);
+      m.scale.set(sc * 1.1, sc * 0.52, sc * 0.9);
+      m.position.set(x + (Math.random() - 0.5) * 0.14, y + 0.04, z + (Math.random() - 0.5) * 0.14);
       scene.add(m);
-      // Slight pull toward the conveyor hopper when digging!
-      const toBeltX = (beltIntakePos.x - x) * 0.14;
-      const toBeltZ = (beltIntakePos.z - z) * 0.14;
       particles.push({
         m,
-        vx: (Math.random() - 0.5) * (fiery ? 8.0 : 4.2) + (fiery ? 0 : toBeltX),
-        vy: 1.8 + Math.random() * (fiery ? 6.5 : 3.6),
-        vz: (Math.random() - 0.5) * (fiery ? 8.0 : 4.2) + (fiery ? 0 : toBeltZ),
-        rx: (Math.random() - 0.5) * 8,
-        ry: (Math.random() - 0.5) * 8,
-        life: fiery ? 0.68 : 0.62
+        vx: (Math.random() - 0.5) * (fiery ? 6.5 : 1.1),
+        vy: (fiery ? 2.4 : 1.25) + Math.random() * (fiery ? 4.5 : 0.7),
+        vz: (Math.random() - 0.5) * (fiery ? 6.5 : 1.1),
+        rx: (Math.random() - 0.5) * 6,
+        ry: (Math.random() - 0.5) * 6,
+        life: fiery ? 0.58 : 0.42
       });
     }
   }
@@ -1184,7 +1198,8 @@
   const joyZone = document.getElementById('joyZone'), joyKnob = document.getElementById('joyKnob');
   const digBtn = document.getElementById('digBtn'), digSubTxt = document.getElementById('digSubTxt');
   const autoBtn = document.getElementById('autoBtn'), chargeBtn = document.getElementById('chargeBtn'), cannonBtn = document.getElementById('cannonBtn');
-  const nailCtaBtn = document.getElementById('nailCtaBtn'), crosshair = document.getElementById('crosshair'), detBadge = document.getElementById('detBadge');
+  const nailCtaBtn = document.getElementById('nailCtaBtn'), pourBtn = document.getElementById('pourBtn'), crosshair = document.getElementById('crosshair'), detBadge = document.getElementById('detBadge');
+  pourBtn.addEventListener('click', pourCarriedSand);
   let joyId = null, joyX = 0, joyY = 0, lookId = null, lookLX = 0, lookLY = 0, holdDig = false, digAccum = 0, lastHit = null;
   let cannonCd = 0, chargeCd = 0, chargeTimer = 0, auraTimer = 5;
   const keys = {};
@@ -1229,6 +1244,7 @@
     else if (e.code === 'Digit2') { chargeBtn.click(); }
     else if (e.code === 'Digit3') { autoBtn.click(); }
     else if (e.code === 'KeyF') { pickUpNail(); }
+    else if (e.code === 'KeyE') { pourCarriedSand(); }
   });
   window.addEventListener('keyup', e => { keys[e.code] = false; });
 
@@ -1284,6 +1300,9 @@
     digSubTxt.textContent = w ? (isDualActive() ? '쌍수' : 'HOLD') : (state.upg.holdPick ? (singleTapGrains() * 6) + '/초' : (state.upg.pick5 ? '10알' : '1알'));
     const dexCnt = document.getElementById('dexCountTxt');
     if (dexCnt) dexCnt.textContent = state.collectedClips.length + '/' + CLIP_TIERS.length;
+    const nearHopper = Math.hypot(beltIntakePos.x - player.x, beltIntakePos.z - player.z) < 6.0;
+    pourBtn.style.display = (carriedSand > 0 && nearHopper) ? 'block' : 'none';
+    if (carriedSand > 0) pourBtn.textContent = '🪣 투입구에 쏟기! (' + Math.round(carriedSand).toLocaleString('ko-KR') + '알)';
 
     autoBtn.classList.toggle('show', (state.upg.autoToggle || 0) > 0);
     autoBtn.classList.toggle('on', state.autoOn);
@@ -1294,6 +1313,7 @@
     soundBtn.textContent = state.sound ? '🔊' : '🔇';
 
     let bh = '';
+    if (carriedSand > 0) bh += '<span class="buff-pill gold">🪣 들고 있음 ' + Math.round(carriedSand).toLocaleString('ko-KR') + '알</span>';
     if (buffStream > 0) bh += '<span class="buff-pill">🔥 5갈래 ' + Math.ceil(buffStream) + 's</span>';
     if (buffDual > 0) bh += '<span class="buff-pill dual">🤲 쌍수 ' + Math.ceil(buffDual) + 's</span>';
     if (buffRage > 0) bh += '<span class="buff-pill rage">⚡ 광란 ' + Math.ceil(buffRage) + 's</span>';
@@ -1566,10 +1586,12 @@
       }
     } else detBadge.style.display = 'none';
 
-    // Show nail pickup button only when actually standing close to exposed nail
+    // Show nail pickup button & hopper pour button dynamically by proximity
     if (nailExposed && !state.won) {
       nailCtaBtn.style.display = Math.hypot(nailPos.x - player.x, nailPos.z - player.z) < 5.5 ? 'block' : 'none';
     }
+    const nearHop = Math.hypot(beltIntakePos.x - player.x, beltIntakePos.z - player.z) < 6.0;
+    pourBtn.style.display = (carriedSand > 0 && nearHop && !(nailExposed && !state.won && Math.hypot(nailPos.x - player.x, nailPos.z - player.z) < 5.5)) ? 'block' : 'none';
     // Last 100,000 grains helper beacon
     if (!state.won && !nailExposed && remainingGrains() <= 100000) {
       beaconRing.visible = true;
