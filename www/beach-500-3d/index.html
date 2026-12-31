@@ -789,26 +789,89 @@
   const rim = new THREE.DirectionalLight(0x9ec5e8, 0.34);
   rim.position.set(-28, 20, -34); scene.add(rim);
 
-  // Solid flat concrete ground (y = 0) with a REAL 22x22m hole carved out for the sunken pit at (63, 16)
+  // Crisp concrete ground strictly inside yard (±52m / extending right past the sunken pit to x=78)
   const pitX = 63.0, pitZ = 16.0, pitW = 22.0, pitD = 22.0, pitDepth = 6.0;
   const gShape = new THREE.Shape();
-  gShape.moveTo(-120, -120); gShape.lineTo(120, -120); gShape.lineTo(120, 120); gShape.lineTo(-120, 120); gShape.closePath();
   // Shape (sx, sy) maps to world (sx, 0, -sy) after rotation.x = -Math.PI/2
+  gShape.moveTo(-49, -49); gShape.lineTo(80, -49); gShape.lineTo(80, 49); gShape.lineTo(-49, 49); gShape.closePath();
   const hx0 = pitX - pitW / 2, hx1 = pitX + pitW / 2;
   const hy0 = -pitZ - pitD / 2, hy1 = -pitZ + pitD / 2;
   const gHole = new THREE.Path();
   gHole.moveTo(hx0, hy0); gHole.lineTo(hx0, hy1); gHole.lineTo(hx1, hy1); gHole.lineTo(hx1, hy0); gHole.closePath();
   gShape.holes.push(gHole);
   const gGeo = new THREE.ShapeGeometry(gShape);
-  // Scale UVs to match previous 240x240 concrete tile density (repeat 10 => 1 tile per 24m)
   const guv = gGeo.attributes.uv;
-  for (let i = 0; i < guv.count; i++) guv.setXY(i, (guv.getX(i) + 120) / 24, (guv.getY(i) + 120) / 24);
+  for (let i = 0; i < guv.count; i++) guv.setXY(i, (guv.getX(i) + 49) / 24, (guv.getY(i) + 49) / 24);
   const gTex = makeDirtTexture(); gTex.repeat.set(1, 1);
   const ground = new THREE.Mesh(
     gGeo,
     new THREE.MeshStandardMaterial({ map: gTex, roughness: 0.92, metalness: 0.02 })
   );
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+  // Natural outer terrain (dry grass & earth) surrounding the concrete yard so horizon blends organically!
+  {
+    const oShape = new THREE.Shape();
+    oShape.moveTo(-220, -220); oShape.lineTo(220, -220); oShape.lineTo(220, 220); oShape.lineTo(-220, 220); oShape.closePath();
+    const oHole = new THREE.Path();
+    oHole.moveTo(-48.8, -48.8); oHole.lineTo(-48.8, 48.8); oHole.lineTo(79.8, 48.8); oHole.lineTo(79.8, -48.8); oHole.closePath();
+    oShape.holes.push(oHole);
+    const oGeo = new THREE.ShapeGeometry(oShape);
+    const otc = document.createElement('canvas'); otc.width = otc.height = 256;
+    const octx = otc.getContext('2d'), oimg = octx.createImageData(256, 256);
+    for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+      const i = (y * 256 + x) * 4;
+      const n = (Math.random() - 0.5) * 20;
+      const patch = Math.sin(x * 0.06) * Math.cos(y * 0.07) * 14;
+      oimg.data[i]     = Math.max(60, Math.min(200, 126 + n + patch * 0.6));
+      oimg.data[i + 1] = Math.max(70, Math.min(210, 136 + n + patch));
+      oimg.data[i + 2] = Math.max(45, Math.min(160, 88 + n * 0.7));
+      oimg.data[i + 3] = 255;
+    }
+    octx.putImageData(oimg, 0, 0);
+    const oTex = new THREE.CanvasTexture(otc);
+    oTex.wrapS = oTex.wrapT = THREE.RepeatWrapping; oTex.encoding = THREE.sRGBEncoding;
+    const ouv = oGeo.attributes.uv;
+    for (let i = 0; i < ouv.count; i++) ouv.setXY(i, (ouv.getX(i) + 220) / 36, (ouv.getY(i) + 220) / 36);
+    const outerGround = new THREE.Mesh(
+      oGeo,
+      new THREE.MeshStandardMaterial({ map: oTex, roughness: 0.98, metalness: 0.0 })
+    );
+    outerGround.rotation.x = -Math.PI / 2; outerGround.position.y = -0.02; outerGround.receiveShadow = true;
+    scene.add(outerGround);
+
+    // Distant rolling sunlit hills ring around horizon (prevents hard flat horizon cut)
+    const hillMat = new THREE.MeshStandardMaterial({ color: 0x6b8258, roughness: 0.96, metalness: 0.0 });
+    const hillMatFar = new THREE.MeshStandardMaterial({ color: 0x7b9682, roughness: 0.96, metalness: 0.0 });
+    for (let i = 0; i < 18; i++) {
+      const ang = (i / 18) * Math.PI * 2;
+      const dist = 135 + (i % 3) * 18;
+      const h = 16 + (i % 4) * 8;
+      const r = 34 + (i % 3) * 12;
+      const hill = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), i % 2 ? hillMat : hillMatFar);
+      hill.scale.set(1.4, h / r, 1.0);
+      hill.position.set(Math.cos(ang) * dist, -2, Math.sin(ang) * dist);
+      hill.rotation.y = -ang + Math.PI / 2;
+      scene.add(hill);
+    }
+    // Natural outer treeline silhouettes around yard perimeter (skip east pit exit sightline)
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4632, roughness: 0.95 });
+    const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x4b6e3a, roughness: 0.9 });
+    const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x5e8246, roughness: 0.9 });
+    for (let i = 0; i < 28; i++) {
+      const ang = (i / 28) * Math.PI * 2;
+      const tx = Math.cos(ang) * 92, tz = Math.sin(ang) * 92;
+      if (tx > 35 && Math.abs(tz - 16) < 28) continue; // keep pit side clear!
+      const tg = new THREE.Group();
+      const sc = 0.8 + (i % 4) * 0.22;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.42 * sc, 0.6 * sc, 4.2 * sc, 7), trunkMat);
+      trunk.position.y = 2.1 * sc;
+      const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(3.2 * sc, 1), i % 2 ? leafMat1 : leafMat2);
+      crown.position.y = 5.6 * sc; crown.scale.set(1.0, 1.15, 1.0);
+      tg.add(trunk, crown); tg.position.set(tx, -0.02, tz);
+      scene.add(tg);
+    }
+  }
 
   // Realistic Factory Steel Chain-Link Fence Perimeter + Concrete Curb
   const curbMat = new THREE.MeshStandardMaterial({ color: 0x7a828c, roughness: 0.95 });
