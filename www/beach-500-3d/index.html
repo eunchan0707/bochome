@@ -205,7 +205,7 @@
   </div>
 </div>
 
-<script src="three.min.js?v=20261231-1352"></script>
+<script src="three.min.js?v=20261231-1356"></script>
 <script>
 (() => {
   'use strict';
@@ -626,8 +626,45 @@
     requestAnimationFrame(() => el.classList.add('go'));
     setTimeout(() => el.remove(), 660);
   }
+  let coinMeter = 0;
+  let nextCoinGap = Math.round(6 + Math.random() * 6);
+  function calcNextCoinGap() {
+    const base = 6 + Math.pow(Math.max(0, state.grainsRemoved), 0.58) * 0.55;
+    return Math.max(4, Math.round(base * (0.65 + Math.random() * 0.7)));
+  }
+  function rollBuriedCoinBatch(count) {
+    if (count <= 0) return;
+    const boost = coinMult();
+    let total = 0, bigHit = false;
+    const loops = Math.min(count, 25);
+    for (let i = 0; i < loops; i++) {
+      const r = Math.random();
+      if (r < 0.05) { total += Math.round(25 * boost); bigHit = true; }
+      else if (r < 0.24) { total += Math.round(5 * boost); }
+      else { total += Math.round(1 * boost); }
+    }
+    if (count > 25) total += Math.round((count - 25) * 2.1 * boost);
+    if (total > 0) {
+      state.money += total; state.totalCoins += total;
+      if (bigHit) { sfxCoin(true); spawnGrainPop(total, '✨금화 +', '#fde047'); showToast('✨ 모래 속 금화 발견! +' + total + '원', 'rare'); }
+      else if (total >= 5) { sfxCoin(false); spawnGrainPop(total, '🪙 +', '#e2e8f0'); }
+      else { sfxCoin(false); spawnGrainPop(total, '🪙 +', '#fbbf24'); }
+    }
+  }
   function addGrainsRemoved(n) {
-    state.grainsRemoved = Math.min(TOTAL_GRAINS, Math.max(0, state.grainsRemoved + Math.round(n)));
+    const add = Math.max(0, Math.round(n));
+    state.grainsRemoved = Math.min(TOTAL_GRAINS, state.grainsRemoved + add);
+    // Hay! One Billion! economy: coins are hidden inside sand VOLUME, NOT per click!
+    if (add > 0 && !state.won) {
+      coinMeter += add;
+      let found = 0;
+      while (coinMeter >= nextCoinGap && found < 60) {
+        coinMeter -= nextCoinGap;
+        found++;
+        nextCoinGap = calcNextCoinGap();
+      }
+      if (found > 0) rollBuriedCoinBatch(found);
+    }
     if (state.grainsRemoved >= TOTAL_GRAINS && !nailExposed) {
       nailExposed = true; checkNailExposed();
       showToast('🔩 모래산이 전부 깎여 마지막 대못이 드러났어요!!', 'rare');
@@ -656,17 +693,7 @@
     return removed;
   }
 
-  function tryDropCoin(probBoost) {
-    // Truly random coins buried in the sand (NOT every tap!)
-    const r = Math.random();
-    const boost = coinMult();
-    const p = probBoost || 1;
-    let coin = 0;
-    if (r < 0.010 * p) { coin = Math.round(25 * boost); sfxCoin(true); spawnGrainPop(coin, '✨금화 +', '#fde047'); showToast('✨ 모래 속 금화 발견! +' + coin + '원', 'rare'); }
-    else if (r < 0.048 * p) { coin = Math.round(5 * boost); sfxCoin(false); spawnGrainPop(coin, '🪙 +', '#e2e8f0'); }
-    else if (r < 0.165 * p) { coin = Math.round(1 * boost); sfxCoin(false); spawnGrainPop(coin, '🪙 +', '#fbbf24'); }
-    if (coin > 0) { state.money += coin; state.totalCoins += coin; }
-  }
+  function tryDropCoin() { /* Volume-based buried coins now live inside addGrainsRemoved() */ }
 
   function triggerCrate(idx, wx, wz) {
     const c = crates[idx]; scene.remove(c.mesh); crates.splice(idx, 1);
@@ -677,7 +704,7 @@
       deformAt(wx, wz, curRadius() * 2.2, curDepth() * 2.8);
       const g = Math.round(Math.max(12000, singleTapGrains() * 14));
       addGrainsRemoved(g); spawnBurst(wx, getHeightAt(wx, wz) + 0.3, wz, 14, true);
-      const bonus = Math.round(25 * coinMult()); state.money += bonus; state.totalCoins += bonus;
+      const bonus = Math.round(8 * coinMult()); state.money += bonus; state.totalCoins += bonus;
       sfxBoom(); spawnGrainPop(g, '💣', '#fde047'); showToast('💣 폭탄 상자! 대폭발 + ' + bonus + '원', 'rare');
     } else if (roll < 0.54) {
       buffStream = dur; sfxCoin(true); showToast('🔥 5갈래 폭주! ' + dur + '초간 무기 ×4배!', 'rare');
@@ -920,6 +947,7 @@
     lsClear();
     state.money = 0; state.totalCoins = 0; state.digCount = 0; state.grainsRemoved = 0;
     state.weaponIdx = -1; state.animalIdx = -1; state.autoOn = false; state.won = false; state.startMs = Date.now();
+    coinMeter = 0; nextCoinGap = calcNextCoinGap();
     buffStream = buffDual = buffRage = buffGold = 0;
     ALL_UPGS.forEach(u => { state.upg[u.id] = 0; });
     projectiles.forEach(p => scene.remove(p.mesh)); projectiles.length = 0;
@@ -1063,7 +1091,7 @@
         addGrainsRemoved(boomG); checkCratesHit(bx, bz, p.animal.rad * boomMult);
         spawnBurst(bx, getHeightAt(bx, bz) + 0.4, bz, p.isRed ? 18 : 10, true);
         sfxBoom(); spawnGrainPop(boomG, p.isRed ? '🔴💥' : '💥', p.isRed ? '#f87171' : '#fde047');
-        const cGain = Math.round((p.isRed ? 18 : 6) * coinMult()); state.money += cGain; state.totalCoins += cGain;
+        const cGain = Math.round((p.isRed ? 6 : 2) * coinMult()); state.money += cGain; state.totalCoins += cGain;
         scene.remove(p.mesh); projectiles.splice(i, 1); saveState(); renderHUD();
       }
     }
