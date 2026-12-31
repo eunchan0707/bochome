@@ -1117,6 +1117,7 @@
   cctvGroup.lookAt(beltIntakePos.x - 4.2, 0, beltIntakePos.z + 8.5);
   cctvGroup.rotation.x = 0;
   cctvGroup.rotation.z = 0;
+  cctvGroup.rotation.y += (20 * Math.PI) / 180; // Turn +20 deg toward hopper!
   scene.add(cctvGroup);
   let cctvFrame = 0;
 
@@ -2215,11 +2216,11 @@
       lastBeltSpawn = t;
     }
     const beltActive = convLv > 0 || beltPackets.length > 0 || digBeltKick > 0.05;
-    const beltSpeed = beltActive ? (0.48 + convLv * 0.22 + digBeltKick * 0.25) : 0.08;
-    beltTex.offset.y -= dt * beltSpeed * 2.2;
+    const beltSpeed = beltActive ? (0.85 + convLv * 0.30 + digBeltKick * 0.35) : 0.22;
+    beltTex.offset.y += dt * beltSpeed * 3.8; // Scroll UP & OUT toward the dumping pit!
     for (let i = beltPackets.length - 1; i >= 0; i--) {
       const bp = beltPackets[i];
-      bp.u += dt * beltSpeed * 0.24;
+      bp.u += dt * beltSpeed * 0.42;
       if (bp.u >= 1) {
         pitArrivedGrains = Math.min(TOTAL_GRAINS, pitArrivedGrains + Math.max(100, bp.amt || 400));
         convGroup.remove(bp.mesh);
