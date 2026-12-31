@@ -981,43 +981,46 @@
   hopperGroup.position.set(beltIntakePos.x, 0, beltIntakePos.z);
   scene.add(hopperGroup);
 
-  // Live Overhead CCTV Monitor Stand right beside the conveyor hopper! (crisp 512x384 HD feed!)
-  const pitRT = new THREE.WebGLRenderTarget(512, 384, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
-  pitRT.texture.anisotropy = 4;
-  const pitCam = new THREE.PerspectiveCamera(46, 512 / 384, 1, 120);
+  // Live Overhead CCTV Monitor Stand right beside the conveyor hopper! (1440x1080 crisp HD feed!)
+  const pitRT = new THREE.WebGLRenderTarget(1440, 1080, {
+    minFilter: THREE.LinearMipmapLinearFilter,
+    magFilter: THREE.LinearFilter,
+    generateMipmaps: true
+  });
+  pitRT.texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const pitCam = new THREE.PerspectiveCamera(46, 1440 / 1080, 1, 120);
   pitCam.position.set(57.5, 29.0, 26.0);
   pitCam.lookAt(62.5, -2.5, 16.0);
 
   const cctvGroup = new THREE.Group();
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.72, roughness: 0.36 });
   const bezelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.42 });
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 3.6, 10), poleMat);
-  pole.position.y = 1.8; pole.castShadow = true;
-  const foot = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.22, 0.95), poleMat);
-  foot.position.y = 0.11;
-  const housing = new THREE.Mesh(new THREE.BoxGeometry(3.35, 2.55, 0.28), bezelMat);
-  housing.position.set(0, 3.45, 0); housing.castShadow = true;
-  const hood = new THREE.Mesh(new THREE.BoxGeometry(3.45, 0.10, 0.52), bezelMat);
-  hood.position.set(0, 4.74, 0.14);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 4.1, 10), poleMat);
+  pole.position.y = 2.05; pole.castShadow = true;
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.24, 1.15), poleMat);
+  foot.position.y = 0.12;
+  const housing = new THREE.Mesh(new THREE.BoxGeometry(4.80, 3.60, 0.32), bezelMat);
+  housing.position.set(0, 3.95, 0); housing.castShadow = true;
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(4.92, 0.12, 0.62), bezelMat);
+  hood.position.set(0, 5.76, 0.16);
   const cctvScreen = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.05, 2.28),
-    new THREE.MeshBasicMaterial({ map: pitRT.texture })
+    new THREE.PlaneGeometry(4.42, 3.31),
+    new THREE.MeshBasicMaterial({ map: pitRT.texture, toneMapped: false })
   );
-  cctvScreen.position.set(0, 3.45, 0.15);
+  cctvScreen.position.set(0, 3.95, 0.17);
   const recDot = new THREE.Mesh(
-    new THREE.SphereGeometry(0.085, 8, 8),
+    new THREE.SphereGeometry(0.10, 8, 8),
     new THREE.MeshBasicMaterial({ color: 0xef4444 })
   );
-  recDot.position.set(1.38, 4.52, 0.16);
+  recDot.position.set(2.05, 5.42, 0.18);
   const labelBar = new THREE.Mesh(
-    new THREE.BoxGeometry(3.35, 0.22, 0.30),
+    new THREE.BoxGeometry(4.80, 0.26, 0.34),
     new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5, metalness: 0.2 })
   );
-  labelBar.position.set(0, 2.12, 0);
+  labelBar.position.set(0, 2.06, 0);
   cctvGroup.add(foot, pole, housing, hood, cctvScreen, recDot, labelBar);
-  cctvGroup.position.set(beltIntakePos.x - 1.2, 0, beltIntakePos.z + 3.8);
-  cctvGroup.lookAt(player.x, 3.2, player.z);
-  cctvGroup.rotation.y += 0.36; // Rotate slightly left toward mountain/yard center!
+  cctvGroup.position.set(beltIntakePos.x + 0.5, 0, beltIntakePos.z + 3.0);
+  cctvGroup.lookAt(beltIntakePos.x - 4.2, 3.4, beltIntakePos.z + 8.5);
   scene.add(cctvGroup);
   let cctvFrame = 0;
 
@@ -2137,7 +2140,7 @@
 
     // Live CCTV monitor feed (top-down sunken pit camera, ~20fps throttle for silky mobile FPS)
     recDot.visible = Math.floor(t * 2.2) % 2 === 0;
-    if ((cctvFrame++ % 3) === 0) {
+    if ((cctvFrame++ % 5) === 0) {
       cctvScreen.visible = false;
       const prevRT = renderer.getRenderTarget();
       renderer.setRenderTarget(pitRT);
