@@ -208,14 +208,14 @@
   </div>
 </div>
 
-<script src="three.min.js?v=20261231-1420"></script>
+<script src="three.min.js?v=20261231-1425"></script>
 <script>
 (() => {
   'use strict';
   if (!window.THREE) { document.getElementById('noWebgl').style.display = 'flex'; return; }
 
   const TOTAL_GRAINS = 1000000000;
-  const KEY_PREFIX = 'bnail3d_v4_';
+  const KEY_PREFIX = 'bnail3d_v5_';
 
   // ---------- 1:1 MECHANISM DEFINITIONS (Original Sand/Sea-Creature/Nail Theme) ----------
   const WEAPONS = [
@@ -805,10 +805,11 @@
     setTimeout(() => el.remove(), 660);
   }
   let coinMeter = 0;
-  let nextCoinGap = Math.round(6 + Math.random() * 6);
+  let nextCoinGap = Math.round(30 + Math.random() * 20);
   function calcNextCoinGap() {
-    const base = 6 + Math.pow(Math.max(0, state.grainsRemoved), 0.58) * 0.55;
-    return Math.max(4, Math.round(base * (0.65 + Math.random() * 0.7)));
+    // Calibrated 1:1 to Hay! One Billion! progression (~43원 at 100k, ~171원 at 10M, ~639원 at 1B)
+    const base = 30 + Math.pow(Math.max(0, state.grainsRemoved), 0.72) * 2.75;
+    return Math.max(24, Math.round(base * (0.7 + Math.random() * 0.6)));
   }
   function rollBuriedCoinBatch(count) {
     if (count <= 0) return;
@@ -817,11 +818,11 @@
     const loops = Math.min(count, 25);
     for (let i = 0; i < loops; i++) {
       const r = Math.random();
-      if (r < 0.05) { total += Math.round(25 * boost); bigHit = true; }
-      else if (r < 0.24) { total += Math.round(5 * boost); }
+      if (r < 0.005) { total += Math.round(25 * boost); bigHit = true; }
+      else if (r < 0.10) { total += Math.round(5 * boost); }
       else { total += Math.round(1 * boost); }
     }
-    if (count > 25) total += Math.round((count - 25) * 2.1 * boost);
+    if (count > 25) total += Math.round((count - 25) * 1.5 * boost);
     if (total > 0) {
       state.money += total; state.totalCoins += total;
       if (bigHit) { sfxCoin(true); spawnGrainPop(total, '✨금화 +', '#fde047'); showToast('✨ 모래 속 금화 발견! +' + total + '원', 'rare'); }
