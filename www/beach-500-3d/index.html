@@ -784,8 +784,7 @@
   [
     { x: -24, z: -72, w: 46, h: 14, d: 20 },
     { x: 32,  z: -74, w: 40, h: 12, d: 18 },
-    { x: -72, z: -12, w: 20, h: 13, d: 54 },
-    { x: 72,  z: 10,  w: 18, h: 11, d: 48 }
+    { x: -72, z: -12, w: 20, h: 13, d: 54 }
   ].forEach(b => {
     const body = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), facMat);
     body.position.set(b.x, b.h / 2, b.z); scene.add(body);
@@ -968,17 +967,66 @@
     beltPackets.push({ mesh: ch, u: 0 });
   }
 
-  // Discharge Sand Pile OUTSIDE the RIGHT factory fence (grows as sand actually arrives over the belt!)
-  const dumpPileGeo = new THREE.ConeGeometry(9.5, 11.5, 32, 4);
-  const dumpPile = new THREE.Mesh(dumpPileGeo, new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.42, color: 0xe3c282, roughness: 0.96 }));
-  dumpPile.position.set(57.0, 0, 16.0);
+  // Big Excavated Dumping Pit OUTSIDE the RIGHT fence (container removed! fills smoothly as sand arrives!)
+  const pitX = 63.0, pitZ = 16.0, pitW = 22.0, pitD = 22.0, wallH = 2.6, wallT = 1.6;
+  const pitGroup = new THREE.Group();
+  pitGroup.position.set(pitX, 0, pitZ);
+  const pitWallMat = new THREE.MeshStandardMaterial({ color: 0x5c636d, roughness: 0.94, metalness: 0.08 });
+  const pitInnerMat = new THREE.MeshStandardMaterial({ color: 0x3b352d, roughness: 0.98, metalness: 0.02 });
+  // Dark excavated earth basin floor (slight offset above y=0 to avoid z-fighting)
+  const pitFloor = new THREE.Mesh(new THREE.PlaneGeometry(pitW - wallT * 0.6, pitD - wallT * 0.6), pitInnerMat);
+  pitFloor.rotation.x = -Math.PI / 2; pitFloor.position.y = 0.04; pitFloor.receiveShadow = true;
+  pitGroup.add(pitFloor);
+  // Four thick concrete retaining walls forming a huge open pit
+  [
+    { x: 0, z: -pitD / 2, w: pitW + wallT, d: wallT },
+    { x: 0, z:  pitD / 2, w: pitW + wallT, d: wallT },
+    { x: -pitW / 2, z: 0, w: wallT, d: pitD - wallT },
+    { x:  pitW / 2, z: 0, w: wallT, d: pitD - wallT }
+  ].forEach(w => {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(w.w, wallH, w.d), pitWallMat);
+    wall.position.set(w.x, wallH / 2, w.z);
+    wall.castShadow = true; wall.receiveShadow = true;
+    pitGroup.add(wall);
+  });
+  // Yellow safety hazard corner bollards
+  const bollardMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45, metalness: 0.25 });
+  [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx, sz]) => {
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, wallH + 0.95, 10), bollardMat);
+    b.position.set(sx * (pitW / 2), (wallH + 0.95) / 2, sz * (pitD / 2));
+    b.castShadow = true; pitGroup.add(b);
+  });
+  scene.add(pitGroup);
+
+  // Rising PBR Sand Fill Layer inside the pit (flat rising bed + subtle center mound)
+  const dumpFillGeo = new THREE.BoxGeometry(pitW - wallT * 1.05, 1, pitD - wallT * 1.05, 1, 1, 1);
+  const dumpFill = new THREE.Mesh(dumpFillGeo, new THREE.MeshStandardMaterial({
+    map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(1.2, 1.2), roughnessMap: sandRough, roughness: 1.0, metalness: 0.04
+  }));
+  dumpFill.position.set(pitX, 0.05, pitZ); dumpFill.receiveShadow = true;
+  scene.add(dumpFill);
+  const dumpPileGeo = new THREE.ConeGeometry(8.8, 5.2, 28, 3);
+  const dumpPile = new THREE.Mesh(dumpPileGeo, new THREE.MeshStandardMaterial({
+    map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(1.3, 1.3), roughnessMap: sandRough, roughness: 1.0, metalness: 0.04
+  }));
+  dumpPile.position.set(pitX - 1.5, 0, pitZ); dumpPile.castShadow = true; dumpPile.receiveShadow = true;
   scene.add(dumpPile);
+
   function syncDumpPile() {
     const frac = Math.min(1, state.grainsRemoved / TOTAL_GRAINS);
-    const sc = frac <= 0 ? 0.001 : Math.max(0.06, Math.pow(frac, 0.55) * 0.95 + 0.06);
-    dumpPile.visible = frac > 0;
+    if (frac <= 0) {
+      dumpFill.visible = false;
+      dumpPile.visible = false;
+      return;
+    }
+    const fillH = Math.max(0.08, Math.pow(frac, 0.65) * (wallH - 0.12));
+    dumpFill.visible = true;
+    dumpFill.scale.set(1, fillH, 1);
+    dumpFill.position.y = fillH / 2 + 0.04;
+    const sc = Math.max(0.08, Math.pow(frac, 0.55));
+    dumpPile.visible = true;
     dumpPile.scale.set(sc, sc, sc);
-    dumpPile.position.y = (11.5 * sc) / 2 - 0.05;
+    dumpPile.position.y = fillH + (5.2 * sc) / 2 - 0.15;
   }
   syncDumpPile();
 
