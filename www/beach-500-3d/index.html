@@ -1829,7 +1829,12 @@
     const removed = deformAt(wx, wz, curRadius(), curDepth() * Math.min(2, mult || 1));
     if (removed <= 0) return;
     state.digCount++;
-    const g = Math.max(1, Math.round(singleTapGrains() * (mult || 1)));
+    let g = Math.max(1, Math.round(singleTapGrains() * (mult || 1)));
+    if ((state.upg.conveyor || 0) <= 0) {
+      const space = Math.max(0, Math.round(carryCap() - carriedSand));
+      if (space <= 0) return;
+      g = Math.min(g, space);
+    }
     addGrainsRemoved(g);
     if (showPop) spawnGrainPop(g, '', '#fff6d1');
     spawnBurst(wx, wy, wz, buffStream > 0 ? 12 : 7, buffStream > 0);
@@ -2233,10 +2238,10 @@
     }
     if (leftSandFill) {
       const cap = Math.max(1, carryCap());
-      const fillFrac = Math.min(1, (state.carriedSand || 0) / cap);
+      const fillFrac = Math.min(1, Math.max(0, carriedSand) / cap);
       leftSandFill.visible = fillFrac > 0.002;
       if (leftSandFill.visible) {
-        const sY = Math.max(0.04, fillFrac);
+        const sY = Math.max(0.05, fillFrac);
         leftSandFill.scale.set(1, sY, 1);
         leftSandFill.position.y = sandFillBaseY + (sandFillMaxH * sY) * 0.5;
       }
