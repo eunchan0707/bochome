@@ -1172,8 +1172,8 @@
   const pitFloorTex = (() => {
     const sz = 256, c = document.createElement('canvas'); c.width = c.height = sz;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#173459'; ctx.fillRect(0, 0, sz, sz);
-    ctx.strokeStyle = 'rgba(147,197,253,0.32)'; ctx.lineWidth = 3;
+    ctx.fillStyle = '#0c1624'; ctx.fillRect(0, 0, sz, sz);
+    ctx.strokeStyle = 'rgba(100,116,139,0.28)'; ctx.lineWidth = 3;
     for (let i = 0; i <= sz; i += 64) {
       ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, sz); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(sz, i); ctx.stroke();
@@ -1183,8 +1183,8 @@
     t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
     return t;
   })();
-  const pitWallMat = new THREE.MeshStandardMaterial({ color: 0x24466e, roughness: 0.85, metalness: 0.08, side: THREE.DoubleSide });
-  const pitFloorMat = new THREE.MeshStandardMaterial({ map: pitFloorTex, roughness: 0.82, metalness: 0.06 });
+  const pitWallMat = new THREE.MeshStandardMaterial({ color: 0x131c28, roughness: 0.96, metalness: 0.02, side: THREE.DoubleSide });
+  const pitFloorMat = new THREE.MeshStandardMaterial({ map: pitFloorTex, roughness: 0.96, metalness: 0.02 });
   const curbRimMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9, metalness: 0.1 });
   // Deep excavated basin floor at y = -pitDepth
   const pitFloor = new THREE.Mesh(new THREE.PlaneGeometry(pitW, pitD), pitFloorMat);
