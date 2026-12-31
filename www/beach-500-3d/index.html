@@ -84,6 +84,8 @@
     opacity: 0; pointer-events: none; transition: opacity 0.16s ease, transform 0.16s ease; z-index: 12;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .pop-grain { position: fixed; left: 50%; top: 44%; transform: translate(-50%, 0); color: #fff6d1; font-size: 15px; font-weight: 900; text-shadow: 0 2px 6px rgba(0,0,0,0.65); pointer-events: none; z-index: 30; opacity: 1; transition: transform 0.62s ease-out, opacity 0.62s ease-out; white-space: nowrap; }
+  .pop-grain.go { transform: translate(-50%, -44px); opacity: 0; }
   .toast.rare { background: rgba(186, 121, 6, 0.96); }
 
   .joy-zone {
@@ -253,21 +255,21 @@
 
 <div id="noWebgl"><div><h2>WebGL을 지원하지 않는 브라우저예요</h2><p>크롬 또는 사파리에서 열어 주세요.</p></div></div>
 
-<script src="three.min.js?v=20261231-0100"></script>
+<script src="three.min.js?v=20261231-1330"></script>
 <script>
 (() => {
   'use strict';
   if (!window.THREE) { document.getElementById('noWebgl').style.display = 'flex'; return; }
 
   const TOTAL_GRAINS = 1000000000; // 10억 모래알
-  const KEY_PREFIX = 'bnail3d_v1_';
+  const KEY_PREFIX = 'bnail3d_v2_';
 
   const TOOLS = [
-    { id: 't0', idx: 0, emo: '🖐️', name: '맨손',          desc: '작게 조금씩 긁어냄',                    cost: 0,    rad: 1.05, depth: 0.22 },
-    { id: 't1', idx: 1, emo: '🪴', name: '모종삽',        desc: '본격적인 삽질 시작 (범위·깊이 ↑)',       cost: 18,   rad: 1.45, depth: 0.34 },
-    { id: 't2', idx: 2, emo: '🥄', name: '큰 철제 삽',    desc: '시원하게 푹푹 퍼냄 (범위·깊이 ↑↑)',      cost: 85,   rad: 1.95, depth: 0.48 },
-    { id: 't3', idx: 3, emo: '💨', name: '송풍기',        desc: '모래 층을 빠르게 불어 날림',             cost: 340,  rad: 2.55, depth: 0.62 },
-    { id: 't4', idx: 4, emo: '🚜', name: '소형 포크레인', desc: '두꺼운 모래 비탈을 묵직하게 깎음',       cost: 1200, rad: 3.30, depth: 0.85 }
+    { id: 't0', idx: 0, emo: '🖐️', name: '맨손',          desc: '한 번에 약 10~30알씩 극초소 노가다',        cost: 0,    rad: 0.78, depth: 0.055, grains: 20,     jitter: 0.50 },
+    { id: 't1', idx: 1, emo: '🪴', name: '모종삽',        desc: '한 번에 약 200알 (본격 삽질 시작)',          cost: 18,   rad: 1.15, depth: 0.11,  grains: 200,    jitter: 0.18 },
+    { id: 't2', idx: 2, emo: '🥄', name: '큰 철제 삽',    desc: '한 번에 약 3,000알 (시원하게 푹푹)',        cost: 85,   rad: 1.60, depth: 0.20,  grains: 3000,   jitter: 0.15 },
+    { id: 't3', idx: 3, emo: '💨', name: '송풍기',        desc: '한 번에 약 5만 알 (모래 층 날리기)',         cost: 340,  rad: 2.25, depth: 0.34,  grains: 50000,  jitter: 0.12 },
+    { id: 't4', idx: 4, emo: '🚜', name: '소형 포크레인', desc: '한 번에 약 80만 알 (묵직하게 깎기)',         cost: 1200, rad: 3.05, depth: 0.56,  grains: 800000, jitter: 0.12 }
   ];
 
   const SHOP_UPG = [
@@ -292,6 +294,7 @@
     money: Number(lsGet('money', 0)) || 0,
     totalCoins: Number(lsGet('totalCoins', 0)) || 0,
     digCount: Number(lsGet('digCount', 0)) || 0,
+    grainsRemoved: Number(lsGet('grainsRemoved', 0)) || 0,
     toolIdx: Number(lsGet('toolIdx', 0)) || 0,
     sound: lsGet('sound', true) !== false,
     won: Boolean(lsGet('won', false)),
@@ -305,6 +308,7 @@
     lsSet('money', Math.floor(state.money));
     lsSet('totalCoins', Math.floor(state.totalCoins));
     lsSet('digCount', state.digCount);
+    lsSet('grainsRemoved', Math.floor(state.grainsRemoved));
     lsSet('toolIdx', state.toolIdx);
     lsSet('won', state.won);
     lsSet('startMs', state.startMs);
@@ -322,6 +326,25 @@
   function curTool() { return TOOLS[state.toolIdx] || TOOLS[0]; }
   function curRadius() { return curTool().rad * (1 + (state.upg.radius || 0) * 0.1); }
   function curDepth() { return curTool().depth * (1 + (state.upg.power || 0) * 0.2); }
+  function rollGrains(mult) {
+    const t = curTool(), j = 1 + (Math.random() * 2 - 1) * (t.jitter || 0.15);
+    const upgBoost = (1 + (state.upg.power || 0) * 0.25) * (1 + (state.upg.radius || 0) * 0.15);
+    return Math.max(1, Math.round(t.grains * j * upgBoost * (mult || 1)));
+  }
+  function addGrainsRemoved(n) {
+    state.grainsRemoved = Math.min(TOTAL_GRAINS, Math.max(0, state.grainsRemoved + Math.round(n)));
+    if (state.grainsRemoved >= TOTAL_GRAINS && !nailExposed) { nailExposed = true; showToast('🔩 모래산 바닥에서 마지막 대못이 드러났어요!', 'rare'); }
+  }
+  function spawnGrainPop(n, isBonus) {
+    const el = document.createElement('div');
+    el.className = 'pop-grain';
+    el.textContent = (isBonus ? '💣 -' : '-') + Math.round(n).toLocaleString('ko-KR') + '알';
+    el.style.left = (50 + (Math.random() * 14 - 7)) + '%';
+    if (isBonus) el.style.color = '#ffe45c';
+    document.body.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('go'));
+    setTimeout(() => el.remove(), 660);
+  }
   function coinMult() { return 1 + (state.upg.coinVal || 0) * 0.3; }
   function upgCost(u) { return Math.floor(u.base * Math.pow(u.mult, state.upg[u.id] || 0)); }
 
@@ -476,7 +499,7 @@
     return Math.max(0, posAttr.getY(gz * (M_SEG + 1) + gx));
   }
   function remainingGrains() {
-    return Math.max(0, Math.round((curVol / totalInitVol) * TOTAL_GRAINS));
+    return Math.max(0, Math.round(TOTAL_GRAINS - state.grainsRemoved));
   }
 
   // ---------- THE ONE SINGLE REAL 3D '대못' (HIDDEN INSIDE THE MOUNTAIN!) ----------
@@ -605,6 +628,9 @@
     const removed = deformAt(wx, wz, curRadius(), curDepth());
     if (removed <= 0) return;
     state.digCount++;
+    const dugGrains = rollGrains(1);
+    addGrainsRemoved(dugGrains);
+    spawnGrainPop(dugGrains, false);
     spawnBurst(wx, wy, wz, fromTap ? 6 : 4);
     swingAnim = 1; sfxDig();
 
@@ -624,6 +650,9 @@
         doubleCoinTimer = 15; sfxCoin(true); showToast('📦 보급 상자! 15초간 동전 보상 2배!', 'rare');
       } else {
         deformAt(wx, wz, curRadius() * 1.85, curDepth() * 2.2);
+        const bombGrains = rollGrains(2.8);
+        addGrainsRemoved(bombGrains);
+        spawnGrainPop(bombGrains, true);
         const bonus = Math.round(25 * boost); state.money += bonus; state.totalCoins += bonus;
         sfxCoin(true); showToast('💣 미니 폭탄 상자! 주변 정리 + ' + bonus + '원', 'rare');
       }
@@ -641,7 +670,7 @@
     if (!nailExposed || state.won) return;
     state.won = true; saveState(); sfxWin();
     const sec = Math.max(1, Math.round((Date.now() - state.startMs) / 1000));
-    const cleared = (100 - (curVol / totalInitVol) * 100).toFixed(2);
+    const cleared = ((state.grainsRemoved / TOTAL_GRAINS) * 100).toFixed(state.grainsRemoved < TOTAL_GRAINS * 0.01 ? 4 : 2);
     document.getElementById('winDesc').innerHTML =
       '진짜 10억 모래알 속에 숨겨진 <b>단 하나의 대못</b>을 찾았습니다!<br><br>' +
       '깎아낸 모래산: <b>' + cleared + '%</b><br>' +
@@ -687,10 +716,10 @@
   // UI Rendering
   const remainTxt = document.getElementById('remainTxt'), barFill = document.getElementById('barFill'), moneyTxt = document.getElementById('moneyTxt'), toolTxt = document.getElementById('toolTxt'), nailStatTxt = document.getElementById('nailStatTxt'), pctTxt = document.getElementById('pctTxt'), soundBtn = document.getElementById('soundBtn'), receiptBox = document.getElementById('receiptBox');
   function renderHUD() {
-    const rem = remainingGrains(), pct = Math.min(100, (1 - curVol / totalInitVol) * 100);
+    const rem = remainingGrains(), pct = Math.min(100, (state.grainsRemoved / TOTAL_GRAINS) * 100);
     remainTxt.textContent = rem.toLocaleString('ko-KR') + '알';
-    barFill.style.width = pct + '%';
-    pctTxt.textContent = pct.toFixed(pct < 1 ? 2 : 1) + '%';
+    barFill.style.width = (pct > 0 ? Math.max(0.4, pct) : 0) + '%';
+    pctTxt.textContent = pct.toFixed(pct === 0 ? 0 : (pct < 0.01 ? 5 : (pct < 1 ? 3 : 1))) + '%';
     moneyTxt.textContent = Math.floor(state.money).toLocaleString('ko-KR') + '원' + (doubleCoinTimer > 0 ? ' (2배!)' : '');
     toolTxt.textContent = curTool().name;
     nailStatTxt.textContent = state.won ? '회수!' : (nailExposed ? '발견됨!' : '숨겨짐');
@@ -720,7 +749,7 @@
     });
   }
   function renderInfoTab() {
-    const pct = ((1 - curVol / totalInitVol) * 100).toFixed(2);
+    const pct = ((state.grainsRemoved / TOTAL_GRAINS) * 100).toFixed(state.grainsRemoved < TOTAL_GRAINS * 0.01 ? 5 : 2);
     receiptBox.innerHTML = '<div class="r-title">🔩 대못 수색 기록</div>' +
       '<div class="r-row"><span>남은 모래알</span><b>' + remainingGrains().toLocaleString('ko-KR') + '알</b></div>' +
       '<div class="r-row"><span>깎아낸 비율</span><b>' + pct + '%</b></div>' +
@@ -768,7 +797,7 @@
   document.getElementById('winCloseBtn').addEventListener('click', () => document.getElementById('winModal').classList.remove('open'));
   document.getElementById('winRestartBtn').addEventListener('click', () => { fullReset(); document.getElementById('winModal').classList.remove('open'); });
   function fullReset() {
-    lsClear(); state.money = 0; state.totalCoins = 0; state.digCount = 0; state.toolIdx = 0; state.won = false; state.startMs = Date.now();
+    lsClear(); state.money = 0; state.totalCoins = 0; state.digCount = 0; state.grainsRemoved = 0; state.toolIdx = 0; state.won = false; state.startMs = Date.now();
     [...SHOP_UPG, ...SHOP_AUTO].forEach(u => { state.upg[u.id] = 0; });
     initMountainHeights(); placeNail(null); syncToolMesh(); saveState(); renderHUD(); renderAllTabs();
     showToast('새 모래산과 대못 1개를 다시 숨겼어요!');
@@ -780,8 +809,11 @@
     const lv = state.upg.robot || 0; if (lv <= 0) return;
     const x = (Math.random() - 0.5) * 26, z = -2 + (Math.random() - 0.5) * 24;
     if (getHeightAt(x, z) > 0.1) {
-      const rem = deformAt(x, z, 1.3 + lv * 0.15, 0.12 + lv * 0.04);
-      if (rem > 0 && Math.random() < 0.35) { const c = Math.round(coinMult()); state.money += c; state.totalCoins += c; }
+      const rem = deformAt(x, z, 1.05 + lv * 0.12, 0.05 + lv * 0.02);
+      if (rem > 0) {
+        addGrainsRemoved(rollGrains(0.2 * lv));
+        if (Math.random() < 0.35) { const c = Math.round(coinMult()); state.money += c; state.totalCoins += c; }
+      }
       renderHUD();
     }
   }, 850);
@@ -852,8 +884,8 @@
       crabMesh.position.y = getHeightAt(crabMesh.position.x, crabMesh.position.z) + 0.08;
       if (crabNib >= 0.25) {
         crabNib = 0;
-        const r = deformAt(crabMesh.position.x, crabMesh.position.z, 1.35 + (state.upg.crab || 1) * 0.15, 0.24 + (state.upg.crab || 1) * 0.04);
-        if (r > 0) spawnBurst(crabMesh.position.x, crabMesh.position.y, crabMesh.position.z, 3);
+        const r = deformAt(crabMesh.position.x, crabMesh.position.z, 1.05 + (state.upg.crab || 1) * 0.12, 0.09 + (state.upg.crab || 1) * 0.025);
+        if (r > 0) { addGrainsRemoved(rollGrains(0.35 + (state.upg.crab || 1) * 0.08)); spawnBurst(crabMesh.position.x, crabMesh.position.y, crabMesh.position.z, 3); }
       }
       if (crabTimer <= 0 || Math.abs(crabMesh.position.x) > 34 || Math.abs(crabMesh.position.z) > 34) {
         crabActive = false; crabMesh.visible = false; showToast('🦀 꽃게 퇴근! 수고했어!'); saveState(); renderHUD();
