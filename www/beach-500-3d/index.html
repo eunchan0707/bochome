@@ -1810,8 +1810,21 @@
     requestAnimationFrame(() => el.classList.add('go'));
     setTimeout(() => el.remove(), 660);
   }
+  let lastFullToast = 0;
+  function notifyCarryFull() {
+    const now = performance.now();
+    if (now - lastFullToast < 1500) return;
+    lastFullToast = now;
+    const c = curContainer();
+    showToast(c.emo + ' ' + contName(c) + (isEn() ? ' FULL! (' : ' 가득 참! (') + Math.round(carriedSand).toLocaleString('ko-KR') + '/' + c.cap.toLocaleString('ko-KR') + (isEn() ? ') Pour at hopper!' : '알) 투입구로 가세요!'), 'rare');
+  }
   function addGrainsRemoved(n) {
-    const add = Math.max(0, Math.round(n));
+    let add = Math.max(0, Math.round(n));
+    if ((state.upg.conveyor || 0) <= 0) {
+      const space = Math.max(0, Math.round(carryCap() - carriedSand));
+      if (space <= 0) return;
+      add = Math.min(add, space);
+    }
     state.grainsRemoved = Math.min(TOTAL_GRAINS, state.grainsRemoved + add);
     if (add > 0) feedBeltSand(add);
     if (state.grainsRemoved >= TOTAL_GRAINS && !nailExposed) {
@@ -1882,11 +1895,7 @@
   let swingAnim = 0;
   function performDig(wx, wz, wy, mult, showPop) {
     if (state.won || wy <= 0.03) return;
-    if (isCarryFull()) {
-      const c = curContainer();
-      showToast(c.emo + ' ' + c.name + ' 가득 참! (' + Math.round(carriedSand).toLocaleString('ko-KR') + '/' + c.cap.toLocaleString('ko-KR') + '알) 투입구로 가세요!', 'rare');
-      return;
-    }
+    if (isCarryFull()) { notifyCarryFull(); return; }
     const removed = deformAt(wx, wz, curRadius(), curDepth() * Math.min(2, mult || 1));
     if (removed <= 0) return;
     state.digCount++;
@@ -2258,11 +2267,11 @@
       player.x = Math.max(-45, Math.min(45, player.x - Math.sin(player.yaw) * spd));
       player.z = Math.max(-45, Math.min(45, player.z - Math.cos(player.yaw) * spd));
       const chRad = 2.0 + (state.upg.charge_cd || 0) * 0.25;
-      if (deformAt(player.x, player.z, chRad, 0.42) > 0) {
+      if (!isCarryFull() && deformAt(player.x, player.z, chRad, 0.42) > 0) {
         addGrainsRemoved(Math.round(500000 * dt / 0.48));
         spawnBurst(player.x, getHeightAt(player.x, player.z) + 0.5, player.z, 3, true);
         tryDropCoin(1.4); checkCratesHit(player.x, player.z, chRad);
-      }
+      } else if (isCarryFull()) { notifyCarryFull(); }
     } else if (moving) {
       const spd = 8.6 * dt, s = Math.sin(player.yaw), c = Math.cos(player.yaw);
       player.x = Math.max(-45, Math.min(45, player.x + (mx * c + mz * s) * spd));
@@ -2325,13 +2334,17 @@
         const gps = holdGps();
         if (digAccum >= 0.16 && gps > 0) {
           const stepSec = digAccum; digAccum = 0;
-          const rem = deformAt(pt.x, pt.z, curRadius(), curDepth());
-          if (rem > 0) {
-            state.digCount++;
-            addGrainsRemoved(Math.round(gps * stepSec));
-            spawnBurst(pt.x, pt.y, pt.z, buffStream > 0 ? 7 : 3, buffStream > 0);
-            swingAnim = 0.7; tryDropCoin(0.7); checkCratesHit(pt.x, pt.z, curRadius());
-            renderHUD();
+          if (isCarryFull()) {
+            notifyCarryFull();
+          } else {
+            const rem = deformAt(pt.x, pt.z, curRadius(), curDepth());
+            if (rem > 0) {
+              state.digCount++;
+              addGrainsRemoved(Math.round(gps * stepSec));
+              spawnBurst(pt.x, pt.y, pt.z, buffStream > 0 ? 7 : 3, buffStream > 0);
+              swingAnim = 0.7; tryDropCoin(0.7); checkCratesHit(pt.x, pt.z, curRadius());
+              saveState(); renderHUD();
+            }
           }
         }
       }
@@ -2344,7 +2357,7 @@
         auraTimer = 5;
         const lv = state.upg.aura;
         const rad = 2.6 + lv * 0.55;
-        if (deformAt(player.x, player.z, rad, 0.16 + lv * 0.04) > 0) {
+        if (!isCarryFull() && deformAt(player.x, player.z, rad, 0.16 + lv * 0.04) > 0) {
           const g = Math.round((4500 + lv * 5000) * (1 + (state.upg.biggerArea || 0) * 0.2));
           addGrainsRemoved(g); spawnGrainPop(g, '⚡', '#7dd3fc');
           spawnBurst(player.x, getHeightAt(player.x, player.z) + 0.3, player.z, 6, false);
