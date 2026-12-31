@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>10억 모래알 속 대못 찾기 3D</title>
+<title>10억 모래알 속 클립 찾기 3D</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -140,7 +140,7 @@
       <div class="sub-stats">
         <span>💰 <b id="moneyTxt">0원</b></span>
         <span id="dpsTxt">손 1알</span>
-        <span class="nail-stat" id="nailStatTxt">🔩 숨겨짐</span>
+        <span class="nail-stat" id="nailStatTxt">📎 숨겨짐</span>
       </div>
     </div>
     <div class="buff-strip" id="buffStrip"></div>
@@ -168,7 +168,7 @@
   <button class="dig-btn" id="digBtn" type="button">파기<span id="digSubTxt">1알</span></button>
 </div>
 
-<button class="nail-cta" id="nailCtaBtn" type="button">🔩 대못 줍기!!</button>
+<button class="nail-cta" id="nailCtaBtn" type="button">📎 클립 줍기!!</button>
 
 <!-- Skill Tree Modal (All paths visible at once like Hay! One Billion!) -->
 <div class="drawer-backdrop" id="drawerBackdrop">
@@ -188,7 +188,7 @@
 <div class="modal-bg" id="resetModal">
   <div class="modal">
     <h3>처음부터 다시 숨길까요?</h3>
-    <p>모래산 10억 알과 모든 업그레이드가 초기화되고,<br>새 위치에 대못 1개가 다시 묻힙니다.</p>
+    <p>모래산 10억 알과 모든 업그레이드가 초기화되고,<br>새 위치에 클립 1개가 다시 묻힙니다.</p>
     <div class="modal-btns">
       <button class="m-cancel" id="resetCancelBtn" type="button">취소</button>
       <button class="m-ok" id="resetConfirmBtn" type="button">초기화</button>
@@ -199,7 +199,7 @@
 <!-- Win Modal -->
 <div class="modal-bg" id="winModal">
   <div class="modal">
-    <h3>🎉 대못 발견!!</h3>
+    <h3>🎉 클립 발견!!</h3>
     <p id="winDesc"></p>
     <div class="modal-btns">
       <button class="m-cancel" id="winCloseBtn" type="button">더 파기</button>
@@ -208,7 +208,7 @@
   </div>
 </div>
 
-<script src="three.min.js?v=20261231-1430"></script>
+<script src="three.min.js?v=20261231-1434"></script>
 <script>
 (() => {
   'use strict';
@@ -251,7 +251,7 @@
     { id: 'charge',     emo: '⚡', name: '돌진 (Charge)',   desc: '전방 최대 20m 돌진! 최대 50만 알 관통',    base: 45,  mult: 1,    max: 1 },
     { id: 'charge_cd',  emo: '🏃', name: '아드레날린',      desc: '돌진 쿨타임 -18% & 폭 확장',              base: 55,  mult: 1.65, max: 4 },
     { id: 'aura',       emo: '✨', name: '전기 오라',       desc: '5초마다 내 주변 작은 모래 자동 제거',      base: 90,  mult: 1.75, max: 5 },
-    { id: 'detector',   emo: '📡', name: '금속탐지기',      desc: '대못과 상자 금속에 삐삐 반응! (낚시 주의)', base: 80, mult: 1,    max: 1 },
+    { id: 'detector',   emo: '📡', name: '금속탐지기',      desc: '클립과 상자 금속에 삐삐 반응! (낚시 주의)', base: 80, mult: 1,    max: 1 },
     { id: 'golden',     emo: '🪙', name: '황금 손길',       desc: '모래 속 동전 보상 +30%',                   base: 30,  mult: 1.62, max: 10 },
     { id: 'crate_rate', emo: '📦', name: '쇼핑 폭주',       desc: '보급 상자 출현 빈도 증가',                 base: 50,  mult: 1.7,  max: 6 },
     { id: 'crate_dur',  emo: '⏳', name: '보증 연장',       desc: '상자 버프 지속시간 +20% (기본 30초)',      base: 65,  mult: 1.75, max: 5 }
@@ -614,15 +614,28 @@
   }
   function remainingGrains() { return Math.max(0, Math.round(TOTAL_GRAINS - state.grainsRemoved)); }
 
-  // ---------- THE ONE SINGLE REAL 3D '대못' (small & buried DEEP at the bottom core!) ----------
+  // ---------- THE ONE SINGLE REAL 3D '클립' (small shiny paperclip buried DEEP at the bottom core!) ----------
   const nailGroup = new THREE.Group();
   {
-    const metal = new THREE.MeshStandardMaterial({ color: 0x7b8085, metalness: 0.85, roughness: 0.3, emissive: 0x1a0804 });
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.018, 0.62, 10), metal);
-    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.07, 12), metal); head.position.y = 0.31;
-    const glint = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.24, 16).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({ color: 0xffe45c, side: THREE.DoubleSide, transparent: true, opacity: 0.55 }));
-    glint.position.y = 0.36;
-    nailGroup.add(shaft, head, glint); nailGroup.rotation.set(0.45, 0.8, 0.35);
+    const metal = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.92, roughness: 0.2, emissive: 0x1e293b });
+    const wire = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.07, -0.22, 0),
+      new THREE.Vector3(-0.07,  0.22, 0),
+      new THREE.Vector3( 0.00,  0.30, 0),
+      new THREE.Vector3( 0.08,  0.22, 0),
+      new THREE.Vector3( 0.08, -0.20, 0),
+      new THREE.Vector3( 0.02, -0.27, 0),
+      new THREE.Vector3(-0.03, -0.20, 0),
+      new THREE.Vector3(-0.03,  0.14, 0),
+      new THREE.Vector3( 0.01,  0.19, 0),
+      new THREE.Vector3( 0.04,  0.14, 0),
+      new THREE.Vector3( 0.04, -0.10, 0)
+    ]);
+    const clipMesh = new THREE.Mesh(new THREE.TubeGeometry(wire, 44, 0.02, 10, false), metal);
+    const glint = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.26, 16).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({ color: 0xffe45c, side: THREE.DoubleSide, transparent: true, opacity: 0.6 }));
+    glint.position.y = 0.02;
+    nailGroup.add(clipMesh, glint);
+    nailGroup.rotation.set(Math.PI / 2 - 0.18, 0.7, 0.35);
   }
   scene.add(nailGroup);
 
@@ -870,7 +883,7 @@
     state.grainsRemoved = Math.min(TOTAL_GRAINS, state.grainsRemoved + add);
     if (state.grainsRemoved >= TOTAL_GRAINS && !nailExposed) {
       nailExposed = true; checkNailExposed();
-      showToast('🔩 모래산이 전부 깎여 마지막 대못이 드러났어요!!', 'rare');
+      showToast('📎 모래산이 전부 깎여 마지막 클립이 드러났어요!!', 'rare');
     }
   }
 
@@ -942,7 +955,7 @@
     swingAnim = 1; shakeAmt = Math.min(0.11, shakeAmt + (state.weaponIdx >= 3 ? 0.045 : 0.022)); sfxDig();
     tryDropCoin(1);
     checkCratesHit(wx, wz, curRadius());
-    if (nailExposed && !state.won) showToast('🔩 앗!! 모래 속에서 대못이 튀어나왔어요!!', 'rare');
+    if (nailExposed && !state.won) showToast('📎 앗!! 모래 속에서 클립이 튀어나왔어요!!', 'rare');
     saveState(); renderHUD();
   }
 
@@ -952,7 +965,7 @@
     const sec = Math.max(1, Math.round((Date.now() - state.startMs) / 1000));
     const cleared = ((state.grainsRemoved / TOTAL_GRAINS) * 100).toFixed(state.grainsRemoved < TOTAL_GRAINS * 0.01 ? 4 : 2);
     document.getElementById('winDesc').innerHTML =
-      '10억 모래알 속에 숨겨진 <b>단 하나의 대못</b>을 찾았습니다!<br><br>' +
+      '10억 모래알 속에 숨겨진 <b>단 하나의 클립</b>을 찾았습니다!<br><br>' +
       '깎아낸 모래산: <b>' + cleared + '%</b><br>' +
       '소요 시간: <b>' + Math.floor(sec / 60) + '분 ' + (sec % 60) + '초</b><br>' +
       '총 획득 동전: <b>' + state.totalCoins.toLocaleString('ko-KR') + '원</b>';
@@ -1060,7 +1073,7 @@
     shopMoneyTxt.textContent = Math.floor(state.money).toLocaleString('ko-KR') + '원';
     const w = curWeapon();
     dpsTxt.textContent = w ? (w.emo + ' ' + Math.round(w.gps * effMult()).toLocaleString('ko-KR') + '/초') : ('손 ' + singleTapGrains() + '알');
-    nailStatTxt.textContent = state.won ? '🔩 회수!' : (nailExposed ? '🔩 발견!' : '🔩 숨겨짐');
+    nailStatTxt.textContent = state.won ? '📎 회수!' : (nailExposed ? '📎 발견!' : '📎 숨겨짐');
     digSubTxt.textContent = w ? (isDualActive() ? '쌍수' : 'HOLD') : (state.upg.holdPick ? '50/초' : (state.upg.pick5 ? '5알' : '1알'));
 
     autoBtn.classList.toggle('show', (state.upg.autoToggle || 0) > 0);
@@ -1121,7 +1134,7 @@
     const col3 = [];
     SPECIAL_UPG.forEach(u => {
       const lv = state.upg[u.id] || 0, max = lv >= u.max, cost = upgCost(u);
-      const sub = u.id === 'charge' ? '20m·50만알' : u.id === 'charge_cd' ? '쿨타임 -18%' : u.id === 'aura' ? '5초 자동 제거' : u.id === 'detector' ? '대못·상자 반응' : u.id === 'golden' ? '동전 +30%' : u.id === 'crate_rate' ? '출현율 ↑' : '버프 +20%';
+      const sub = u.id === 'charge' ? '20m·50만알' : u.id === 'charge_cd' ? '쿨타임 -18%' : u.id === 'aura' ? '5초 자동 제거' : u.id === 'detector' ? '클립·상자 반응' : u.id === 'golden' ? '동전 +30%' : u.id === 'crate_rate' ? '출현율 ↑' : '버프 +20%';
       col3.push(nodeHTML(u, { owned: max, can: !max && state.money >= cost, cost, lvText: u.max > 1 ? 'Lv.' + lv + '/' + u.max : '', sub, doneText: max && u.max > 1 ? 'MAX' : '보유', attr: 'data-upg="' + u.id + '"' }));
     });
 
@@ -1185,7 +1198,7 @@
     crates.forEach(c => scene.remove(c.mesh)); crates.length = 0;
     poppedCoins.forEach(pc => scene.remove(pc.m)); poppedCoins.length = 0;
     initMountainHeights(); placeNail(null); scatterBuriedCoins(state.nailSeed); spawnCrate(); syncToolMeshes(); saveState(); renderHUD(); renderAllTabs();
-    showToast('새 모래산 10억 알과 대못 1개를 다시 숨겼어요!');
+    showToast('새 모래산 10억 알과 클립 1개를 다시 숨겼어요!');
   }
 
   window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
@@ -1285,7 +1298,7 @@
         if (cd < minD) { minD = cd; nearIsNail = false; }
       });
       detBadge.style.display = 'block';
-      if (nailExposed) { detBadge.className = 'det-badge found'; detBadge.textContent = '🔩 대못 노출됨!!'; }
+      if (nailExposed) { detBadge.className = 'det-badge found'; detBadge.textContent = '📎 클립 노출됨!!'; }
       else if (minD < 8) { detBadge.className = 'det-badge hot'; detBadge.textContent = '📡 강한 금속 반응! (' + minD.toFixed(1) + 'm)'; }
       else if (minD < 16) { detBadge.className = 'det-badge'; detBadge.textContent = '📡 금속 반응! (' + minD.toFixed(1) + 'm)'; }
       else { detBadge.className = 'det-badge'; detBadge.textContent = '📡 탐색 중… (' + minD.toFixed(0) + 'm)'; }
