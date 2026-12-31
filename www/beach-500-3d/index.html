@@ -707,21 +707,21 @@
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.06;
+  renderer.toneMappingExposure = 1.22;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xc2ced8);
-  scene.fog = new THREE.FogExp2(0xc4cfd8, 0.0085);
+  scene.background = new THREE.Color(0xd8eaf8);
+  scene.fog = new THREE.FogExp2(0xdcebf7, 0.0055);
 
   const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.1, 260);
   camera.rotation.order = 'YXZ';
   scene.add(camera);
   const player = { x: 0, y: 2.3, z: 32.5, yaw: 0, pitch: 0.14 };
 
-  scene.add(new THREE.HemisphereLight(0xbfd8f5, 0x6b5b49, 0.68));
-  const sun = new THREE.DirectionalLight(0xffe9c6, 1.55);
+  scene.add(new THREE.HemisphereLight(0xe2f0ff, 0x9c8b76, 0.96));
+  const sun = new THREE.DirectionalLight(0xfff1d6, 1.82);
   sun.position.set(36, 38, 28);
   sun.castShadow = true;
   sun.shadow.mapSize.width = 2048;
@@ -867,7 +867,7 @@
   const sandMesh = new THREE.Mesh(sandGeo, new THREE.MeshStandardMaterial({
     map: sandMap,
     normalMap: sandNormal,
-    normalScale: new THREE.Vector2(1.45, 1.45),
+    normalScale: new THREE.Vector2(1.05, 1.05),
     roughnessMap: sandRough,
     roughness: 1.0,
     metalness: 0.05,
@@ -934,6 +934,44 @@
   hopperGroup.position.set(beltIntakePos.x, 0, beltIntakePos.z);
   scene.add(hopperGroup);
 
+  // Live Overhead CCTV Monitor Stand right beside the conveyor hopper!
+  const pitRT = new THREE.WebGLRenderTarget(256, 192, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+  const pitCam = new THREE.PerspectiveCamera(46, 256 / 192, 1, 120);
+  pitCam.position.set(57.5, 29.0, 26.0);
+  pitCam.lookAt(62.5, -2.5, 16.0);
+
+  const cctvGroup = new THREE.Group();
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.72, roughness: 0.36 });
+  const bezelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.42 });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 3.6, 10), poleMat);
+  pole.position.y = 1.8; pole.castShadow = true;
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.22, 0.95), poleMat);
+  foot.position.y = 0.11;
+  const housing = new THREE.Mesh(new THREE.BoxGeometry(3.35, 2.55, 0.28), bezelMat);
+  housing.position.set(0, 3.45, 0); housing.castShadow = true;
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(3.45, 0.10, 0.52), bezelMat);
+  hood.position.set(0, 4.74, 0.14);
+  const cctvScreen = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.05, 2.28),
+    new THREE.MeshBasicMaterial({ map: pitRT.texture })
+  );
+  cctvScreen.position.set(0, 3.45, 0.15);
+  const recDot = new THREE.Mesh(
+    new THREE.SphereGeometry(0.085, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0xef4444 })
+  );
+  recDot.position.set(1.38, 4.52, 0.16);
+  const labelBar = new THREE.Mesh(
+    new THREE.BoxGeometry(3.35, 0.22, 0.30),
+    new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5, metalness: 0.2 })
+  );
+  labelBar.position.set(0, 2.12, 0);
+  cctvGroup.add(foot, pole, housing, hood, cctvScreen, recDot, labelBar);
+  cctvGroup.position.set(beltIntakePos.x - 1.2, 0, beltIntakePos.z + 3.8);
+  cctvGroup.lookAt(player.x, 3.2, player.z);
+  scene.add(cctvGroup);
+  let cctvFrame = 0;
+
   // Dynamic sand packets on belt — EMPTY by default! Only appears when sand is POURED into hopper (or auto conveyor)!
   let carriedSand = 0;
   let pouredTotal = 0;
@@ -978,7 +1016,7 @@
     ch.scale.set(sz * 1.15, sz * 0.68, sz * 1.05);
     ch.position.set((Math.random() - 0.5) * 0.5, 0.26 + sz * 0.22, -convLen / 2 + 0.4);
     convGroup.add(ch);
-    beltPackets.push({ mesh: ch, u: 0 });
+    beltPackets.push({ mesh: ch, u: 0, amt: grains });
   }
 
   // TRUE Recessed Sunken Dumping Pit dug straight down into the earth (y = 0 -> y = -6.0m)
@@ -1035,8 +1073,9 @@
   dumpPile.position.set(pitX - 2.0, -pitDepth, pitZ); dumpPile.castShadow = true; dumpPile.receiveShadow = true;
   scene.add(dumpPile);
 
+  let pitArrivedGrains = state.grainsRemoved || 0;
   function syncDumpPile() {
-    const frac = Math.min(1, state.grainsRemoved / TOTAL_GRAINS);
+    const frac = Math.min(1, pitArrivedGrains / TOTAL_GRAINS);
     if (frac <= 0) {
       dumpFill.visible = false;
       dumpPile.visible = false;
@@ -1826,6 +1865,7 @@
     crates.forEach(c => scene.remove(c.mesh)); crates.length = 0;
     poppedCoins.forEach(pc => scene.remove(pc.m)); poppedCoins.length = 0;
     initMountainHeights();
+    pitArrivedGrains = 0;
     syncGrainDotsNear(0, 0, 60);
     syncDumpPile();
     syncClipMaterial();
@@ -2018,6 +2058,7 @@
       const bp = beltPackets[i];
       bp.u += dt * beltSpeed * 0.24;
       if (bp.u >= 1) {
+        pitArrivedGrains = Math.min(TOTAL_GRAINS, pitArrivedGrains + Math.max(100, bp.amt || 400));
         convGroup.remove(bp.mesh);
         beltPackets.splice(i, 1);
         syncDumpPile();
@@ -2032,6 +2073,7 @@
         const sec = convAcc; convAcc = 0;
         const g = Math.round(12000 * convLv * permDigMult() * sec);
         addGrainsRemoved(g);
+        pitArrivedGrains = Math.min(TOTAL_GRAINS, pitArrivedGrains + g);
         const rx = 11 + Math.random() * 5, rz = -7 + Math.random() * 6;
         deformAt(rx, rz, 1.4, 0.008 * convLv);
         syncDumpPile();
@@ -2042,6 +2084,17 @@
     if (state.tierIdx === 5 && nailGroup.visible) {
       clipMetalMat.color.setHSL((t * 0.35) % 1, 0.9, 0.62);
       clipGlintMat.color.setHSL((t * 0.35 + 0.5) % 1, 0.95, 0.68);
+    }
+
+    // Live CCTV monitor feed (top-down sunken pit camera, ~20fps throttle for silky mobile FPS)
+    recDot.visible = Math.floor(t * 2.2) % 2 === 0;
+    if ((cctvFrame++ % 3) === 0) {
+      cctvScreen.visible = false;
+      const prevRT = renderer.getRenderTarget();
+      renderer.setRenderTarget(pitRT);
+      renderer.render(scene, pitCam);
+      renderer.setRenderTarget(prevRT);
+      cctvScreen.visible = true;
     }
 
     renderer.render(scene, camera);
