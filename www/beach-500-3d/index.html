@@ -1338,22 +1338,22 @@
 
   let pitArrivedGrains = Number(lsGet('pitArrivedGrains', state.grainsRemoved || 0)) || 0;
   function syncDumpPile() {
-    const frac = Math.min(1, pitArrivedGrains / TOTAL_GRAINS);
-    if (frac <= 0) {
+    if (pitArrivedGrains <= 0) {
       dumpFill.visible = false;
       dumpPile.visible = false;
       return;
     }
-    // Only cover the full pit floor with dumpFill once meaningful volume arrives (> 1%) so the dark pit floor stays clearly visible early!
+    // Logarithmic visual curve so EVERY bucket (500) & wheelbarrow (10k) visibly grows the mound!
+    const vis = Math.min(1, Math.max(0, Math.log10(1 + pitArrivedGrains) / Math.log10(1 + TOTAL_GRAINS)));
+    const frac = Math.min(1, pitArrivedGrains / TOTAL_GRAINS);
     const fillFrac = Math.max(0, (frac - 0.01) / 0.99);
     const levelY = -pitDepth + 0.08 + fillFrac * (pitDepth - 0.08);
     dumpFill.visible = frac > 0.01;
     dumpFill.position.y = levelY;
-    // Grow central sand cone right below conveyor spout so early loads visibly pile up on all 4 CCTV cameras!
-    const sc = Math.max(0.14, Math.pow(frac, 0.32));
+    const sc = Math.max(0.08, Math.pow(vis, 1.35));
     dumpPile.visible = true;
-    dumpPile.scale.set(sc, sc * 1.05, sc);
-    dumpPile.position.y = -pitDepth + 0.04 + (dumpFill.visible ? fillFrac * (pitDepth - 0.08) : 0) + (5.0 * sc * 1.05) / 2;
+    dumpPile.scale.set(sc * 1.15, sc * 1.25, sc * 1.15);
+    dumpPile.position.y = -pitDepth + 0.04 + (dumpFill.visible ? fillFrac * (pitDepth - 0.08) : 0) + (5.0 * sc * 1.25) / 2;
   }
   syncDumpPile();
 
@@ -2501,6 +2501,7 @@
         convGroup.remove(bp.mesh);
         beltPackets.splice(i, 1);
         syncDumpPile();
+        saveState();
       } else {
         bp.mesh.position.z = -convLen / 2 + 0.4 + bp.u * (convLen - 0.8);
       }
