@@ -1,0 +1,31 @@
+name: Build Godot 4 Windows EXE (Steam)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'steam-godot/**'
+
+jobs:
+  export-windows:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Export Godot 4.3 Windows EXE
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.3.0
+          use-dotnet: false
+
+      - name: Install Windows export templates & export
+        run: |
+          mkdir -p steam-godot/build
+          godot --headless --path steam-godot --export-release "Windows Desktop" build/OneBillionSandGrains.exe
+
+      - name: Upload Windows EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OneBillionSandGrains-Windows
+          path: steam-godot/build/OneBillionSandGrains.exe
