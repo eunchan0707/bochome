@@ -208,7 +208,7 @@
   </div>
 </div>
 
-<script src="three.min.js?v=20261231-1408"></script>
+<script src="three.min.js?v=20261231-1414"></script>
 <script>
 (() => {
   'use strict';
@@ -219,11 +219,11 @@
 
   // ---------- 1:1 MECHANISM DEFINITIONS (Original Sand/Sea-Creature/Nail Theme) ----------
   const WEAPONS = [
-    { idx: 0, emo: '🧹', name: '미니 빗자루',    desc: '초당 500알씩 쓱싹 쓸어냄',             cost: 10,  gps: 500,   rad: 1.05, depth: 0.08, col: 0xd97706 },
-    { idx: 1, emo: '💨', name: '휴대용 송풍기',  desc: '초당 2,500알씩 바람으로 날림',         cost: 20,  gps: 2500,  rad: 1.35, depth: 0.13, col: 0x0284c7 },
-    { idx: 2, emo: '🌀', name: '모래 진공기',    desc: '초당 8,000알씩 쭉 빨아들임',           cost: 40,  gps: 8000,  rad: 1.65, depth: 0.18, col: 0x7c3aed },
-    { idx: 3, emo: '🔫', name: '고압 에어건',    desc: '초당 20,000알씩 강하게 쏴 날림',       cost: 100, gps: 20000, rad: 2.05, depth: 0.26, col: 0xea580c },
-    { idx: 4, emo: '⚙️', name: '산업용 분쇄기',  desc: '초당 60,000알씩 무섭게 깎아냄',        cost: 200, gps: 60000, rad: 2.55, depth: 0.36, col: 0x06b6d4 }
+    { idx: 0, emo: '🧹', name: '미니 빗자루',    desc: '초당 500알씩 쓱싹 쓸어냄',             cost: 10,  gps: 500,   rad: 0.65, depth: 0.022, col: 0xd97706 },
+    { idx: 1, emo: '💨', name: '휴대용 송풍기',  desc: '초당 2,500알씩 바람으로 날림',         cost: 20,  gps: 2500,  rad: 0.85, depth: 0.042, col: 0x0284c7 },
+    { idx: 2, emo: '🌀', name: '모래 진공기',    desc: '초당 8,000알씩 쭉 빨아들임',           cost: 40,  gps: 8000,  rad: 1.15, depth: 0.075, col: 0x7c3aed },
+    { idx: 3, emo: '🔫', name: '고압 에어건',    desc: '초당 20,000알씩 강하게 쏴 날림',       cost: 100, gps: 20000, rad: 1.55, depth: 0.13,  col: 0xea580c },
+    { idx: 4, emo: '⚙️', name: '산업용 분쇄기',  desc: '초당 60,000알씩 무섭게 깎아냄',        cost: 200, gps: 60000, rad: 2.10, depth: 0.22,  col: 0x06b6d4 }
   ];
 
   const HAND_UPG = [
@@ -322,11 +322,11 @@
   }
   function curRadius() {
     const w = curWeapon();
-    return (w ? w.rad : 0.72) * areaMult();
+    return (w ? w.rad : 0.48) * areaMult();
   }
   function curDepth() {
     const w = curWeapon();
-    return (w ? w.depth : 0.045) * (1 + (state.upg.biggerArea || 0) * 0.1);
+    return (w ? w.depth : 0.012) * (1 + (state.upg.biggerArea || 0) * 0.1);
   }
 
   // Audio (realistic noise-filtered sand/air/boom SFX)
@@ -480,7 +480,7 @@
   const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.1, 260);
   camera.rotation.order = 'YXZ';
   scene.add(camera);
-  const player = { x: 0, y: 2.3, z: 22.5, yaw: 0, pitch: 0.06 };
+  const player = { x: 0, y: 2.3, z: 26.2, yaw: 0, pitch: 0.08 };
 
   scene.add(new THREE.HemisphereLight(0xf1f5f9, 0x64748b, 0.88));
   const sun = new THREE.DirectionalLight(0xfff4df, 1.05);
@@ -559,8 +559,8 @@
     g.add(top, box, sign); g.position.set(0, 0, 28.5); scene.add(g);
   }
 
-  // ---------- GIANT SAND MOUNTAIN ----------
-  const M_SIZE = 48, M_SEG = 68;
+  // ---------- GIANT HIGH-RES SAND MOUNTAIN (120x120 grid = 3x denser!) ----------
+  const M_SIZE = 54, M_SEG = 120;
   const sandGeo = new THREE.PlaneGeometry(M_SIZE, M_SIZE, M_SEG, M_SEG);
   sandGeo.rotateX(-Math.PI / 2);
   const posAttr = sandGeo.attributes.position;
@@ -584,8 +584,8 @@
     for (let i = 0; i < posAttr.count; i++) {
       const x = posAttr.getX(i), z = posAttr.getZ(i);
       const d = Math.hypot(x * 0.9, (z + 2) * 1.05);
-      const core = Math.max(0, 1 - d / 22.5);
-      let h = Math.pow(core, 1.48) * 11.8;
+      const core = Math.max(0, 1 - d / 25.2);
+      let h = Math.pow(core, 1.45) * 14.2;
       if (h > 0.05) h += (Math.sin(x * 0.28 + z * 0.14) * 0.42 + Math.cos(z * 0.34 - x * 0.18) * 0.35) * Math.min(1, core * 1.8);
       // Push non-mountain edge cleanly deep below concrete floor (y = 0) to prevent ANY Z-fighting
       h = h <= 0.04 ? -0.45 : h;
@@ -859,7 +859,7 @@
         const rawNext = curY - depth * fall;
         const nextY = rawNext <= 0.04 ? -0.45 : rawNext;
         const delta = Math.max(0, curY - Math.max(0, rawNext));
-        if (delta > 0.001) { posAttr.setY(i, nextY); colorByHeight(i, Math.max(0, nextY)); removed += delta; }
+        if (delta > 0.0001) { posAttr.setY(i, nextY); colorByHeight(i, Math.max(0, nextY)); removed += delta; }
       }
     }
     if (removed > 0) {
