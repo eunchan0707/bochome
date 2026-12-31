@@ -951,21 +951,21 @@
     if (carriedSand <= 0) return;
     const amt = Math.round(carriedSand);
     carriedSand = 0;
-    const prevEarned = Math.floor(pouredTotal / 2000);
+    const prevEarned = Math.floor(pouredTotal / 1000);
     pouredTotal += amt;
-    const nowEarned = Math.floor(pouredTotal / 2000);
+    const nowEarned = Math.floor(pouredTotal / 1000);
     pendingBeltGrains += amt;
-    // Hardcore Steam economy: 2,000 grains = 1 coin (wheelbarrow 10k = 5 coins). Accumulated accurately!
+    // Video-matched economy: 1,000 grains = $1 (2 buckets = $1; wheelbarrow 10k = $10). Accumulated accurately!
     const baseReward = Math.max(0, nowEarned - prevEarned);
     const reward = Math.round(baseReward * coinMult());
     if (reward > 0) { state.money += reward; state.totalCoins += reward; saveState(); }
     digBeltKick = 1.2;
     if (reward > 0) sfxCoin(reward >= 5); else sfxDig();
     spawnGrainPop(amt, '🪣 투입!', '#fde047');
-    const prog = pouredTotal % 2000;
+    const prog = pouredTotal % 1000;
     showToast(
       '🪣 ' + amt.toLocaleString('ko-KR') + '알 투입!' +
-      (reward > 0 ? ' (+' + fmtMoney(reward) + '!)' : (isEn() ? ' (' + (2000 - prog).toLocaleString('en-US') + ' left to $1)' : ' (다음 $1까지 ' + (2000 - prog).toLocaleString('ko-KR') + '알)')),
+      (reward > 0 ? ' (+' + fmtMoney(reward) + '!)' : (isEn() ? ' (' + (1000 - prog).toLocaleString('en-US') + ' left to $1)' : ' (다음 $1까지 ' + (1000 - prog).toLocaleString('ko-KR') + '알)')),
       reward > 0 ? 'rare' : ''
     );
     renderHUD();
@@ -1146,7 +1146,7 @@
     const foundSet = new Set(Array.isArray(state.foundCoins) ? state.foundCoins : []);
     let t = (seed || 123456) + 777;
     const rand = () => { t = (t * 16807) % 2147483647; return (t - 1) / 2147483646; };
-    const total = 720;
+    const total = 1080;
     for (let i = 0; i < total; i++) {
       let cx = 0, cz = -2, surf = 0;
       for (let tries = 0; tries < 20; tries++) {
@@ -1156,11 +1156,11 @@
         surf = getHeightAt(cx, cz);
         if (surf >= 0.42) break;
       }
-      // First 24 coins placed shallowly so player can genuinely stumble across early coins by hand
-      const cy = i < 24
+      // First 64 coins placed shallowly matching video's brisk early coin pops!
+      const cy = i < 64
         ? Math.max(0.08, surf - 0.015 - rand() * 0.16)
         : Math.max(0.12, rand() * Math.max(0.2, surf - 0.18));
-      const val = i < 10 ? 25 : (i < 90 ? 5 : 1);
+      const val = i < 15 ? 25 : (i < 135 ? 5 : 1);
       buriedCoins.push({ id: i, x: cx, y: cy, z: cz, val, found: foundSet.has(i) });
     }
   }
