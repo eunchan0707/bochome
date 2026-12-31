@@ -715,21 +715,8 @@
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x5ba3ec);
-  scene.fog = new THREE.FogExp2(0x9aa6b4, 0.0028);
-  // REAL 99% Photorealistic 360° Korean Construction Site Equirectangular Panorama (Sky + IBL Reflections!)
-  {
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    pmrem.compileEquirectangularShader();
-    new THREE.TextureLoader().load('./site-sky.jpg?v=20270101-0041', tex => {
-      tex.mapping = THREE.EquirectangularReflectionMapping;
-      tex.encoding = THREE.sRGBEncoding;
-      scene.background = tex;
-      const envRT = pmrem.fromEquirectangular(tex);
-      scene.environment = envRT.texture;
-      pmrem.dispose();
-    });
-  }
+  scene.background = new THREE.Color(0x6bb6ff);
+  scene.fog = null; // Crisp clear daylight sky outside warehouse — zero hazy fog or blurry panorama!
 
   const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.1, 260);
   camera.rotation.order = 'YXZ';
