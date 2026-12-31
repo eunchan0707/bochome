@@ -1135,16 +1135,29 @@
   hopperGroup.position.set(beltIntakePos.x, 0, beltIntakePos.z);
   scene.add(hopperGroup);
 
-  // Live Overhead CCTV Monitor Stand right beside the conveyor hopper! (1440x1080 crisp HD feed!)
-  const pitRT = new THREE.WebGLRenderTarget(1440, 1080, {
-    minFilter: THREE.LinearMipmapLinearFilter,
-    magFilter: THREE.LinearFilter,
-    generateMipmaps: true
+  // Live 4-Channel Split-Screen CCTV Monitor Stand (CH1 Overhead + 3 Low Corner Pit Floor Cams!)
+  const pitRTs = [0, 1, 2, 3].map(() => {
+    const rt = new THREE.WebGLRenderTarget(640, 480, {
+      minFilter: THREE.LinearMipmapLinearFilter,
+      magFilter: THREE.LinearFilter,
+      generateMipmaps: true
+    });
+    rt.texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+    return rt;
   });
-  pitRT.texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const pitCam = new THREE.PerspectiveCamera(46, 1440 / 1080, 1, 120);
-  pitCam.position.set(57.5, 29.0, 26.0);
-  pitCam.lookAt(62.5, -2.5, 16.0);
+  // Defined using pit center (63, z=16, depth=6, W=22, D=22)
+  const pitCamSpecs = [
+    { pos: [57.5, 29.0, 26.0],   look: [62.0, -3.2, 16.0], fov: 46 }, // CH1: Overhead
+    { pos: [72.2, -4.0, 6.8],    look: [61.2, -4.6, 16.0], fov: 56 }, // CH2: Pit floor NE corner
+    { pos: [72.2, -4.0, 25.2],   look: [61.2, -4.6, 16.0], fov: 56 }, // CH3: Pit floor SE corner
+    { pos: [53.8, -3.6, 25.2],   look: [61.2, -4.0, 16.0], fov: 58 }  // CH4: Pit floor SW corner (under chute!)
+  ];
+  const pitCams = pitCamSpecs.map(sp => {
+    const c = new THREE.PerspectiveCamera(sp.fov, 640 / 480, 0.4, 140);
+    c.position.set(sp.pos[0], sp.pos[1], sp.pos[2]);
+    c.lookAt(sp.look[0], sp.look[1], sp.look[2]);
+    return c;
+  });
 
   const cctvGroup = new THREE.Group();
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.72, roughness: 0.36 });
@@ -1157,22 +1170,51 @@
   housing.position.set(0, 3.95, 0); housing.castShadow = true;
   const hood = new THREE.Mesh(new THREE.BoxGeometry(4.92, 0.12, 0.62), bezelMat);
   hood.position.set(0, 5.76, 0.16);
-  const cctvScreen = new THREE.Mesh(
-    new THREE.PlaneGeometry(4.42, 3.31),
-    new THREE.MeshBasicMaterial({ map: pitRT.texture, toneMapped: false })
-  );
-  cctvScreen.position.set(0, 3.95, 0.17);
+  // 2x2 Quadrant Screens
+  const cctvScreen = new THREE.Group();
+  const qW = 2.18, qH = 1.63, qGap = 0.06;
+  const qOffsets = [
+    [-(qW + qGap) / 2,  (qH + qGap) / 2], // CH1 Top-Left
+    [ (qW + qGap) / 2,  (qH + qGap) / 2], // CH2 Top-Right
+    [-(qW + qGap) / 2, -(qH + qGap) / 2], // CH3 Bottom-Left
+    [ (qW + qGap) / 2, -(qH + qGap) / 2]  // CH4 Bottom-Right
+  ];
+  qOffsets.forEach(([ox, oy], qi) => {
+    const plane = new THREE.Mesh(
+      new THREE.PlaneGeometry(qW, qH),
+      new THREE.MeshBasicMaterial({ map: pitRTs[qi].texture, toneMapped: false })
+    );
+    plane.position.set(ox, 3.95 + oy, 0.17);
+    cctvScreen.add(plane);
+  });
+  // Dark divider crosshair bars between 4 channels
+  const divMat = new THREE.MeshBasicMaterial({ color: 0x090d16 });
+  const divH = new THREE.Mesh(new THREE.PlaneGeometry(4.46, 0.065), divMat); divH.position.set(0, 3.95, 0.175);
+  const divV = new THREE.Mesh(new THREE.PlaneGeometry(0.065, 3.36), divMat); divV.position.set(0, 3.95, 0.175);
+  // Tiny corner channel labels (CH1..CH4)
+  ['CH1 TOP', 'CH2 NE', 'CH3 SE', 'CH4 SW'].forEach((lbl, qi) => {
+    const lc = document.createElement('canvas'); lc.width = 160; lc.height = 44;
+    const lx = lc.getContext('2d');
+    lx.fillStyle = 'rgba(0,0,0,0.68)'; lx.fillRect(0, 0, 160, 44);
+    lx.fillStyle = '#fde047'; lx.font = 'bold 26px sans-serif'; lx.textBaseline = 'middle';
+    lx.fillText(lbl, 12, 23);
+    const lTex = new THREE.CanvasTexture(lc);
+    const lMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.19), new THREE.MeshBasicMaterial({ map: lTex, transparent: true, toneMapped: false }));
+    const [ox, oy] = qOffsets[qi];
+    lMesh.position.set(ox - qW / 2 + 0.38, 3.95 + oy + qH / 2 - 0.13, 0.182);
+    cctvGroup.add(lMesh);
+  });
   const recDot = new THREE.Mesh(
     new THREE.SphereGeometry(0.10, 8, 8),
     new THREE.MeshBasicMaterial({ color: 0xef4444 })
   );
-  recDot.position.set(2.05, 5.42, 0.18);
+  recDot.position.set(2.05, 5.42, 0.185);
   const labelBar = new THREE.Mesh(
     new THREE.BoxGeometry(4.80, 0.26, 0.34),
     new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5, metalness: 0.2 })
   );
   labelBar.position.set(0, 2.06, 0);
-  cctvGroup.add(foot, pole, housing, hood, cctvScreen, recDot, labelBar);
+  cctvGroup.add(foot, pole, housing, hood, cctvScreen, divH, divV, recDot, labelBar);
   cctvGroup.position.set(beltIntakePos.x + 0.5, 0, beltIntakePos.z + 3.0);
   cctvGroup.rotation.set(0, -Math.PI / 2, 0); // Face straight -X dead-on toward player in front of hopper!
   scene.add(cctvGroup);
@@ -1307,11 +1349,11 @@
     const levelY = -pitDepth + 0.08 + fillFrac * (pitDepth - 0.08);
     dumpFill.visible = frac > 0.01;
     dumpFill.position.y = levelY;
-    // Grow central sand cone right below conveyor spout starting small so dark pit floor contrasts sharply!
-    const sc = Math.max(0.06, Math.pow(frac, 0.45));
+    // Grow central sand cone right below conveyor spout so early loads visibly pile up on all 4 CCTV cameras!
+    const sc = Math.max(0.14, Math.pow(frac, 0.32));
     dumpPile.visible = true;
-    dumpPile.scale.set(sc, sc * 0.9, sc);
-    dumpPile.position.y = -pitDepth + 0.04 + (dumpFill.visible ? fillFrac * (pitDepth - 0.08) : 0) + (5.0 * sc * 0.9) / 2;
+    dumpPile.scale.set(sc, sc * 1.05, sc);
+    dumpPile.position.y = -pitDepth + 0.04 + (dumpFill.visible ? fillFrac * (pitDepth - 0.08) : 0) + (5.0 * sc * 1.05) / 2;
   }
   syncDumpPile();
 
@@ -2483,13 +2525,14 @@
       clipGlintMat.color.setHSL((t * 0.35 + 0.5) % 1, 0.95, 0.68);
     }
 
-    // Live CCTV monitor feed (top-down sunken pit camera, ~20fps throttle for silky mobile FPS)
+    // Live 4-Channel CCTV Monitor feed (round-robin 1 channel every 2 frames for silky mobile FPS!)
     recDot.visible = Math.floor(t * 2.2) % 2 === 0;
-    if ((cctvFrame++ % 5) === 0) {
+    if ((cctvFrame++ % 2) === 0) {
+      const ch = Math.floor(cctvFrame / 2) % 4;
       cctvScreen.visible = false;
       const prevRT = renderer.getRenderTarget();
-      renderer.setRenderTarget(pitRT);
-      renderer.render(scene, pitCam);
+      renderer.setRenderTarget(pitRTs[ch]);
+      renderer.render(scene, pitCams[ch]);
       renderer.setRenderTarget(prevRT);
       cctvScreen.visible = true;
     }
