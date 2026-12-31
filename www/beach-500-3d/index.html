@@ -82,36 +82,32 @@
   .pop-grain.go { transform: translate(-50%, -44px); opacity: 0; }
 
   /* Shop Drawer */
-  .drawer-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.58); z-index: 50; display: none; align-items: flex-end; justify-content: center; }
+  .drawer-backdrop { position: fixed; inset: 0; background: rgba(2,6,23,0.78); z-index: 50; display: none; align-items: center; justify-content: center; padding: calc(var(--safe-t) + 10px) 10px calc(var(--safe-b) + 10px); backdrop-filter: blur(6px); }
   .drawer-backdrop.open { display: flex; }
-  .drawer { width: 100%; max-width: 520px; max-height: 76vh; background: #1e293b; border-top-left-radius: 22px; border-top-right-radius: 22px; border: 1px solid rgba(255,255,255,0.16); display: flex; flex-direction: column; overflow: hidden; padding-bottom: var(--safe-b); }
-  .drawer-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,0.1); }
-  .drawer-title { font-size: 16px; font-weight: 900; }
+  .drawer { width: 100%; max-width: 780px; max-height: 90vh; background: #0f172a; border-radius: 20px; border: 1px solid rgba(255,255,255,0.2); display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.65); }
+  .drawer-head { display: flex; justify-content: space-between; align-items: center; padding: 11px 15px; border-bottom: 1px solid rgba(255,255,255,0.1); background: rgba(30,41,59,0.75); }
+  .drawer-title { font-size: 15.5px; font-weight: 900; }
   .drawer-money { font-size: 13.5px; font-weight: 900; color: var(--gold); margin-left: 8px; }
-  .close-btn { border: none; background: rgba(255,255,255,0.12); color: #fff; width: 30px; height: 30px; border-radius: 50%; font-size: 16px; font-weight: 900; cursor: pointer; }
-  .tabs { display: flex; gap: 4px; padding: 8px 12px; background: rgba(15,23,42,0.5); overflow-x: auto; }
-  .tab-btn { flex: 1; border: none; background: transparent; color: var(--muted); font-size: 12px; font-weight: 800; padding: 8px 6px; border-radius: 10px; cursor: pointer; white-space: nowrap; }
-  .tab-btn.active { background: #334155; color: #fff; }
-  .drawer-body { padding: 10px 12px 16px; overflow-y: auto; flex: 1; }
-  .view { display: none; flex-direction: column; gap: 8px; }
-  .view.active { display: flex; }
-  .sec-lbl { font-size: 11px; font-weight: 900; color: #94a3b8; margin: 6px 2px 2px; letter-spacing: 0.3px; }
-  .upg-card { display: flex; align-items: center; gap: 10px; padding: 10px 11px; border-radius: 14px; background: rgba(15,23,42,0.65); border: 1px solid rgba(255,255,255,0.1); }
-  .upg-card.can-buy { border-color: rgba(251,191,36,0.65); background: rgba(30,41,59,0.95); }
-  .upg-card.owned { border-color: rgba(34,197,94,0.45); opacity: 0.85; }
-  .upg-emo { font-size: 24px; width: 34px; text-align: center; flex-shrink: 0; }
-  .upg-info { flex: 1; min-width: 0; }
-  .upg-name { font-size: 13.5px; font-weight: 900; color: #fff; }
-  .upg-lv { font-size: 11px; font-weight: 800; color: #7dd3fc; margin-left: 6px; }
-  .upg-desc { font-size: 11.5px; color: var(--muted); margin-top: 2px; line-height: 1.3; }
-  .buy-btn { border: none; border-radius: 10px; padding: 8px 11px; font-size: 12px; font-weight: 900; background: #f59e0b; color: #1e293b; cursor: pointer; flex-shrink: 0; min-width: 64px; }
-  .buy-btn:disabled { background: #475569; color: #94a3b8; cursor: default; }
-  .buy-btn.done { background: #166534; color: #bbf7d0; }
-
-  .receipt { background: rgba(15,23,42,0.7); border: 1px dashed rgba(255,255,255,0.25); border-radius: 14px; padding: 14px; }
-  .r-title { font-size: 14px; font-weight: 900; margin-bottom: 10px; color: var(--gold); }
-  .r-row { display: flex; justify-content: space-between; font-size: 12.5px; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
-  .r-row:last-child { border-bottom: none; }
+  .close-btn { border: none; background: rgba(255,255,255,0.14); color: #fff; width: 30px; height: 30px; border-radius: 50%; font-size: 16px; font-weight: 900; cursor: pointer; }
+  .drawer-body { padding: 10px 10px 14px; overflow-y: auto; flex: 1; }
+  .tree-stats { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; background: rgba(30,41,59,0.65); border: 1px dashed rgba(255,255,255,0.2); border-radius: 12px; padding: 8px 11px; margin-bottom: 10px; font-size: 11px; color: var(--muted); }
+  .tree-stats b { color: #fde68a; }
+  .tree-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: start; }
+  @media (max-width: 480px) { .tree-grid { gap: 6px; } }
+  .tree-col { display: flex; flex-direction: column; align-items: stretch; gap: 0; background: rgba(30,41,59,0.38); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 7px 6px; }
+  .col-head { font-size: 11px; font-weight: 900; color: #7dd3fc; text-align: center; padding: 3px 0 6px; border-bottom: 1px solid rgba(255,255,255,0.08); margin-bottom: 6px; }
+  .tree-arrow { text-align: center; font-size: 11px; line-height: 1; color: rgba(251,191,36,0.55); padding: 2px 0; }
+  .node { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; padding: 7px 5px; border-radius: 11px; background: rgba(15,23,42,0.85); border: 1.5px solid rgba(255,255,255,0.12); transition: transform 0.1s; }
+  .node.can-buy { border-color: #fbbf24; background: rgba(120,53,15,0.28); box-shadow: 0 0 12px rgba(251,191,36,0.25); }
+  .node.owned { border-color: rgba(34,197,94,0.6); background: rgba(20,83,45,0.3); }
+  .node.locked { opacity: 0.55; }
+  .node-emo { font-size: 20px; line-height: 1.1; }
+  .node-name { font-size: 10.5px; font-weight: 900; color: #f8fafc; line-height: 1.2; word-break: keep-all; }
+  .node-lv { font-size: 9.5px; font-weight: 800; color: #7dd3fc; }
+  .node-sub { font-size: 9px; color: #94a3b8; line-height: 1.2; word-break: keep-all; }
+  .node-btn { margin-top: 2px; width: 100%; border: none; border-radius: 7px; padding: 5px 4px; font-size: 10px; font-weight: 900; background: #f59e0b; color: #1e293b; cursor: pointer; }
+  .node-btn:disabled { background: #334155; color: #94a3b8; cursor: default; }
+  .node-btn.done { background: #166534; color: #bbf7d0; }
 
   /* Modals */
   .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.68); z-index: 60; display: none; align-items: center; justify-content: center; padding: 18px; }
@@ -149,7 +145,7 @@
   </div>
   <div class="hud-right">
     <button class="icon-btn" id="soundBtn" type="button">🔊</button>
-    <button class="icon-btn shop" id="shopOpenBtn" type="button">🛒 상점</button>
+    <button class="icon-btn shop" id="shopOpenBtn" type="button">🌳 스킬트리</button>
     <button class="icon-btn" id="resetOpenBtn" type="button">↻</button>
   </div>
 </div>
@@ -171,24 +167,16 @@
 
 <button class="nail-cta" id="nailCtaBtn" type="button">🔩 대못 줍기!!</button>
 
-<!-- Shop Drawer -->
+<!-- Skill Tree Modal (All paths visible at once like Hay! One Billion!) -->
 <div class="drawer-backdrop" id="drawerBackdrop">
   <div class="drawer">
     <div class="drawer-head">
-      <div><span class="drawer-title">상점 & 업그레이드</span><span class="drawer-money" id="shopMoneyTxt">0원</span></div>
+      <div><span class="drawer-title">🌳 스킬 트리</span><span class="drawer-money" id="shopMoneyTxt">0원</span></div>
       <button class="close-btn" id="drawerCloseBtn" type="button">×</button>
     </div>
-    <div class="tabs">
-      <button class="tab-btn active" data-tab="main" type="button">손·무기</button>
-      <button class="tab-btn" data-tab="animal" type="button">생물 대포</button>
-      <button class="tab-btn" data-tab="special" type="button">특수·유틸</button>
-      <button class="tab-btn" data-tab="info" type="button">기록</button>
-    </div>
     <div class="drawer-body">
-      <div class="view active" id="view-main"></div>
-      <div class="view" id="view-animal"></div>
-      <div class="view" id="view-special"></div>
-      <div class="view" id="view-info"><div class="receipt" id="receiptBox"></div></div>
+      <div class="tree-stats" id="treeStats"></div>
+      <div class="tree-grid" id="treeGrid"></div>
     </div>
   </div>
 </div>
@@ -217,7 +205,7 @@
   </div>
 </div>
 
-<script src="three.min.js?v=20261231-1340"></script>
+<script src="three.min.js?v=20261231-1345"></script>
 <script>
 (() => {
   'use strict';
@@ -653,12 +641,14 @@
   }
 
   function tryDropCoin(probBoost) {
+    // Truly random coins buried in the sand (NOT every tap!)
     const r = Math.random();
     const boost = coinMult();
+    const p = probBoost || 1;
     let coin = 0;
-    if (r < 0.024 * (probBoost || 1)) { coin = Math.round(25 * boost); sfxCoin(true); showToast('✨ 금화 발견! +' + coin + '원', 'rare'); }
-    else if (r < 0.14 * (probBoost || 1)) { coin = Math.round(5 * boost); sfxCoin(false); }
-    else if (r < 0.56 * (probBoost || 1)) { coin = Math.round(1 * boost); }
+    if (r < 0.010 * p) { coin = Math.round(25 * boost); sfxCoin(true); spawnGrainPop(coin, '✨금화 +', '#fde047'); showToast('✨ 모래 속 금화 발견! +' + coin + '원', 'rare'); }
+    else if (r < 0.048 * p) { coin = Math.round(5 * boost); sfxCoin(false); spawnGrainPop(coin, '🪙 +', '#e2e8f0'); }
+    else if (r < 0.165 * p) { coin = Math.round(1 * boost); sfxCoin(false); spawnGrainPop(coin, '🪙 +', '#fbbf24'); }
     if (coin > 0) { state.money += coin; state.totalCoins += coin; }
   }
 
@@ -814,66 +804,63 @@
     buffStrip.innerHTML = bh;
   }
 
-  function cardHTML(item, opts) {
-    const cls = 'upg-card' + (opts.owned ? ' owned' : (opts.can ? ' can-buy' : ''));
-    const lv = opts.lvText ? '<span class="upg-lv">' + opts.lvText + '</span>' : '';
+  function nodeHTML(item, opts) {
+    const cls = 'node' + (opts.owned ? ' owned' : (opts.can ? ' can-buy' : (opts.locked ? ' locked' : '')));
+    const lv = opts.lvText ? '<div class="node-lv">' + opts.lvText + '</div>' : '';
+    const sub = opts.sub ? '<div class="node-sub">' + opts.sub + '</div>' : '';
     const btn = opts.owned
-      ? '<button class="buy-btn done" disabled>' + (opts.doneText || '보유') + '</button>'
-      : '<button class="buy-btn" ' + opts.attr + (opts.can ? '' : ' disabled') + '>' + opts.cost + '원</button>';
-    return '<div class="' + cls + '"><div class="upg-emo">' + item.emo + '</div><div class="upg-info"><div><span class="upg-name">' + item.name + '</span>' + lv + '</div><div class="upg-desc">' + item.desc + '</div></div>' + btn + '</div>';
+      ? '<button class="node-btn done" disabled>' + (opts.doneText || '완료') + '</button>'
+      : '<button class="node-btn" ' + opts.attr + (opts.can ? '' : ' disabled') + '>' + opts.cost + '원</button>';
+    return '<div class="' + cls + '"><div class="node-emo">' + item.emo + '</div><div class="node-name">' + item.name + '</div>' + lv + sub + btn + '</div>';
   }
 
   function renderAllTabs() {
-    let hMain = '<div class="sec-lbl">✋ 수작업 & 핵심 강화</div>';
+    const pct = ((state.grainsRemoved / TOTAL_GRAINS) * 100).toFixed(state.grainsRemoved < TOTAL_GRAINS * 0.01 ? 5 : 2);
+    document.getElementById('treeStats').innerHTML =
+      '<span>남음 <b>' + remainingGrains().toLocaleString('ko-KR') + '알</b></span>' +
+      '<span>진행 <b>' + pct + '%</b></span>' +
+      '<span>삽질 <b>' + state.digCount.toLocaleString('ko-KR') + '회</b></span>' +
+      '<span>누적 동전 <b>' + state.totalCoins.toLocaleString('ko-KR') + '원</b></span>';
+
+    const col1 = [];
     HAND_UPG.forEach(u => {
       const lv = state.upg[u.id] || 0, max = lv >= u.max, cost = upgCost(u);
-      hMain += cardHTML(u, { owned: max, can: !max && state.money >= cost, cost, lvText: u.max > 1 ? 'Lv.' + lv + '/' + u.max : '', doneText: 'MAX', attr: 'data-upg="' + u.id + '"' });
+      const sub = u.id === 'pick5' ? '1→5알' : u.id === 'holdPick' ? '50알/초' : u.id === 'autoToggle' ? '자동 ON/OFF' : u.id === 'dualWield' ? '효율 ×2' : '반경+12%·효율+25%';
+      col1.push(nodeHTML(u, { owned: max, can: !max && state.money >= cost, cost, lvText: u.max > 1 ? 'Lv.' + lv + '/' + u.max : '', sub, doneText: max && u.max > 1 ? 'MAX' : '보유', attr: 'data-upg="' + u.id + '"' }));
     });
-    hMain += '<div class="sec-lbl">🛠️ 메인 무기 트리 (초당 제거량 ↑)</div>';
     WEAPONS.forEach(w => {
       const owned = w.idx <= state.weaponIdx, next = w.idx === state.weaponIdx + 1;
-      hMain += cardHTML(w, { owned, can: next && state.money >= w.cost, cost: w.cost, doneText: '보유', attr: 'data-weapon="' + w.idx + '"' });
+      col1.push(nodeHTML(w, { owned, can: next && state.money >= w.cost, locked: !owned && !next, cost: w.cost, sub: w.gps.toLocaleString('ko-KR') + '/초', doneText: '보유', attr: 'data-weapon="' + w.idx + '"' }));
     });
-    document.getElementById('view-main').innerHTML = hMain;
 
-    let hAni = '<div class="sec-lbl">🐾 바다 생물 대포 (발사 → 폭발)</div>';
+    const col2 = [];
     ANIMALS.forEach(a => {
       const owned = a.idx <= state.animalIdx, next = a.idx === state.animalIdx + 1;
-      hAni += cardHTML(a, { owned, can: next && state.money >= a.cost, cost: a.cost, doneText: '보유', attr: 'data-animal="' + a.idx + '"' });
+      col2.push(nodeHTML(a, { owned, can: next && state.money >= a.cost, locked: !owned && !next, cost: a.cost, sub: '폭발 ' + Math.round(a.boom / 1000) + 'k', doneText: '보유', attr: 'data-animal="' + a.idx + '"' }));
     });
-    hAni += '<div class="sec-lbl">🔬 생물 강화</div>';
     ANIMAL_UPG.forEach(u => {
       const lv = state.upg[u.id] || 0, max = lv >= u.max, cost = upgCost(u);
-      hAni += cardHTML(u, { owned: max, can: !max && state.money >= cost, cost, lvText: 'Lv.' + lv + '/' + u.max, doneText: 'MAX', attr: 'data-upg="' + u.id + '"' });
+      const sub = u.id === 'animal_cd' ? '쿨타임 -15%' : u.id === 'animal_multi' ? '동시 +1마리' : u.id === 'animal_boom' ? '폭발 +25%' : '2%+ 거대 3배';
+      col2.push(nodeHTML(u, { owned: max, can: !max && state.money >= cost, cost, lvText: 'Lv.' + lv + '/' + u.max, sub, doneText: 'MAX', attr: 'data-upg="' + u.id + '"' }));
     });
-    document.getElementById('view-animal').innerHTML = hAni;
 
-    let hSp = '<div class="sec-lbl">⚡ 특수 능력 & 탐지기</div>';
+    const col3 = [];
     SPECIAL_UPG.forEach(u => {
       const lv = state.upg[u.id] || 0, max = lv >= u.max, cost = upgCost(u);
-      hSp += cardHTML(u, { owned: max, can: !max && state.money >= cost, cost, lvText: u.max > 1 ? 'Lv.' + lv + '/' + u.max : '', doneText: 'MAX', attr: 'data-upg="' + u.id + '"' });
+      const sub = u.id === 'charge' ? '20m·50만알' : u.id === 'charge_cd' ? '쿨타임 -18%' : u.id === 'aura' ? '5초 자동 제거' : u.id === 'detector' ? '대못·상자 반응' : u.id === 'golden' ? '동전 +30%' : u.id === 'crate_rate' ? '출현율 ↑' : '버프 +20%';
+      col3.push(nodeHTML(u, { owned: max, can: !max && state.money >= cost, cost, lvText: u.max > 1 ? 'Lv.' + lv + '/' + u.max : '', sub, doneText: max && u.max > 1 ? 'MAX' : '보유', attr: 'data-upg="' + u.id + '"' }));
     });
-    document.getElementById('view-special').innerHTML = hSp;
 
-    const pct = ((state.grainsRemoved / TOTAL_GRAINS) * 100).toFixed(state.grainsRemoved < TOTAL_GRAINS * 0.01 ? 5 : 2);
-    receiptBox.innerHTML = '<div class="r-title">🔩 대못 수색 기록</div>' +
-      '<div class="r-row"><span>남은 모래알</span><b>' + remainingGrains().toLocaleString('ko-KR') + '알</b></div>' +
-      '<div class="r-row"><span>깎아낸 비율</span><b>' + pct + '%</b></div>' +
-      '<div class="r-row"><span>총 삽질 횟수</span><b>' + state.digCount.toLocaleString('ko-KR') + '회</b></div>' +
-      '<div class="r-row"><span>누적 획득 동전</span><b>' + state.totalCoins.toLocaleString('ko-KR') + '원</b></div>' +
-      '<div class="r-row"><span>현재 무기</span><b>' + (curWeapon() ? curWeapon().name + (isDualActive() ? ' (쌍수)' : '') : '맨손') + '</b></div>' +
-      '<div class="r-row"><span>대못 상태</span><b>' + (state.won ? '회수 완료!' : (nailExposed ? '눈앞에 드러남!' : '모래 속 숨겨짐')) + '</b></div>';
+    document.getElementById('treeGrid').innerHTML =
+      '<div class="tree-col"><div class="col-head">🛠️ 손·무기</div>' + col1.join('<div class="tree-arrow">↓</div>') + '</div>' +
+      '<div class="tree-col"><div class="col-head">🐾 생물 대포</div>' + col2.join('<div class="tree-arrow">↓</div>') + '</div>' +
+      '<div class="tree-col"><div class="col-head">⚡ 특수·유틸</div>' + col3.join('<div class="tree-arrow">↓</div>') + '</div>';
   }
 
   const drawer = document.getElementById('drawerBackdrop');
   document.getElementById('shopOpenBtn').addEventListener('click', () => { renderAllTabs(); drawer.classList.add('open'); });
   document.getElementById('drawerCloseBtn').addEventListener('click', () => drawer.classList.remove('open'));
   drawer.addEventListener('click', e => { if (e.target === drawer) drawer.classList.remove('open'); });
-  document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => {
-    document.querySelectorAll('.tab-btn').forEach(x => x.classList.toggle('active', x === b));
-    document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + b.dataset.tab));
-    renderAllTabs();
-  }));
   drawer.addEventListener('click', e => {
     const wb = e.target.closest('[data-weapon]');
     if (wb && !wb.disabled) {
