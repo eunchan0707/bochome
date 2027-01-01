@@ -731,7 +731,7 @@
       t.repeat.set(18, 18);
       t.generateMipmaps = true;
       t.minFilter = THREE.LinearMipmapLinearFilter;
-      t.anisotropy = 8;
+      t.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
       if (isColor) t.encoding = THREE.sRGBEncoding;
       return t;
     };
@@ -1365,7 +1365,7 @@
     flatShading: false,
     side: THREE.DoubleSide
   });
-  applyTriplanarWoodchip(sandMat, 0.58, 'woodchip-triplanar-v4');
+  applyTriplanarWoodchip(sandMat, 1.00, 'woodchip-triplanar-v5');
   const sandMesh = new THREE.Mesh(sandGeo, sandMat);
   sandMesh.castShadow = true;
   sandMesh.receiveShadow = true;
@@ -1676,7 +1676,7 @@
     map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(1.55, 1.55),
     roughnessMap: sandRough, color: 0xaa7c49, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.12
   });
-  applyTriplanarWoodchip(chunkMat, 0.85, 'woodchip-triplanar-chunk-v3', true);
+  applyTriplanarWoodchip(chunkMat, 1.00, 'woodchip-triplanar-chunk-v4', true);
   function feedBeltSand(grains) {
     // Player always carries dug sand manually up to container cap; only the haul-bot pickup auto-feeds the belt!
     carriedSand = Math.min(carryCap(), carriedSand + Math.max(0, grains));
@@ -1835,7 +1835,7 @@
     roughnessMap: sandRough, color: 0xaa7c49, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.12,
     side: THREE.DoubleSide
   });
-  applyTriplanarWoodchip(truckChipMat, 0.42, 'woodchip-triplanar-truck-v5', true);
+  applyTriplanarWoodchip(truckChipMat, 1.00, 'woodchip-triplanar-truck-v6', true);
 
   function buildTruckEntity() {
     const g = new THREE.Group();
@@ -2386,7 +2386,7 @@
       roughnessMap: sandRough, color: 0xaa7c49, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.12,
       side: THREE.DoubleSide
     });
-    applyTriplanarWoodchip(fillMat, 1.65, 'woodchip-triplanar-carry-v4', true);
+    applyTriplanarWoodchip(fillMat, 1.00, 'woodchip-triplanar-carry-v5', true);
     leftSandFillMat = fillMat;
     const darkMetal = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.78, roughness: 0.32 });
     const chrome = new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.9, roughness: 0.22 });
