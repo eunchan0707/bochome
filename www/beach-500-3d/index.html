@@ -1604,8 +1604,22 @@
     tr.peak.position.y = bedBaseY + 0.11 + h + (1.65 * ps * 0.9) * 0.35;
   }
 
+  // Smooth continuous visual fill ("샤라라라라 올라가게!") + live falling woodchip cascade stream
+  let visualTruckLoadKg = truckLoadKg;
+  let pourStreamTimer = 0;
+  const chuteChips = [];
+  const chuteChipGeo = new THREE.BoxGeometry(0.18, 0.08, 0.24);
+  const chuteChipMatA = new THREE.MeshStandardMaterial({ color: 0xd9a762, roughness: 0.9 });
+  const chuteChipMatB = new THREE.MeshStandardMaterial({ color: 0xb67f43, roughness: 0.92 });
+  for (let i = 0; i < 28; i++) {
+    const cm = new THREE.Mesh(chuteChipGeo, i % 2 === 0 ? chuteChipMatA : chuteChipMatB);
+    cm.visible = false;
+    scene.add(cm);
+    chuteChips.push({ mesh: cm, p: Math.random(), ox: (Math.random() - 0.5) * 0.75, oz: (Math.random() - 0.5) * 0.95, spd: 1.45 + Math.random() * 0.65 });
+  }
+
   function syncDumpPile() {
-    const frac = Math.min(1, Math.max(0, truckLoadKg / truckCapKg()));
+    const frac = Math.min(1, Math.max(0, visualTruckLoadKg / truckCapKg()));
     if (truckQueue[0]) applyTruckLoadVisual(truckQueue[0], frac);
   }
   syncDumpPile();
@@ -2359,7 +2373,7 @@
     departingTrucks.push(leaving);
 
     // Reset load for the next empty truck rolling forward in the sausage queue!
-    truckLoadKg = 0;
+    truckLoadKg = 0; visualTruckLoadKg = 0; pourStreamTimer = 0;
     const gap = truckSlotGap();
     const backTruck = truckQueue[truckQueue.length - 1];
     const spawnZ = (backTruck ? backTruck.group.position.z : dtZ - gap * 2) - gap;
@@ -2690,7 +2704,7 @@
     crates.forEach(c => scene.remove(c.mesh)); crates.length = 0;
     poppedCoins.forEach(pc => scene.remove(pc.m)); poppedCoins.length = 0;
     initMountainHeights();
-    pitArrivedGrains = 0; truckLoadKg = 0; trucksShipped = 0; truckAnimTimer = 0; truckSwapped = false; truckFullNotified = false;
+    pitArrivedGrains = 0; truckLoadKg = 0; visualTruckLoadKg = 0; pourStreamTimer = 0; trucksShipped = 0; truckAnimTimer = 0; truckSwapped = false; truckFullNotified = false;
     departingTrucks.forEach(d => scene.remove(d.group)); departingTrucks.length = 0;
     syncTruckScale();
     const rg = truckSlotGap();
@@ -2935,6 +2949,7 @@
         const dropKg = Math.max(1, bp.amt || 5);
         pitArrivedGrains = Math.min(TOTAL_GRAINS, pitArrivedGrains + dropKg);
         truckLoadKg += dropKg;
+        pourStreamTimer = Math.max(pourStreamTimer, 1.45);
         const capKg = truckCapKg();
         if (truckLoadKg >= capKg) {
           truckLoadKg = capKg;
@@ -3075,11 +3090,36 @@
       }
     }
 
+    // Smooth continuous rising woodchip pile inside truck bed ("샤라라라라라!")
+    const loadGap = truckLoadKg - visualTruckLoadKg;
+    if (Math.abs(loadGap) > 0.05) {
+      visualTruckLoadKg += loadGap * (1 - Math.exp(-3.4 * dt));
+      if (Math.abs(truckLoadKg - visualTruckLoadKg) < 0.15) visualTruckLoadKg = truckLoadKg;
+      syncDumpPile();
+    }
+    if (pourStreamTimer > 0) pourStreamTimer = Math.max(0, pourStreamTimer - dt);
+    const chutePouring = pourStreamTimer > 0 || Math.abs(loadGap) > 0.35;
+    for (let ci = 0; ci < chuteChips.length; ci++) {
+      const cc = chuteChips[ci];
+      if (!chutePouring) { cc.mesh.visible = false; continue; }
+      cc.p = (cc.p + dt * cc.spd) % 1;
+      const u = cc.p;
+      const targetY = bedBaseY + 0.3 + Math.min(1, visualTruckLoadKg / truckCapKg()) * (bedH - 0.15);
+      // Parabolic woodchip waterfall arc from conveyor chute exit (53.2, 9.45, 16.0) into truck bed (56.8, targetY, 16.0)
+      cc.mesh.visible = true;
+      cc.mesh.position.set(
+        53.2 + u * 3.6 + cc.ox * (0.35 + u * 0.65),
+        9.45 - (u * u) * (9.45 - targetY),
+        16.0 + cc.oz * (0.35 + u * 0.65)
+      );
+      cc.mesh.rotation.set(t * 7 + ci, t * 5 + ci * 0.7, t * 6);
+    }
+
     // Silky Live 4-Channel CCTV Monitor feed:
     // - Disables 2048px shadow map re-renders during CCTV passes (HUGE mobile FPS boost!)
-    // - Updates ALL 4 channels fast while trucks are moving so convoy motion is buttery smooth!
+    // - Updates ALL 4 channels fast while trucks move OR woodchips are pouring!
     recDot.visible = Math.floor(t * 2.2) % 2 === 0;
-    const anyTruckMoving = departingTrucks.length > 0 || truckQueue.some(tr => tr.speed > 0.05);
+    const anyTruckMoving = departingTrucks.length > 0 || truckQueue.some(tr => tr.speed > 0.05) || chutePouring;
     cctvFrame++;
     const prevSM = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;
