@@ -2606,8 +2606,19 @@
     }
     return g;
   }
-  const toolPivotR = new THREE.Group(); toolPivotR.position.set(0.46, -0.38, -0.74); camera.add(toolPivotR);
-  const toolPivotL = new THREE.Group(); toolPivotL.position.set(-0.42, -0.42, -0.76); camera.add(toolPivotL);
+  // Separate FPS viewmodel scene so wheelbarrow/bucket/shovel NEVER clip or get buried inside woodchips!
+  const vmScene = new THREE.Scene();
+  const vmCamera = new THREE.PerspectiveCamera(camera.fov, camera.aspect, 0.05, 10);
+  vmScene.add(vmCamera);
+  vmScene.add(new THREE.HemisphereLight(0xf8fafc, 0x8a6d4b, 1.35));
+  const vmKey = new THREE.DirectionalLight(0xfff5e0, 1.45);
+  vmKey.position.set(4, 7, 5);
+  vmScene.add(vmKey);
+  const vmFill = new THREE.DirectionalLight(0xdbeafe, 0.55);
+  vmFill.position.set(-5, 2, -2);
+  vmScene.add(vmFill);
+  const toolPivotR = new THREE.Group(); toolPivotR.position.set(0.46, -0.38, -0.74); vmCamera.add(toolPivotR);
+  const toolPivotL = new THREE.Group(); toolPivotL.position.set(-0.42, -0.42, -0.76); vmCamera.add(toolPivotL);
   function syncToolMeshes() {
     toolSpinners = [];
     while (toolPivotR.children.length) toolPivotR.remove(toolPivotR.children[0]);
@@ -3253,7 +3264,13 @@
     showToast('전체 초기화 완료! 나무 클립부터 다시 시작해요.');
   }
 
-  window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    vmCamera.aspect = camera.aspect;
+    vmCamera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
 
   let prev = performance.now(), t = 0, beepAcc = 0, convAcc = 0, lastDualVis = isDualActive();
   function animate(now) {
@@ -3783,6 +3800,12 @@
     renderer.shadowMap.autoUpdate = prevSM;
 
     renderer.render(scene, camera);
+    // Render foreground viewmodel pass on top with cleared depth buffer (never buried in woodchips!)
+    const prevAutoClear = renderer.autoClear;
+    renderer.autoClear = false;
+    renderer.clearDepth();
+    renderer.render(vmScene, vmCamera);
+    renderer.autoClear = prevAutoClear;
   }
   renderHUD();
   if (state.grainsRemoved > 0 || state.money > 0 || trucksShipped > 0) {
