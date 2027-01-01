@@ -249,10 +249,10 @@
   // Internal mass unit = kg. 1,000,000,000,000 kg = 1,000,000,000 t (10억 톤!)
   const TOTAL_GRAINS = 1000000000000;
   const TRUCKS = [
-    { idx: 0, emo: '🛻', name: '1톤 트럭',  cap: 1000,  pay: 5,  cost: 0,   scale: 0.62, sub: '기본 · 1t ($5/차)' },
-    { idx: 1, emo: '🚚', name: '5톤 트럭',  cap: 5000,  pay: 27, cost: 35,  scale: 0.78, sub: '5t ($27/차)' },
-    { idx: 2, emo: '🚛', name: '15톤 덤프', cap: 15000, pay: 42, cost: 160, scale: 0.90, sub: '15t ($42/차)' },
-    { idx: 3, emo: '🚛', name: '25톤 덤프', cap: 25000, pay: 60, cost: 650, scale: 1.00, sub: '25t ($60/차)' }
+    { idx: 0, emo: '🛻', name: '1톤 트럭',  cap: 1000,  pay: 5,   cost: 0,   scale: 0.62, sub: '기본 · 1t ($5/차)' },
+    { idx: 1, emo: '🚚', name: '5톤 트럭',  cap: 5000,  pay: 25,  cost: 35,  scale: 0.78, sub: '5t ($25/차)' },
+    { idx: 2, emo: '🚛', name: '15톤 덤프', cap: 15000, pay: 75,  cost: 160, scale: 0.90, sub: '15t ($75/차)' },
+    { idx: 3, emo: '🚛', name: '25톤 덤프', cap: 25000, pay: 125, cost: 650, scale: 1.00, sub: '25t ($125/차)' }
   ];
   const CONVEYOR_LANES = [
     { idx: 0, x: 56.8, emo: '🏗️', name: '1호기 컨베이어', sub: '기본 상차 레인', cost: 0 },
@@ -266,9 +266,9 @@
   };
   const EN_TRUCKS = [
     { name: '1t Truck', sub: 'Default · 1t ($5)' },
-    { name: '5t Truck', sub: '5t ($27/load)' },
-    { name: '15t Dump', sub: '15t ($42/load)' },
-    { name: '25t Dump', sub: '25t ($60/load)' }
+    { name: '5t Truck', sub: '5t ($25/load)' },
+    { name: '15t Dump', sub: '15t ($75/load)' },
+    { name: '25t Dump', sub: '25t ($125/load)' }
   ];
   const KEY_PREFIX = 'bnail3d_v10_';
 
