@@ -1263,10 +1263,10 @@
 
   // Live 4-Channel Split-Screen CCTV Monitor Stand (CH1 Overhead + 3 Low Corner Pit Floor Cams!)
   const pitRTs = [0, 1, 2, 3].map(() => {
-    const rt = new THREE.WebGLRenderTarget(640, 480, {
-      minFilter: THREE.LinearMipmapLinearFilter,
+    const rt = new THREE.WebGLRenderTarget(384, 288, {
+      minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
-      generateMipmaps: true
+      generateMipmaps: false
     });
     rt.texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
     return rt;
@@ -3037,7 +3037,7 @@
     // 1) Departing loaded trucks slowly accelerate out South shutter (+Z)
     for (let i = departingTrucks.length - 1; i >= 0; i--) {
       const d = departingTrucks[i];
-      d.speed = Math.min(11.5, (d.speed || 1.8) + dt * 3.8); // slow realistic heavy-truck pull-out
+      d.speed += (11.5 - (d.speed || 1.6)) * (1 - Math.exp(-0.52 * dt)); // silky heavy-truck ease-out pull-out
       const dz = d.speed * dt;
       d.group.position.z += dz;
       d.beacon.visible = Math.floor(t * 7) % 2 === 0;
@@ -3056,8 +3056,8 @@
       const dist = targetZ - tr.group.position.z;
       if (dist > 0.02) {
         // Gentle cruise (~6.8 m/s max) easing down softly as it approaches its stop!
-        const desiredSpd = Math.min(6.8, Math.max(0.6, dist * 1.45));
-        tr.speed += (desiredSpd - (tr.speed || 0)) * Math.min(1, dt * 4.5);
+        const desiredSpd = Math.min(6.8, Math.max(0.45, dist * 1.45));
+        tr.speed += (desiredSpd - (tr.speed || 0)) * (1 - Math.exp(-5.0 * dt));
         const step = Math.min(dist, tr.speed * dt);
         tr.group.position.z += step;
         const rot = step / wheelRadius;
@@ -3075,17 +3075,32 @@
       }
     }
 
-    // Live 4-Channel CCTV Monitor feed (round-robin 1 channel every 2 frames for silky mobile FPS!)
+    // Silky Live 4-Channel CCTV Monitor feed:
+    // - Disables 2048px shadow map re-renders during CCTV passes (HUGE mobile FPS boost!)
+    // - Updates ALL 4 channels fast while trucks are moving so convoy motion is buttery smooth!
     recDot.visible = Math.floor(t * 2.2) % 2 === 0;
-    if ((cctvFrame++ % 2) === 0) {
+    const anyTruckMoving = departingTrucks.length > 0 || truckQueue.some(tr => tr.speed > 0.05);
+    cctvFrame++;
+    const prevSM = renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate = false;
+    const prevRT = renderer.getRenderTarget();
+    cctvScreen.visible = false;
+    if (anyTruckMoving) {
+      // Update 2 channels every frame while trucks move (full 4ch refresh every 2 frames = buttery 30fps!)
+      const startCh = (cctvFrame % 2) * 2;
+      for (let k = 0; k < 2; k++) {
+        const ch = startCh + k;
+        renderer.setRenderTarget(pitRTs[ch]);
+        renderer.render(scene, pitCams[ch]);
+      }
+    } else if (cctvFrame % 2 === 0) {
       const ch = Math.floor(cctvFrame / 2) % 4;
-      cctvScreen.visible = false;
-      const prevRT = renderer.getRenderTarget();
       renderer.setRenderTarget(pitRTs[ch]);
       renderer.render(scene, pitCams[ch]);
-      renderer.setRenderTarget(prevRT);
-      cctvScreen.visible = true;
     }
+    renderer.setRenderTarget(prevRT);
+    cctvScreen.visible = true;
+    renderer.shadowMap.autoUpdate = prevSM;
 
     renderer.render(scene, camera);
   }
