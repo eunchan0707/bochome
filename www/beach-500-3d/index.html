@@ -1310,18 +1310,87 @@
     rt.texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
     return rt;
   });
-  // 4-Channel CCTV watching the 25-ton Dump Truck loading bay!
+  // 4-Channel CCTV watching the Dump Truck loading bays!
   const pitCamSpecs = [
-    { pos: [71.0, 25.5, 42.0], look: [71.0, 1.5, 16.0], fov: 56 }, // CH1: All 3 lanes overhead!
-    { pos: [56.8, 11.2, 11.0], look: [56.8, 2.2, 16.0], fov: 54 }, // CH2: Truck bed close-up
-    { pos: [65.5,  3.8, 24.5], look: [56.8, 1.8, 16.0], fov: 52 }, // CH3: Front-right truck angle
-    { pos: [50.2,  4.2, 23.0], look: [56.8, 2.8, 16.0], fov: 56 }  // CH4: Chute-to-bed drop view
+    { pos: [71.0, 25.5, 42.0], look: [71.0, 1.5, 16.0], fov: 56, mount: 'ceil' }, // CH1: All 3 lanes overhead!
+    { pos: [56.8,  8.2, 12.6], look: [56.8, 2.35, 15.8], fov: 36, mount: 'ceil' }, // CH2: Truck bed close-up (zoomed!)
+    { pos: [65.5,  3.8, 24.5], look: [56.8, 1.8, 16.0], fov: 52, mount: 'pole' }, // CH3: Front-right truck angle
+    { pos: [50.2,  4.2, 23.0], look: [56.8, 2.8, 16.0], fov: 56, mount: 'pole' }  // CH4: Chute-to-bed drop view
   ];
   const pitCams = pitCamSpecs.map(sp => {
     const c = new THREE.PerspectiveCamera(sp.fov, 640 / 480, 0.4, 140);
     c.position.set(sp.pos[0], sp.pos[1], sp.pos[2]);
     c.lookAt(sp.look[0], sp.look[1], sp.look[2]);
     return c;
+  });
+
+  // Physical 3D CCTV camera housings + steel poles/hangers placed right behind each virtual lens
+  const cctvBodyMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.35, roughness: 0.42 });
+  const cctvDarkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.32 });
+  const cctvLensMat = new THREE.MeshStandardMaterial({ color: 0x090d16, metalness: 0.92, roughness: 0.10 });
+  const cctvLedMat  = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+  const cctvMountMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.68, roughness: 0.42 });
+  pitCamSpecs.forEach((sp, idx) => {
+    const camPos = new THREE.Vector3(sp.pos[0], sp.pos[1], sp.pos[2]);
+    const lookPt = new THREE.Vector3(sp.look[0], sp.look[1], sp.look[2]);
+    const backDir = camPos.clone().sub(lookPt).normalize();
+    const bodyPos = camPos.clone().addScaledVector(backDir, 0.48);
+
+    const rig = new THREE.Group();
+    const head = new THREE.Group();
+    head.position.copy(bodyPos);
+    head.lookAt(lookPt);
+
+    // Bullet camera body (+Z faces lookPt in Three.js lookAt for non-Camera Object3D)
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.36, 0.92), cctvBodyMat);
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.09, 1.08), cctvDarkMat);
+    hood.position.set(0, 0.21, 0.12);
+    const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.17, 0.14, 16), cctvDarkMat);
+    bezel.rotation.x = Math.PI / 2;
+    bezel.position.set(0, -0.01, 0.48);
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.06, 16), cctvLensMat);
+    lens.rotation.x = Math.PI / 2;
+    lens.position.set(0, -0.01, 0.54);
+    const recLed = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), cctvLedMat);
+    recLed.position.set(0.14, 0.11, 0.47);
+    const labelCanvas = document.createElement('canvas');
+    labelCanvas.width = 128; labelCanvas.height = 48;
+    const lctx = labelCanvas.getContext('2d');
+    lctx.fillStyle = '#0f172a'; lctx.fillRect(0, 0, 128, 48);
+    lctx.fillStyle = '#fde047'; lctx.font = 'bold 28px sans-serif';
+    lctx.textAlign = 'center'; lctx.textBaseline = 'middle';
+    lctx.fillText('CH' + (idx + 1), 64, 25);
+    const chTag = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.46, 0.17),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(labelCanvas), side: THREE.DoubleSide })
+    );
+    chTag.position.set(0, 0.36, 0);
+    head.add(body, hood, bezel, lens, recLed, chTag);
+    rig.add(head);
+
+    // Steel swivel joint + grounded pole or ceiling hanger (no floating!)
+    const swivel = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 0.16), cctvDarkMat);
+    if (sp.mount === 'pole') {
+      const h = Math.max(0.5, bodyPos.y - 0.18);
+      const poleM = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.105, h, 10), cctvMountMat);
+      poleM.position.set(bodyPos.x, h / 2, bodyPos.z);
+      const baseP = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.16, 0.68), cctvDarkMat);
+      baseP.position.set(bodyPos.x, 0.08, bodyPos.z);
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.16, 10), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.48 }));
+      collar.position.set(bodyPos.x, 0.45, bodyPos.z);
+      swivel.position.set(bodyPos.x, bodyPos.y - 0.22, bodyPos.z);
+      rig.add(poleM, baseP, collar, swivel);
+    } else {
+      const topY = Math.max(bodyPos.y + 3.0, 29.0);
+      const h = topY - (bodyPos.y + 0.18);
+      const hanger = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, h, 8), cctvMountMat);
+      hanger.position.set(bodyPos.x, bodyPos.y + 0.18 + h / 2, bodyPos.z);
+      const flange = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, 0.62), cctvDarkMat);
+      flange.position.set(bodyPos.x, topY, bodyPos.z);
+      swivel.position.set(bodyPos.x, bodyPos.y + 0.22, bodyPos.z);
+      rig.add(hanger, flange, swivel);
+    }
+    scene.add(rig);
   });
 
   const cctvGroup = new THREE.Group();
