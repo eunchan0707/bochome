@@ -85,7 +85,7 @@
   .dig-btn span { font-size: 10px; opacity: 0.92; font-weight: 800; margin-top: 2px; }
   .dig-btn.active { transform: scale(0.92); filter: brightness(1.08); }
 
-  .nail-cta { position: fixed; left: 50%; bottom: calc(var(--safe-b) + 124px); transform: translateX(-50%); background: linear-gradient(135deg, #22c55e, #15803d); border: 2px solid #bbf7d0; color: #fff; font-size: 15px; font-weight: 900; padding: 11px 22px; border-radius: 99px; z-index: 25; display: none; box-shadow: 0 10px 26px rgba(0,0,0,0.45); cursor: pointer; animation: pulseNail 1s infinite alternate; }
+  .nail-cta { position: fixed; left: 50%; bottom: calc(var(--safe-b) + 124px); transform: translateX(-50%); background: linear-gradient(135deg, #22c55e, #15803d); border: 2px solid #bbf7d0; color: #fff; font-size: 15px; font-weight: 900; padding: 11px 22px; border-radius: 99px; z-index: 25; display: none; box-shadow: 0 10px 26px rgba(0,0,0,0.45); cursor: pointer; touch-action: manipulation; animation: pulseNail 1s infinite alternate; }
   @keyframes pulseNail { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.07); } }
 
   /* Toast & pop */
@@ -1250,9 +1250,17 @@
         beltPackets.forEach(bp => { if (typeof convGroup !== 'undefined' && bp.mesh) convGroup.remove(bp.mesh); });
         beltPackets.length = 0;
       }
-      if (inFlight > 0 && typeof truckLoadKg !== 'undefined' && typeof truckCapKg === 'function') {
+      if (inFlight > 0 && typeof lanes !== 'undefined' && typeof truckCapKg === 'function') {
+        const cap = truckCapKg();
         pitArrivedGrains = Math.min(TOTAL_GRAINS, pitArrivedGrains + inFlight);
-        truckLoadKg = Math.min(truckCapKg(), truckLoadKg + inFlight);
+        let rem = inFlight;
+        for (let i = 0; i < unlockedLanesCount() && rem > 0; i++) {
+          const room = Math.max(0, cap - lanes[i].loadKg);
+          const add = Math.min(rem, room);
+          lanes[i].loadKg += add;
+          rem -= add;
+        }
+        truckLoadKg = lanes[0].loadKg;
       }
       saveState();
       if (terrainDirty) saveTerrainNow();
@@ -1728,17 +1736,18 @@
   function sfxTruckHorn() {
     if (!state.sound) return;
     try {
-      ensureAudio();
-      const now = actx.currentTime;
+      const c = getAudio();
+      if (!c) return;
+      const now = c.currentTime;
       [155, 196].forEach(f => {
-        const o = actx.createOscillator(), g = actx.createGain();
+        const o = c.createOscillator(), g = c.createGain();
         o.type = 'sawtooth'; o.frequency.setValueAtTime(f, now);
-        const filt = actx.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 620;
+        const filt = c.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 620;
         g.gain.setValueAtTime(0.001, now);
         g.gain.linearRampToValueAtTime(0.11, now + 0.06);
         g.gain.setValueAtTime(0.11, now + 0.42);
         g.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
-        o.connect(filt); filt.connect(g); g.connect(actx.destination);
+        o.connect(filt); filt.connect(g); g.connect(c.destination);
         o.start(now); o.stop(now + 0.68);
       });
     } catch {}
@@ -1862,12 +1871,12 @@
   function laneArrived(ln) { return ln.queue.length > 0 && Math.abs(ln.queue[0].group.position.z - dtZ) < 0.35; }
   function fullReadyLanes() {
     const cap = truckCapKg();
-    return lanes.slice(0, unlockedLanesCount()).filter(ln => laneArrived(ln) && ln.loadKg >= cap);
+    return lanes.slice(0, unlockedLanesCount()).filter(ln => laneArrived(ln) && ln.loadKg >= cap - 0.01);
   }
   function activeTruckArrived() { return laneArrived(lanes[0]); }
   function pickTargetLane() {
     const cap = truckCapKg();
-    const active = lanes.slice(0, unlockedLanesCount()).filter(ln => ln.loadKg < cap);
+    const active = lanes.slice(0, unlockedLanesCount()).filter(ln => ln.loadKg < cap - 0.01);
     if (!active.length) return null;
     active.sort((a, b) => a.loadKg - b.loadKg);
     return active[0];
@@ -2726,7 +2735,10 @@
     syncTruckScale();
     syncDumpPile();
     const tr = curTruck();
-    spawnGrainPop(totalPay, isEn() ? ('🚚 ×' + ready.length + ' Shipped! +') : ('🚚 ' + ready.length + '대 동시 출하! +'), '#4ade80');
+    const popEl = document.createElement('div'); popEl.className = 'pop-grain';
+    popEl.textContent = (isEn() ? ('🚚 ×' + ready.length + ' Shipped! +') : ('🚚 ' + ready.length + '대 출하! +')) + fmtMoney(totalPay);
+    popEl.style.left = '50%'; popEl.style.color = '#4ade80';
+    document.body.appendChild(popEl); setTimeout(() => popEl.remove(), 1100);
     showToast(
       ready.length > 1
         ? (isEn() ? (tr.emo + ' ' + ready.length + ' trucks departing! +' + fmtMoney(totalPay)) : (tr.emo + ' ' + ready.length + '대 동시 출하 출발! (+' + fmtMoney(totalPay) + ')'))
@@ -2860,7 +2872,9 @@
     shipBtn.style.display = truckReady ? 'block' : 'none';
     if (truckReady) {
       const estPay = Math.round(truckPayUsd() * coinMult()) * readyLanes.length;
-      shipBtn.textContent = (isEn() ? '🚚 Dispatch ' + truckName(curTruck()) + ' (+' : '🚚 ' + truckName(curTruck()) + ' 출하하기 (+') + fmtMoney(estPay) + ')';
+      shipBtn.textContent = readyLanes.length > 1
+        ? (isEn() ? '🚚 Dispatch ' + readyLanes.length + ' trucks (+' : '🚚 ' + readyLanes.length + '대 동시 출하 (+') + fmtMoney(estPay) + ')'
+        : (isEn() ? '🚚 Dispatch ' + truckName(curTruck()) + ' (+' : '🚚 ' + truckName(curTruck()) + ' 출하하기 (+') + fmtMoney(estPay) + ')';
     }
     const nearHopper = facingHopper();
     pourBtn.style.display = (!truckReady && carriedSand > 0 && nearHopper) ? 'block' : 'none';
@@ -2878,7 +2892,14 @@
     const c = curContainer();
     const full = isCarryFull();
     bh += '<span class="buff-pill ' + (full ? '' : 'gold') + '">' + c.emo + ' ' + contName(c) + ' ' + fmtMass(carriedSand) + '/' + fmtMass(c.cap) + (full ? (isEn() ? ' (FULL!)' : ' (가득!)') : '') + '</span>';
-    bh += '<span class="buff-pill">' + curTruck().emo + ' ' + truckName(curTruck()) + ' ' + (truckLoadKg / 1000).toFixed(2) + '/' + (truckCapKg() / 1000) + 't' + (trucksShipped > 0 ? ' · ' + trucksShipped + (isEn() ? ' sent' : '차') : '') + '</span>';
+    const uLanes = unlockedLanesCount();
+    const capT = (truckCapKg() / 1000);
+    if (uLanes <= 1) {
+      bh += '<span class="buff-pill">' + curTruck().emo + ' ' + truckName(curTruck()) + ' ' + (lanes[0].loadKg / 1000).toFixed(2) + '/' + capT + 't' + (trucksShipped > 0 ? ' · ' + trucksShipped + (isEn() ? ' sent' : '차') : '') + '</span>';
+    } else {
+      const laneStr = lanes.slice(0, uLanes).map((ln, idx) => (idx + 1) + '호 ' + (ln.loadKg / 1000).toFixed(2) + '/' + capT + 't').join(' · ');
+      bh += '<span class="buff-pill">' + curTruck().emo + ' ' + laneStr + (trucksShipped > 0 ? ' (' + trucksShipped + (isEn() ? ' sent)' : '차)') : '') + '</span>';
+    }
     if (haulBotRemaining > 0) bh += '<span class="buff-pill gold">🤖 ' + (isEn() ? 'Loader ' : '자동 운반기 ') + fmtMass(haulBotRemaining) + (isEn() ? ' left' : ' 남음') + '</span>';
     if (buffStream > 0) bh += '<span class="buff-pill">🔥 5갈래 ' + Math.ceil(buffStream) + 's</span>';
     if (buffDual > 0) bh += '<span class="buff-pill dual">🤲 쌍수 ' + Math.ceil(buffDual) + 's</span>';
@@ -3254,9 +3275,16 @@
     if (nailExposed && !state.won) {
       nailCtaBtn.style.display = Math.hypot(nailPos.x - player.x, nailPos.z - player.z) < 5.5 ? 'block' : 'none';
     }
-    const truckReadyNow = activeTruckArrived() && truckLoadKg >= truckCapKg();
+    const readyLanesNow = fullReadyLanes();
+    const truckReadyNow = readyLanesNow.length > 0;
     const nailCtaOn = nailExposed && !state.won && Math.hypot(nailPos.x - player.x, nailPos.z - player.z) < 5.5;
     shipBtn.style.display = (truckReadyNow && !nailCtaOn) ? 'block' : 'none';
+    if (truckReadyNow && !nailCtaOn) {
+      const estPay = Math.round(truckPayUsd() * coinMult()) * readyLanesNow.length;
+      shipBtn.textContent = readyLanesNow.length > 1
+        ? (isEn() ? '🚚 Dispatch ' + readyLanesNow.length + ' trucks (+' : '🚚 ' + readyLanesNow.length + '대 동시 출하 (+') + fmtMoney(estPay) + ')'
+        : (isEn() ? '🚚 Dispatch ' + truckName(curTruck()) + ' (+' : '🚚 ' + truckName(curTruck()) + ' 출하하기 (+') + fmtMoney(estPay) + ')';
+    }
     const nearHop = facingHopper();
     pourBtn.style.display = (!truckReadyNow && carriedSand > 0 && nearHop && !nailCtaOn) ? 'block' : 'none';
     // Last 100,000 grains helper beacon
@@ -3316,8 +3344,8 @@
     clouds.forEach(c => { c.position.x += dt * 0.55; if (c.position.x > 85) c.position.x = -85; });
 
     // 20° Inclined Conveyor Belt: stops automatically when all unlocked trucks are 100% FULL!
-    const hasOpenLane = !!pickTargetLane();
-    const beltBlocked = !hasOpenLane || !activeTruckArrived();
+    const openLane = pickTargetLane();
+    const beltBlocked = !openLane || !laneArrived(openLane);
     if (digBeltKick > 0) digBeltKick = Math.max(0, digBeltKick - dt * 1.4);
     if (!beltBlocked && pendingBeltGrains > 0 && t - lastBeltSpawn >= 0.24) {
       const take = Math.max(1, Math.round(Math.min(pendingBeltGrains, Math.max(1, pendingBeltGrains * 0.45))));
