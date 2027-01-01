@@ -1313,7 +1313,7 @@
   // 4-Channel CCTV watching the Dump Truck loading bays!
   const pitCamSpecs = [
     { pos: [71.0, 25.5, 42.0], look: [71.0, 1.5, 16.0], fov: 56, mount: 'ceil' }, // CH1: All 3 lanes overhead!
-    { pos: [56.8,  8.2, 12.6], look: [56.8, 2.35, 15.8], fov: 36, mount: 'ceil' }, // CH2: Truck bed close-up (zoomed!)
+    { pos: [63.2,  7.6, 15.8], look: [56.8, 2.35, 15.8], fov: 44, mount: 'ceil' }, // CH2: 90° rotated side view so truck bed stretches wide!
     { pos: [65.5,  3.8, 24.5], look: [56.8, 1.8, 16.0], fov: 52, mount: 'pole' }, // CH3: Front-right truck angle
     { pos: [50.2,  4.2, 23.0], look: [56.8, 2.8, 16.0], fov: 56, mount: 'pole' }  // CH4: Chute-to-bed drop view
   ];
@@ -2578,7 +2578,7 @@
   }
   pourBtn.addEventListener('click', pourCarriedSand);
   shipBtn.addEventListener('click', dispatchTruck);
-  let joyId = null, joyX = 0, joyY = 0, lookId = null, lookLX = 0, lookLY = 0, holdDig = false, digAccum = 0, lastHit = null;
+  let joyId = null, joyX = 0, joyY = 0, lookId = null, lookLX = 0, lookLY = 0, digLookId = null, digLX = 0, digLY = 0, holdDig = false, digAccum = 0, lastHit = null;
   let cannonCd = 0, chargeCd = 0, chargeTimer = 0, auraTimer = 5;
   const keys = {};
 
@@ -2627,12 +2627,29 @@
   });
   window.addEventListener('keyup', e => { keys[e.code] = false; });
 
+  digBtn.style.touchAction = 'none';
   digBtn.addEventListener('pointerdown', e => {
-    e.preventDefault(); holdDig = true; digBtn.classList.add('active');
+    e.preventDefault(); e.stopPropagation();
+    digLookId = e.pointerId; digLX = e.clientX; digLY = e.clientY;
+    try { digBtn.setPointerCapture(e.pointerId); } catch {}
+    holdDig = true; digBtn.classList.add('active');
     if (lastHit) performDig(lastHit.x, lastHit.z, lastHit.y, 1, true);
   });
-  digBtn.addEventListener('pointerup', () => { holdDig = false; digBtn.classList.remove('active'); });
-  digBtn.addEventListener('pointercancel', () => { holdDig = false; digBtn.classList.remove('active'); });
+  digBtn.addEventListener('pointermove', e => {
+    if (e.pointerId !== digLookId) return;
+    e.preventDefault(); e.stopPropagation();
+    player.yaw -= (e.clientX - digLX) * 0.006;
+    player.pitch = Math.max(-0.92, Math.min(0.92, player.pitch - (e.clientY - digLY) * 0.0055));
+    digLX = e.clientX; digLY = e.clientY;
+  });
+  function releaseDigHold(e) {
+    if (digLookId !== null && e && e.pointerId !== undefined && e.pointerId !== digLookId) return;
+    digLookId = null; holdDig = false; digBtn.classList.remove('active');
+  }
+  digBtn.addEventListener('pointerup', releaseDigHold);
+  digBtn.addEventListener('pointercancel', releaseDigHold);
+  digBtn.addEventListener('lostpointercapture', releaseDigHold);
+  window.addEventListener('blur', () => releaseDigHold());
 
   autoBtn.addEventListener('click', () => {
     if (!state.upg.autoToggle) return;
