@@ -1174,8 +1174,8 @@
       const core = Math.max(0, 1 - d / 42.5);
       let h = Math.pow(core, 1.32) * 44.0;
       if (h > 0.05) h += (Math.sin(x * 0.2 + z * 0.12) * 0.95 + Math.cos(z * 0.24 - x * 0.15) * 0.82) * Math.min(1, core * 1.8);
-      // Push non-mountain edge cleanly deep below concrete floor (y = 0) to prevent ANY Z-fighting
-      h = h <= 0.04 ? -0.45 : h;
+      // Flush cleanly against concrete floor (-0.02) instead of plunging (-0.45) to avoid hollow wafer gap!
+      h = h <= 0.04 ? -0.02 : h;
       posAttr.setY(i, h);
       sum += Math.max(0, h);
       colorByHeight(i, Math.max(0, h));
@@ -1365,7 +1365,7 @@
     flatShading: false,
     side: THREE.DoubleSide
   });
-  applyTriplanarWoodchip(sandMat, 0.24, 'woodchip-triplanar-v3');
+  applyTriplanarWoodchip(sandMat, 0.58, 'woodchip-triplanar-v4');
   const sandMesh = new THREE.Mesh(sandGeo, sandMat);
   sandMesh.castShadow = true;
   sandMesh.receiveShadow = true;
@@ -2713,7 +2713,8 @@
         maxWeightedMass += fall;
         const curY = posAttr.getY(i); if (curY <= 0.0) continue;
         const rawNext = curY - depth * fall;
-        const nextY = rawNext <= 0.10 ? -0.45 : rawNext;
+        // Flush cleanly against concrete floor (-0.02) instead of plunging (-0.45) to avoid hollow wafer gap!
+        const nextY = rawNext <= 0.08 ? -0.02 : rawNext;
         const delta = Math.max(0, curY - Math.max(0, rawNext));
         if (delta > 0.0001) {
           posAttr.setY(i, nextY); colorByHeight(i, Math.max(0, nextY)); removed += delta;
@@ -3284,8 +3285,16 @@
       player.x = Math.max(-92, Math.min(94, player.x + (mx * c + mz * s) * spd));
       player.z = Math.max(-74, Math.min(74, player.z + (mz * c - mx * s) * spd));
     }
-    const targetY = getHeightAt(player.x, player.z) + 2.3;
-    player.y += (targetY - player.y) * (1 - Math.exp(-14 * dt));
+    // Sample a ring around player so standing right beside a steep dug wall never clips inside the mountain!
+    const nearWallH = Math.max(
+      getHeightAt(player.x, player.z),
+      getHeightAt(player.x + 0.65, player.z),
+      getHeightAt(player.x - 0.65, player.z),
+      getHeightAt(player.x, player.z + 0.65),
+      getHeightAt(player.x, player.z - 0.65)
+    );
+    const targetY = Math.max(getHeightAt(player.x, player.z) + 2.3, nearWallH + 0.75);
+    player.y += (targetY - player.y) * (1 - Math.exp(-16 * dt));
     if (shakeAmt > 0.001) shakeAmt *= Math.pow(0.001, dt); else shakeAmt = 0;
     const sx = (Math.random() - 0.5) * shakeAmt, sy = (Math.random() - 0.5) * shakeAmt;
     camera.position.set(player.x + sx, player.y + sy, player.z);
