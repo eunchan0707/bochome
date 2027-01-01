@@ -1270,10 +1270,12 @@
   window.addEventListener('beforeunload', flushAndSaveAll);
   document.addEventListener('visibilitychange', () => { if (document.hidden) flushAndSaveAll(); });
 
-  // Reusable triplanar woodchip shader: world-space for stationary mountain, object-local for moving containers/trucks!
+  // Reusable triplanar woodchip shader: world-space for stationary mountain, object-local + live fill shift for moving containers/trucks!
   function applyTriplanarWoodchip(mat, triScale, cacheKey, useLocal = false) {
     mat.customProgramCacheKey = () => cacheKey;
+    mat.userData.chipShift = new THREE.Vector3(0, 0, 0);
     mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uChipShift = { value: mat.userData.chipShift };
       const normOut = useLocal
         ? 'normal = normalize( vTriX * wN.x + vTriY * wN.y + vTriZ * wN.z );'
         : 'normal = normalize( ( viewMatrix * vec4( wN, 0.0 ) ).xyz );';
@@ -1295,21 +1297,22 @@
         .replace('#include <common>', '#include <common>\n' + vDecl)
         .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>\n          ${posExpr}`);
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\n' + vDecl)
+        .replace('#include <common>', '#include <common>\nuniform vec3 uChipShift;\n' + vDecl)
         .replace('#include <map_fragment>', `
           vec3 triW = pow( abs( vTriNorm ), vec3( 4.0 ) );
           triW /= max( triW.x + triW.y + triW.z, 0.0001 );
           const float triS = ${triScale.toFixed(3)};
-          vec2 triUvX = vTriPos.zy * triS;
-          vec2 triUvY = vTriPos.xz * triS;
-          vec2 triUvZ = vTriPos.xy * triS;
+          vec3 triP = vTriPos + uChipShift;
+          vec2 triUvX = triP.zy * triS;
+          vec2 triUvY = triP.xz * triS;
+          vec2 triUvZ = triP.xy * triS;
           #ifdef USE_MAP
             vec4 tx = texture2D( map, triUvX );
             vec4 ty = texture2D( map, triUvY );
             vec4 tz = texture2D( map, triUvZ );
             vec4 triCol = tx * triW.x + ty * triW.y + tz * triW.z;
             // Macro non-repeating tone breakup + subtle steep-wall crevice AO
-            float macroTone = 0.90 + 0.16 * sin( vTriPos.x * 0.09 + vTriPos.z * 0.07 ) * cos( vTriPos.y * 0.11 - vTriPos.x * 0.05 );
+            float macroTone = 0.90 + 0.16 * sin( triP.x * 0.09 + triP.z * 0.07 ) * cos( triP.y * 0.11 - triP.x * 0.05 );
             float wallAo = mix( 0.80, 1.0, smoothstep( 0.15, 0.88, abs( vTriNorm.y ) ) );
             triCol.rgb *= macroTone * wallAo;
             diffuseColor *= triCol;
@@ -1792,7 +1795,7 @@
     roughnessMap: sandRough, color: 0xc89a60, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.22,
     side: THREE.DoubleSide
   });
-  applyTriplanarWoodchip(truckChipMat, 0.42, 'woodchip-triplanar-truck-v3', true);
+  applyTriplanarWoodchip(truckChipMat, 0.42, 'woodchip-triplanar-truck-v4', true);
 
   function buildTruckEntity() {
     const g = new THREE.Group();
@@ -2278,6 +2281,9 @@
   let toolSpinners = [];
   let shakeAmt = 0;
   let leftSandFill = null;
+  let leftSandFillMat = null;
+  let prevCarriedSand = 0;
+  let fillSettleTimer = 0;
   let cartWheelMeshes = [];
   let sandFillBaseY = -0.14;
   let sandFillMaxH = 0.26;
@@ -2289,7 +2295,8 @@
       roughnessMap: sandRough, color: 0xc89a60, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.22,
       side: THREE.DoubleSide
     });
-    applyTriplanarWoodchip(fillMat, 1.65, 'woodchip-triplanar-carry-v2', true);
+    applyTriplanarWoodchip(fillMat, 1.65, 'woodchip-triplanar-carry-v3', true);
+    leftSandFillMat = fillMat;
     const darkMetal = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.78, roughness: 0.32 });
     const chrome = new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.9, roughness: 0.22 });
     const tireMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.92, metalness: 0.05 });
@@ -3221,11 +3228,22 @@
     if (leftSandFill) {
       const cap = Math.max(1, carryCap());
       const fillFrac = Math.min(1, Math.max(0, carriedSand) / cap);
+      const gainKg = carriedSand - prevCarriedSand;
+      if (gainKg > 0.05 && leftSandFillMat && leftSandFillMat.userData.chipShift) {
+        const cs = leftSandFillMat.userData.chipShift;
+        const step = Math.min(0.65, 0.08 + gainKg * 0.015);
+        cs.x += step * 1.15; cs.y += step * 0.65; cs.z += step * 0.9;
+        fillSettleTimer = 0.28;
+      }
+      prevCarriedSand = carriedSand;
+      if (fillSettleTimer > 0) fillSettleTimer = Math.max(0, fillSettleTimer - dt);
       leftSandFill.visible = fillFrac > 0.002;
       if (leftSandFill.visible) {
         const sY = Math.max(0.05, fillFrac);
         leftSandFill.scale.set(1, sY, 1);
         leftSandFill.position.y = sandFillBaseY + (sandFillMaxH * sY) * 0.5;
+        const wob = fillSettleTimer > 0 ? Math.sin(t * 28) * 0.045 * (fillSettleTimer / 0.28) : 0;
+        leftSandFill.rotation.set(wob, 0, -wob * 0.8);
       }
     }
 
@@ -3556,7 +3574,12 @@
       // Smooth continuous rising woodchip pile + falling waterfall cascade for THIS lane!
       const lGap = ln.loadKg - ln.visualLoadKg;
       if (Math.abs(lGap) > 0.05) {
-        ln.visualLoadKg += lGap * (1 - Math.exp(-3.4 * dt));
+        const delta = lGap * (1 - Math.exp(-3.4 * dt));
+        ln.visualLoadKg += delta;
+        if (delta > 0.02 && truckChipMat.userData.chipShift) {
+          const tcs = truckChipMat.userData.chipShift;
+          tcs.x += delta * 0.018; tcs.y += delta * 0.012; tcs.z += delta * 0.015;
+        }
         if (Math.abs(ln.loadKg - ln.visualLoadKg) < 0.15) ln.visualLoadKg = ln.loadKg;
         if (ln.queue[0]) applyTruckLoadVisual(ln.queue[0], Math.min(1, Math.max(0, ln.visualLoadKg / truckCapKg())));
       }
