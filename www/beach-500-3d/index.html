@@ -1565,7 +1565,8 @@
   const departingTrucks = [];
   for (let i = 0; i < QUEUE_COUNT; i++) {
     const tr = buildTruckEntity();
-    tr.group.position.z = dtZ - i * truckSlotGap();
+    const g = truckSlotGap();
+    tr.group.position.z = i === 0 ? dtZ : (i === 1 ? dtZ - g : Math.min(-64 - (i - 2) * g, dtZ - i * g));
     truckQueue.push(tr);
   }
   let dumpTruckGroup = truckQueue[0].group;
@@ -2376,7 +2377,8 @@
     truckLoadKg = 0; visualTruckLoadKg = 0; pourStreamTimer = 0;
     const gap = truckSlotGap();
     const backTruck = truckQueue[truckQueue.length - 1];
-    const spawnZ = (backTruck ? backTruck.group.position.z : dtZ - gap * 2) - gap;
+    // ALWAYS spawn strictly OUTSIDE the North shutter (z = -48) so the truck visibly drives in from outside!
+    const spawnZ = Math.min(-92, (backTruck ? backTruck.group.position.z : -48) - gap);
     const fresh = buildTruckEntity();
     fresh.group.position.z = spawnZ;
     truckQueue.push(fresh);
