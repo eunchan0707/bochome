@@ -1307,8 +1307,12 @@
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform vec3 uChipShift;\n' + vDecl)
         .replace('#include <map_fragment>', `
-          vec3 triW = pow( abs( vTriNorm ), vec3( 4.0 ) );
-          triW /= max( triW.x + triW.y + triW.z, 0.0001 );
+          // Ultra-sharp triplanar weights: ZERO semi-transparent 3-layer ghosting on 45° slopes!
+          vec3 triAn = abs( vTriNorm );
+          vec3 triW = pow( max( triAn - 0.32, vec3( 0.0 ) ), vec3( 6.0 ) );
+          float triSum = triW.x + triW.y + triW.z;
+          if ( triSum < 0.0001 ) { triW = pow( triAn, vec3( 24.0 ) ); triSum = max( triW.x + triW.y + triW.z, 0.0001 ); }
+          triW /= triSum;
           const float triS = ${triScale.toFixed(3)};
           vec3 triP = vTriPos + uChipShift;
           vec2 triUvX = triP.zy * triS;
@@ -1361,7 +1365,7 @@
     flatShading: false,
     side: THREE.DoubleSide
   });
-  applyTriplanarWoodchip(sandMat, 0.24, 'woodchip-triplanar-v2');
+  applyTriplanarWoodchip(sandMat, 0.24, 'woodchip-triplanar-v3');
   const sandMesh = new THREE.Mesh(sandGeo, sandMat);
   sandMesh.castShadow = true;
   sandMesh.receiveShadow = true;
@@ -1672,7 +1676,7 @@
     map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(1.55, 1.55),
     roughnessMap: sandRough, color: 0xaa7c49, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.12
   });
-  applyTriplanarWoodchip(chunkMat, 0.85, 'woodchip-triplanar-chunk-v2', true);
+  applyTriplanarWoodchip(chunkMat, 0.85, 'woodchip-triplanar-chunk-v3', true);
   function feedBeltSand(grains) {
     // Player always carries dug sand manually up to container cap; only the haul-bot pickup auto-feeds the belt!
     carriedSand = Math.min(carryCap(), carriedSand + Math.max(0, grains));
@@ -1831,7 +1835,7 @@
     roughnessMap: sandRough, color: 0xaa7c49, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.12,
     side: THREE.DoubleSide
   });
-  applyTriplanarWoodchip(truckChipMat, 0.42, 'woodchip-triplanar-truck-v4', true);
+  applyTriplanarWoodchip(truckChipMat, 0.42, 'woodchip-triplanar-truck-v5', true);
 
   function buildTruckEntity() {
     const g = new THREE.Group();
@@ -2382,7 +2386,7 @@
       roughnessMap: sandRough, color: 0xaa7c49, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.12,
       side: THREE.DoubleSide
     });
-    applyTriplanarWoodchip(fillMat, 1.65, 'woodchip-triplanar-carry-v3', true);
+    applyTriplanarWoodchip(fillMat, 1.65, 'woodchip-triplanar-carry-v4', true);
     leftSandFillMat = fillMat;
     const darkMetal = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.78, roughness: 0.32 });
     const chrome = new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.9, roughness: 0.22 });
@@ -2439,9 +2443,9 @@
       // Dual long wooden handles angled back toward the player + rubber grips + frame legs
       [-0.24, 0.24].forEach(xo => {
         const h = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.92, 10), woodMat);
-        h.rotation.x = Math.PI / 2 - 0.10; h.position.set(xo, -0.10, 0.28);
+        h.rotation.x = Math.PI / 2 - 0.10; h.position.set(xo, -0.195, 0.30);
         const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.16, 10), gripMat);
-        grip.rotation.x = Math.PI / 2 - 0.10; grip.position.set(xo, -0.055, 0.72);
+        grip.rotation.x = Math.PI / 2 - 0.10; grip.position.set(xo, -0.15, 0.74);
         const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.52, 8), darkMetal);
         rail.rotation.x = Math.PI / 2 + 0.12; rail.position.set(xo * 0.65, -0.16, -0.26);
         const leg = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.22, 0.028), darkMetal);
