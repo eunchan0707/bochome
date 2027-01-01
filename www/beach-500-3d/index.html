@@ -193,10 +193,7 @@
   <div class="drawer">
     <div class="drawer-head">
       <div><span class="drawer-title" id="shopTitleTxt">🌳 스킬 트리</span><span class="drawer-money" id="shopMoneyTxt">$0</span></div>
-      <div style="display:flex;gap:8px;align-items:center;">
-        <button id="saveOpenBtn2" type="button" style="height:36px;padding:0 11px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#fde68a;font-size:12px;font-weight:700;cursor:pointer;">💾 복구·백업</button>
-        <button class="close-btn" id="drawerCloseBtn" type="button">×</button>
-      </div>
+      <button class="close-btn" id="drawerCloseBtn" type="button">×</button>
     </div>
     <div class="drawer-body">
       <div class="tree-stats" id="treeStats"></div>
@@ -224,32 +221,9 @@
   <div class="modal">
     <h3>처음부터 다시 숨길까요?</h3>
     <p>10억 톤 우드칩 더미와 모든 업그레이드·출하 기록이 초기화되고,<br>새 위치에 클립 1개가 다시 묻힙니다.</p>
-    <div style="margin:0 0 12px;">
-      <button id="saveOpenBtn" type="button" style="width:100%;height:42px;border-radius:11px;border:1px solid #f59e0b;background:rgba(245,158,11,0.16);color:#fef3c7;font-size:13px;font-weight:700;cursor:pointer;">💾 저장 기록 스캔·복구 / 백업 코드</button>
-    </div>
     <div class="modal-btns">
       <button class="m-cancel" id="resetCancelBtn" type="button">취소</button>
       <button class="m-ok" id="resetConfirmBtn" type="button">초기화</button>
-    </div>
-  </div>
-</div>
-
-<!-- Save Backup & Legacy Recovery Modal -->
-<div class="modal-bg" id="saveModal">
-  <div class="modal" style="max-width:440px;width:92%;max-height:86vh;overflow-y:auto;text-align:left;">
-    <h3 style="margin-bottom:6px;">💾 저장 기록 복구 · 백업</h3>
-    <p style="font-size:12.5px;margin-bottom:10px;opacity:0.86;">이 브라우저 안에 남아 있는 예전 버전(<code>v1~v10</code>) 저장을 전부 찾아 보여드려요.</p>
-    <div id="saveSlotList" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;"></div>
-    <div style="border-top:1px solid rgba(148,163,184,0.28);padding-top:12px;">
-      <div style="font-size:12.5px;font-weight:700;margin-bottom:6px;color:#fde68a;">다른 브라우저로 옮기기 (저장 코드)</div>
-      <div style="display:flex;gap:8px;margin-bottom:8px;">
-        <button id="saveExportBtn" type="button" style="flex:1;height:40px;border-radius:10px;border:1px solid #38bdf8;background:rgba(56,189,248,0.16);color:#e0f2fe;font-size:12.5px;font-weight:700;cursor:pointer;">코드 복사</button>
-        <button id="saveImportBtn" type="button" style="flex:1;height:40px;border-radius:10px;border:1px solid #22c55e;background:rgba(34,197,94,0.16);color:#dcfce7;font-size:12.5px;font-weight:700;cursor:pointer;">코드 불러오기</button>
-      </div>
-      <textarea id="saveCodeBox" placeholder="여기에 저장 코드가 생성되거나, 복사한 코드를 붙여넣고 [코드 불러오기]를 누르세요" style="width:100%;height:76px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#f8fafc;padding:8px;font-size:11px;font-family:monospace;resize:none;box-sizing:border-box;"></textarea>
-    </div>
-    <div class="modal-btns" style="margin-top:12px;">
-      <button class="m-cancel" id="saveCloseBtn" type="button" style="width:100%;">닫기</button>
     </div>
   </div>
 </div>
@@ -2841,124 +2815,6 @@
   document.getElementById('resetOpenBtn').addEventListener('click', () => resetModal.classList.add('open'));
   document.getElementById('resetCancelBtn').addEventListener('click', () => resetModal.classList.remove('open'));
   document.getElementById('resetConfirmBtn').addEventListener('click', () => { fullReset(); resetModal.classList.remove('open'); });
-
-  // ---------- Save Scanner / Legacy Recovery / Export-Import ----------
-  const saveModal = document.getElementById('saveModal');
-  const saveSlotList = document.getElementById('saveSlotList');
-  const saveCodeBox = document.getElementById('saveCodeBox');
-  function scanSavePrefixes() {
-    const pfxs = new Set();
-    try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i) || '';
-        const m = k.match(/^(bnail3d_v\d+_|b500_3d_)/);
-        if (m) pfxs.add(m[1]);
-      }
-    } catch {}
-    const list = [];
-    pfxs.forEach(p => {
-      const read = sub => {
-        try { const v = localStorage.getItem(p + sub); return v === null ? null : JSON.parse(v); } catch { return null; }
-      };
-      const money = Number(read('money')) || 0;
-      const grains = Number(read('grainsRemoved')) || Number(read('dug')) || 0;
-      const wIdx = Number(read('weaponIdx'));
-      const tIdx = Number(read('truckIdx')) || 0;
-      const shipped = Number(read('trucksShipped')) || 0;
-      const keys = [];
-      try {
-        for (let i = 0; i < localStorage.length; i++) {
-          const k = localStorage.key(i) || '';
-          if (k.startsWith(p)) keys.push(k);
-        }
-      } catch {}
-      list.push({ pfx: p, money, grains, wIdx: Number.isFinite(wIdx) ? wIdx : -1, tIdx, shipped, keyCount: keys.length });
-    });
-    list.sort((a, b) => (b.wIdx - a.wIdx) || (b.grains - a.grains) || (b.money - a.money));
-    return list;
-  }
-  function renderSaveSlots() {
-    const slots = scanSavePrefixes();
-    if (!slots.length) {
-      saveSlotList.innerHTML = '<div style="font-size:12.5px;color:#94a3b8;padding:10px;background:#0f172a;border-radius:10px;">이 브라우저에는 저장된 기록이 아직 없어요.</div>';
-      return;
-    }
-    saveSlotList.innerHTML = slots.map(s => {
-      const isCur = s.pfx === KEY_PREFIX;
-      const wName = s.wIdx >= 0 && WEAPONS[s.wIdx] ? (WEAPONS[s.wIdx].emo + ' ' + WEAPONS[s.wIdx].name) : '기본 막삽';
-      const label = s.pfx.replace(/_$/, '');
-      return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:11px;background:#0f172a;border:1px solid ' + (isCur ? '#f59e0b' : '#334155') + ';">' +
-        '<div style="font-size:12px;line-height:1.45;color:#e2e8f0;">' +
-          '<div style="font-weight:700;color:' + (isCur ? '#fde68a' : '#7dd3fc') + ';">' + label + (isCur ? ' (현재)' : '') + ' · ' + s.keyCount + '키</div>' +
-          '<div>$' + Math.floor(s.money).toLocaleString('en-US') + ' · ' + fmtMass(s.grains) + ' · ' + wName + '</div>' +
-        '</div>' +
-        (isCur
-          ? '<span style="font-size:11px;color:#fde68a;font-weight:700;white-space:nowrap;">사용 중</span>'
-          : '<button type="button" data-restore-pfx="' + s.pfx + '" style="height:34px;padding:0 10px;border-radius:9px;border:none;background:#f59e0b;color:#111827;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">불러오기</button>') +
-      '</div>';
-    }).join('');
-  }
-  function openSaveModal() {
-    resetModal.classList.remove('open');
-    drawerBackdrop.classList.remove('open');
-    renderSaveSlots();
-    saveModal.classList.add('open');
-  }
-  document.getElementById('saveOpenBtn').addEventListener('click', openSaveModal);
-  const saveOpenBtn2 = document.getElementById('saveOpenBtn2');
-  if (saveOpenBtn2) saveOpenBtn2.addEventListener('click', openSaveModal);
-  document.getElementById('saveCloseBtn').addEventListener('click', () => saveModal.classList.remove('open'));
-  saveSlotList.addEventListener('click', e => {
-    const btn = e.target.closest('[data-restore-pfx]');
-    if (!btn) return;
-    const pfx = btn.dataset.restorePfx;
-    try {
-      const toCopy = [];
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i) || '';
-        if (k.startsWith(pfx)) toCopy.push([k.slice(pfx.length), localStorage.getItem(k)]);
-      }
-      if (!toCopy.length) return;
-      toCopy.forEach(([sub, val]) => {
-        if (sub === 'migrated_v9') return;
-        localStorage.setItem(KEY_PREFIX + sub, val);
-      });
-      localStorage.setItem(KEY_PREFIX + 'migrated_v9', '1');
-      showToast('💾 ' + pfx.replace(/_$/, '') + ' 기록을 불러왔어요! 새로고침합니다', 'rare');
-      setTimeout(() => location.reload(), 650);
-    } catch {
-      showToast('불러오기 중 오류가 났어요');
-    }
-  });
-  document.getElementById('saveExportBtn').addEventListener('click', () => {
-    try {
-      saveState();
-      const obj = {};
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i) || '';
-        if (k.startsWith(KEY_PREFIX) && k !== KEY_PREFIX + 'terrain') obj[k.slice(KEY_PREFIX.length)] = localStorage.getItem(k);
-      }
-      const code = btoa(unescape(encodeURIComponent(JSON.stringify({ v: 10, d: obj }))));
-      saveCodeBox.value = code;
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).catch(() => {});
-      showToast('📋 저장 코드가 복사됐어요! 다른 브라우저에 붙여넣으세요', 'rare');
-    } catch {
-      showToast('코드 생성에 실패했어요');
-    }
-  });
-  document.getElementById('saveImportBtn').addEventListener('click', () => {
-    try {
-      const raw = (saveCodeBox.value || '').trim();
-      if (!raw) { showToast('먼저 저장 코드를 붙여넣어 주세요'); return; }
-      const parsed = JSON.parse(decodeURIComponent(escape(atob(raw))));
-      if (!parsed || !parsed.d || typeof parsed.d !== 'object') throw new Error('bad');
-      Object.keys(parsed.d).forEach(sub => localStorage.setItem(KEY_PREFIX + sub, String(parsed.d[sub])));
-      showToast('💾 저장 코드 복구 완료! 새로고침합니다', 'rare');
-      setTimeout(() => location.reload(), 650);
-    } catch {
-      showToast('저장 코드 형식이 올바르지 않아요');
-    }
-  });
   document.getElementById('winCloseBtn').addEventListener('click', () => document.getElementById('winModal').classList.remove('open'));
   document.getElementById('winRestartBtn').addEventListener('click', () => {
     if (state.tierIdx + 1 < CLIP_TIERS.length) state.tierIdx += 1;
