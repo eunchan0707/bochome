@@ -292,11 +292,11 @@
 
   // ---------- REAL-WORLD TOOLS (Default wIdx=-1 is basic 막삽 5kg; upgrades in kg/dig) ----------
   const WEAPONS = [
-    { idx: 0, emo: '⛏️', name: '대형 각삽',        desc: '한 번에 15kg씩 크게',        cost: 10,    gps: 60,    tap: 15,    rad: 0.78, depth: 0.008, col: 0x475569 },
-    { idx: 1, emo: '🥄', name: '양손 스쿠프',      desc: '한 번에 60kg씩 퍼내기',      cost: 45,    gps: 240,   tap: 60,    rad: 1.02, depth: 0.015, col: 0xd97706 },
-    { idx: 2, emo: '💨', name: '공기 흡입기',      desc: '한 번에 400kg씩 빨아내기',   cost: 350,   gps: 1600,  tap: 400,   rad: 1.32, depth: 0.028, col: 0x0284c7 },
-    { idx: 3, emo: '🚧', name: '미니 굴삭기',      desc: '한 번에 2.5톤씩 굴착',       cost: 2500,  gps: 10000, tap: 2500,  rad: 1.78, depth: 0.048, col: 0xf59e0b },
-    { idx: 4, emo: '🦾', name: '집게 굴착기',        desc: '한 번에 12톤씩 집어 상차',  cost: 15000, gps: 48000, tap: 12000, rad: 2.35, depth: 0.075, col: 0xeab308 }
+    { idx: 0, emo: '⛏️', name: '대형 각삽',        desc: '한 번에 15kg씩 크게',        cost: 10,    gps: 60,    tap: 15,    rad: 0.92, depth: 0.16, col: 0x475569 },
+    { idx: 1, emo: '🥄', name: '양손 스쿠프',      desc: '한 번에 60kg씩 퍼내기',      cost: 45,    gps: 240,   tap: 60,    rad: 1.25, depth: 0.28, col: 0xd97706 },
+    { idx: 2, emo: '💨', name: '공기 흡입기',      desc: '한 번에 400kg씩 빨아내기',   cost: 350,   gps: 1600,  tap: 400,   rad: 1.65, depth: 0.45, col: 0x0284c7 },
+    { idx: 3, emo: '🚧', name: '미니 굴삭기',      desc: '한 번에 2.5톤씩 굴착',       cost: 2500,  gps: 10000, tap: 2500,  rad: 2.25, depth: 0.72, col: 0xf59e0b },
+    { idx: 4, emo: '🦾', name: '집게 굴착기',        desc: '한 번에 12톤씩 집어 상차',  cost: 15000, gps: 48000, tap: 12000, rad: 3.10, depth: 1.15, col: 0xeab308 }
   ];
 
   const HAND_UPG = [
@@ -568,7 +568,7 @@
   }
   function curDepth() {
     const w = curWeapon();
-    return (w ? w.depth : 0.0025) * (1 + (state.upg.biggerArea || 0) * 0.08);
+    return (w ? w.depth : 0.08) * (1 + (state.upg.biggerArea || 0) * 0.08);
   }
 
   // Audio (realistic noise-filtered sand/air/boom SFX)
@@ -898,9 +898,9 @@
     });
   }
 
-  // HUGE 3-Lane Woodchip Recycling Factory (148m x 96m, x: -48..+100) with 3 Parallel Drive-Through Shutters!
+  // MEGA 3-Lane Woodchip Recycling Factory (196m x 156m x 52m high!)
   {
-    const Wx0 = -48, Wx1 = 100, Wz0 = -48, Wz1 = 48, H = 26, lowerH = 5.5;
+    const Wx0 = -96, Wx1 = 100, Wz0 = -78, Wz1 = 78, H = 52, lowerH = 8.0;
     const lenX = Wx1 - Wx0, midX = (Wx0 + Wx1) / 2;
     const lenZ = Wz1 - Wz0, midZ = (Wz0 + Wz1) / 2;
     const concTex = (() => {
@@ -984,12 +984,12 @@
     const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(lenX, lenZ), roofMat);
     ceiling.rotation.x = Math.PI / 2; ceiling.position.set(midX, H, midZ); scene.add(ceiling);
     const ledMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
-    for (let z = -32; z <= 32; z += 16) {
-      const truss = new THREE.Mesh(new THREE.BoxGeometry(lenX, 1.1, 0.85), steelBeamMat);
-      truss.position.set(midX, H - 0.8, z); scene.add(truss);
-      [-26, 0, 26, 56.8, 71.0, 85.2].forEach(lx => {
-        const fix = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.25, 1.4), ledMat);
-        fix.position.set(lx, H - 1.38, z); scene.add(fix);
+    for (let z = -60; z <= 60; z += 24) {
+      const truss = new THREE.Mesh(new THREE.BoxGeometry(lenX, 1.5, 1.1), steelBeamMat);
+      truss.position.set(midX, H - 1.1, z); scene.add(truss);
+      [-64, -32, 0, 28, 56.8, 71.0, 85.2].forEach(lx => {
+        const fix = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.3, 1.8), ledMat);
+        fix.position.set(lx, H - 1.8, z); scene.add(fix);
       });
     }
 
@@ -1002,48 +1002,47 @@
       const count = 4 - row;
       for (let k = 0; k < count; k++) {
         const log = new THREE.Mesh(logGeo, [barkMat, cutEndMat, cutEndMat]);
-        log.position.set(-34, 0.78 + row * 1.28, -28 + (k - (count - 1) / 2) * 1.62);
+        log.position.set(-76, 0.78 + row * 1.28, -46 + (k - (count - 1) / 2) * 1.62);
         log.castShadow = true; log.receiveShadow = true;
         scene.add(log);
       }
     }
-    // Wall-mounted Industrial Wood Chipper Chute entering straight through the front (North) wall (z=-48)
+    // Wall-mounted Industrial Wood Chipper Chute entering high through the front (North) wall (z=-78, y=46m)
     const chipperG = new THREE.Group();
-    const chWallZ = -47.6;
+    const chWallZ = -77.6;
     const chBodyMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.55, metalness: 0.55 });
     const chDuctMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.48, metalness: 0.65 });
     const chSealMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.82, metalness: 0.25 });
+    const chX = -18;
     // Sealed solid steel bulkhead & safety collar closing off the North wall pass-through
-    const wallPlate = new THREE.Mesh(new THREE.BoxGeometry(12.6, 8.2, 0.9), steelBeamMat);
-    wallPlate.position.set(0, 23.6, chWallZ);
-    const wallInnerSeal = new THREE.Mesh(new THREE.BoxGeometry(9.6, 5.6, 1.05), chSealMat);
-    wallInnerSeal.position.set(0, 23.6, chWallZ);
-    const wallFrameTop = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.75, 1.2), shutterMat);
-    wallFrameTop.position.set(0, 27.6, chWallZ + 0.15);
-    const wallFrameBot = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.75, 1.2), shutterMat);
-    wallFrameBot.position.set(0, 19.6, chWallZ + 0.15);
+    const wallPlate = new THREE.Mesh(new THREE.BoxGeometry(15.6, 10.2, 1.1), steelBeamMat);
+    wallPlate.position.set(chX, 46.5, chWallZ);
+    const wallInnerSeal = new THREE.Mesh(new THREE.BoxGeometry(11.6, 6.8, 1.25), chSealMat);
+    wallInnerSeal.position.set(chX, 46.5, chWallZ);
+    const wallFrameTop = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.9, 1.4), shutterMat);
+    wallFrameTop.position.set(chX, 51.4, chWallZ + 0.15);
+    const wallFrameBot = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.9, 1.4), shutterMat);
+    wallFrameBot.position.set(chX, 41.6, chWallZ + 0.15);
     // Blue chipper housing flush against the sealed North wall
-    const chBody = new THREE.Mesh(new THREE.BoxGeometry(8.8, 4.8, 5.2), chBodyMat);
-    chBody.position.set(0, 23.6, chWallZ + 2.6);
-    // Continuous angled discharge chute running from the wall housing to the top of the woodchip pile
-    const chuteLen = 43.2;
-    const chSpout = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.5, chuteLen), chDuctMat);
-    chSpout.position.set(0, 22.1, chWallZ + 5.0 + chuteLen / 2);
-    chSpout.rotation.x = 0.085;
-    // Heavy wall-anchored steel bracket frame & ceiling hanger straps (no freestanding legs inside the pile area)
-    [-2.0, 2.0].forEach(ox => {
-      const sideRib = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.9, 0.6), shutterMat);
-      sideRib.position.set(ox, 22.6, -26);
+    const chBody = new THREE.Mesh(new THREE.BoxGeometry(10.8, 5.8, 6.4), chBodyMat);
+    chBody.position.set(chX, 46.5, chWallZ + 3.2);
+    // Continuous angled discharge chute running from the wall housing to the top of the 44m mega pile
+    const chuteLen = 74.0;
+    const chSpout = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.0, chuteLen), chDuctMat);
+    chSpout.position.set(chX, 44.8, chWallZ + 6.0 + chuteLen / 2);
+    chSpout.rotation.x = 0.055;
+    [-2.4, 2.4].forEach(ox => {
+      const sideRib = new THREE.Mesh(new THREE.BoxGeometry(0.38, 3.4, 0.7), shutterMat);
+      sideRib.position.set(chX + ox, 45.1, -42);
       chipperG.add(sideRib);
-      const hanger1 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 6.2, 0.28), steelBeamMat);
-      hanger1.position.set(ox, 26.2, -32);
-      const hanger2 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 6.8, 0.28), steelBeamMat);
-      hanger2.position.set(ox, 25.8, -14);
+      const hanger1 = new THREE.Mesh(new THREE.BoxGeometry(0.34, 8.2, 0.34), steelBeamMat);
+      hanger1.position.set(chX + ox, 48.2, -52);
+      const hanger2 = new THREE.Mesh(new THREE.BoxGeometry(0.34, 8.6, 0.34), steelBeamMat);
+      hanger2.position.set(chX + ox, 48.0, -24);
       chipperG.add(hanger1, hanger2);
     });
-    // Downward discharge hood & yellow safety lip pouring directly onto the pile peak
-    const chLip = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.4, 2.6), shutterMat);
-    chLip.position.set(0, 19.8, -0.8);
+    const chLip = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.8, 3.2), shutterMat);
+    chLip.position.set(chX, 42.6, -1.6);
     chLip.rotation.x = 0.42;
     chipperG.add(wallPlate, wallInnerSeal, wallFrameTop, wallFrameBot, chBody, chSpout, chLip);
     scene.add(chipperG);
@@ -1059,8 +1058,8 @@
     g.add(top, box, sign); g.position.set(0, 0, 35.5); scene.add(g);
   }
 
-  // ---------- GIANT HIGH-RES SAND MOUNTAIN (68x68m WIDE, 22m TALL!) ----------
-  const M_SIZE = 68, M_SEG = 128;
+  // ---------- MEGA HIGH-RES WOODCHIP MOUNTAIN (128x128m grid, 44m TALL, stops clear of conveyor!) ----------
+  const M_SIZE = 128, M_SEG = 128;
   const sandGeo = new THREE.PlaneGeometry(M_SIZE, M_SIZE, M_SEG, M_SEG);
   sandGeo.rotateX(-Math.PI / 2);
   const posAttr = sandGeo.attributes.position;
@@ -1083,10 +1082,10 @@
     let sum = 0;
     for (let i = 0; i < posAttr.count; i++) {
       const x = posAttr.getX(i), z = posAttr.getZ(i);
-      const d = Math.hypot(x * 0.9, (z + 2) * 1.05);
-      const core = Math.max(0, 1 - d / 31.5);
-      let h = Math.pow(core, 1.38) * 22.0;
-      if (h > 0.05) h += (Math.sin(x * 0.24 + z * 0.12) * 0.58 + Math.cos(z * 0.28 - x * 0.16) * 0.48) * Math.min(1, core * 1.8);
+      const d = Math.hypot((x + 18) * 0.96, z * 0.96);
+      const core = Math.max(0, 1 - d / 42.5);
+      let h = Math.pow(core, 1.32) * 44.0;
+      if (h > 0.05) h += (Math.sin(x * 0.2 + z * 0.12) * 0.95 + Math.cos(z * 0.24 - x * 0.15) * 0.82) * Math.min(1, core * 1.8);
       // Push non-mountain edge cleanly deep below concrete floor (y = 0) to prevent ANY Z-fighting
       h = h <= 0.04 ? -0.45 : h;
       posAttr.setY(i, h);
@@ -1101,7 +1100,13 @@
   initMountainHeights();
 
   // Persist deformed mountain heightmap as compact Uint16 base64 (~44KB, 0.4mm precision!)
-  const H_MIN = -0.5, H_SPAN = 26.0;
+  const H_MIN = -0.5, H_SPAN = 52.0;
+  try {
+    if (localStorage.getItem(KEY_PREFIX + 'mtn_ver') !== 'mega44') {
+      localStorage.removeItem(KEY_PREFIX + 'terrain');
+      localStorage.setItem(KEY_PREFIX + 'mtn_ver', 'mega44');
+    }
+  } catch {}
   let terrainDirty = false;
   let terrainSaveTimer = null;
   function saveTerrainNow() {
@@ -1381,7 +1386,7 @@
       swivel.position.set(bodyPos.x, bodyPos.y - 0.22, bodyPos.z);
       rig.add(poleM, baseP, collar, swivel);
     } else {
-      const topY = Math.max(bodyPos.y + 3.0, 29.0);
+      const topY = Math.max(bodyPos.y + 3.0, 52.0);
       const h = topY - (bodyPos.y + 0.18);
       const hanger = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, h, 8), cctvMountMat);
       hanger.position.set(bodyPos.x, bodyPos.y + 0.18 + h / 2, bodyPos.z);
@@ -2439,7 +2444,7 @@
           posAttr.setY(i, nextY); colorByHeight(i, Math.max(0, nextY)); removed += delta;
           // Combine thickness (0..0.65m) and brush depth ratio so thin spikes/cones never yield 100%!
           const depthRatio = Math.min(1, delta / Math.max(0.0001, depth * fall));
-          const thickRatio = Math.min(1, curY / 0.65);
+          const thickRatio = Math.min(1, curY / 1.1);
           weightedMass += fall * depthRatio * thickRatio;
         }
       }
@@ -2989,8 +2994,8 @@
       } else if (isCarryFull()) { notifyCarryFull(); }
     } else if (moving) {
       const spd = 8.6 * dt, s = Math.sin(player.yaw), c = Math.cos(player.yaw);
-      player.x = Math.max(-45, Math.min(94, player.x + (mx * c + mz * s) * spd));
-      player.z = Math.max(-45, Math.min(45, player.z + (mz * c - mx * s) * spd));
+      player.x = Math.max(-92, Math.min(94, player.x + (mx * c + mz * s) * spd));
+      player.z = Math.max(-74, Math.min(74, player.z + (mz * c - mx * s) * spd));
     }
     const targetY = getHeightAt(player.x, player.z) + 2.3;
     player.y += (targetY - player.y) * (1 - Math.exp(-14 * dt));
