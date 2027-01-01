@@ -181,7 +181,7 @@
     <button class="skill-btn charge" id="chargeBtn" type="button">⚡ 돌진</button>
     <button class="skill-btn cannon" id="cannonBtn" type="button">🦀 대포</button>
   </div>
-  <button class="dig-btn" id="digBtn" type="button">파기<span id="digSubTxt">5kg</span></button>
+  <button class="dig-btn" id="digBtn" type="button">파기<span id="digSubTxt">1kg</span></button>
 </div>
 
 <button class="nail-cta" id="shipBtn" type="button" style="background:linear-gradient(135deg,#16a34a,#15803d);border-color:#bbf7d0;display:none;">🚚 출하하기!</button>
@@ -540,7 +540,7 @@
   function isCarryFull() { return carriedSand >= carryCap(); }
   function singleTapGrains() {
     const w = curWeapon();
-    if (!w) return 5 * (buffStream > 0 ? 4 : 1) * (isDualActive() ? 2 : 1); // Default 막삽 = 5kg!
+    if (!w) return 1 * (buffStream > 0 ? 4 : 1) * (isDualActive() ? 2 : 1); // Default 막삽 = 1kg!
     return Math.round((w.tap || Math.max(5, w.gps * 0.22)) * effMult());
   }
   function holdGps() {
