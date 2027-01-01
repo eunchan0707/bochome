@@ -181,7 +181,7 @@
     <button class="skill-btn charge" id="chargeBtn" type="button">⚡ 돌진</button>
     <button class="skill-btn cannon" id="cannonBtn" type="button">🦀 대포</button>
   </div>
-  <button class="dig-btn" id="digBtn" type="button">파기<span id="digSubTxt">1알</span></button>
+  <button class="dig-btn" id="digBtn" type="button">파기<span id="digSubTxt">5kg</span></button>
 </div>
 
 <button class="nail-cta" id="pourBtn" type="button" style="background:linear-gradient(135deg,#f59e0b,#d97706);border-color:#fde68a;">🪣 투입구에 쏟기!</button>
@@ -219,7 +219,7 @@
 <div class="modal-bg" id="resetModal">
   <div class="modal">
     <h3>처음부터 다시 숨길까요?</h3>
-    <p>모래산 10억 알과 모든 업그레이드가 초기화되고,<br>새 위치에 클립 1개가 다시 묻힙니다.</p>
+    <p>10억 톤 흙더미와 모든 업그레이드·출하 기록이 초기화되고,<br>새 위치에 클립 1개가 다시 묻힙니다.</p>
     <div class="modal-btns">
       <button class="m-cancel" id="resetCancelBtn" type="button">취소</button>
       <button class="m-ok" id="resetConfirmBtn" type="button">초기화</button>
@@ -245,14 +245,18 @@
   'use strict';
   if (!window.THREE) { document.getElementById('noWebgl').style.display = 'flex'; return; }
 
-  const TOTAL_GRAINS = 1000000000;
-  const KEY_PREFIX = 'bnail3d_v8_';
+  // Internal mass unit = kg. 1,000,000,000,000 kg = 1,000,000,000 t (10억 톤!)
+  const TOTAL_GRAINS = 1000000000000;
+  const TRUCK_CAP_KG = 25000;  // 25-ton dump truck
+  const TRUCK_PAY_USD = 60;    // Real-world Korea avg ~80,000 KRW (~$60) per 25t load
+  const KEY_PREFIX = 'bnail3d_v9_';
 
-  // ---------- CONTAINERS (Realistic one-hand bucket -> wheeled wheelbarrow -> mini carrier -> conveyor direct!) ----------
+  // ---------- CONTAINERS (Real-world 2025/2026 Korea prices in USD, caps in kg) ----------
   const CONTAINERS = [
-    { idx: 0, emo: '🪣', name: '바케스',          cap: 500,     cost: 0,   sub: '기본 · 500알' },
-    { idx: 1, emo: '🛒', name: '구루마 (손수레)', cap: 10000,   cost: 35,  sub: '10,000알 적재' },
-    { idx: 2, emo: '🚜', name: '미니 캐리어',     cap: 1000000, cost: 180, sub: '1,000,000알 적재' }
+    { idx: 0, emo: '🪣', name: '10L 바케스',      cap: 20,    cost: 0,    sub: '기본 · 20kg' },
+    { idx: 1, emo: '🛒', name: '외바퀴 구루마',   cap: 150,   cost: 45,   sub: '150kg 적재' },
+    { idx: 2, emo: '🚜', name: '이륜 미니 캐리어', cap: 500,   cost: 120,  sub: '500kg 적재' },
+    { idx: 3, emo: '🚛', name: '전동 덤프 카트',  cap: 3000,  cost: 1200, sub: '3.0t 적재' }
   ];
 
   // ---------- 6-TIER CLIP COLLECTION ----------
@@ -265,14 +269,13 @@
     { idx: 5, emo: '👑', name: '전설의 왕클립',   bonusTxt: '도감 올클리어!',  coinBonus: 1.0, digMult: 1.5, col: 0xfde047, metal: 0.95, rough: 0.12, emis: 0x713f12, ringCol: 0xf472b6 }
   ];
 
-  // ---------- 1:1 MECHANISM DEFINITIONS (Original Sand/Sea-Creature/Nail Theme) ----------
+  // ---------- REAL-WORLD TOOLS (Default wIdx=-1 is basic 막삽 5kg; upgrades in kg/dig) ----------
   const WEAPONS = [
-    { idx: 0, emo: '🥄', name: '숟가락',          desc: '한 번에 10알씩 뜨기',                   cost: 8,   gps: 60,     tap: 10,    rad: 0.50, depth: 0.003, col: 0xe2e8f0 },
-    { idx: 1, emo: '🪴', name: '모종삽',          desc: '한 번에 50알씩 파내기',                 cost: 22,  gps: 300,    tap: 50,    rad: 0.62, depth: 0.006, col: 0xd97706 },
-    { idx: 2, emo: '🪏', name: '그냥 삽',         desc: '한 번에 100알씩 듬뿍',                  cost: 55,  gps: 600,    tap: 100,   rad: 0.78, depth: 0.010, col: 0x64748b },
-    { idx: 3, emo: '⛏️', name: '대형 각삽',       desc: '한 번에 500알씩 크게',                  cost: 120, gps: 3000,   tap: 500,   rad: 1.02, depth: 0.018, col: 0x475569 },
-    { idx: 4, emo: '💨', name: '공기 송풍기',     desc: '한 번에 3,000알씩 날리기',              cost: 240, gps: 18000,  tap: 3000,  rad: 1.32, depth: 0.032, col: 0x0284c7 },
-    { idx: 5, emo: '🚧', name: '미니 굴삭기',     desc: '한 번에 25,000알씩 깎기',               cost: 480, gps: 150000, tap: 25000, rad: 1.78, depth: 0.055, col: 0xf59e0b }
+    { idx: 0, emo: '⛏️', name: '대형 각삽',        desc: '한 번에 15kg씩 크게',        cost: 10,    gps: 60,    tap: 15,    rad: 0.78, depth: 0.008, col: 0x475569 },
+    { idx: 1, emo: '🥄', name: '양손 스쿠프',      desc: '한 번에 60kg씩 퍼내기',      cost: 45,    gps: 240,   tap: 60,    rad: 1.02, depth: 0.015, col: 0xd97706 },
+    { idx: 2, emo: '💨', name: '공기 흡입기',      desc: '한 번에 400kg씩 빨아내기',   cost: 350,   gps: 1600,  tap: 400,   rad: 1.32, depth: 0.028, col: 0x0284c7 },
+    { idx: 3, emo: '🚧', name: '미니 굴삭기',      desc: '한 번에 2.5톤씩 굴착',       cost: 2500,  gps: 10000, tap: 2500,  rad: 1.78, depth: 0.048, col: 0xf59e0b },
+    { idx: 4, emo: '🏗️', name: '중형 포크레인(06W)', desc: '한 번에 12톤씩 상차',      cost: 15000, gps: 48000, tap: 12000, rad: 2.35, depth: 0.075, col: 0xeab308 }
   ];
 
   const HAND_UPG = [
@@ -344,11 +347,20 @@
   const isEn = () => uiLang === 'en';
   const fmtMoney = n => '$' + Math.floor(Number(n) || 0).toLocaleString('en-US');
   const fmtNum = n => Math.round(Number(n) || 0).toLocaleString(isEn() ? 'en-US' : 'ko-KR');
+  function fmtMass(kg) {
+    const v = Math.max(0, Number(kg) || 0);
+    if (v < 1000) return Math.round(v).toLocaleString(isEn() ? 'en-US' : 'ko-KR') + 'kg';
+    const tons = v / 1000;
+    if (tons < 100) return tons.toFixed(2) + 't';
+    if (tons < 10000) return tons.toFixed(1) + 't';
+    return Math.round(tons).toLocaleString(isEn() ? 'en-US' : 'ko-KR') + 't';
+  }
 
   const EN_CONTAINERS = [
-    { name: 'Bucket', sub: 'Default · 500 grains' },
-    { name: 'Wheelbarrow', sub: '10,000 cap' },
-    { name: 'Mini Carrier', sub: '1,000,000 cap' }
+    { name: '10L Bucket', sub: 'Default · 20kg' },
+    { name: 'Wheelbarrow', sub: '150kg cap' },
+    { name: 'Mini Carrier', sub: '500kg cap' },
+    { name: 'Electric Dump Cart', sub: '3.0t cap' }
   ];
   const EN_TIERS = [
     { name: 'Wood Clip', bonusTxt: 'Starter Tier' },
@@ -359,8 +371,8 @@
     { name: 'King Clip', bonusTxt: 'All Cleared!' }
   ];
   const EN_WEAPONS = [
-    { name: 'Teaspoon' }, { name: 'Trowel' }, { name: 'Shovel' },
-    { name: 'Big Shovel' }, { name: 'Air Blower' }, { name: 'Mini Excavator' }
+    { name: 'Big Spade' }, { name: '2-Hand Scoop' },
+    { name: 'Air Vacuum' }, { name: 'Mini Excavator' }, { name: 'Excavator (06W)' }
   ];
   const EN_ANIMALS = [
     { name: 'Sand Crab (Cannon)' }, { name: 'Hermit Crab (Cannon)' }, { name: 'Sea Turtle (Cannon)' }
@@ -404,8 +416,8 @@
     document.getElementById('dexOpenBtn').innerHTML = (isEn() ? '📚 Dex ' : '📚 도감 ') + '<span id="dexCountTxt">' + state.collectedClips.length + '/' + CLIP_TIERS.length + '</span>';
     document.querySelector('#resetModal h3').textContent = isEn() ? 'Hide a new clip from scratch?' : '처음부터 다시 숨길까요?';
     document.querySelector('#resetModal p').innerHTML = isEn()
-      ? 'All 1 billion sand grains & upgrades reset,<br>and 1 new clip is hidden inside.'
-      : '모래산 10억 알과 모든 업그레이드가 초기화되고,<br>새 위치에 클립 1개가 다시 묻힙니다.';
+      ? 'All 1 billion tons of dirt, upgrades & truck shipments reset,<br>and 1 new clip is hidden inside.'
+      : '10억 톤 흙더미와 모든 업그레이드·출하 기록이 초기화되고,<br>새 위치에 클립 1개가 다시 묻힙니다.';
     document.getElementById('resetCancelBtn').textContent = isEn() ? 'Cancel' : '취소';
     document.getElementById('resetConfirmBtn').textContent = isEn() ? 'Reset' : '초기화';
     document.querySelector('#winModal h3').textContent = isEn() ? '🎉 Clip Found!!' : '🎉 클립 발견!!';
@@ -415,8 +427,8 @@
   // Realistic arm/tool reach (meters)
   function curReach() {
     const w = curWeapon();
-    if (!w) return 3.2; // Tweezers
-    return [3.6, 4.0, 4.5, 5.0, 6.2, 7.5][w.idx] || 4.0;
+    if (!w) return 4.2; // Basic shovel
+    return [4.6, 5.0, 6.2, 7.5, 9.0][w.idx] || 4.6;
   }
 
   // Bucket/hopper button strictly checks distance AND that player is looking toward hopper!
@@ -463,6 +475,8 @@
     if (typeof carriedSand !== 'undefined') lsSet('carriedSand', Math.round(carriedSand));
     if (typeof pouredTotal !== 'undefined') lsSet('pouredTotal', Math.round(pouredTotal));
     if (typeof pitArrivedGrains !== 'undefined') lsSet('pitArrivedGrains', Math.round(pitArrivedGrains));
+    if (typeof truckLoadKg !== 'undefined') lsSet('truckLoadKg', Math.round(truckLoadKg));
+    if (typeof trucksShipped !== 'undefined') lsSet('trucksShipped', Math.round(trucksShipped));
     if (typeof collectedPickups !== 'undefined') lsSet('collectedPickups', collectedPickups);
     ALL_UPGS.forEach(u => lsSet('u_' + u.id, state.upg[u.id] || 0));
   }
@@ -487,8 +501,8 @@
   function isCarryFull() { return carriedSand >= carryCap(); }
   function singleTapGrains() {
     const w = curWeapon();
-    if (!w) return (state.upg.pick5 ? 10 : 1) * (buffStream > 0 ? 4 : 1) * (isDualActive() ? 2 : 1);
-    return Math.round((w.tap || Math.max(1, w.gps * 0.22)) * effMult());
+    if (!w) return 5 * (buffStream > 0 ? 4 : 1) * (isDualActive() ? 2 : 1); // Default 막삽 = 5kg!
+    return Math.round((w.tap || Math.max(5, w.gps * 0.22)) * effMult());
   }
   function holdGps() {
     const w = curWeapon();
@@ -1136,12 +1150,12 @@
     rt.texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
     return rt;
   });
-  // Defined using pit center (63, z=16, depth=6, W=22, D=22)
+  // 4-Channel CCTV watching the 25-ton Dump Truck loading bay!
   const pitCamSpecs = [
-    { pos: [57.5, 29.0, 26.0],   look: [62.0, -3.2, 16.0], fov: 46 }, // CH1: Overhead
-    { pos: [72.2, -4.0, 6.8],    look: [61.2, -4.6, 16.0], fov: 56 }, // CH2: Pit floor NE corner
-    { pos: [72.2, -4.0, 25.2],   look: [61.2, -4.6, 16.0], fov: 56 }, // CH3: Pit floor SE corner
-    { pos: [53.8, -3.6, 25.2],   look: [61.2, -4.0, 16.0], fov: 58 }  // CH4: Pit floor SW corner (under chute!)
+    { pos: [58.0, 16.5, 29.5], look: [56.8, 1.5, 16.0], fov: 48 }, // CH1: Overhead bay
+    { pos: [56.8, 11.2, 11.0], look: [56.8, 2.2, 16.0], fov: 54 }, // CH2: Truck bed close-up
+    { pos: [65.5,  3.8, 24.5], look: [56.8, 1.8, 16.0], fov: 52 }, // CH3: Front-right truck angle
+    { pos: [50.2,  4.2, 23.0], look: [56.8, 2.8, 16.0], fov: 56 }  // CH4: Chute-to-bed drop view
   ];
   const pitCams = pitCamSpecs.map(sp => {
     const c = new THREE.PerspectiveCamera(sp.fov, 640 / 480, 0.4, 140);
@@ -1183,7 +1197,7 @@
   const divH = new THREE.Mesh(new THREE.PlaneGeometry(4.46, 0.065), divMat); divH.position.set(0, 3.95, 0.175);
   const divV = new THREE.Mesh(new THREE.PlaneGeometry(0.065, 3.36), divMat); divV.position.set(0, 3.95, 0.175);
   // Tiny corner channel labels (CH1..CH4)
-  ['CH1 TOP', 'CH2 NE', 'CH3 SE', 'CH4 SW'].forEach((lbl, qi) => {
+  ['CH1 TOP', 'CH2 BED', 'CH3 BAY', 'CH4 CHUTE'].forEach((lbl, qi) => {
     const lc = document.createElement('canvas'); lc.width = 160; lc.height = 44;
     const lx = lc.getContext('2d');
     lx.fillStyle = 'rgba(0,0,0,0.68)'; lx.fillRect(0, 0, 160, 44);
@@ -1227,23 +1241,17 @@
     if (carriedSand <= 0) return;
     const amt = Math.round(carriedSand);
     carriedSand = 0;
-    const prevEarned = Math.floor(pouredTotal / 1000);
     pouredTotal += amt;
-    const nowEarned = Math.floor(pouredTotal / 1000);
     pendingBeltGrains += amt;
-    // Video-matched economy: 1,000 grains = $1 (2 buckets = $1; wheelbarrow 10k = $10). Accumulated accurately!
-    const baseReward = Math.max(0, nowEarned - prevEarned);
-    const reward = Math.round(baseReward * coinMult());
-    if (reward > 0) { state.money += reward; state.totalCoins += reward; saveState(); }
     digBeltKick = 1.2;
-    if (reward > 0) sfxCoin(reward >= 5); else sfxDig();
-    spawnGrainPop(amt, '🪣 투입!', '#fde047');
-    const prog = pouredTotal % 1000;
+    sfxDig();
+    spawnGrainPop(amt, '🪣 상차!', '#fde047');
+    const estPct = Math.min(100, ((truckLoadKg + amt) / TRUCK_CAP_KG) * 100).toFixed(2);
     showToast(
-      '🪣 ' + amt.toLocaleString('ko-KR') + '알 투입!' +
-      (reward > 0 ? ' (+' + fmtMoney(reward) + '!)' : (isEn() ? ' (' + (1000 - prog).toLocaleString('en-US') + ' left to $1)' : ' (다음 $1까지 ' + (1000 - prog).toLocaleString('ko-KR') + '알)')),
-      reward > 0 ? 'rare' : ''
+      (isEn() ? '🪣 Loaded ' + fmtMass(amt) + ' onto belt! Truck ~' + estPct + '%' : '🪣 ' + fmtMass(amt) + ' 컨베이어 투입! (덤프 약 ' + estPct + '%)'),
+      ''
     );
+    saveState();
     renderHUD();
   }
   function spawnBeltPacket(grains) {
@@ -1326,24 +1334,112 @@
   dumpPile.position.set(pitX - 2.0, -pitDepth, pitZ); dumpPile.castShadow = true; dumpPile.receiveShadow = true;
   scene.add(dumpPile);
 
+  // ---------- 25-TON DUMP TRUCK directly beneath conveyor exit chute (x=56.8, z=16.0) ----------
   let pitArrivedGrains = Number(lsGet('pitArrivedGrains', state.grainsRemoved || 0)) || 0;
+  let truckLoadKg = Number(lsGet('truckLoadKg', 0)) || 0;
+  let trucksShipped = Number(lsGet('trucksShipped', 0)) || 0;
+  let truckAnimTimer = 0; // >0 while departing & new empty truck enters!
+
+  function sfxTruckHorn() {
+    if (!state.sound) return;
+    try {
+      ensureAudio();
+      const now = actx.currentTime;
+      [155, 196].forEach(f => {
+        const o = actx.createOscillator(), g = actx.createGain();
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(f, now);
+        const filt = actx.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 620;
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.11, now + 0.06);
+        g.gain.setValueAtTime(0.11, now + 0.42);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+        o.connect(filt); filt.connect(g); g.connect(actx.destination);
+        o.start(now); o.stop(now + 0.68);
+      });
+    } catch {}
+  }
+
+  // Build raised steel loading deck floor over the bay so the dump truck sits on solid ground under the chute
+  const deckPlate = new THREE.Mesh(
+    new THREE.BoxGeometry(pitW, 0.25, pitD),
+    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9, metalness: 0.08 })
+  );
+  deckPlate.position.set(pitX, -0.125, pitZ); deckPlate.receiveShadow = true;
+  scene.add(deckPlate);
+  dumpFill.visible = false; dumpPile.visible = false;
+
+  const dumpTruckGroup = new THREE.Group();
+  const dtX = 56.8, dtZ = 16.0;
+  dumpTruckGroup.position.set(dtX, 0, dtZ);
+  const dtChassisMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.45 });
+  const dtCabMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.35, roughness: 0.32 });
+  const dtBedMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.48, roughness: 0.44, side: THREE.DoubleSide });
+  const dtBedInMat = new THREE.MeshStandardMaterial({ color: 0x78350f, metalness: 0.35, roughness: 0.65, side: THREE.DoubleSide });
+  const dtTireMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.95 });
+  const dtRimMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.25 });
+  const dtGlassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.12 });
+  // Chassis frame (runs along Z, cab faces +Z)
+  const dtFrame = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.7, 13.6), dtChassisMat);
+  dtFrame.position.set(0, 1.35, 1.6); dtFrame.castShadow = true;
+  // 10 Heavy rubber wheels (front steer axle + twin tandem rear axles)
+  [6.6, -0.8, -3.1].forEach(wz => {
+    [-1.65, 1.65].forEach(wx => {
+      const wg = new THREE.Group();
+      const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, wz < 0 ? 1.05 : 0.62, 16), dtTireMat);
+      tire.rotation.z = Math.PI / 2;
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, wz < 0 ? 1.09 : 0.66, 12), dtRimMat);
+      rim.rotation.z = Math.PI / 2;
+      wg.add(tire, rim); wg.position.set(wx, 0.95, wz);
+      dumpTruckGroup.add(wg);
+    });
+  });
+  // Truck Cab (faces +Z)
+  const dtCab = new THREE.Mesh(new THREE.BoxGeometry(3.5, 3.0, 2.9), dtCabMat);
+  dtCab.position.set(0, 3.2, 6.7); dtCab.castShadow = true;
+  const dtWind = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 1.25), dtGlassMat);
+  dtWind.position.set(0, 3.65, 8.16);
+  const dtGrille = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.1, 0.15), dtChassisMat);
+  dtGrille.position.set(0, 2.35, 8.16);
+  const dtBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.28, 10), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
+  dtBeacon.position.set(0, 4.86, 6.6);
+  // Open Heavy Steel Dump Bed directly under conveyor chute (z = -0.2 centered near dtZ=16.0)
+  const bedW = 4.2, bedL = 9.4, bedH = 2.6, bedBaseY = 1.75;
+  const bFloor = new THREE.Mesh(new THREE.BoxGeometry(bedW, 0.22, bedL), dtBedInMat); bFloor.position.set(0, bedBaseY, -0.2);
+  const bLeft  = new THREE.Mesh(new THREE.BoxGeometry(0.22, bedH, bedL), dtBedMat); bLeft.position.set(-bedW/2, bedBaseY + bedH/2, -0.2); bLeft.castShadow = true;
+  const bRight = new THREE.Mesh(new THREE.BoxGeometry(0.22, bedH, bedL), dtBedMat); bRight.position.set( bedW/2, bedBaseY + bedH/2, -0.2); bRight.castShadow = true;
+  const bFront = new THREE.Mesh(new THREE.BoxGeometry(bedW, bedH + 0.5, 0.22), dtBedMat); bFront.position.set(0, bedBaseY + (bedH + 0.5)/2, 4.5);
+  const bRear  = new THREE.Mesh(new THREE.BoxGeometry(bedW, bedH, 0.22), dtBedMat); bRear.position.set(0, bedBaseY + bedH/2, -4.9);
+  // Live rising dirt mound inside dump truck bed!
+  const truckSandFill = new THREE.Mesh(
+    new THREE.BoxGeometry(bedW - 0.55, 1.0, bedL - 0.55),
+    new THREE.MeshStandardMaterial({ map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(1.2, 1.2), roughnessMap: sandRough, roughness: 1.0 })
+  );
+  truckSandFill.position.set(0, bedBaseY + 0.15, -0.2);
+  truckSandFill.visible = false;
+  const truckSandPeak = new THREE.Mesh(
+    new THREE.ConeGeometry(2.05, 1.65, 14),
+    new THREE.MeshStandardMaterial({ map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(1.2, 1.2), roughnessMap: sandRough, roughness: 1.0 })
+  );
+  truckSandPeak.position.set(0, bedBaseY + 0.85, -0.2);
+  truckSandPeak.visible = false;
+  dumpTruckGroup.add(dtFrame, dtCab, dtWind, dtGrille, dtBeacon, bFloor, bLeft, bRight, bFront, bRear, truckSandFill, truckSandPeak);
+  scene.add(dumpTruckGroup);
+
   function syncDumpPile() {
-    if (pitArrivedGrains <= 0) {
-      dumpFill.visible = false;
-      dumpPile.visible = false;
+    const frac = Math.min(1, Math.max(0, truckLoadKg / TRUCK_CAP_KG));
+    if (frac <= 0.001) {
+      truckSandFill.visible = false;
+      truckSandPeak.visible = false;
       return;
     }
-    // Logarithmic visual curve so EVERY bucket (500) & wheelbarrow (10k) visibly grows the mound!
-    const vis = Math.min(1, Math.max(0, Math.log10(1 + pitArrivedGrains) / Math.log10(1 + TOTAL_GRAINS)));
-    const frac = Math.min(1, pitArrivedGrains / TOTAL_GRAINS);
-    const fillFrac = Math.max(0, (frac - 0.01) / 0.99);
-    const levelY = -pitDepth + 0.08 + fillFrac * (pitDepth - 0.08);
-    dumpFill.visible = frac > 0.01;
-    dumpFill.position.y = levelY;
-    const sc = Math.max(0.08, Math.pow(vis, 1.35));
-    dumpPile.visible = true;
-    dumpPile.scale.set(sc * 1.15, sc * 1.25, sc * 1.15);
-    dumpPile.position.y = -pitDepth + 0.04 + (dumpFill.visible ? fillFrac * (pitDepth - 0.08) : 0) + (5.0 * sc * 1.25) / 2;
+    const h = Math.max(0.08, frac * (bedH - 0.2));
+    truckSandFill.visible = true;
+    truckSandFill.scale.set(1, h, 1);
+    truckSandFill.position.y = bedBaseY + 0.11 + h / 2;
+    truckSandPeak.visible = frac > 0.08;
+    const ps = Math.max(0.15, Math.min(1.05, frac * 1.15));
+    truckSandPeak.scale.set(ps * 1.1, ps * 0.9, ps * 1.7);
+    truckSandPeak.position.y = bedBaseY + 0.11 + h + (1.65 * ps * 0.9) * 0.35;
   }
   syncDumpPile();
 
@@ -1779,14 +1875,14 @@
     const brass = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.8, roughness: 0.28 });
     const gripMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
     if (wIdx < 0) {
-      // Precision tapered stainless-steel tweezers (🤏 핀셋 - 1알씩!)
-      const join = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.06, 8), chrome);
-      join.rotation.x = Math.PI / 2; join.position.set(0, 0, 0.24);
-      const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.013, 0.56, 6), chrome);
-      armL.rotation.x = Math.PI / 2; armL.position.set(-0.028, 0, -0.03); armL.rotation.z = -0.06;
-      const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.013, 0.56, 6), chrome);
-      armR.rotation.x = Math.PI / 2; armR.position.set( 0.028, 0, -0.03); armR.rotation.z =  0.06;
-      g.add(join, armL, armR);
+      // Classic curved construction shovel (기본 막삽 - 5kg!)
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.78, 10), wood);
+      shaft.rotation.x = Math.PI / 2; shaft.position.z = 0.04;
+      const socket = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.028, 0.16, 10), darkMetal);
+      socket.rotation.x = Math.PI / 2; socket.position.z = -0.34;
+      const blade = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.06, 0.38, 12, 1, true, Math.PI * 0.18, Math.PI * 0.64), steel);
+      blade.rotation.x = -Math.PI / 2; blade.position.set(0, -0.02, -0.56);
+      g.add(shaft, socket, blade);
       return g;
     }
     const w = WEAPONS[wIdx];
@@ -1922,7 +2018,7 @@
   function showToast(msg, kind) { toastEl.textContent = msg; toastEl.className = 'toast show' + (kind ? ' ' + kind : ''); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2100); }
   function spawnGrainPop(n, label, color) {
     const el = document.createElement('div'); el.className = 'pop-grain';
-    el.textContent = (label ? label + ' ' : '-') + Math.round(n).toLocaleString('ko-KR') + '알';
+    el.textContent = (label ? label + ' ' : '-') + fmtMass(n);
     el.style.left = (50 + (Math.random() * 14 - 7)) + '%';
     if (color) el.style.color = color;
     document.body.appendChild(el);
@@ -1935,7 +2031,7 @@
     if (now - lastFullToast < 1500) return;
     lastFullToast = now;
     const c = curContainer();
-    showToast(c.emo + ' ' + contName(c) + (isEn() ? ' FULL! (' : ' 가득 참! (') + Math.round(carriedSand).toLocaleString('ko-KR') + '/' + c.cap.toLocaleString('ko-KR') + (isEn() ? ') Pour at hopper!' : '알) 투입구로 가세요!'), 'rare');
+    showToast(c.emo + ' ' + contName(c) + (isEn() ? ' FULL! (' : ' 가득 참! (') + fmtMass(carriedSand) + '/' + fmtMass(c.cap) + (isEn() ? ') Pour at hopper!' : ') 투입구로 가세요!'), 'rare');
   }
   function addGrainsRemoved(n, bypassCap) {
     let add = Math.max(0, Math.round(n));
@@ -1948,7 +2044,7 @@
     if (add > 0) feedBeltSand(add);
     if (state.grainsRemoved >= TOTAL_GRAINS && !nailExposed) {
       nailExposed = true; checkNailExposed();
-      showToast('📎 모래산이 전부 깎여 마지막 클립이 드러났어요!!', 'rare');
+      showToast('📎 10억 톤 흙을 모두 빼고 마지막 클립을 찾았어요!!', 'rare');
     }
   }
 
@@ -1989,10 +2085,10 @@
     const dur = buffDur();
     const kind = c.kind || 'bomb';
     if (kind === 'haul_bot') {
-      haulBotRemaining += 1000000;
+      haulBotRemaining += 12500; // 5 trips x 2.5t = 12.5t (half a dump truck!)
       haulBotGroup.visible = true;
       sfxCoin(true);
-      showToast(isEn() ? '🤖 Auto-Loader deployed! Hauling 1,000,000 grains!' : '🤖 자동 운반기 투입! 100만 알 자동 이송 시작!', 'rare');
+      showToast(isEn() ? '🤖 Auto-Loader deployed! Hauling 12.5t!' : '🤖 자동 운반기 투입! 12.5t 자동 상차 시작!', 'rare');
     } else if (kind === 'bomb') {
       // Bomb
       deformAt(wx, wz, curRadius() * 2.2, curDepth() * 2.8);
@@ -2159,20 +2255,20 @@
 
   function renderHUD() {
     const rem = remainingGrains(), pct = Math.min(100, (state.grainsRemoved / TOTAL_GRAINS) * 100);
-    remainTxt.textContent = rem.toLocaleString(isEn() ? 'en-US' : 'ko-KR') + (isEn() ? ' grains' : '알');
+    remainTxt.textContent = fmtMass(rem);
     barFill.style.width = (pct > 0 ? Math.max(0.35, pct) : 0) + '%';
-    pctTxt.textContent = pct.toFixed(pct === 0 ? 0 : (pct < 0.01 ? 5 : (pct < 1 ? 3 : 1))) + '%';
+    pctTxt.textContent = pct.toFixed(pct === 0 ? 0 : (pct < 0.0001 ? 7 : (pct < 0.01 ? 5 : (pct < 1 ? 3 : 1)))) + '%';
     moneyTxt.textContent = fmtMoney(state.money);
     shopMoneyTxt.textContent = fmtMoney(state.money);
     const w = curWeapon(), tInfo = curTier();
-    dpsTxt.textContent = w ? (w.emo + ' ' + Math.round(w.gps * effMult()).toLocaleString('ko-KR') + '/초') : ((state.upg.pick5 ? '🥄 ' : '🤏 ') + singleTapGrains() + '알');
+    dpsTxt.textContent = w ? (w.emo + ' ' + fmtMass(w.gps * effMult()) + '/초') : ('🪏 ' + fmtMass(singleTapGrains()));
     nailStatTxt.textContent = state.won ? (tInfo.emo + (isEn() ? ' Claimed!' : ' 회수!')) : (nailExposed ? (tInfo.emo + (isEn() ? ' Found!' : ' 발견!')) : (tInfo.emo + ' ' + tierName(tInfo)));
-    digSubTxt.textContent = w ? (isDualActive() ? '쌍수' : 'HOLD') : (state.upg.holdPick ? (singleTapGrains() * 6) + '/초' : (state.upg.pick5 ? '10알' : '1알'));
+    digSubTxt.textContent = w ? (isDualActive() ? '쌍수' : 'HOLD') : (state.upg.holdPick ? (fmtMass(singleTapGrains() * 6) + '/초') : fmtMass(singleTapGrains()));
     const dexCnt = document.getElementById('dexCountTxt');
     if (dexCnt) dexCnt.textContent = state.collectedClips.length + '/' + CLIP_TIERS.length;
     const nearHopper = facingHopper();
     pourBtn.style.display = (carriedSand > 0 && nearHopper) ? 'block' : 'none';
-    if (carriedSand > 0) pourBtn.textContent = (isEn() ? '🪣 Pour into Hopper! (' : '🪣 투입구에 쏟기! (') + fmtNum(carriedSand) + (isEn() ? ')' : '알)');
+    if (carriedSand > 0) pourBtn.textContent = (isEn() ? '🪣 Pour into Hopper! (' : '🪣 투입구에 쏟기! (') + fmtMass(carriedSand) + ')';
 
     autoBtn.classList.toggle('show', (state.upg.autoToggle || 0) > 0);
     autoBtn.classList.toggle('on', state.autoOn);
@@ -2185,8 +2281,9 @@
     let bh = '';
     const c = curContainer();
     const full = isCarryFull();
-    bh += '<span class="buff-pill ' + (full ? '' : 'gold') + '">' + c.emo + ' ' + contName(c) + ' ' + fmtNum(carriedSand) + '/' + fmtNum(c.cap) + (isEn() ? '' : '알') + (full ? (isEn() ? ' (FULL!)' : ' (가득!)') : '') + '</span>';
-    if (haulBotRemaining > 0) bh += '<span class="buff-pill gold">🤖 ' + (isEn() ? 'Loader ' : '자동 운반기 ') + fmtNum(haulBotRemaining) + (isEn() ? ' left' : '알 남음') + '</span>';
+    bh += '<span class="buff-pill ' + (full ? '' : 'gold') + '">' + c.emo + ' ' + contName(c) + ' ' + fmtMass(carriedSand) + '/' + fmtMass(c.cap) + (full ? (isEn() ? ' (FULL!)' : ' (가득!)') : '') + '</span>';
+    bh += '<span class="buff-pill">' + (isEn() ? '🚚 Truck ' : '🚚 덤프 ') + (truckLoadKg / 1000).toFixed(2) + '/25.0t' + (trucksShipped > 0 ? ' · ' + trucksShipped + (isEn() ? ' sent' : '차') : '') + '</span>';
+    if (haulBotRemaining > 0) bh += '<span class="buff-pill gold">🤖 ' + (isEn() ? 'Loader ' : '자동 운반기 ') + fmtMass(haulBotRemaining) + (isEn() ? ' left' : ' 남음') + '</span>';
     if (buffStream > 0) bh += '<span class="buff-pill">🔥 5갈래 ' + Math.ceil(buffStream) + 's</span>';
     if (buffDual > 0) bh += '<span class="buff-pill dual">🤲 쌍수 ' + Math.ceil(buffDual) + 's</span>';
     if (buffRage > 0) bh += '<span class="buff-pill rage">⚡ 광란 ' + Math.ceil(buffRage) + 's</span>';
@@ -2206,7 +2303,7 @@
   function renderAllTabs() {
     const pct = ((state.grainsRemoved / TOTAL_GRAINS) * 100).toFixed(state.grainsRemoved < TOTAL_GRAINS * 0.01 ? 5 : 2);
     document.getElementById('treeStats').innerHTML =
-      '<span>' + (isEn() ? 'Left' : '남음') + ' <b>' + fmtNum(remainingGrains()) + (isEn() ? '' : '알') + '</b></span>' +
+      '<span>' + (isEn() ? 'Left' : '남음') + ' <b>' + fmtMass(remainingGrains()) + '</b></span>' +
       '<span>' + (isEn() ? 'Done' : '진행') + ' <b>' + pct + '%</b></span>' +
       '<span>' + (isEn() ? 'Digs' : '삽질') + ' <b>' + fmtNum(state.digCount) + (isEn() ? '' : '회') + '</b></span>' +
       '<span>' + (isEn() ? 'Earned' : '누적 동전') + ' <b>' + fmtMoney(state.totalCoins) + '</b></span>';
@@ -2214,7 +2311,7 @@
     const col1 = [];
     WEAPONS.forEach(w => {
       const owned = w.idx <= state.weaponIdx, next = w.idx === state.weaponIdx + 1;
-      col1.push(nodeHTML({ ...w, name: itemName(w, EN_WEAPONS) }, { owned, can: next && state.money >= w.cost, locked: !owned && !next, cost: w.cost, sub: fmtNum(w.tap) + (isEn() ? '/dig' : '알/회'), doneText: isEn() ? 'Owned' : '보유', attr: 'data-weapon="' + w.idx + '"' }));
+      col1.push(nodeHTML({ ...w, name: itemName(w, EN_WEAPONS) }, { owned, can: next && state.money >= w.cost, locked: !owned && !next, cost: w.cost, sub: fmtMass(w.tap) + (isEn() ? '/dig' : '/회'), doneText: isEn() ? 'Owned' : '보유', attr: 'data-weapon="' + w.idx + '"' }));
     });
     HAND_UPG.forEach(u => {
       const lv = state.upg[u.id] || 0, max = lv >= u.max, cost = upgCost(u);
@@ -2357,7 +2454,7 @@
     crates.forEach(c => scene.remove(c.mesh)); crates.length = 0;
     poppedCoins.forEach(pc => scene.remove(pc.m)); poppedCoins.length = 0;
     initMountainHeights();
-    pitArrivedGrains = 0;
+    pitArrivedGrains = 0; truckLoadKg = 0; trucksShipped = 0; truckAnimTimer = 0; dumpTruckGroup.position.set(dtX, 0, dtZ);
     pouredTotal = 0;
     saveState();
     syncGrainDotsNear(0, 0, 60);
@@ -2592,11 +2689,24 @@
       const bp = beltPackets[i];
       bp.u += dt * beltSpeed * 0.42;
       if (bp.u >= 1) {
-        pitArrivedGrains = Math.min(TOTAL_GRAINS, pitArrivedGrains + Math.max(100, bp.amt || 400));
+        const dropKg = Math.max(1, bp.amt || 5);
+        pitArrivedGrains = Math.min(TOTAL_GRAINS, pitArrivedGrains + dropKg);
+        truckLoadKg += dropKg;
+        if (truckLoadKg >= TRUCK_CAP_KG) {
+          const loads = Math.floor(truckLoadKg / TRUCK_CAP_KG);
+          truckLoadKg -= loads * TRUCK_CAP_KG;
+          trucksShipped += loads;
+          const pay = Math.round(loads * TRUCK_PAY_USD * coinMult());
+          state.money += pay; state.totalCoins += pay;
+          truckAnimTimer = 3.2;
+          sfxTruckHorn();
+          showToast(isEn() ? '🚚 25t Dump Truck Shipped! +' + fmtMoney(pay) + ' (Total ' + trucksShipped + ')' : '🚚 25톤 덤프 출하 완료! +' + fmtMoney(pay) + ' (총 ' + trucksShipped + '차)', 'rare');
+        }
         convGroup.remove(bp.mesh);
         beltPackets.splice(i, 1);
         syncDumpPile();
         saveState();
+        renderHUD();
       } else {
         bp.mesh.position.z = -convLen / 2 + 0.4 + bp.u * (convLen - 0.8);
       }
@@ -2641,13 +2751,11 @@
         hbSandLoad.visible = p < 0.55;
         if (p > 0.45 && haulBotScoopTick !== 2) {
           haulBotScoopTick = 2;
-          const load = Math.min(haulBotRemaining, 200000); // 5 full animated trips = 1,000,000 grains!
+          const load = Math.min(haulBotRemaining, 2500); // 5 trips x 2.5t = 12.5t!
           haulBotRemaining = Math.max(0, haulBotRemaining - load);
           addGrainsRemoved(load, true);
           pendingBeltGrains += load;
           pouredTotal += load;
-          const earned = Math.floor(pouredTotal / 1000) - Math.floor((pouredTotal - load) / 1000);
-          if (earned > 0) { const gain = Math.round(earned * coinMult()); state.money += gain; state.totalCoins += gain; }
           spawnBurst(beltIntakePos.x, beltIntakePos.y + 1.0, beltIntakePos.z, 10, true);
           saveState(); renderHUD();
         }
@@ -2664,7 +2772,7 @@
       }
       if (haulBotRemaining <= 0) {
         haulBotGroup.visible = false;
-        showToast(isEn() ? '🤖 Auto-Loader finished 1,000,000 grains!' : '🤖 자동 운반기 100만 알 이송 완료!', 'rare');
+        showToast(isEn() ? '🤖 Auto-Loader finished 12.5t!' : '🤖 자동 운반기 12.5t 상차 완료!', 'rare');
         renderHUD();
       }
     } else if (haulBotGroup.visible) {
@@ -2674,6 +2782,24 @@
     if (state.tierIdx === 5 && nailGroup.visible) {
       clipMetalMat.color.setHSL((t * 0.35) % 1, 0.9, 0.62);
       clipGlintMat.color.setHSL((t * 0.35 + 0.5) % 1, 0.95, 0.68);
+    }
+
+    // 25-ton Dump Truck depart & return animation
+    if (truckAnimTimer > 0) {
+      truckAnimTimer = Math.max(0, truckAnimTimer - dt);
+      dtBeacon.visible = Math.floor(t * 8) % 2 === 0;
+      if (truckAnimTimer > 1.6) {
+        // Depart forward (+Z)
+        const p = (3.2 - truckAnimTimer) / 1.6;
+        dumpTruckGroup.position.z = dtZ + p * 34;
+      } else {
+        // New empty truck enters from back (-Z)
+        const p = 1 - truckAnimTimer / 1.6;
+        dumpTruckGroup.position.z = dtZ - (1 - p) * 26;
+      }
+      if (truckAnimTimer <= 0) dumpTruckGroup.position.z = dtZ;
+    } else {
+      dtBeacon.visible = beltActive && Math.floor(t * 4) % 2 === 0;
     }
 
     // Live 4-Channel CCTV Monitor feed (round-robin 1 channel every 2 frames for silky mobile FPS!)
