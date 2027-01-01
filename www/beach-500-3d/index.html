@@ -1007,22 +1007,45 @@
         scene.add(log);
       }
     }
-    // Overhead Wood Chipper housing + discharge chute pouring down into the top of the woodchip mountain
+    // Wall-mounted Industrial Wood Chipper Chute entering straight through the front (North) wall (z=-48)
     const chipperG = new THREE.Group();
-    const chBody = new THREE.Mesh(new THREE.BoxGeometry(10.5, 4.8, 6.2), new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.55, metalness: 0.55 }));
-    chBody.position.set(0, 22.8, -16);
-    const chHopper = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 2.2, 3.2, 4), shutterMat);
-    chHopper.rotation.y = Math.PI / 4; chHopper.position.set(-2.5, 25.4, -16);
-    const chSpout = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.4, 14.5), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.48, metalness: 0.65 }));
-    chSpout.position.set(0, 21.8, -8.2); chSpout.rotation.x = 0.22;
-    const chLip = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.6, 2.2), shutterMat);
-    chLip.position.set(0, 20.3, -1.2); chLip.rotation.x = 0.48;
-    // Steel support tower holding the chipper up
-    [-4.2, 4.2].forEach(ox => {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.9, 23, 0.9), steelBeamMat);
-      leg.position.set(ox, 11.5, -18.2); chipperG.add(leg);
+    const chWallZ = -47.6;
+    const chBodyMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.55, metalness: 0.55 });
+    const chDuctMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.48, metalness: 0.65 });
+    const chSealMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.82, metalness: 0.25 });
+    // Sealed solid steel bulkhead & safety collar closing off the North wall pass-through
+    const wallPlate = new THREE.Mesh(new THREE.BoxGeometry(12.6, 8.2, 0.9), steelBeamMat);
+    wallPlate.position.set(0, 23.6, chWallZ);
+    const wallInnerSeal = new THREE.Mesh(new THREE.BoxGeometry(9.6, 5.6, 1.05), chSealMat);
+    wallInnerSeal.position.set(0, 23.6, chWallZ);
+    const wallFrameTop = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.75, 1.2), shutterMat);
+    wallFrameTop.position.set(0, 27.6, chWallZ + 0.15);
+    const wallFrameBot = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.75, 1.2), shutterMat);
+    wallFrameBot.position.set(0, 19.6, chWallZ + 0.15);
+    // Blue chipper housing flush against the sealed North wall
+    const chBody = new THREE.Mesh(new THREE.BoxGeometry(8.8, 4.8, 5.2), chBodyMat);
+    chBody.position.set(0, 23.6, chWallZ + 2.6);
+    // Continuous angled discharge chute running from the wall housing to the top of the woodchip pile
+    const chuteLen = 43.2;
+    const chSpout = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.5, chuteLen), chDuctMat);
+    chSpout.position.set(0, 22.1, chWallZ + 5.0 + chuteLen / 2);
+    chSpout.rotation.x = 0.085;
+    // Heavy wall-anchored steel bracket frame & ceiling hanger straps (no freestanding legs inside the pile area)
+    [-2.0, 2.0].forEach(ox => {
+      const sideRib = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.9, 0.6), shutterMat);
+      sideRib.position.set(ox, 22.6, -26);
+      chipperG.add(sideRib);
+      const hanger1 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 6.2, 0.28), steelBeamMat);
+      hanger1.position.set(ox, 26.2, -32);
+      const hanger2 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 6.8, 0.28), steelBeamMat);
+      hanger2.position.set(ox, 25.8, -14);
+      chipperG.add(hanger1, hanger2);
     });
-    chipperG.add(chBody, chHopper, chSpout, chLip);
+    // Downward discharge hood & yellow safety lip pouring directly onto the pile peak
+    const chLip = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.4, 2.6), shutterMat);
+    chLip.position.set(0, 19.8, -0.8);
+    chLip.rotation.x = 0.42;
+    chipperG.add(wallPlate, wallInnerSeal, wallFrameTop, wallFrameBot, chBody, chSpout, chLip);
     scene.add(chipperG);
   }
 
