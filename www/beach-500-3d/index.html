@@ -254,6 +254,16 @@
     { idx: 2, emo: '🚛', name: '15톤 덤프', cap: 15000, pay: 42, cost: 160, scale: 0.90, sub: '15t ($42/차)' },
     { idx: 3, emo: '🚛', name: '25톤 덤프', cap: 25000, pay: 60, cost: 650, scale: 1.00, sub: '25t ($60/차)' }
   ];
+  const CONVEYOR_LANES = [
+    { idx: 0, x: 56.8, emo: '🏗️', name: '1호기 컨베이어', sub: '기본 상차 레인', cost: 0 },
+    { idx: 1, x: 71.0, emo: '🏗️', name: '2호기 컨베이어', sub: '2레인 동시 상차·출하!', cost: 100 },
+    { idx: 2, x: 85.2, emo: '🏗️', name: '3호기 컨베이어', sub: '3레인 풀가동 동시 출하!', cost: 450 }
+  ];
+  const EN_CONVEYOR_LANES = {
+    0: { name: 'Conveyor #1', sub: 'Default loading bay' },
+    1: { name: 'Conveyor #2', sub: '2-lane simultaneous ship!' },
+    2: { name: 'Conveyor #3', sub: '3-lane full convoy!' }
+  };
   const EN_TRUCKS = [
     { name: '1t Truck', sub: 'Default · 1t ($5)' },
     { name: '5t Truck', sub: '5t ($18/load)' },
@@ -354,6 +364,7 @@
     weaponIdx: Number(lsGet('weaponIdx', -1)),
     containerIdx: Number(lsGet('containerIdx', 0)) || 0,
     truckIdx: Number(lsGet('truckIdx', 0)) || 0,
+    conveyorLanes: Math.max(1, Math.min(3, Number(lsGet('conveyorLanes', 1)) || 1)),
     animalIdx: Number(lsGet('animalIdx', -1)),
     autoOn: Boolean(lsGet('autoOn', false)),
     sound: lsGet('sound', true) !== false,
@@ -499,6 +510,7 @@
     lsSet('weaponIdx', state.weaponIdx);
     lsSet('containerIdx', state.containerIdx);
     lsSet('truckIdx', state.truckIdx || 0);
+    lsSet('conveyorLanes', Math.max(1, Math.min(3, state.conveyorLanes || 1)));
     lsSet('animalIdx', state.animalIdx);
     lsSet('autoOn', state.autoOn);
     lsSet('won', state.won);
@@ -510,6 +522,7 @@
     if (typeof pouredTotal !== 'undefined') lsSet('pouredTotal', Math.round(pouredTotal));
     if (typeof pitArrivedGrains !== 'undefined') lsSet('pitArrivedGrains', Math.round(pitArrivedGrains));
     if (typeof truckLoadKg !== 'undefined') lsSet('truckLoadKg', Math.round(truckLoadKg));
+    if (typeof lanes !== 'undefined') lsSet('laneLoads', lanes.map(ln => Math.round(ln.loadKg)));
     if (typeof trucksShipped !== 'undefined') lsSet('trucksShipped', Math.round(trucksShipped));
     if (typeof collectedPickups !== 'undefined') lsSet('collectedPickups', collectedPickups);
     ALL_UPGS.forEach(u => lsSet('u_' + u.id, state.upg[u.id] || 0));
@@ -885,9 +898,9 @@
     });
   }
 
-  // HUGE Expanded Woodchip Recycling Factory (126m x 96m, x: -48..+78) with Drive-Through Dump Truck Shutters!
+  // HUGE 3-Lane Woodchip Recycling Factory (148m x 96m, x: -48..+100) with 3 Parallel Drive-Through Shutters!
   {
-    const Wx0 = -48, Wx1 = 78, Wz0 = -48, Wz1 = 48, H = 26, lowerH = 5.5;
+    const Wx0 = -48, Wx1 = 100, Wz0 = -48, Wz1 = 48, H = 26, lowerH = 5.5;
     const lenX = Wx1 - Wx0, midX = (Wx0 + Wx1) / 2;
     const lenZ = Wz1 - Wz0, midZ = (Wz0 + Wz1) / 2;
     const concTex = (() => {
@@ -927,51 +940,54 @@
     addSolidWall(lenZ, Wx0, midZ, Math.PI / 2);
     addSolidWall(lenZ, Wx1, midZ, Math.PI / 2);
 
-    // North & South walls split around drive-through Truck Roll-up Shutter Gates at x = 56.8
-    const gateX = 56.8, gHalf = 4.6, gTop = 9.2;
+    // North & South walls split around 3 parallel drive-through Truck Roll-up Shutter Gates!
+    const gateXs = CONVEYOR_LANES.map(l => l.x), gHalf = 4.6, gTop = 9.2;
     [Wz0, Wz1].forEach(wz => {
-      const lLen = (gateX - gHalf) - Wx0;
-      addSolidWall(lLen, Wx0 + lLen / 2, wz, 0);
-      const rLen = Wx1 - (gateX + gHalf);
-      addSolidWall(rLen, (gateX + gHalf) + rLen / 2, wz, 0);
-      // Header above gate
-      const hdrH = H - gTop;
-      const hdr = new THREE.Mesh(new THREE.BoxGeometry(gHalf * 2 + 0.4, hdrH, 0.8), upperMat);
-      hdr.position.set(gateX, gTop + hdrH / 2, wz); scene.add(hdr);
-      // Yellow safety portal frame
-      const fL = new THREE.Mesh(new THREE.BoxGeometry(0.75, gTop, 1.15), shutterMat);
-      fL.position.set(gateX - gHalf, gTop / 2, wz); scene.add(fL);
-      const fR = fL.clone(); fR.position.x = gateX + gHalf; scene.add(fR);
-      const fT = new THREE.Mesh(new THREE.BoxGeometry(gHalf * 2 + 0.85, 0.85, 1.15), shutterMat);
-      fT.position.set(gateX, gTop, wz); scene.add(fT);
-      // Rolled-up steel shutter drum inside top
-      const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, gHalf * 2, 12), slatMat);
-      roll.rotation.z = Math.PI / 2; roll.position.set(gateX, gTop - 0.6, wz); scene.add(roll);
+      let curX = Wx0;
+      gateXs.forEach(gateX => {
+        const segLen = (gateX - gHalf) - curX;
+        if (segLen > 0.1) addSolidWall(segLen, curX + segLen / 2, wz, 0);
+        const hdrH = H - gTop;
+        const hdr = new THREE.Mesh(new THREE.BoxGeometry(gHalf * 2 + 0.4, hdrH, 0.8), upperMat);
+        hdr.position.set(gateX, gTop + hdrH / 2, wz); scene.add(hdr);
+        const fL = new THREE.Mesh(new THREE.BoxGeometry(0.75, gTop, 1.15), shutterMat);
+        fL.position.set(gateX - gHalf, gTop / 2, wz); scene.add(fL);
+        const fR = fL.clone(); fR.position.x = gateX + gHalf; scene.add(fR);
+        const fT = new THREE.Mesh(new THREE.BoxGeometry(gHalf * 2 + 0.85, 0.85, 1.15), shutterMat);
+        fT.position.set(gateX, gTop, wz); scene.add(fT);
+        const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, gHalf * 2, 12), slatMat);
+        roll.rotation.z = Math.PI / 2; roll.position.set(gateX, gTop - 0.6, wz); scene.add(roll);
+        curX = gateX + gHalf;
+      });
+      const rLen = Wx1 - curX;
+      if (rLen > 0.1) addSolidWall(rLen, curX + rLen / 2, wz, 0);
     });
 
-    // Yellow safety lane stripes on factory floor guiding the dump truck straight from North gate to South gate
+    // Yellow safety lane stripes guiding all 3 dump truck lanes straight from North gate to South gate
     const stripeMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-    [gateX - 3.6, gateX + 3.6].forEach(sx => {
-      const lane = new THREE.Mesh(new THREE.PlaneGeometry(0.32, lenZ - 1.2), stripeMat);
-      lane.rotation.x = -Math.PI / 2; lane.position.set(sx, 0.025, midZ); scene.add(lane);
+    gateXs.forEach(gateX => {
+      [gateX - 3.6, gateX + 3.6].forEach(sx => {
+        const lane = new THREE.Mesh(new THREE.PlaneGeometry(0.32, lenZ - 1.2), stripeMat);
+        lane.rotation.x = -Math.PI / 2; lane.position.set(sx, 0.025, midZ); scene.add(lane);
+      });
     });
 
     // Vertical structural H-beam columns along inner walls
     for (let x = Wx0; x <= Wx1; x += 18) {
       [Wz0 + 0.55, Wz1 - 0.55].forEach(z => {
-        if (Math.abs(x - gateX) < 5.2) return;
+        if (gateXs.some(gx => Math.abs(x - gx) < 5.2)) return;
         const col = new THREE.Mesh(new THREE.BoxGeometry(0.9, H, 0.9), steelBeamMat);
         col.position.set(x, H / 2, z); scene.add(col);
       });
     }
-    // Roof ceiling + overhead steel trusses + bright high-bay LED lights (including over dump truck bay!)
+    // Roof ceiling + overhead steel trusses + bright high-bay LED lights covering all 3 truck lanes!
     const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(lenX, lenZ), roofMat);
     ceiling.rotation.x = Math.PI / 2; ceiling.position.set(midX, H, midZ); scene.add(ceiling);
     const ledMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
     for (let z = -32; z <= 32; z += 16) {
       const truss = new THREE.Mesh(new THREE.BoxGeometry(lenX, 1.1, 0.85), steelBeamMat);
       truss.position.set(midX, H - 0.8, z); scene.add(truss);
-      [-26, 0, 26, 56].forEach(lx => {
+      [-26, 0, 26, 56.8, 71.0, 85.2].forEach(lx => {
         const fix = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.25, 1.4), ledMat);
         fix.position.set(lx, H - 1.38, z); scene.add(fix);
       });
@@ -1273,7 +1289,7 @@
   });
   // 4-Channel CCTV watching the 25-ton Dump Truck loading bay!
   const pitCamSpecs = [
-    { pos: [58.0, 16.5, 29.5], look: [56.8, 1.5, 16.0], fov: 48 }, // CH1: Overhead bay
+    { pos: [71.0, 25.5, 42.0], look: [71.0, 1.5, 16.0], fov: 56 }, // CH1: All 3 lanes overhead!
     { pos: [56.8, 11.2, 11.0], look: [56.8, 2.2, 16.0], fov: 54 }, // CH2: Truck bed close-up
     { pos: [65.5,  3.8, 24.5], look: [56.8, 1.8, 16.0], fov: 52 }, // CH3: Front-right truck angle
     { pos: [50.2,  4.2, 23.0], look: [56.8, 2.8, 16.0], fov: 56 }  // CH4: Chute-to-bed drop view
@@ -1364,8 +1380,8 @@
       showToast(isEn() ? '🚚 Next empty truck is pulling in! Wait a second.' : '🚚 다음 빈 트럭이 진입 중이에요! 잠시만요.', '');
       return;
     }
-    if (truckLoadKg >= truckCapKg()) {
-      showToast(isEn() ? '🚚 Truck is FULL! Tap Dispatch to ship!' : '🚚 트럭이 가득 찼어요! [출하하기] 버튼을 눌러 주세요!', 'rare');
+    if (!pickTargetLane()) {
+      showToast(isEn() ? '🚚 All unlocked trucks are FULL! Tap Dispatch!' : '🚚 열린 레인 트럭이 전부 가득 찼어요! [동시 출하] 눌러 주세요!', 'rare');
       return;
     }
     const amt = Math.round(carriedSand);
@@ -1559,33 +1575,86 @@
     return Math.round((13.6 * curTruck().scale + 4.8) * 10) / 10;
   }
 
-  // Sausage convoy queue: 4 trucks lined up from loading bay back through the North shutter!
-  const QUEUE_COUNT = 4;
-  const truckQueue = [];
+  // Multi-Lane Sausage Convoy Queues (Lane 1 default, Lanes 2 & 3 unlock via Conveyor upgrades!)
+  const QUEUE_COUNT = 3;
   const departingTrucks = [];
-  for (let i = 0; i < QUEUE_COUNT; i++) {
-    const tr = buildTruckEntity();
+  const savedLoads = lsGet('laneLoads', null);
+  const bridgeMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.52, metalness: 0.65 });
+  const chuteMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.48, metalness: 0.35 });
+  const lanes = CONVEYOR_LANES.map((def, lIdx) => {
+    const q = [];
     const g = truckSlotGap();
-    tr.group.position.z = i === 0 ? dtZ : (i === 1 ? dtZ - g : Math.min(-64 - (i - 2) * g, dtZ - i * g));
-    truckQueue.push(tr);
-  }
-  let dumpTruckGroup = truckQueue[0].group;
-  let dtBeacon = truckQueue[0].beacon;
+    for (let i = 0; i < QUEUE_COUNT; i++) {
+      const tr = buildTruckEntity();
+      tr.group.position.x = def.x;
+      tr.group.position.z = i === 0 ? dtZ : (i === 1 ? dtZ - g : Math.min(-68 - (i - 2) * g, dtZ - i * g));
+      q.push(tr);
+    }
+    let bridgeGroup = null;
+    if (lIdx > 0) {
+      bridgeGroup = new THREE.Group();
+      const prevX = CONVEYOR_LANES[lIdx - 1].x;
+      const span = def.x - prevX;
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(span, 0.75, 2.2), bridgeMat);
+      deck.position.set((prevX + def.x) / 2, 9.85, dtZ);
+      const drop = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.8, 2.2), chuteMat);
+      drop.position.set(def.x, 8.9, dtZ);
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.65, 9.5, 0.65), bridgeMat);
+      leg.position.set(def.x + 5.1, 4.75, dtZ);
+      bridgeGroup.add(deck, drop, leg);
+      scene.add(bridgeGroup);
+    }
+    const initLoad = lIdx === 0
+      ? (Array.isArray(savedLoads) && typeof savedLoads[0] === 'number' ? Math.max(0, savedLoads[0]) : truckLoadKg)
+      : (Array.isArray(savedLoads) && typeof savedLoads[lIdx] === 'number' ? Math.max(0, savedLoads[lIdx]) : 0);
+    return {
+      idx: lIdx, x: def.x, queue: q, bridgeGroup,
+      loadKg: initLoad, visualLoadKg: initLoad,
+      pourStreamTimer: 0, fullNotified: false,
+      chuteChips: []
+    };
+  });
+  const truckQueue = lanes[0].queue;
+  let dumpTruckGroup = lanes[0].queue[0].group;
+  let dtBeacon = lanes[0].queue[0].beacon;
 
-  function activeTruckArrived() {
-    return truckQueue.length > 0 && Math.abs(truckQueue[0].group.position.z - dtZ) < 0.35;
+  function unlockedLanesCount() { return Math.max(1, Math.min(3, state.conveyorLanes || 1)); }
+  function laneArrived(ln) { return ln.queue.length > 0 && Math.abs(ln.queue[0].group.position.z - dtZ) < 0.35; }
+  function fullReadyLanes() {
+    const cap = truckCapKg();
+    return lanes.slice(0, unlockedLanesCount()).filter(ln => laneArrived(ln) && ln.loadKg >= cap);
+  }
+  function activeTruckArrived() { return laneArrived(lanes[0]); }
+  function pickTargetLane() {
+    const cap = truckCapKg();
+    const active = lanes.slice(0, unlockedLanesCount()).filter(ln => ln.loadKg < cap);
+    if (!active.length) return null;
+    active.sort((a, b) => a.loadKg - b.loadKg);
+    return active[0];
+  }
+
+  function syncLaneVisibility() {
+    const cnt = unlockedLanesCount();
+    lanes.forEach((ln, i) => {
+      const show = i < cnt;
+      ln.queue.forEach(tr => tr.group.visible = show);
+      if (ln.bridgeGroup) ln.bridgeGroup.visible = show;
+    });
   }
 
   function syncTruckScale() {
     const sc = curTruck().scale;
-    const gap = truckSlotGap();
-    truckQueue.forEach((tr, i) => {
-      tr.group.scale.set(sc, sc, sc);
-      tr.group.position.y = 0;
-      if (i === 0 && Math.abs(tr.group.position.z - dtZ) < 0.5) tr.group.position.z = dtZ;
+    lanes.forEach(ln => {
+      ln.queue.forEach((tr, i) => {
+        tr.group.scale.set(sc, sc, sc);
+        tr.group.position.x = ln.x;
+        tr.group.position.y = 0;
+        if (i === 0 && Math.abs(tr.group.position.z - dtZ) < 0.5) tr.group.position.z = dtZ;
+      });
     });
-    dumpTruckGroup = truckQueue[0].group;
-    dtBeacon = truckQueue[0].beacon;
+    dumpTruckGroup = lanes[0].queue[0].group;
+    dtBeacon = lanes[0].queue[0].beacon;
+    syncLaneVisibility();
   }
   syncTruckScale();
 
@@ -1605,23 +1674,27 @@
     tr.peak.position.y = bedBaseY + 0.11 + h + (1.65 * ps * 0.9) * 0.35;
   }
 
-  // Smooth continuous visual fill ("샤라라라라 올라가게!") + live falling woodchip cascade stream
-  let visualTruckLoadKg = truckLoadKg;
+  // Smooth continuous visual fill + per-lane live falling woodchip cascade stream
+  let visualTruckLoadKg = lanes[0].visualLoadKg;
   let pourStreamTimer = 0;
-  const chuteChips = [];
   const chuteChipGeo = new THREE.BoxGeometry(0.18, 0.08, 0.24);
   const chuteChipMatA = new THREE.MeshStandardMaterial({ color: 0xd9a762, roughness: 0.9 });
   const chuteChipMatB = new THREE.MeshStandardMaterial({ color: 0xb67f43, roughness: 0.92 });
-  for (let i = 0; i < 28; i++) {
-    const cm = new THREE.Mesh(chuteChipGeo, i % 2 === 0 ? chuteChipMatA : chuteChipMatB);
-    cm.visible = false;
-    scene.add(cm);
-    chuteChips.push({ mesh: cm, p: Math.random(), ox: (Math.random() - 0.5) * 0.75, oz: (Math.random() - 0.5) * 0.95, spd: 1.45 + Math.random() * 0.65 });
-  }
+  lanes.forEach(ln => {
+    for (let i = 0; i < 18; i++) {
+      const cm = new THREE.Mesh(chuteChipGeo, i % 2 === 0 ? chuteChipMatA : chuteChipMatB);
+      cm.visible = false;
+      scene.add(cm);
+      ln.chuteChips.push({ mesh: cm, p: Math.random(), ox: (Math.random() - 0.5) * 0.75, oz: (Math.random() - 0.5) * 0.95, spd: 1.45 + Math.random() * 0.65 });
+    }
+  });
 
   function syncDumpPile() {
-    const frac = Math.min(1, Math.max(0, visualTruckLoadKg / truckCapKg()));
-    if (truckQueue[0]) applyTruckLoadVisual(truckQueue[0], frac);
+    const cap = truckCapKg();
+    lanes.forEach(ln => {
+      const frac = Math.min(1, Math.max(0, ln.visualLoadKg / cap));
+      if (ln.queue[0]) applyTruckLoadVisual(ln.queue[0], frac);
+    });
   }
   syncDumpPile();
 
@@ -2361,37 +2434,38 @@
   const autoBtn = document.getElementById('autoBtn'), chargeBtn = document.getElementById('chargeBtn'), cannonBtn = document.getElementById('cannonBtn');
   const nailCtaBtn = document.getElementById('nailCtaBtn'), pourBtn = document.getElementById('pourBtn'), shipBtn = document.getElementById('shipBtn'), crosshair = document.getElementById('crosshair'), detBadge = document.getElementById('detBadge');
   function dispatchTruck() {
-    if (!activeTruckArrived() || truckLoadKg < truckCapKg()) return;
-    const pay = Math.round(truckPayUsd() * coinMult());
-    trucksShipped += 1;
-    state.money += pay; state.totalCoins += pay;
-    truckFullNotified = false;
+    const ready = fullReadyLanes();
+    if (!ready.length) return;
+    const unitPay = Math.round(truckPayUsd() * coinMult());
+    const totalPay = unitPay * ready.length;
+    trucksShipped += ready.length;
+    state.money += totalPay; state.totalCoins += totalPay;
     sfxTruckHorn();
-
-    // Launch loaded front truck smoothly out South shutter!
-    const leaving = truckQueue.shift();
-    leaving.speed = 1.8;
-    departingTrucks.push(leaving);
-
-    // Reset load for the next empty truck rolling forward in the sausage queue!
-    truckLoadKg = 0; visualTruckLoadKg = 0; pourStreamTimer = 0;
     const gap = truckSlotGap();
-    const backTruck = truckQueue[truckQueue.length - 1];
-    // ALWAYS spawn strictly OUTSIDE the North shutter (z = -48) so the truck visibly drives in from outside!
-    const spawnZ = Math.min(-92, (backTruck ? backTruck.group.position.z : -48) - gap);
-    const fresh = buildTruckEntity();
-    fresh.group.position.z = spawnZ;
-    truckQueue.push(fresh);
-
-    dumpTruckGroup = truckQueue[0].group;
-    dtBeacon = truckQueue[0].beacon;
+    ready.forEach(ln => {
+      ln.fullNotified = false;
+      const leaving = ln.queue.shift();
+      leaving.speed = 1.8;
+      departingTrucks.push(leaving);
+      ln.loadKg = 0; ln.visualLoadKg = 0; ln.pourStreamTimer = 0;
+      const backTruck = ln.queue[ln.queue.length - 1];
+      const spawnZ = Math.min(-92, (backTruck ? backTruck.group.position.z : -48) - gap);
+      const fresh = buildTruckEntity();
+      fresh.group.position.x = ln.x;
+      fresh.group.position.z = spawnZ;
+      ln.queue.push(fresh);
+    });
+    truckLoadKg = lanes[0].loadKg;
+    visualTruckLoadKg = lanes[0].visualLoadKg;
+    truckFullNotified = lanes[0].fullNotified;
+    syncTruckScale();
     syncDumpPile();
-
     const tr = curTruck();
+    spawnGrainPop(totalPay, isEn() ? ('🚚 ×' + ready.length + ' Shipped! +') : ('🚚 ' + ready.length + '대 동시 출하! +'), '#4ade80');
     showToast(
-      isEn()
-        ? tr.emo + ' ' + truckName(tr) + ' Departing! +' + fmtMoney(pay) + ' (Total ' + trucksShipped + ')'
-        : tr.emo + ' ' + truckName(tr) + ' 출하 출발! 다음 트럭 진입 중 (+' + fmtMoney(pay) + ')',
+      ready.length > 1
+        ? (isEn() ? (tr.emo + ' ' + ready.length + ' trucks departing! +' + fmtMoney(totalPay)) : (tr.emo + ' ' + ready.length + '대 동시 출하 출발! (+' + fmtMoney(totalPay) + ')'))
+        : (isEn() ? (tr.emo + ' ' + truckName(tr) + ' Departing! +' + fmtMoney(totalPay)) : (tr.emo + ' ' + truckName(tr) + ' 출하 출발! 다음 트럭 진입 중 (+' + fmtMoney(totalPay) + ')')),
       'rare'
     );
     saveState(); renderHUD();
@@ -2499,10 +2573,11 @@
     digSubTxt.textContent = w ? (isDualActive() ? '쌍수' : 'HOLD') : (state.upg.holdPick ? (fmtMass(singleTapGrains() * 6) + '/초') : fmtMass(singleTapGrains()));
     const dexCnt = document.getElementById('dexCountTxt');
     if (dexCnt) dexCnt.textContent = state.collectedClips.length + '/' + CLIP_TIERS.length;
-    const truckReady = activeTruckArrived() && truckLoadKg >= truckCapKg();
+    const readyLanes = fullReadyLanes();
+    const truckReady = readyLanes.length > 0;
     shipBtn.style.display = truckReady ? 'block' : 'none';
     if (truckReady) {
-      const estPay = Math.round(truckPayUsd() * coinMult());
+      const estPay = Math.round(truckPayUsd() * coinMult()) * readyLanes.length;
       shipBtn.textContent = (isEn() ? '🚚 Dispatch ' + truckName(curTruck()) + ' (+' : '🚚 ' + truckName(curTruck()) + ' 출하하기 (+') + fmtMoney(estPay) + ')';
     }
     const nearHopper = facingHopper();
@@ -2559,6 +2634,13 @@
     });
 
     const col2 = [];
+    CONVEYOR_LANES.slice(1).forEach(cl => {
+      const curL = unlockedLanesCount();
+      const owned = cl.idx + 1 <= curL, next = cl.idx === curL;
+      const clName = isEn() ? (EN_CONVEYOR_LANES[cl.idx]?.name || cl.name) : cl.name;
+      const clSub = isEn() ? (EN_CONVEYOR_LANES[cl.idx]?.sub || cl.sub) : cl.sub;
+      col2.push(nodeHTML({ ...cl, name: clName }, { owned, can: next && state.money >= cl.cost, locked: !owned && !next, cost: cl.cost, sub: clSub, doneText: owned ? (isEn() ? 'Running' : '가동 중') : '', attr: 'data-conv="' + cl.idx + '"' }));
+    });
     TRUCKS.forEach(t => {
       const owned = t.idx <= (state.truckIdx || 0), next = t.idx === (state.truckIdx || 0) + 1;
       col2.push(nodeHTML({ ...t, name: truckName(t) }, { owned, can: next && state.money >= t.cost, locked: !owned && !next, cost: t.cost, sub: truckSub(t), doneText: owned && t.idx === (state.truckIdx || 0) ? (isEn() ? 'Active' : '운행 중') : (isEn() ? 'Owned' : '보유'), attr: 'data-truck="' + t.idx + '"' }));
@@ -2595,6 +2677,17 @@
   document.getElementById('drawerCloseBtn').addEventListener('click', () => drawer.classList.remove('open'));
   drawer.addEventListener('click', e => { if (e.target === drawer) drawer.classList.remove('open'); });
   drawer.addEventListener('click', e => {
+    const clb = e.target.closest('[data-conv]');
+    if (clb && !clb.disabled) {
+      const idx = Number(clb.dataset.conv), cl = CONVEYOR_LANES[idx];
+      if (cl && state.money >= cl.cost && idx === unlockedLanesCount()) {
+        state.money -= cl.cost; state.conveyorLanes = idx + 1;
+        saveState(); syncTruckScale(); syncDumpPile();
+        sfxTruckHorn(); showToast(cl.emo + ' ' + (isEn() ? EN_CONVEYOR_LANES[idx].name : cl.name) + (isEn() ? ' OPEN!' : ' 증설 완료! 동시 상차 가동!'), 'rare');
+        renderHUD(); renderAllTabs();
+      }
+      return;
+    }
     const tb = e.target.closest('[data-truck]');
     if (tb && !tb.disabled) {
       const idx = Number(tb.dataset.truck), t = TRUCKS[idx];
@@ -2710,7 +2803,13 @@
     departingTrucks.forEach(d => scene.remove(d.group)); departingTrucks.length = 0;
     syncTruckScale();
     const rg = truckSlotGap();
-    truckQueue.forEach((tr, i) => { tr.group.position.set(dtX, 0, dtZ - i * rg); tr.speed = 0; applyTruckLoadVisual(tr, 0); });
+    lanes.forEach(ln => {
+      ln.loadKg = 0; ln.visualLoadKg = 0; ln.pourStreamTimer = 0; ln.fullNotified = false;
+      ln.queue.forEach((tr, i) => {
+        tr.group.position.set(ln.x, 0, i === 0 ? dtZ : (i === 1 ? dtZ - rg : Math.min(-68 - (i - 2) * rg, dtZ - i * rg)));
+        tr.speed = 0; applyTruckLoadVisual(tr, 0);
+      });
+    });
     pouredTotal = 0;
     saveState();
     syncGrainDotsNear(0, 0, 60);
@@ -2746,7 +2845,7 @@
     if (chargeTimer > 0) {
       chargeTimer = Math.max(0, chargeTimer - dt);
       const spd = 38 * dt;
-      player.x = Math.max(-45, Math.min(74, player.x - Math.sin(player.yaw) * spd));
+      player.x = Math.max(-45, Math.min(94, player.x - Math.sin(player.yaw) * spd));
       player.z = Math.max(-45, Math.min(45, player.z - Math.cos(player.yaw) * spd));
       const chRad = 2.0 + (state.upg.charge_cd || 0) * 0.25;
       if (!isCarryFull() && deformAt(player.x, player.z, chRad, 0.42) > 0) {
@@ -2756,7 +2855,7 @@
       } else if (isCarryFull()) { notifyCarryFull(); }
     } else if (moving) {
       const spd = 8.6 * dt, s = Math.sin(player.yaw), c = Math.cos(player.yaw);
-      player.x = Math.max(-45, Math.min(45, player.x + (mx * c + mz * s) * spd));
+      player.x = Math.max(-45, Math.min(94, player.x + (mx * c + mz * s) * spd));
       player.z = Math.max(-45, Math.min(45, player.z + (mz * c - mx * s) * spd));
     }
     const targetY = getHeightAt(player.x, player.z) + 2.3;
@@ -2950,23 +3049,26 @@
       if (bp.u >= 1) {
         const dropKg = Math.max(1, bp.amt || 5);
         pitArrivedGrains = Math.min(TOTAL_GRAINS, pitArrivedGrains + dropKg);
-        truckLoadKg += dropKg;
-        pourStreamTimer = Math.max(pourStreamTimer, 1.45);
+        const targetLn = pickTargetLane() || lanes[0];
+        targetLn.loadKg += dropKg;
+        targetLn.pourStreamTimer = Math.max(targetLn.pourStreamTimer, 1.45);
         const capKg = truckCapKg();
-        if (truckLoadKg >= capKg) {
-          truckLoadKg = capKg;
-          if (!truckFullNotified) {
-            truckFullNotified = true;
+        if (targetLn.loadKg >= capKg) {
+          targetLn.loadKg = capKg;
+          if (!targetLn.fullNotified) {
+            targetLn.fullNotified = true;
             const tr = curTruck();
+            const rc = fullReadyLanes().length;
             sfxCoin(true);
             showToast(
               isEn()
-                ? tr.emo + ' ' + truckName(tr) + ' 100% FULL! Tap [Dispatch]!'
-                : tr.emo + ' ' + truckName(tr) + ' 100% 만차! [출하하기] 버튼을 눌러 주세요!',
+                ? tr.emo + ' Lane ' + (targetLn.idx + 1) + ' 100% FULL! (' + rc + ' ready)'
+                : tr.emo + ' ' + (targetLn.idx + 1) + '호기 만차! (' + rc + '대 동시 출하 가능)',
               'rare'
             );
           }
         }
+        truckLoadKg = lanes[0].loadKg;
         convGroup.remove(bp.mesh);
         beltPackets.splice(i, 1);
         syncDumpPile();
@@ -3065,63 +3167,75 @@
         departingTrucks.splice(i, 1);
       }
     }
-    // 2) Queued empty trucks smoothly roll forward slot-by-slot from North shutter
+    // 2) ALL unlocked lanes' queued empty trucks roll forward smoothly from North shutters
     const gap = truckSlotGap();
-    for (let i = 0; i < truckQueue.length; i++) {
-      const tr = truckQueue[i];
-      const targetZ = dtZ - i * gap;
-      const dist = targetZ - tr.group.position.z;
-      if (dist > 0.02) {
-        // Gentle cruise (~6.8 m/s max) easing down softly as it approaches its stop!
-        const desiredSpd = Math.min(6.8, Math.max(0.45, dist * 1.45));
-        tr.speed += (desiredSpd - (tr.speed || 0)) * (1 - Math.exp(-5.0 * dt));
-        const step = Math.min(dist, tr.speed * dt);
-        tr.group.position.z += step;
-        const rot = step / wheelRadius;
-        for (let wi = 0; wi < tr.wheels.length; wi++) tr.wheels[wi].rotation.x += rot;
-        tr.beacon.visible = Math.floor(t * 6) % 2 === 0;
-      } else {
-        tr.group.position.z = targetZ;
-        tr.speed = 0;
-        if (i === 0) {
-          const isFull = truckLoadKg >= truckCapKg();
-          tr.beacon.visible = isFull ? (Math.floor(t * 6) % 2 === 0) : (beltActive && Math.floor(t * 4) % 2 === 0);
+    const uCnt = unlockedLanesCount();
+    let anyLaneBusy = departingTrucks.length > 0;
+    for (let li = 0; li < lanes.length; li++) {
+      const ln = lanes[li];
+      const unlocked = li < uCnt;
+      if (!unlocked) {
+        for (let ci = 0; ci < ln.chuteChips.length; ci++) ln.chuteChips[ci].mesh.visible = false;
+        continue;
+      }
+      for (let i = 0; i < ln.queue.length; i++) {
+        const tr = ln.queue[i];
+        const targetZ = dtZ - i * gap;
+        const dist = targetZ - tr.group.position.z;
+        if (dist > 0.02) {
+          const desiredSpd = Math.min(6.8, Math.max(0.45, dist * 1.45));
+          tr.speed += (desiredSpd - (tr.speed || 0)) * (1 - Math.exp(-5.0 * dt));
+          const step = Math.min(dist, tr.speed * dt);
+          tr.group.position.z += step;
+          const rot = step / wheelRadius;
+          for (let wi = 0; wi < tr.wheels.length; wi++) tr.wheels[wi].rotation.x += rot;
+          tr.beacon.visible = Math.floor(t * 6) % 2 === 0;
+          anyLaneBusy = true;
         } else {
-          tr.beacon.visible = false;
+          tr.group.position.z = targetZ;
+          tr.speed = 0;
+          if (i === 0) {
+            const isFull = ln.loadKg >= truckCapKg();
+            tr.beacon.visible = isFull ? (Math.floor(t * 6) % 2 === 0) : (beltActive && Math.floor(t * 4) % 2 === 0);
+          } else {
+            tr.beacon.visible = false;
+          }
         }
       }
+      // Smooth continuous rising woodchip pile + falling waterfall cascade for THIS lane!
+      const lGap = ln.loadKg - ln.visualLoadKg;
+      if (Math.abs(lGap) > 0.05) {
+        ln.visualLoadKg += lGap * (1 - Math.exp(-3.4 * dt));
+        if (Math.abs(ln.loadKg - ln.visualLoadKg) < 0.15) ln.visualLoadKg = ln.loadKg;
+        if (ln.queue[0]) applyTruckLoadVisual(ln.queue[0], Math.min(1, Math.max(0, ln.visualLoadKg / truckCapKg())));
+      }
+      if (ln.pourStreamTimer > 0) ln.pourStreamTimer = Math.max(0, ln.pourStreamTimer - dt);
+      const lnPouring = ln.pourStreamTimer > 0 || Math.abs(lGap) > 0.35;
+      if (lnPouring) anyLaneBusy = true;
+      const startX = li === 0 ? 53.2 : ln.x;
+      const startY = li === 0 ? 9.45 : 8.15;
+      for (let ci = 0; ci < ln.chuteChips.length; ci++) {
+        const cc = ln.chuteChips[ci];
+        if (!lnPouring) { cc.mesh.visible = false; continue; }
+        cc.p = (cc.p + dt * cc.spd) % 1;
+        const u = cc.p;
+        const targetY = bedBaseY + 0.3 + Math.min(1, ln.visualLoadKg / truckCapKg()) * (bedH - 0.15);
+        cc.mesh.visible = true;
+        cc.mesh.position.set(
+          startX + u * (ln.x - startX) + cc.ox * (0.35 + u * 0.65),
+          startY - (u * u) * (startY - targetY),
+          dtZ + cc.oz * (0.35 + u * 0.65)
+        );
+        cc.mesh.rotation.set(t * 7 + ci, t * 5 + ci * 0.7, t * 6);
+      }
     }
-
-    // Smooth continuous rising woodchip pile inside truck bed ("샤라라라라라!")
-    const loadGap = truckLoadKg - visualTruckLoadKg;
-    if (Math.abs(loadGap) > 0.05) {
-      visualTruckLoadKg += loadGap * (1 - Math.exp(-3.4 * dt));
-      if (Math.abs(truckLoadKg - visualTruckLoadKg) < 0.15) visualTruckLoadKg = truckLoadKg;
-      syncDumpPile();
-    }
-    if (pourStreamTimer > 0) pourStreamTimer = Math.max(0, pourStreamTimer - dt);
-    const chutePouring = pourStreamTimer > 0 || Math.abs(loadGap) > 0.35;
-    for (let ci = 0; ci < chuteChips.length; ci++) {
-      const cc = chuteChips[ci];
-      if (!chutePouring) { cc.mesh.visible = false; continue; }
-      cc.p = (cc.p + dt * cc.spd) % 1;
-      const u = cc.p;
-      const targetY = bedBaseY + 0.3 + Math.min(1, visualTruckLoadKg / truckCapKg()) * (bedH - 0.15);
-      // Parabolic woodchip waterfall arc from conveyor chute exit (53.2, 9.45, 16.0) into truck bed (56.8, targetY, 16.0)
-      cc.mesh.visible = true;
-      cc.mesh.position.set(
-        53.2 + u * 3.6 + cc.ox * (0.35 + u * 0.65),
-        9.45 - (u * u) * (9.45 - targetY),
-        16.0 + cc.oz * (0.35 + u * 0.65)
-      );
-      cc.mesh.rotation.set(t * 7 + ci, t * 5 + ci * 0.7, t * 6);
-    }
+    visualTruckLoadKg = lanes[0].visualLoadKg;
 
     // Silky Live 4-Channel CCTV Monitor feed:
     // - Disables 2048px shadow map re-renders during CCTV passes (HUGE mobile FPS boost!)
     // - Updates ALL 4 channels fast while trucks move OR woodchips are pouring!
     recDot.visible = Math.floor(t * 2.2) % 2 === 0;
-    const anyTruckMoving = departingTrucks.length > 0 || truckQueue.some(tr => tr.speed > 0.05) || chutePouring;
+    const anyTruckMoving = anyLaneBusy;
     cctvFrame++;
     const prevSM = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;
