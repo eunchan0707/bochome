@@ -184,6 +184,7 @@
   <button class="dig-btn" id="digBtn" type="button">파기<span id="digSubTxt">5kg</span></button>
 </div>
 
+<button class="nail-cta" id="shipBtn" type="button" style="background:linear-gradient(135deg,#16a34a,#15803d);border-color:#bbf7d0;display:none;">🚚 출하하기!</button>
 <button class="nail-cta" id="pourBtn" type="button" style="background:linear-gradient(135deg,#f59e0b,#d97706);border-color:#fde68a;">🪣 투입구에 쏟기!</button>
 <button class="nail-cta" id="nailCtaBtn" type="button">📎 클립 줍기!!</button>
 
@@ -323,6 +324,27 @@
   function lsGet(k, fb) { try { const v = localStorage.getItem(KEY_PREFIX + k); return v === null ? fb : JSON.parse(v); } catch { return fb; } }
   function lsSet(k, v) { try { localStorage.setItem(KEY_PREFIX + k, JSON.stringify(v)); } catch {} }
   function lsClear() { try { Object.keys(localStorage).forEach(k => { if (k.startsWith(KEY_PREFIX)) localStorage.removeItem(k); }); } catch {} }
+
+  // Preserve previous version saves automatically (v9 -> v10) so updates never wipe user progress
+  (function migrateLegacySave() {
+    try {
+      if (localStorage.getItem(KEY_PREFIX + 'migrated_v9')) return;
+      const oldPfx = 'bnail3d_v9_';
+      const oldGrains = Number(JSON.parse(localStorage.getItem(oldPfx + 'grainsRemoved') || '0')) || 0;
+      const curGrains = Number(JSON.parse(localStorage.getItem(KEY_PREFIX + 'grainsRemoved') || '0')) || 0;
+      const oldMoney  = Number(JSON.parse(localStorage.getItem(oldPfx + 'money') || '0')) || 0;
+      const curMoney  = Number(JSON.parse(localStorage.getItem(KEY_PREFIX + 'money') || '0')) || 0;
+      if ((oldGrains > curGrains) || (oldMoney > curMoney && curGrains === 0)) {
+        Object.keys(localStorage).forEach(k => {
+          if (k.startsWith(oldPfx)) {
+            const sub = k.slice(oldPfx.length);
+            localStorage.setItem(KEY_PREFIX + sub, localStorage.getItem(k));
+          }
+        });
+      }
+      localStorage.setItem(KEY_PREFIX + 'migrated_v9', '1');
+    } catch {}
+  })();
 
   const state = {
     money: Number(lsGet('money', 0)) || 0,
@@ -1092,9 +1114,29 @@
     } catch { return false; }
   }
   loadTerrain();
-  window.addEventListener('pagehide', () => { saveState(); if (terrainDirty) saveTerrainNow(); });
-  window.addEventListener('beforeunload', () => { saveState(); if (terrainDirty) saveTerrainNow(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { saveState(); if (terrainDirty) saveTerrainNow(); } });
+  function flushAndSaveAll() {
+    try {
+      let inFlight = 0;
+      if (typeof pendingBeltGrains !== 'undefined' && pendingBeltGrains > 0) {
+        inFlight += pendingBeltGrains;
+        pendingBeltGrains = 0;
+      }
+      if (typeof beltPackets !== 'undefined' && beltPackets.length > 0) {
+        for (let i = 0; i < beltPackets.length; i++) inFlight += Math.max(0, beltPackets[i].amt || 0);
+        beltPackets.forEach(bp => { if (typeof convGroup !== 'undefined' && bp.mesh) convGroup.remove(bp.mesh); });
+        beltPackets.length = 0;
+      }
+      if (inFlight > 0 && typeof truckLoadKg !== 'undefined' && typeof truckCapKg === 'function') {
+        pitArrivedGrains = Math.min(TOTAL_GRAINS, pitArrivedGrains + inFlight);
+        truckLoadKg = Math.min(truckCapKg(), truckLoadKg + inFlight);
+      }
+      saveState();
+      if (terrainDirty) saveTerrainNow();
+    } catch {}
+  }
+  window.addEventListener('pagehide', flushAndSaveAll);
+  window.addEventListener('beforeunload', flushAndSaveAll);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flushAndSaveAll(); });
 
   const { map: sandMap, normalMap: sandNormal, roughnessMap: sandRough, bump: sandBump } = makeSandTextures();
   const sandMesh = new THREE.Mesh(sandGeo, new THREE.MeshStandardMaterial({
@@ -1318,11 +1360,20 @@
   }
   function pourCarriedSand() {
     if (carriedSand <= 0) return;
+    if (truckAnimTimer > 0) {
+      showToast(isEn() ? '🚚 New empty truck is pulling in! Wait a second.' : '🚚 빈 트럭이 들어오는 중이에요! 잠시만요.', '');
+      return;
+    }
+    if (truckLoadKg >= truckCapKg()) {
+      showToast(isEn() ? '🚚 Truck is FULL! Tap Dispatch to ship!' : '🚚 트럭이 가득 찼어요! [출하하기] 버튼을 눌러 주세요!', 'rare');
+      return;
+    }
     const amt = Math.round(carriedSand);
     carriedSand = 0;
     pouredTotal += amt;
     pendingBeltGrains += amt;
     digBeltKick = 1.2;
+    saveState();
     sfxDig();
     spawnGrainPop(amt, '🪣 상차!', '#fde047');
     const estPct = Math.min(100, ((truckLoadKg + amt) / truckCapKg()) * 100).toFixed(1);
@@ -1418,6 +1469,9 @@
   let truckLoadKg = Number(lsGet('truckLoadKg', 0)) || 0;
   let trucksShipped = Number(lsGet('trucksShipped', 0)) || 0;
   let truckAnimTimer = 0; // >0 while departing & new empty truck enters!
+  let truckSwapped = false;
+  let truckFullNotified = false;
+  const truckWheelMeshes = [];
 
   function sfxTruckHorn() {
     if (!state.sound) return;
@@ -1469,6 +1523,7 @@
       const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, wz < 0 ? 1.09 : 0.66, 12), dtRimMat);
       rim.rotation.z = Math.PI / 2;
       wg.add(tire, rim); wg.position.set(wx, 0.95, wz);
+      truckWheelMeshes.push(wg);
       dumpTruckGroup.add(wg);
     });
   });
@@ -2263,8 +2318,27 @@
   const joyZone = document.getElementById('joyZone'), joyKnob = document.getElementById('joyKnob');
   const digBtn = document.getElementById('digBtn'), digSubTxt = document.getElementById('digSubTxt');
   const autoBtn = document.getElementById('autoBtn'), chargeBtn = document.getElementById('chargeBtn'), cannonBtn = document.getElementById('cannonBtn');
-  const nailCtaBtn = document.getElementById('nailCtaBtn'), pourBtn = document.getElementById('pourBtn'), crosshair = document.getElementById('crosshair'), detBadge = document.getElementById('detBadge');
+  const nailCtaBtn = document.getElementById('nailCtaBtn'), pourBtn = document.getElementById('pourBtn'), shipBtn = document.getElementById('shipBtn'), crosshair = document.getElementById('crosshair'), detBadge = document.getElementById('detBadge');
+  function dispatchTruck() {
+    if (truckAnimTimer > 0 || truckLoadKg < truckCapKg()) return;
+    const pay = Math.round(truckPayUsd() * coinMult());
+    trucksShipped += 1;
+    state.money += pay; state.totalCoins += pay;
+    truckAnimTimer = 4.2;
+    truckSwapped = false;
+    truckFullNotified = false;
+    sfxTruckHorn();
+    const tr = curTruck();
+    showToast(
+      isEn()
+        ? tr.emo + ' ' + truckName(tr) + ' Departing! +' + fmtMoney(pay) + ' (Total ' + trucksShipped + ')'
+        : tr.emo + ' ' + truckName(tr) + ' 출하 출발! +' + fmtMoney(pay) + ' (총 ' + trucksShipped + '차)',
+      'rare'
+    );
+    saveState(); renderHUD();
+  }
   pourBtn.addEventListener('click', pourCarriedSand);
+  shipBtn.addEventListener('click', dispatchTruck);
   let joyId = null, joyX = 0, joyY = 0, lookId = null, lookLX = 0, lookLY = 0, holdDig = false, digAccum = 0, lastHit = null;
   let cannonCd = 0, chargeCd = 0, chargeTimer = 0, auraTimer = 5;
   const keys = {};
@@ -2310,6 +2384,7 @@
     else if (e.code === 'Digit3') { autoBtn.click(); }
     else if (e.code === 'KeyF') { pickUpNail(); }
     else if (e.code === 'KeyE') { pourCarriedSand(); }
+    else if (e.code === 'KeyG') { dispatchTruck(); }
   });
   window.addEventListener('keyup', e => { keys[e.code] = false; });
 
@@ -2365,8 +2440,14 @@
     digSubTxt.textContent = w ? (isDualActive() ? '쌍수' : 'HOLD') : (state.upg.holdPick ? (fmtMass(singleTapGrains() * 6) + '/초') : fmtMass(singleTapGrains()));
     const dexCnt = document.getElementById('dexCountTxt');
     if (dexCnt) dexCnt.textContent = state.collectedClips.length + '/' + CLIP_TIERS.length;
+    const truckReady = truckAnimTimer <= 0 && truckLoadKg >= truckCapKg();
+    shipBtn.style.display = truckReady ? 'block' : 'none';
+    if (truckReady) {
+      const estPay = Math.round(truckPayUsd() * coinMult());
+      shipBtn.textContent = (isEn() ? '🚚 Dispatch ' + truckName(curTruck()) + ' (+' : '🚚 ' + truckName(curTruck()) + ' 출하하기 (+') + fmtMoney(estPay) + ')';
+    }
     const nearHopper = facingHopper();
-    pourBtn.style.display = (carriedSand > 0 && nearHopper) ? 'block' : 'none';
+    pourBtn.style.display = (!truckReady && carriedSand > 0 && nearHopper) ? 'block' : 'none';
     if (carriedSand > 0) pourBtn.textContent = (isEn() ? '🪣 Pour into Hopper! (' : '🪣 투입구에 쏟기! (') + fmtMass(carriedSand) + ')';
 
     autoBtn.classList.toggle('show', (state.upg.autoToggle || 0) > 0);
@@ -2566,7 +2647,7 @@
     crates.forEach(c => scene.remove(c.mesh)); crates.length = 0;
     poppedCoins.forEach(pc => scene.remove(pc.m)); poppedCoins.length = 0;
     initMountainHeights();
-    pitArrivedGrains = 0; truckLoadKg = 0; trucksShipped = 0; truckAnimTimer = 0; syncTruckScale(); dumpTruckGroup.position.set(dtX, 0, dtZ);
+    pitArrivedGrains = 0; truckLoadKg = 0; trucksShipped = 0; truckAnimTimer = 0; truckSwapped = false; truckFullNotified = false; syncTruckScale(); dumpTruckGroup.position.set(dtX, 0, dtZ);
     pouredTotal = 0;
     saveState();
     syncGrainDotsNear(0, 0, 60);
@@ -2728,8 +2809,11 @@
     if (nailExposed && !state.won) {
       nailCtaBtn.style.display = Math.hypot(nailPos.x - player.x, nailPos.z - player.z) < 5.5 ? 'block' : 'none';
     }
+    const truckReadyNow = truckAnimTimer <= 0 && truckLoadKg >= truckCapKg();
+    const nailCtaOn = nailExposed && !state.won && Math.hypot(nailPos.x - player.x, nailPos.z - player.z) < 5.5;
+    shipBtn.style.display = (truckReadyNow && !nailCtaOn) ? 'block' : 'none';
     const nearHop = facingHopper();
-    pourBtn.style.display = (carriedSand > 0 && nearHop && !(nailExposed && !state.won && Math.hypot(nailPos.x - player.x, nailPos.z - player.z) < 5.5)) ? 'block' : 'none';
+    pourBtn.style.display = (!truckReadyNow && carriedSand > 0 && nearHop && !nailCtaOn) ? 'block' : 'none';
     // Last 100,000 grains helper beacon
     if (!state.won && !nailExposed && remainingGrains() <= 100000) {
       beaconRing.visible = true;
@@ -2806,15 +2890,18 @@
         truckLoadKg += dropKg;
         const capKg = truckCapKg();
         if (truckLoadKg >= capKg) {
-          const loads = Math.floor(truckLoadKg / capKg);
-          truckLoadKg -= loads * capKg;
-          trucksShipped += loads;
-          const pay = Math.round(loads * truckPayUsd() * coinMult());
-          state.money += pay; state.totalCoins += pay;
-          truckAnimTimer = 3.2;
-          sfxTruckHorn();
-          const tr = curTruck();
-          showToast(isEn() ? tr.emo + ' ' + truckName(tr) + ' Shipped! +' + fmtMoney(pay) + ' (Total ' + trucksShipped + ')' : tr.emo + ' ' + truckName(tr) + ' 출하 완료! +' + fmtMoney(pay) + ' (총 ' + trucksShipped + '차)', 'rare');
+          truckLoadKg = capKg;
+          if (!truckFullNotified) {
+            truckFullNotified = true;
+            const tr = curTruck();
+            sfxCoin(true);
+            showToast(
+              isEn()
+                ? tr.emo + ' ' + truckName(tr) + ' 100% FULL! Tap [Dispatch]!'
+                : tr.emo + ' ' + truckName(tr) + ' 100% 만차! [출하하기] 버튼을 눌러 주세요!',
+              'rare'
+            );
+          }
         }
         convGroup.remove(bp.mesh);
         beltPackets.splice(i, 1);
@@ -2898,22 +2985,39 @@
       clipGlintMat.color.setHSL((t * 0.35 + 0.5) % 1, 0.95, 0.68);
     }
 
-    // 25-ton Dump Truck depart & return animation
+    // Dump Truck manual dispatch animation: Accelerate out South Shutter -> Brake in from North Shutter!
     if (truckAnimTimer > 0) {
+      const prevZ = dumpTruckGroup.position.z;
       truckAnimTimer = Math.max(0, truckAnimTimer - dt);
       dtBeacon.visible = Math.floor(t * 8) % 2 === 0;
-      if (truckAnimTimer > 1.6) {
-        // Depart forward (+Z)
-        const p = (3.2 - truckAnimTimer) / 1.6;
-        dumpTruckGroup.position.z = dtZ + p * 34;
+      if (truckAnimTimer > 2.1) {
+        // Phase 1 (4.2 -> 2.1s): Smooth ease-in depart through South shutter (+Z = +48 -> +68)
+        const p = (4.2 - truckAnimTimer) / 2.1;
+        const ease = p * p;
+        dumpTruckGroup.position.z = dtZ + ease * 54;
       } else {
-        // New empty truck enters from back (-Z)
-        const p = 1 - truckAnimTimer / 1.6;
-        dumpTruckGroup.position.z = dtZ - (1 - p) * 26;
+        if (!truckSwapped) {
+          truckSwapped = true;
+          truckLoadKg = 0;
+          syncTruckScale();
+          syncDumpPile();
+          saveState(); renderHUD();
+        }
+        // Phase 2 (2.1 -> 0.0s): Smooth ease-out empty truck enters through North shutter (-Z = -62 -> +16)
+        const p = 1 - truckAnimTimer / 2.1;
+        const ease = 1 - Math.pow(1 - p, 2.4);
+        dumpTruckGroup.position.z = dtZ - (1 - ease) * 76;
       }
-      if (truckAnimTimer <= 0) dumpTruckGroup.position.z = dtZ;
+      const dz = Math.max(0, dumpTruckGroup.position.z - prevZ);
+      const wheelRot = dz / Math.max(0.4, 0.95 * curTruck().scale);
+      for (let wi = 0; wi < truckWheelMeshes.length; wi++) truckWheelMeshes[wi].rotation.x += wheelRot;
+      if (truckAnimTimer <= 0) {
+        dumpTruckGroup.position.z = dtZ;
+        showToast(isEn() ? '🚚 Empty ' + truckName(curTruck()) + ' ready for loading!' : '🚚 빈 ' + truckName(curTruck()) + ' 진입 완료! 다시 상차하세요.', '');
+      }
     } else {
-      dtBeacon.visible = beltActive && Math.floor(t * 4) % 2 === 0;
+      const isFull = truckLoadKg >= truckCapKg();
+      dtBeacon.visible = isFull ? (Math.floor(t * 6) % 2 === 0) : (beltActive && Math.floor(t * 4) % 2 === 0);
     }
 
     // Live 4-Channel CCTV Monitor feed (round-robin 1 channel every 2 frames for silky mobile FPS!)
@@ -2931,6 +3035,14 @@
     renderer.render(scene, camera);
   }
   renderHUD();
+  if (state.grainsRemoved > 0 || state.money > 0 || trucksShipped > 0) {
+    showToast(
+      isEn()
+        ? '💾 Progress restored (' + fmtMoney(state.money) + ' · ' + fmtMass(state.grainsRemoved) + ')'
+        : '💾 저장 기록 불러옴! (' + fmtMoney(state.money) + ' · ' + fmtMass(state.grainsRemoved) + ' 제거)',
+      ''
+    );
+  }
   requestAnimationFrame(animate);
 })();
 </script>
