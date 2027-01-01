@@ -523,6 +523,7 @@
     if (typeof pitArrivedGrains !== 'undefined') lsSet('pitArrivedGrains', Math.round(pitArrivedGrains));
     if (typeof truckLoadKg !== 'undefined') lsSet('truckLoadKg', Math.round(truckLoadKg));
     if (typeof lanes !== 'undefined') lsSet('laneLoads', lanes.map(ln => Math.round(ln.loadKg)));
+    if (typeof player !== 'undefined') lsSet('playerPos', { x: +player.x.toFixed(2), z: +player.z.toFixed(2), yaw: +player.yaw.toFixed(3), pitch: +player.pitch.toFixed(3) });
     if (typeof trucksShipped !== 'undefined') lsSet('trucksShipped', Math.round(trucksShipped));
     if (typeof collectedPickups !== 'undefined') lsSet('collectedPickups', collectedPickups);
     ALL_UPGS.forEach(u => lsSet('u_' + u.id, state.upg[u.id] || 0));
@@ -616,16 +617,16 @@
     const hC = document.createElement('canvas'); hC.width = hC.height = sz;
     const hCtx = hC.getContext('2d');
 
-    // Warm dark-bark sawdust base layer for crisp crevice AO between chips
-    colCtx.fillStyle = '#4a2f16'; colCtx.fillRect(0, 0, sz, sz);
-    hCtx.fillStyle = '#1c1c1c'; hCtx.fillRect(0, 0, sz, sz);
+    // Deep dark-bark sawdust base layer for rich, grounded real woodchip mulch contrast
+    colCtx.fillStyle = '#2e1a0a'; colCtx.fillRect(0, 0, sz, sz);
+    hCtx.fillStyle = '#181818'; hCtx.fillRect(0, 0, sz, sz);
 
     let seed = 202701;
     const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
     const palette = [
-      '#d8ab6e', '#c99352', '#e4c28e', '#b67f43',
-      '#9d6a36', '#ecd3a6', '#cfa064', '#8f5f32',
-      '#784b24', '#5b3a1e', '#dfb97d'
+      '#9e6835', '#8a5628', '#b57f48', '#784820',
+      '#633a19', '#c4925a', '#7e4d23', '#522f13',
+      '#462710', '#3d210b', '#a8723d'
     ];
 
     // Draw 2,400 overlapping tile-wrapped jagged wood chips with bark & double fiber grain
@@ -826,7 +827,14 @@
   const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.1, 260);
   camera.rotation.order = 'YXZ';
   scene.add(camera);
-  const player = { x: 0, y: 2.3, z: 32.5, yaw: 0, pitch: 0.14 };
+  const _sp = lsGet('playerPos', null);
+  const player = {
+    x: (_sp && typeof _sp.x === 'number' && isFinite(_sp.x)) ? Math.max(-92, Math.min(94, _sp.x)) : 0,
+    y: 2.3,
+    z: (_sp && typeof _sp.z === 'number' && isFinite(_sp.z)) ? Math.max(-74, Math.min(74, _sp.z)) : 32.5,
+    yaw: (_sp && typeof _sp.yaw === 'number' && isFinite(_sp.yaw)) ? _sp.yaw : 0,
+    pitch: (_sp && typeof _sp.pitch === 'number' && isFinite(_sp.pitch)) ? Math.max(-1.3, Math.min(1.3, _sp.pitch)) : 0.14
+  };
 
   scene.add(new THREE.HemisphereLight(0xe2f0ff, 0x9c8b76, 0.96));
   const sun = new THREE.DirectionalLight(0xfff1d6, 1.82);
@@ -1148,12 +1156,12 @@
   let totalInitVol = 1, curVol = 1;
 
   function colorByHeight(i, h) {
-    if (h <= 0.06) tmpCol.setHex(0x8e6438);
+    if (h <= 0.06) tmpCol.setHex(0x6d4724);
     else {
       const band = Math.sin(h * 1.9);
-      if (band > 0.35) tmpCol.setHex(0xd4ad76);
-      else if (band > -0.25) tmpCol.setHex(0xbe8f54);
-      else tmpCol.setHex(0x9e6e39);
+      if (band > 0.35) tmpCol.setHex(0xb88956);
+      else if (band > -0.25) tmpCol.setHex(0x9e7040);
+      else tmpCol.setHex(0x80562c);
     }
     colors[i * 3] = tmpCol.r; colors[i * 3 + 1] = tmpCol.g; colors[i * 3 + 2] = tmpCol.b;
   }
@@ -1348,7 +1356,7 @@
     roughnessMap: sandRough,
     roughness: 1.0,
     metalness: 0.0,
-    envMapIntensity: 0.22,
+    envMapIntensity: 0.12,
     vertexColors: true,
     flatShading: false,
     side: THREE.DoubleSide
@@ -1630,7 +1638,7 @@
   const chunkGeo = new THREE.DodecahedronGeometry(0.42, 0);
   const chunkMat = new THREE.MeshStandardMaterial({
     map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(1.55, 1.55),
-    roughnessMap: sandRough, color: 0xc89a60, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.22
+    roughnessMap: sandRough, color: 0xaa7c49, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.12
   });
   applyTriplanarWoodchip(chunkMat, 0.85, 'woodchip-triplanar-chunk-v2', true);
   function feedBeltSand(grains) {
@@ -1664,14 +1672,28 @@
     renderHUD();
   }
   function spawnBeltPacket(grains) {
-    if (beltPackets.length >= 24) return;
-    // Small scoop -> tiny chunk; big scoop -> larger chunk!
-    const sz = Math.max(0.22, Math.min(1.15, 0.22 + Math.pow(Math.max(1, grains), 0.22) * 0.08));
-    const ch = new THREE.Mesh(chunkGeo, chunkMat);
-    ch.scale.set(sz * 1.15, sz * 0.68, sz * 1.05);
-    ch.position.set((Math.random() - 0.5) * 0.5, 0.26 + sz * 0.22, -convLen / 2 + 0.4);
-    convGroup.add(ch);
-    beltPackets.push({ mesh: ch, u: 0, amt: grains });
+    if (beltPackets.length >= 32) return;
+    // Spread loose flat woodchip ribbon across the entire width of the belt (never one clumped ball!)
+    const grp = new THREE.Group();
+    const scaleAmt = Math.max(0.55, Math.min(1.15, 0.55 + Math.pow(Math.max(1, grains), 0.18) * 0.12));
+    const pieceCount = 6 + (grains >= 25 ? 2 : 0);
+    for (let k = 0; k < pieceCount; k++) {
+      const m = new THREE.Mesh(chunkGeo, chunkMat);
+      const sx = (0.42 + Math.random() * 0.58) * scaleAmt;
+      const sy = (0.14 + Math.random() * 0.16) * scaleAmt;
+      const sz = (0.55 + Math.random() * 0.85) * scaleAmt;
+      m.scale.set(sx, sy, sz);
+      m.position.set(
+        (Math.random() - 0.5) * 1.48,
+        0.18 + sy * 0.35,
+        (Math.random() - 0.5) * 1.65
+      );
+      m.rotation.set((Math.random() - 0.5) * 0.35, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.35);
+      grp.add(m);
+    }
+    grp.position.set(0, 0.04, -convLen / 2 + 0.4);
+    convGroup.add(grp);
+    beltPackets.push({ mesh: grp, u: 0, amt: grains });
   }
 
   // TRUE Recessed Sunken Dumping Pit dug straight down into the earth (y = 0 -> y = -6.0m)
@@ -1792,7 +1814,7 @@
   const bedW = 4.2, bedL = 9.4, bedH = 2.6, bedBaseY = 1.75;
   const truckChipMat = new THREE.MeshStandardMaterial({
     map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(1.65, 1.65),
-    roughnessMap: sandRough, color: 0xc89a60, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.22,
+    roughnessMap: sandRough, color: 0xaa7c49, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.12,
     side: THREE.DoubleSide
   });
   applyTriplanarWoodchip(truckChipMat, 0.42, 'woodchip-triplanar-truck-v4', true);
@@ -1994,11 +2016,11 @@
   const chuteChipGeo = new THREE.BoxGeometry(0.20, 0.09, 0.28);
   const chuteChipMatA = new THREE.MeshStandardMaterial({
     map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(1.45, 1.45),
-    roughnessMap: sandRough, color: 0xc89a60, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.22
+    roughnessMap: sandRough, color: 0xaa7c49, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.12
   });
   const chuteChipMatB = new THREE.MeshStandardMaterial({
     map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(1.45, 1.45),
-    roughnessMap: sandRough, color: 0xa6743d, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.22
+    roughnessMap: sandRough, color: 0x86582a, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.12
   });
   lanes.forEach(ln => {
     for (let i = 0; i < 18; i++) {
@@ -2337,7 +2359,7 @@
     cartWheelMeshes = [];
     const fillMat = new THREE.MeshStandardMaterial({
       map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(1.55, 1.55),
-      roughnessMap: sandRough, color: 0xc89a60, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.22,
+      roughnessMap: sandRough, color: 0xaa7c49, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.12,
       side: THREE.DoubleSide
     });
     applyTriplanarWoodchip(fillMat, 1.65, 'woodchip-triplanar-carry-v3', true);
