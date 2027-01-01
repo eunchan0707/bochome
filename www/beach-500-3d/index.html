@@ -1270,22 +1270,32 @@
   window.addEventListener('beforeunload', flushAndSaveAll);
   document.addEventListener('visibilitychange', () => { if (document.hidden) flushAndSaveAll(); });
 
-  // Reusable world-space triplanar woodchip shader (zero vertical stretching on slopes/cones/walls!)
-  function applyTriplanarWoodchip(mat, triScale, cacheKey) {
+  // Reusable triplanar woodchip shader: world-space for stationary mountain, object-local for moving containers/trucks!
+  function applyTriplanarWoodchip(mat, triScale, cacheKey, useLocal = false) {
     mat.customProgramCacheKey = () => cacheKey;
     mat.onBeforeCompile = (shader) => {
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vTriPos;\nvarying vec3 vTriNorm;')
-        .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
-          vec4 triWp = vec4( transformed, 1.0 );
+      const normOut = useLocal
+        ? 'normal = normalize( vTriX * wN.x + vTriY * wN.y + vTriZ * wN.z );'
+        : 'normal = normalize( ( viewMatrix * vec4( wN, 0.0 ) ).xyz );';
+      const vDecl = useLocal
+        ? 'varying vec3 vTriPos;\nvarying vec3 vTriNorm;\nvarying vec3 vTriX;\nvarying vec3 vTriY;\nvarying vec3 vTriZ;'
+        : 'varying vec3 vTriPos;\nvarying vec3 vTriNorm;';
+      const posExpr = useLocal ? `vTriPos = transformed;
+          vTriNorm = normalize( objectNormal );
+          vTriX = normalize( normalMatrix * vec3( 1.0, 0.0, 0.0 ) );
+          vTriY = normalize( normalMatrix * vec3( 0.0, 1.0, 0.0 ) );
+          vTriZ = normalize( normalMatrix * vec3( 0.0, 0.0, 1.0 ) );` : `vec4 triWp = vec4( transformed, 1.0 );
           #ifdef USE_INSTANCING
             triWp = instanceMatrix * triWp;
           #endif
           triWp = modelMatrix * triWp;
           vTriPos = triWp.xyz;
-          vTriNorm = normalize( mat3( modelMatrix ) * objectNormal );`);
+          vTriNorm = normalize( mat3( modelMatrix ) * objectNormal );`;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\n' + vDecl)
+        .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>\n          ${posExpr}`);
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vTriPos;\nvarying vec3 vTriNorm;')
+        .replace('#include <common>', '#include <common>\n' + vDecl)
         .replace('#include <map_fragment>', `
           vec3 triW = pow( abs( vTriNorm ), vec3( 4.0 ) );
           triW /= max( triW.x + triW.y + triW.z, 0.0001 );
@@ -1322,7 +1332,7 @@
             vec3 tNy = vec3( nyS.x, 0.0, nyS.y );
             vec3 tNz = vec3( nzS.x, nzS.y, 0.0 );
             vec3 wN = normalize( vTriNorm + tNx * triW.x + tNy * triW.y + tNz * triW.z );
-            normal = normalize( ( viewMatrix * vec4( wN, 0.0 ) ).xyz );
+            ${normOut}
           #endif`);
     };
   }
@@ -1619,7 +1629,7 @@
     map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(1.55, 1.55),
     roughnessMap: sandRough, color: 0xc89a60, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.22
   });
-  applyTriplanarWoodchip(chunkMat, 0.85, 'woodchip-triplanar-chunk-v1');
+  applyTriplanarWoodchip(chunkMat, 0.85, 'woodchip-triplanar-chunk-v2', true);
   function feedBeltSand(grains) {
     // Player always carries dug sand manually up to container cap; only the haul-bot pickup auto-feeds the belt!
     carriedSand = Math.min(carryCap(), carriedSand + Math.max(0, grains));
@@ -1782,7 +1792,7 @@
     roughnessMap: sandRough, color: 0xc89a60, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.22,
     side: THREE.DoubleSide
   });
-  applyTriplanarWoodchip(truckChipMat, 0.42, 'woodchip-triplanar-truck-v2');
+  applyTriplanarWoodchip(truckChipMat, 0.42, 'woodchip-triplanar-truck-v3', true);
 
   function buildTruckEntity() {
     const g = new THREE.Group();
@@ -2279,7 +2289,7 @@
       roughnessMap: sandRough, color: 0xc89a60, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.22,
       side: THREE.DoubleSide
     });
-    applyTriplanarWoodchip(fillMat, 1.65, 'woodchip-triplanar-carry-v1');
+    applyTriplanarWoodchip(fillMat, 1.65, 'woodchip-triplanar-carry-v2', true);
     const darkMetal = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.78, roughness: 0.32 });
     const chrome = new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.9, roughness: 0.22 });
     const tireMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.92, metalness: 0.05 });
