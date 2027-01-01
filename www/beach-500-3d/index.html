@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>10억 모래알 속 클립 찾기 3D</title>
+<title>10억 톤 우드칩 공장 3D</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -219,7 +219,7 @@
 <div class="modal-bg" id="resetModal">
   <div class="modal">
     <h3>처음부터 다시 숨길까요?</h3>
-    <p>10억 톤 흙더미와 모든 업그레이드·출하 기록이 초기화되고,<br>새 위치에 클립 1개가 다시 묻힙니다.</p>
+    <p>10억 톤 우드칩 더미와 모든 업그레이드·출하 기록이 초기화되고,<br>새 위치에 클립 1개가 다시 묻힙니다.</p>
     <div class="modal-btns">
       <button class="m-cancel" id="resetCancelBtn" type="button">취소</button>
       <button class="m-ok" id="resetConfirmBtn" type="button">초기화</button>
@@ -234,7 +234,7 @@
     <p id="winDesc"></p>
     <div class="modal-btns">
       <button class="m-cancel" id="winCloseBtn" type="button">더 파기</button>
-      <button class="m-win" id="winRestartBtn" type="button">새 모래산 도전</button>
+      <button class="m-win" id="winRestartBtn" type="button">새 우드칩 더미 도전</button>
     </div>
   </div>
 </div>
@@ -249,7 +249,7 @@
   const TOTAL_GRAINS = 1000000000000;
   const TRUCK_CAP_KG = 25000;  // 25-ton dump truck
   const TRUCK_PAY_USD = 60;    // Real-world Korea avg ~80,000 KRW (~$60) per 25t load
-  const KEY_PREFIX = 'bnail3d_v9_';
+  const KEY_PREFIX = 'bnail3d_v10_';
 
   // ---------- CONTAINERS (Real-world 2025/2026 Korea prices in USD, caps in kg) ----------
   const CONTAINERS = [
@@ -275,7 +275,7 @@
     { idx: 1, emo: '🥄', name: '양손 스쿠프',      desc: '한 번에 60kg씩 퍼내기',      cost: 45,    gps: 240,   tap: 60,    rad: 1.02, depth: 0.015, col: 0xd97706 },
     { idx: 2, emo: '💨', name: '공기 흡입기',      desc: '한 번에 400kg씩 빨아내기',   cost: 350,   gps: 1600,  tap: 400,   rad: 1.32, depth: 0.028, col: 0x0284c7 },
     { idx: 3, emo: '🚧', name: '미니 굴삭기',      desc: '한 번에 2.5톤씩 굴착',       cost: 2500,  gps: 10000, tap: 2500,  rad: 1.78, depth: 0.048, col: 0xf59e0b },
-    { idx: 4, emo: '🏗️', name: '중형 포크레인(06W)', desc: '한 번에 12톤씩 상차',      cost: 15000, gps: 48000, tap: 12000, rad: 2.35, depth: 0.075, col: 0xeab308 }
+    { idx: 4, emo: '🦾', name: '집게 굴착기',        desc: '한 번에 12톤씩 집어 상차',  cost: 15000, gps: 48000, tap: 12000, rad: 2.35, depth: 0.075, col: 0xeab308 }
   ];
 
   const HAND_UPG = [
@@ -372,7 +372,7 @@
   ];
   const EN_WEAPONS = [
     { name: 'Big Spade' }, { name: '2-Hand Scoop' },
-    { name: 'Air Vacuum' }, { name: 'Mini Excavator' }, { name: 'Excavator (06W)' }
+    { name: 'Air Vacuum' }, { name: 'Mini Excavator' }, { name: 'Grapple Excavator' }
   ];
   const EN_ANIMALS = [
     { name: 'Sand Crab (Cannon)' }, { name: 'Hermit Crab (Cannon)' }, { name: 'Sea Turtle (Cannon)' }
@@ -416,8 +416,8 @@
     document.getElementById('dexOpenBtn').innerHTML = (isEn() ? '📚 Dex ' : '📚 도감 ') + '<span id="dexCountTxt">' + state.collectedClips.length + '/' + CLIP_TIERS.length + '</span>';
     document.querySelector('#resetModal h3').textContent = isEn() ? 'Hide a new clip from scratch?' : '처음부터 다시 숨길까요?';
     document.querySelector('#resetModal p').innerHTML = isEn()
-      ? 'All 1 billion tons of dirt, upgrades & truck shipments reset,<br>and 1 new clip is hidden inside.'
-      : '10억 톤 흙더미와 모든 업그레이드·출하 기록이 초기화되고,<br>새 위치에 클립 1개가 다시 묻힙니다.';
+      ? 'All 1 billion tons of woodchips, upgrades & truck shipments reset,<br>and 1 new clip is hidden inside.'
+      : '10억 톤 우드칩 더미와 모든 업그레이드·출하 기록이 초기화되고,<br>새 위치에 클립 1개가 다시 묻힙니다.';
     document.getElementById('resetCancelBtn').textContent = isEn() ? 'Cancel' : '취소';
     document.getElementById('resetConfirmBtn').textContent = isEn() ? 'Reset' : '초기화';
     document.querySelector('#winModal h3').textContent = isEn() ? '🎉 Clip Found!!' : '🎉 클립 발견!!';
@@ -555,68 +555,85 @@
 
   // ---------- Procedural Realistic Sand, Concrete & Factory Fence Textures ----------
   function makeSandTextures() {
-    // True tileable multi-octave PBR construction sand: Albedo + Tangent-Space Normal Map + Roughness Map (ZERO cartoon dots!)
+    // True tileable PBR shredded woodchips & sawdust: Albedo + Tangent-Space Normal Map + Roughness Map
     const sz = 512;
-    const periodHash = (x, y, p) => {
-      const px = ((x % p) + p) % p, py = ((y % p) + p) % p;
-      let n = Math.sin(px * 127.1 + py * 311.7) * 43758.5453123;
-      return n - Math.floor(n);
-    };
-    const tileNoise = (u, v, p) => {
-      const x = u * p, y = v * p;
-      const x0 = Math.floor(x), y0 = Math.floor(y);
-      const fx = x - x0, fy = y - y0;
-      const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
-      const a = periodHash(x0, y0, p), b = periodHash(x0 + 1, y0, p);
-      const c = periodHash(x0, y0 + 1, p), d = periodHash(x0 + 1, y0 + 1, p);
-      return (a * (1 - sx) + b * sx) * (1 - sy) + (c * (1 - sx) + d * sx) * sy;
-    };
     const heightF = new Float32Array(sz * sz);
     const colC = document.createElement('canvas'), normC = document.createElement('canvas'), roughC = document.createElement('canvas');
     colC.width = colC.height = normC.width = normC.height = roughC.width = roughC.height = sz;
     const colCtx = colC.getContext('2d'), normCtx = normC.getContext('2d'), roughCtx = roughC.getContext('2d');
-    const colImg = colCtx.createImageData(sz, sz), normImg = normCtx.createImageData(sz, sz), roughImg = roughCtx.createImageData(sz, sz);
+    const hC = document.createElement('canvas'); hC.width = hC.height = sz;
+    const hCtx = hC.getContext('2d');
 
-    for (let y = 0; y < sz; y++) {
-      const v = y / sz;
-      for (let x = 0; x < sz; x++) {
-        const u = x / sz;
-        const idx = y * sz + x, p4 = idx * 4;
-        // Multi-octave organic sand clumps & wind-blown ripples
-        const fbm =
-          tileNoise(u, v, 8) * 0.42 +
-          tileNoise(u, v, 16) * 0.24 +
-          tileNoise(u, v, 32) * 0.16 +
-          tileNoise(u, v, 64) * 0.11 +
-          tileNoise(u, v, 128) * 0.07;
-        const warp = (tileNoise(u, v, 6) - 0.5) * 0.18;
-        const ripple = Math.sin((v * 14 + u * 3 + warp * 5) * Math.PI * 2) * 0.5 + 0.5;
-        const micro = periodHash(x, y, sz); // ultra-fine mineral grain per texel
-        const glint = micro > 0.965 ? (micro - 0.965) / 0.035 : 0; // quartz crystal sparkle
-        const darkFleck = micro < 0.075 ? (0.075 - micro) / 0.075 : 0; // dark mica/basalt fleck
+    // Warm sawdust base layer
+    colCtx.fillStyle = '#7c532c'; colCtx.fillRect(0, 0, sz, sz);
+    hCtx.fillStyle = '#282828'; hCtx.fillRect(0, 0, sz, sz);
 
-        const h = fbm * 0.55 + ripple * 0.17 + micro * 0.28 + glint * 0.18 - darkFleck * 0.16;
-        heightF[idx] = h;
+    let seed = 202701;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    const palette = [
+      '#d8ab6e', '#c99352', '#e4c28e', '#b67f43',
+      '#9d6a36', '#ecd3a6', '#cfa064', '#8f5f32'
+    ];
 
-        // Natural desaturated photographic river/construction sand palette
-        const luma = 166 + (fbm - 0.5) * 44 + (ripple - 0.5) * 14 + (micro - 0.5) * 38;
-        const r = luma * 1.07 + glint * 46 - darkFleck * 68;
-        const g = luma * 0.96 + glint * 44 - darkFleck * 64;
-        const b = luma * 0.79 + glint * 38 - darkFleck * 56;
-        colImg.data[p4]     = Math.max(48, Math.min(248, r));
-        colImg.data[p4 + 1] = Math.max(44, Math.min(242, g));
-        colImg.data[p4 + 2] = Math.max(36, Math.min(228, b));
-        colImg.data[p4 + 3] = 255;
+    // Draw 1,650 overlapping tile-wrapped wood chips with fiber grain
+    for (let i = 0; i < 1650; i++) {
+      const cx = rnd() * sz, cy = rnd() * sz;
+      const w = 10 + rnd() * 26;
+      const h = 4 + rnd() * 10;
+      const ang = rnd() * Math.PI;
+      const baseCol = palette[Math.floor(rnd() * palette.length)];
+      const hv = Math.round(95 + (i / 1650) * 145);
+      const drawChip = (ox, oy) => {
+        colCtx.save(); colCtx.translate(ox, oy); colCtx.rotate(ang);
+        colCtx.fillStyle = 'rgba(42,24,10,0.45)';
+        colCtx.fillRect(-w / 2 + 1.2, -h / 2 + 1.2, w, h);
+        colCtx.fillStyle = baseCol;
+        colCtx.beginPath();
+        colCtx.moveTo(-w * 0.5, -h * 0.35);
+        colCtx.lineTo(w * 0.45, -h * 0.5);
+        colCtx.lineTo(w * 0.5, h * 0.38);
+        colCtx.lineTo(-w * 0.44, h * 0.5);
+        colCtx.closePath();
+        colCtx.fill();
+        // subtle wood grain line
+        colCtx.strokeStyle = rnd() < 0.5 ? 'rgba(92,56,22,0.35)' : 'rgba(255,235,198,0.28)';
+        colCtx.lineWidth = 1;
+        colCtx.beginPath(); colCtx.moveTo(-w * 0.4, 0); colCtx.lineTo(w * 0.4, (rnd() - 0.5) * 1.8); colCtx.stroke();
+        colCtx.restore();
 
-        // Roughness: matte dusty sand (235-250) with sparkling low-roughness quartz flecks (110-150)
-        const rv = Math.max(95, Math.min(252, 238 - glint * 125 + (1 - fbm) * 14));
-        roughImg.data[p4] = roughImg.data[p4 + 1] = roughImg.data[p4 + 2] = rv;
-        roughImg.data[p4 + 3] = 255;
+        hCtx.save(); hCtx.translate(ox, oy); hCtx.rotate(ang);
+        hCtx.fillStyle = `rgb(${hv},${hv},${hv})`;
+        hCtx.fillRect(-w / 2, -h / 2, w, h);
+        hCtx.restore();
+      };
+      for (const ox of [cx - sz, cx, cx + sz]) {
+        if (ox < -32 || ox > sz + 32) continue;
+        for (const oy of [cy - sz, cy, cy + sz]) {
+          if (oy < -32 || oy > sz + 32) continue;
+          drawChip(ox, oy);
+        }
       }
     }
 
-    // Compute true RGB Tangent-Space Normal Map from heightfield gradients (tile-wrapping)
-    const strength = 5.4;
+    // Fine sawdust speckles on top
+    for (let i = 0; i < 900; i++) {
+      const sx = rnd() * sz, sy = rnd() * sz, sr = 0.8 + rnd() * 1.8;
+      colCtx.fillStyle = rnd() < 0.5 ? 'rgba(240,210,158,0.45)' : 'rgba(110,72,34,0.35)';
+      colCtx.fillRect(sx, sy, sr, sr);
+    }
+
+    const hData = hCtx.getImageData(0, 0, sz, sz).data;
+    const normImg = normCtx.createImageData(sz, sz);
+    const roughImg = roughCtx.createImageData(sz, sz);
+    for (let i = 0; i < sz * sz; i++) {
+      heightF[i] = hData[i * 4] / 255;
+      const rv = Math.max(175, Math.min(248, 228 - Math.round((heightF[i] - 0.5) * 32)));
+      const p4 = i * 4;
+      roughImg.data[p4] = roughImg.data[p4 + 1] = roughImg.data[p4 + 2] = rv;
+      roughImg.data[p4 + 3] = 255;
+    }
+
+    const strength = 6.2;
     for (let y = 0; y < sz; y++) {
       const ym = (y - 1 + sz) % sz, yp = (y + 1) % sz;
       for (let x = 0; x < sz; x++) {
@@ -632,15 +649,13 @@
         normImg.data[p4 + 3] = 255;
       }
     }
-
-    colCtx.putImageData(colImg, 0, 0);
     normCtx.putImageData(normImg, 0, 0);
     roughCtx.putImageData(roughImg, 0, 0);
 
     const prep = (cv, isColor) => {
       const t = new THREE.CanvasTexture(cv);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.repeat.set(22, 22);
+      t.repeat.set(18, 18);
       t.generateMipmaps = true;
       t.minFilter = THREE.LinearMipmapLinearFilter;
       t.anisotropy = 8;
@@ -831,9 +846,11 @@
     });
   }
 
-  // HUGE Industrial Concrete & Ribbed-Steel Warehouse Hall (conveyor belt punches straight out through East shutter!)
+  // HUGE Expanded Woodchip Recycling Factory (126m x 96m, x: -48..+78) with Drive-Through Dump Truck Shutters!
   {
-    const W = 48, H = 26, lowerH = 5.5;
+    const Wx0 = -48, Wx1 = 78, Wz0 = -48, Wz1 = 48, H = 26, lowerH = 5.5;
+    const lenX = Wx1 - Wx0, midX = (Wx0 + Wx1) / 2;
+    const lenZ = Wz1 - Wz0, midZ = (Wz0 + Wz1) / 2;
     const concTex = (() => {
       const sz = 256, c = document.createElement('canvas'); c.width = c.height = sz;
       const ctx = c.getContext('2d'), img = ctx.createImageData(sz, sz);
@@ -847,66 +864,111 @@
       }
       ctx.putImageData(img, 0, 0);
       const t = new THREE.CanvasTexture(c);
-      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 1); t.encoding = THREE.sRGBEncoding;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(8, 1); t.encoding = THREE.sRGBEncoding;
       return t;
     })();
-    const corrTex = makeCorrugatedTexture(); corrTex.repeat.set(14, 2); corrTex.encoding = THREE.sRGBEncoding;
+    const corrTex = makeCorrugatedTexture(); corrTex.repeat.set(18, 2); corrTex.encoding = THREE.sRGBEncoding;
     const lowerMat = new THREE.MeshStandardMaterial({ map: concTex, roughness: 0.94, metalness: 0.04, side: THREE.DoubleSide });
     const upperMat = new THREE.MeshStandardMaterial({ map: corrTex, color: 0x64748b, roughness: 0.78, metalness: 0.32, side: THREE.DoubleSide });
     const steelBeamMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55, metalness: 0.72 });
     const shutterMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.48, metalness: 0.35 });
-    const roofTex = makeCorrugatedTexture(); roofTex.repeat.set(10, 10);
+    const slatMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.62, metalness: 0.48 });
+    const roofTex = makeCorrugatedTexture(); roofTex.repeat.set(12, 10);
     const roofMat = new THREE.MeshStandardMaterial({ map: roofTex, color: 0x3b4654, roughness: 0.85, metalness: 0.3, side: THREE.DoubleSide });
 
     const addSolidWall = (w, cx, cz, ry) => {
+      if (w <= 0.1) return;
       const lw = new THREE.Mesh(new THREE.BoxGeometry(w, lowerH, 0.8), lowerMat);
       lw.position.set(cx, lowerH / 2, cz); lw.rotation.y = ry; lw.receiveShadow = true; scene.add(lw);
       const uw = new THREE.Mesh(new THREE.BoxGeometry(w, H - lowerH, 0.8), upperMat);
       uw.position.set(cx, lowerH + (H - lowerH) / 2, cz); uw.rotation.y = ry; uw.receiveShadow = true; scene.add(uw);
     };
-    // North, South, West full walls
-    addSolidWall(W * 2, 0, -W, 0);
-    addSolidWall(W * 2, 0,  W, 0);
-    addSolidWall(W * 2, -W, 0, Math.PI / 2);
 
-    // East wall split around the Conveyor Belt Exit Portal (z = 16, width 8m, height 10.5m)
-    const portalZ = 16, pHalf = 4.2, pTop = 10.8;
-    const zMin = -W, zMax = portalZ - pHalf;
-    const lenL = zMax - zMin, cL = (zMin + zMax) / 2;
-    addSolidWall(lenL, W, cL, Math.PI / 2);
-    const zMinR = portalZ + pHalf, zMaxR = W;
-    const lenR = zMaxR - zMinR, cR = (zMinR + zMaxR) / 2;
-    addSolidWall(lenR, W, cR, Math.PI / 2);
-    // Header wall above the conveyor shutter portal
-    const headerH = H - pTop;
-    const header = new THREE.Mesh(new THREE.BoxGeometry(pHalf * 2 + 0.4, headerH, 0.8), upperMat);
-    header.position.set(W, pTop + headerH / 2, portalZ); header.rotation.y = Math.PI / 2; scene.add(header);
-    // Yellow safety portal frame around the conveyor wall opening
-    const frameL = new THREE.Mesh(new THREE.BoxGeometry(1.15, pTop, 0.65), shutterMat);
-    frameL.position.set(W, pTop / 2, portalZ - pHalf); scene.add(frameL);
-    const frameR = frameL.clone(); frameR.position.z = portalZ + pHalf; scene.add(frameR);
-    const frameT = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.75, pHalf * 2 + 0.65), shutterMat);
-    frameT.position.set(W, pTop, portalZ); scene.add(frameT);
+    // West & East full walls (conveyor + 25t dump truck are now COMPLETELY inside!)
+    addSolidWall(lenZ, Wx0, midZ, Math.PI / 2);
+    addSolidWall(lenZ, Wx1, midZ, Math.PI / 2);
+
+    // North & South walls split around drive-through Truck Roll-up Shutter Gates at x = 56.8
+    const gateX = 56.8, gHalf = 4.6, gTop = 9.2;
+    [Wz0, Wz1].forEach(wz => {
+      const lLen = (gateX - gHalf) - Wx0;
+      addSolidWall(lLen, Wx0 + lLen / 2, wz, 0);
+      const rLen = Wx1 - (gateX + gHalf);
+      addSolidWall(rLen, (gateX + gHalf) + rLen / 2, wz, 0);
+      // Header above gate
+      const hdrH = H - gTop;
+      const hdr = new THREE.Mesh(new THREE.BoxGeometry(gHalf * 2 + 0.4, hdrH, 0.8), upperMat);
+      hdr.position.set(gateX, gTop + hdrH / 2, wz); scene.add(hdr);
+      // Yellow safety portal frame
+      const fL = new THREE.Mesh(new THREE.BoxGeometry(0.75, gTop, 1.15), shutterMat);
+      fL.position.set(gateX - gHalf, gTop / 2, wz); scene.add(fL);
+      const fR = fL.clone(); fR.position.x = gateX + gHalf; scene.add(fR);
+      const fT = new THREE.Mesh(new THREE.BoxGeometry(gHalf * 2 + 0.85, 0.85, 1.15), shutterMat);
+      fT.position.set(gateX, gTop, wz); scene.add(fT);
+      // Rolled-up steel shutter drum inside top
+      const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, gHalf * 2, 12), slatMat);
+      roll.rotation.z = Math.PI / 2; roll.position.set(gateX, gTop - 0.6, wz); scene.add(roll);
+    });
+
+    // Yellow safety lane stripes on factory floor guiding the dump truck straight from North gate to South gate
+    const stripeMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    [gateX - 3.6, gateX + 3.6].forEach(sx => {
+      const lane = new THREE.Mesh(new THREE.PlaneGeometry(0.32, lenZ - 1.2), stripeMat);
+      lane.rotation.x = -Math.PI / 2; lane.position.set(sx, 0.025, midZ); scene.add(lane);
+    });
 
     // Vertical structural H-beam columns along inner walls
-    for (let x = -W; x <= W; x += 16) {
-      [-W + 0.55, W - 0.55].forEach(z => {
+    for (let x = Wx0; x <= Wx1; x += 18) {
+      [Wz0 + 0.55, Wz1 - 0.55].forEach(z => {
+        if (Math.abs(x - gateX) < 5.2) return;
         const col = new THREE.Mesh(new THREE.BoxGeometry(0.9, H, 0.9), steelBeamMat);
         col.position.set(x, H / 2, z); scene.add(col);
       });
     }
-    // Roof ceiling + overhead steel trusses + bright high-bay LED factory lights
-    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, W * 2), roofMat);
-    ceiling.rotation.x = Math.PI / 2; ceiling.position.y = H; scene.add(ceiling);
+    // Roof ceiling + overhead steel trusses + bright high-bay LED lights (including over dump truck bay!)
+    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(lenX, lenZ), roofMat);
+    ceiling.rotation.x = Math.PI / 2; ceiling.position.set(midX, H, midZ); scene.add(ceiling);
     const ledMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
     for (let z = -32; z <= 32; z += 16) {
-      const truss = new THREE.Mesh(new THREE.BoxGeometry(W * 2, 1.1, 0.85), steelBeamMat);
-      truss.position.set(0, H - 0.8, z); scene.add(truss);
-      [-24, 0, 24].forEach(lx => {
-        const fix = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.25, 1.4), ledMat);
+      const truss = new THREE.Mesh(new THREE.BoxGeometry(lenX, 1.1, 0.85), steelBeamMat);
+      truss.position.set(midX, H - 0.8, z); scene.add(truss);
+      [-26, 0, 26, 56].forEach(lx => {
+        const fix = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.25, 1.4), ledMat);
         fix.position.set(lx, H - 1.38, z); scene.add(fix);
       });
     }
+
+    // Raw Timber Log Stack & Industrial Wood Chipper (Shredder) Chute behind the woodchip pile!
+    const barkMat = new THREE.MeshStandardMaterial({ color: 0x5c3d24, roughness: 0.92, metalness: 0.02 });
+    const cutEndMat = new THREE.MeshStandardMaterial({ color: 0xe3be86, roughness: 0.82, metalness: 0.0 });
+    const logGeo = new THREE.CylinderGeometry(0.75, 0.82, 11.5, 12);
+    logGeo.rotateZ(Math.PI / 2);
+    for (let row = 0; row < 3; row++) {
+      const count = 4 - row;
+      for (let k = 0; k < count; k++) {
+        const log = new THREE.Mesh(logGeo, [barkMat, cutEndMat, cutEndMat]);
+        log.position.set(-34, 0.78 + row * 1.28, -28 + (k - (count - 1) / 2) * 1.62);
+        log.castShadow = true; log.receiveShadow = true;
+        scene.add(log);
+      }
+    }
+    // Overhead Wood Chipper housing + discharge chute pouring down into the top of the woodchip mountain
+    const chipperG = new THREE.Group();
+    const chBody = new THREE.Mesh(new THREE.BoxGeometry(10.5, 4.8, 6.2), new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.55, metalness: 0.55 }));
+    chBody.position.set(0, 22.8, -16);
+    const chHopper = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 2.2, 3.2, 4), shutterMat);
+    chHopper.rotation.y = Math.PI / 4; chHopper.position.set(-2.5, 25.4, -16);
+    const chSpout = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.4, 14.5), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.48, metalness: 0.65 }));
+    chSpout.position.set(0, 21.8, -8.2); chSpout.rotation.x = 0.22;
+    const chLip = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.6, 2.2), shutterMat);
+    chLip.position.set(0, 20.3, -1.2); chLip.rotation.x = 0.48;
+    // Steel support tower holding the chipper up
+    [-4.2, 4.2].forEach(ox => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.9, 23, 0.9), steelBeamMat);
+      leg.position.set(ox, 11.5, -18.2); chipperG.add(leg);
+    });
+    chipperG.add(chBody, chHopper, chSpout, chLip);
+    scene.add(chipperG);
   }
 
   const clouds = [];
@@ -1928,14 +1990,27 @@
       const lipR = lipL.clone(); lipR.position.x = 0.155;
       g.add(shaft, plate, lipL, lipR);
     } else if (wIdx === 4) {
-      // Portable Air Blower (💨 공기 송풍기 - 3,000알!)
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.44), bodyMat);
-      const bat = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.18), gripMat); bat.position.set(0, -0.14, 0.08);
-      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.095, 0.58, 10), darkMetal);
-      tube.rotation.x = Math.PI / 2; tube.position.z = -0.46;
-      const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.055, 0.14, 10), chrome);
-      tip.rotation.x = Math.PI / 2; tip.position.z = -0.78;
-      g.add(body, bat, tube, tip);
+      // Hydraulic Grapple Excavator Boom (🦾 집게 굴착기 - 12t 직접 상차!)
+      const boom = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.68), bodyMat);
+      boom.position.set(0, 0.02, -0.06);
+      const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.52, 8), chrome);
+      piston.rotation.x = Math.PI / 2; piston.position.set(0, 0.14, -0.18);
+      const head = new THREE.Group(); head.position.set(0, -0.02, -0.46);
+      const knuckle = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.26, 10), darkMetal);
+      knuckle.rotation.z = Math.PI / 2; head.add(knuckle);
+      // 4 curved steel grapple claws (2 left, 2 right)
+      [-0.10, 0.10].forEach(xo => {
+        const jawTop = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.06, 0.34), darkMetal);
+        jawTop.position.set(xo, 0.10, -0.16); jawTop.rotation.x = 0.42;
+        const jawBot = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.06, 0.34), darkMetal);
+        jawBot.position.set(xo, -0.10, -0.16); jawBot.rotation.x = -0.42;
+        const tipT = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.16), chrome);
+        tipT.position.set(xo, 0.02, -0.34); tipT.rotation.x = 1.05;
+        const tipB = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.16), chrome);
+        tipB.position.set(xo, -0.02, -0.34); tipB.rotation.x = -1.05;
+        head.add(jawTop, jawBot, tipT, tipB);
+      });
+      g.add(boom, piston, head);
     } else {
       // Mini Excavator Auger (🚜 미니 굴삭기 - 25,000알!)
       const housing = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 0.54), bodyMat);
@@ -1987,8 +2062,8 @@
 
   // Particles (single delicate, thin realistic sand speck on hand dig; burst for explosions!)
   const particles = [], pGeo = new THREE.SphereGeometry(0.022, 6, 4);
-  const sandClodMat = new THREE.MeshStandardMaterial({ map: sandMap, color: 0xe3c282, roughness: 0.96, metalness: 0.02 });
-  const sandClodDarkMat = new THREE.MeshStandardMaterial({ map: sandMap, color: 0xc89a59, roughness: 0.96, metalness: 0.02 });
+  const sandClodMat = new THREE.MeshStandardMaterial({ map: sandMap, color: 0xd9a762, roughness: 0.92, metalness: 0.02 });
+  const sandClodDarkMat = new THREE.MeshStandardMaterial({ map: sandMap, color: 0x9c6b35, roughness: 0.94, metalness: 0.02 });
   const fMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
   let digBeltKick = 0;
   function spawnBurst(x, y, z, n, fiery) {
@@ -2490,7 +2565,7 @@
     if (chargeTimer > 0) {
       chargeTimer = Math.max(0, chargeTimer - dt);
       const spd = 38 * dt;
-      player.x = Math.max(-45, Math.min(45, player.x - Math.sin(player.yaw) * spd));
+      player.x = Math.max(-45, Math.min(74, player.x - Math.sin(player.yaw) * spd));
       player.z = Math.max(-45, Math.min(45, player.z - Math.cos(player.yaw) * spd));
       const chRad = 2.0 + (state.upg.charge_cd || 0) * 0.25;
       if (!isCarryFull() && deformAt(player.x, player.z, chRad, 0.42) > 0) {
