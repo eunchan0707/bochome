@@ -2179,10 +2179,12 @@
   }
   scatterBuriedCoins(state.nailSeed);
 
-  // Target ring
+  // Target ring (XY plane facing +Z so it aligns flush to ANY slope or steep wall!)
+  const ringZAxis = new THREE.Vector3(0, 0, 1);
+  const ringHitNorm = new THREE.Vector3();
   const ringMesh = new THREE.Mesh(
-    new THREE.RingGeometry(0.84, 1.0, 28).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, transparent: true, opacity: 0.78 })
+    new THREE.RingGeometry(0.90, 0.99, 32),
+    new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, transparent: true, opacity: 0.48, depthWrite: false })
   );
   ringMesh.visible = false; scene.add(ringMesh);
 
@@ -3316,8 +3318,11 @@
     const hits = raycaster.intersectObject(sandMesh);
     if (hits.length > 0 && hits[0].distance <= curReach() && hits[0].point.y > 0.03) {
       const pt = hits[0].point; lastHit = pt;
-      ringMesh.visible = true; ringMesh.position.set(pt.x, pt.y + 0.06, pt.z);
-      const sc = curRadius() * 0.85; ringMesh.scale.set(sc, sc, 1);
+      ringHitNorm.copy(hits[0].face.normal).transformDirection(sandMesh.matrixWorld).normalize();
+      ringMesh.visible = true;
+      ringMesh.position.copy(pt).addScaledVector(ringHitNorm, 0.04);
+      ringMesh.quaternion.setFromUnitVectors(ringZAxis, ringHitNorm);
+      const sc = curRadius() * 0.72; ringMesh.scale.set(sc, sc, 1);
       crosshair.classList.add('hit');
       const holding = (holdDig && (state.upg.holdPick > 0 || !!curWeapon())) || (state.autoOn && state.upg.autoToggle > 0);
       if (holding) {
