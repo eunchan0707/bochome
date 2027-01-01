@@ -1360,8 +1360,8 @@
   }
   function pourCarriedSand() {
     if (carriedSand <= 0) return;
-    if (truckAnimTimer > 0) {
-      showToast(isEn() ? '🚚 New empty truck is pulling in! Wait a second.' : '🚚 빈 트럭이 들어오는 중이에요! 잠시만요.', '');
+    if (!activeTruckArrived()) {
+      showToast(isEn() ? '🚚 Next empty truck is pulling in! Wait a second.' : '🚚 다음 빈 트럭이 진입 중이에요! 잠시만요.', '');
       return;
     }
     if (truckLoadKg >= truckCapKg()) {
@@ -1501,9 +1501,7 @@
   scene.add(deckPlate);
   dumpFill.visible = false; dumpPile.visible = false;
 
-  const dumpTruckGroup = new THREE.Group();
   const dtX = 56.8, dtZ = 16.0;
-  dumpTruckGroup.position.set(dtX, 0, dtZ);
   const dtChassisMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.45 });
   const dtCabMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.35, roughness: 0.32 });
   const dtBedMat = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.32, roughness: 0.72, envMapIntensity: 0.15, side: THREE.DoubleSide });
@@ -1511,76 +1509,104 @@
   const dtTireMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.95 });
   const dtRimMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.25 });
   const dtGlassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.12 });
-  // Chassis frame (runs along Z, cab faces +Z)
-  const dtFrame = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.7, 13.6), dtChassisMat);
-  dtFrame.position.set(0, 1.35, 1.6); dtFrame.castShadow = true;
-  // 10 Heavy rubber wheels (front steer axle + twin tandem rear axles)
-  [6.6, -0.8, -3.1].forEach(wz => {
-    [-1.65, 1.65].forEach(wx => {
-      const wg = new THREE.Group();
-      const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, wz < 0 ? 1.05 : 0.62, 16), dtTireMat);
-      tire.rotation.z = Math.PI / 2;
-      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, wz < 0 ? 1.09 : 0.66, 12), dtRimMat);
-      rim.rotation.z = Math.PI / 2;
-      wg.add(tire, rim); wg.position.set(wx, 0.95, wz);
-      truckWheelMeshes.push(wg);
-      dumpTruckGroup.add(wg);
-    });
-  });
-  // Truck Cab (faces +Z)
-  const dtCab = new THREE.Mesh(new THREE.BoxGeometry(3.5, 3.0, 2.9), dtCabMat);
-  dtCab.position.set(0, 3.2, 6.7); dtCab.castShadow = true;
-  const dtWind = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 1.25), dtGlassMat);
-  dtWind.position.set(0, 3.65, 8.16);
-  const dtGrille = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.1, 0.15), dtChassisMat);
-  dtGrille.position.set(0, 2.35, 8.16);
-  const dtBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.28, 10), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
-  dtBeacon.position.set(0, 4.86, 6.6);
-  // Open Heavy Steel Dump Bed directly under conveyor chute (z = -0.2 centered near dtZ=16.0)
   const bedW = 4.2, bedL = 9.4, bedH = 2.6, bedBaseY = 1.75;
-  const bFloor = new THREE.Mesh(new THREE.BoxGeometry(bedW, 0.22, bedL), dtBedInMat); bFloor.position.set(0, bedBaseY, -0.2);
-  const bLeft  = new THREE.Mesh(new THREE.BoxGeometry(0.22, bedH, bedL), dtBedMat); bLeft.position.set(-bedW/2, bedBaseY + bedH/2, -0.2); bLeft.castShadow = true;
-  const bRight = new THREE.Mesh(new THREE.BoxGeometry(0.22, bedH, bedL), dtBedMat); bRight.position.set( bedW/2, bedBaseY + bedH/2, -0.2); bRight.castShadow = true;
-  const bFront = new THREE.Mesh(new THREE.BoxGeometry(bedW, bedH + 0.5, 0.22), dtBedMat); bFront.position.set(0, bedBaseY + (bedH + 0.5)/2, 4.5);
-  const bRear  = new THREE.Mesh(new THREE.BoxGeometry(bedW, bedH, 0.22), dtBedMat); bRear.position.set(0, bedBaseY + bedH/2, -4.9);
-  // Live rising dirt mound inside dump truck bed!
-  const truckSandFill = new THREE.Mesh(
-    new THREE.BoxGeometry(bedW - 0.55, 1.0, bedL - 0.55),
-    new THREE.MeshStandardMaterial({ map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(1.2, 1.2), roughnessMap: sandRough, roughness: 1.0 })
-  );
-  truckSandFill.position.set(0, bedBaseY + 0.15, -0.2);
-  truckSandFill.visible = false;
-  const truckSandPeak = new THREE.Mesh(
-    new THREE.ConeGeometry(2.05, 1.65, 14),
-    new THREE.MeshStandardMaterial({ map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(1.2, 1.2), roughnessMap: sandRough, roughness: 1.0 })
-  );
-  truckSandPeak.position.set(0, bedBaseY + 0.85, -0.2);
-  truckSandPeak.visible = false;
-  dumpTruckGroup.add(dtFrame, dtCab, dtWind, dtGrille, dtBeacon, bFloor, bLeft, bRight, bFront, bRear, truckSandFill, truckSandPeak);
-  scene.add(dumpTruckGroup);
+  const truckChipMat = new THREE.MeshStandardMaterial({ map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(1.2, 1.2), roughnessMap: sandRough, roughness: 1.0 });
+
+  function buildTruckEntity() {
+    const g = new THREE.Group();
+    const wheels = [];
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.7, 13.6), dtChassisMat);
+    frame.position.set(0, 1.35, 1.6); frame.castShadow = true;
+    [6.6, -0.8, -3.1].forEach(wz => {
+      [-1.65, 1.65].forEach(wx => {
+        const wg = new THREE.Group();
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, wz < 0 ? 1.05 : 0.62, 16), dtTireMat);
+        tire.rotation.z = Math.PI / 2;
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, wz < 0 ? 1.09 : 0.66, 12), dtRimMat);
+        rim.rotation.z = Math.PI / 2;
+        wg.add(tire, rim); wg.position.set(wx, 0.95, wz);
+        wheels.push(wg);
+        g.add(wg);
+      });
+    });
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(3.5, 3.0, 2.9), dtCabMat);
+    cab.position.set(0, 3.2, 6.7); cab.castShadow = true;
+    const wind = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 1.25), dtGlassMat);
+    wind.position.set(0, 3.65, 8.16);
+    const grille = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.1, 0.15), dtChassisMat);
+    grille.position.set(0, 2.35, 8.16);
+    const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.28, 10), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
+    beacon.position.set(0, 4.86, 6.6);
+    const bFloor = new THREE.Mesh(new THREE.BoxGeometry(bedW, 0.22, bedL), dtBedInMat); bFloor.position.set(0, bedBaseY, -0.2);
+    const bLeft  = new THREE.Mesh(new THREE.BoxGeometry(0.22, bedH, bedL), dtBedMat); bLeft.position.set(-bedW/2, bedBaseY + bedH/2, -0.2); bLeft.castShadow = true;
+    const bRight = new THREE.Mesh(new THREE.BoxGeometry(0.22, bedH, bedL), dtBedMat); bRight.position.set( bedW/2, bedBaseY + bedH/2, -0.2); bRight.castShadow = true;
+    const bFront = new THREE.Mesh(new THREE.BoxGeometry(bedW, bedH + 0.5, 0.22), dtBedMat); bFront.position.set(0, bedBaseY + (bedH + 0.5)/2, 4.5);
+    const bRear  = new THREE.Mesh(new THREE.BoxGeometry(bedW, bedH, 0.22), dtBedMat); bRear.position.set(0, bedBaseY + bedH/2, -4.9);
+    const fill = new THREE.Mesh(new THREE.BoxGeometry(bedW - 0.55, 1.0, bedL - 0.55), truckChipMat);
+    fill.position.set(0, bedBaseY + 0.15, -0.2); fill.visible = false;
+    const peak = new THREE.Mesh(new THREE.ConeGeometry(2.05, 1.65, 14), truckChipMat);
+    peak.position.set(0, bedBaseY + 0.85, -0.2); peak.visible = false;
+    g.add(frame, cab, wind, grille, beacon, bFloor, bLeft, bRight, bFront, bRear, fill, peak);
+    const sc = curTruck().scale;
+    g.scale.set(sc, sc, sc);
+    g.position.set(dtX, 0, dtZ);
+    scene.add(g);
+    return { group: g, wheels, beacon, fill, peak, speed: 0 };
+  }
+
+  function truckSlotGap() {
+    // Physical bumper-to-bumper length + neat 4.5m gap
+    return Math.round((13.6 * curTruck().scale + 4.8) * 10) / 10;
+  }
+
+  // Sausage convoy queue: 4 trucks lined up from loading bay back through the North shutter!
+  const QUEUE_COUNT = 4;
+  const truckQueue = [];
+  const departingTrucks = [];
+  for (let i = 0; i < QUEUE_COUNT; i++) {
+    const tr = buildTruckEntity();
+    tr.group.position.z = dtZ - i * truckSlotGap();
+    truckQueue.push(tr);
+  }
+  let dumpTruckGroup = truckQueue[0].group;
+  let dtBeacon = truckQueue[0].beacon;
+
+  function activeTruckArrived() {
+    return truckQueue.length > 0 && Math.abs(truckQueue[0].group.position.z - dtZ) < 0.35;
+  }
 
   function syncTruckScale() {
     const sc = curTruck().scale;
-    dumpTruckGroup.scale.set(sc, sc, sc);
-    dumpTruckGroup.position.y = 0;
+    const gap = truckSlotGap();
+    truckQueue.forEach((tr, i) => {
+      tr.group.scale.set(sc, sc, sc);
+      tr.group.position.y = 0;
+      if (i === 0 && Math.abs(tr.group.position.z - dtZ) < 0.5) tr.group.position.z = dtZ;
+    });
+    dumpTruckGroup = truckQueue[0].group;
+    dtBeacon = truckQueue[0].beacon;
   }
   syncTruckScale();
 
-  function syncDumpPile() {
-    const frac = Math.min(1, Math.max(0, truckLoadKg / truckCapKg()));
+  function applyTruckLoadVisual(tr, frac) {
     if (frac <= 0.001) {
-      truckSandFill.visible = false;
-      truckSandPeak.visible = false;
+      tr.fill.visible = false;
+      tr.peak.visible = false;
       return;
     }
     const h = Math.max(0.08, frac * (bedH - 0.2));
-    truckSandFill.visible = true;
-    truckSandFill.scale.set(1, h, 1);
-    truckSandFill.position.y = bedBaseY + 0.11 + h / 2;
-    truckSandPeak.visible = frac > 0.08;
+    tr.fill.visible = true;
+    tr.fill.scale.set(1, h, 1);
+    tr.fill.position.y = bedBaseY + 0.11 + h / 2;
+    tr.peak.visible = frac > 0.08;
     const ps = Math.max(0.15, Math.min(1.05, frac * 1.15));
-    truckSandPeak.scale.set(ps * 1.1, ps * 0.9, ps * 1.7);
-    truckSandPeak.position.y = bedBaseY + 0.11 + h + (1.65 * ps * 0.9) * 0.35;
+    tr.peak.scale.set(ps * 1.1, ps * 0.9, ps * 1.7);
+    tr.peak.position.y = bedBaseY + 0.11 + h + (1.65 * ps * 0.9) * 0.35;
+  }
+
+  function syncDumpPile() {
+    const frac = Math.min(1, Math.max(0, truckLoadKg / truckCapKg()));
+    if (truckQueue[0]) applyTruckLoadVisual(truckQueue[0], frac);
   }
   syncDumpPile();
 
@@ -2320,19 +2346,36 @@
   const autoBtn = document.getElementById('autoBtn'), chargeBtn = document.getElementById('chargeBtn'), cannonBtn = document.getElementById('cannonBtn');
   const nailCtaBtn = document.getElementById('nailCtaBtn'), pourBtn = document.getElementById('pourBtn'), shipBtn = document.getElementById('shipBtn'), crosshair = document.getElementById('crosshair'), detBadge = document.getElementById('detBadge');
   function dispatchTruck() {
-    if (truckAnimTimer > 0 || truckLoadKg < truckCapKg()) return;
+    if (!activeTruckArrived() || truckLoadKg < truckCapKg()) return;
     const pay = Math.round(truckPayUsd() * coinMult());
     trucksShipped += 1;
     state.money += pay; state.totalCoins += pay;
-    truckAnimTimer = 4.2;
-    truckSwapped = false;
     truckFullNotified = false;
     sfxTruckHorn();
+
+    // Launch loaded front truck smoothly out South shutter!
+    const leaving = truckQueue.shift();
+    leaving.speed = 1.8;
+    departingTrucks.push(leaving);
+
+    // Reset load for the next empty truck rolling forward in the sausage queue!
+    truckLoadKg = 0;
+    const gap = truckSlotGap();
+    const backTruck = truckQueue[truckQueue.length - 1];
+    const spawnZ = (backTruck ? backTruck.group.position.z : dtZ - gap * 2) - gap;
+    const fresh = buildTruckEntity();
+    fresh.group.position.z = spawnZ;
+    truckQueue.push(fresh);
+
+    dumpTruckGroup = truckQueue[0].group;
+    dtBeacon = truckQueue[0].beacon;
+    syncDumpPile();
+
     const tr = curTruck();
     showToast(
       isEn()
         ? tr.emo + ' ' + truckName(tr) + ' Departing! +' + fmtMoney(pay) + ' (Total ' + trucksShipped + ')'
-        : tr.emo + ' ' + truckName(tr) + ' 출하 출발! +' + fmtMoney(pay) + ' (총 ' + trucksShipped + '차)',
+        : tr.emo + ' ' + truckName(tr) + ' 출하 출발! 다음 트럭 진입 중 (+' + fmtMoney(pay) + ')',
       'rare'
     );
     saveState(); renderHUD();
@@ -2440,7 +2483,7 @@
     digSubTxt.textContent = w ? (isDualActive() ? '쌍수' : 'HOLD') : (state.upg.holdPick ? (fmtMass(singleTapGrains() * 6) + '/초') : fmtMass(singleTapGrains()));
     const dexCnt = document.getElementById('dexCountTxt');
     if (dexCnt) dexCnt.textContent = state.collectedClips.length + '/' + CLIP_TIERS.length;
-    const truckReady = truckAnimTimer <= 0 && truckLoadKg >= truckCapKg();
+    const truckReady = activeTruckArrived() && truckLoadKg >= truckCapKg();
     shipBtn.style.display = truckReady ? 'block' : 'none';
     if (truckReady) {
       const estPay = Math.round(truckPayUsd() * coinMult());
@@ -2647,7 +2690,11 @@
     crates.forEach(c => scene.remove(c.mesh)); crates.length = 0;
     poppedCoins.forEach(pc => scene.remove(pc.m)); poppedCoins.length = 0;
     initMountainHeights();
-    pitArrivedGrains = 0; truckLoadKg = 0; trucksShipped = 0; truckAnimTimer = 0; truckSwapped = false; truckFullNotified = false; syncTruckScale(); dumpTruckGroup.position.set(dtX, 0, dtZ);
+    pitArrivedGrains = 0; truckLoadKg = 0; trucksShipped = 0; truckAnimTimer = 0; truckSwapped = false; truckFullNotified = false;
+    departingTrucks.forEach(d => scene.remove(d.group)); departingTrucks.length = 0;
+    syncTruckScale();
+    const rg = truckSlotGap();
+    truckQueue.forEach((tr, i) => { tr.group.position.set(dtX, 0, dtZ - i * rg); tr.speed = 0; applyTruckLoadVisual(tr, 0); });
     pouredTotal = 0;
     saveState();
     syncGrainDotsNear(0, 0, 60);
@@ -2809,7 +2856,7 @@
     if (nailExposed && !state.won) {
       nailCtaBtn.style.display = Math.hypot(nailPos.x - player.x, nailPos.z - player.z) < 5.5 ? 'block' : 'none';
     }
-    const truckReadyNow = truckAnimTimer <= 0 && truckLoadKg >= truckCapKg();
+    const truckReadyNow = activeTruckArrived() && truckLoadKg >= truckCapKg();
     const nailCtaOn = nailExposed && !state.won && Math.hypot(nailPos.x - player.x, nailPos.z - player.z) < 5.5;
     shipBtn.style.display = (truckReadyNow && !nailCtaOn) ? 'block' : 'none';
     const nearHop = facingHopper();
@@ -2985,39 +3032,47 @@
       clipGlintMat.color.setHSL((t * 0.35 + 0.5) % 1, 0.95, 0.68);
     }
 
-    // Dump Truck manual dispatch animation: Accelerate out South Shutter -> Brake in from North Shutter!
-    if (truckAnimTimer > 0) {
-      const prevZ = dumpTruckGroup.position.z;
-      truckAnimTimer = Math.max(0, truckAnimTimer - dt);
-      dtBeacon.visible = Math.floor(t * 8) % 2 === 0;
-      if (truckAnimTimer > 2.1) {
-        // Phase 1 (4.2 -> 2.1s): Smooth ease-in depart through South shutter (+Z = +48 -> +68)
-        const p = (4.2 - truckAnimTimer) / 2.1;
-        const ease = p * p;
-        dumpTruckGroup.position.z = dtZ + ease * 54;
+    // Continuous sausage convoy movement: ZERO teleporting!
+    const wheelRadius = Math.max(0.4, 0.95 * curTruck().scale);
+    // 1) Departing loaded trucks slowly accelerate out South shutter (+Z)
+    for (let i = departingTrucks.length - 1; i >= 0; i--) {
+      const d = departingTrucks[i];
+      d.speed = Math.min(11.5, (d.speed || 1.8) + dt * 3.8); // slow realistic heavy-truck pull-out
+      const dz = d.speed * dt;
+      d.group.position.z += dz;
+      d.beacon.visible = Math.floor(t * 7) % 2 === 0;
+      const rot = dz / wheelRadius;
+      for (let wi = 0; wi < d.wheels.length; wi++) d.wheels[wi].rotation.x += rot;
+      if (d.group.position.z > dtZ + 88) {
+        scene.remove(d.group);
+        departingTrucks.splice(i, 1);
+      }
+    }
+    // 2) Queued empty trucks smoothly roll forward slot-by-slot from North shutter
+    const gap = truckSlotGap();
+    for (let i = 0; i < truckQueue.length; i++) {
+      const tr = truckQueue[i];
+      const targetZ = dtZ - i * gap;
+      const dist = targetZ - tr.group.position.z;
+      if (dist > 0.02) {
+        // Gentle cruise (~6.8 m/s max) easing down softly as it approaches its stop!
+        const desiredSpd = Math.min(6.8, Math.max(0.6, dist * 1.45));
+        tr.speed += (desiredSpd - (tr.speed || 0)) * Math.min(1, dt * 4.5);
+        const step = Math.min(dist, tr.speed * dt);
+        tr.group.position.z += step;
+        const rot = step / wheelRadius;
+        for (let wi = 0; wi < tr.wheels.length; wi++) tr.wheels[wi].rotation.x += rot;
+        tr.beacon.visible = Math.floor(t * 6) % 2 === 0;
       } else {
-        if (!truckSwapped) {
-          truckSwapped = true;
-          truckLoadKg = 0;
-          syncTruckScale();
-          syncDumpPile();
-          saveState(); renderHUD();
+        tr.group.position.z = targetZ;
+        tr.speed = 0;
+        if (i === 0) {
+          const isFull = truckLoadKg >= truckCapKg();
+          tr.beacon.visible = isFull ? (Math.floor(t * 6) % 2 === 0) : (beltActive && Math.floor(t * 4) % 2 === 0);
+        } else {
+          tr.beacon.visible = false;
         }
-        // Phase 2 (2.1 -> 0.0s): Smooth ease-out empty truck enters through North shutter (-Z = -62 -> +16)
-        const p = 1 - truckAnimTimer / 2.1;
-        const ease = 1 - Math.pow(1 - p, 2.4);
-        dumpTruckGroup.position.z = dtZ - (1 - ease) * 76;
       }
-      const dz = Math.max(0, dumpTruckGroup.position.z - prevZ);
-      const wheelRot = dz / Math.max(0.4, 0.95 * curTruck().scale);
-      for (let wi = 0; wi < truckWheelMeshes.length; wi++) truckWheelMeshes[wi].rotation.x += wheelRot;
-      if (truckAnimTimer <= 0) {
-        dumpTruckGroup.position.z = dtZ;
-        showToast(isEn() ? '🚚 Empty ' + truckName(curTruck()) + ' ready for loading!' : '🚚 빈 ' + truckName(curTruck()) + ' 진입 완료! 다시 상차하세요.', '');
-      }
-    } else {
-      const isFull = truckLoadKg >= truckCapKg();
-      dtBeacon.visible = isFull ? (Math.floor(t * 6) % 2 === 0) : (beltActive && Math.floor(t * 4) % 2 === 0);
     }
 
     // Live 4-Channel CCTV Monitor feed (round-robin 1 channel every 2 frames for silky mobile FPS!)
