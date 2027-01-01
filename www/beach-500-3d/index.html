@@ -1916,7 +1916,10 @@
       idx: lIdx, x: def.x, queue: q, bridgeGroup,
       loadKg: initLoad, visualLoadKg: initLoad,
       pourStreamTimer: 0, fullNotified: false,
-      chuteChips: []
+      chuteChips: [],
+      levelSweep: -1,   // -1 idle, 0..1 active one-shot flattening pass on FULL!
+      levelDone: false,
+      flatness: 0       // 0 = natural triangle mound while filling, 1 = flattened level load!
     };
   });
   const truckQueue = lanes[0].queue;
@@ -1964,7 +1967,7 @@
   }
   syncTruckScale();
 
-  function applyTruckLoadVisual(tr, frac) {
+  function applyTruckLoadVisual(tr, frac, flatness = 0) {
     if (frac <= 0.001) {
       tr.fill.visible = false;
       tr.peak.visible = false;
@@ -1974,11 +1977,12 @@
     tr.fill.visible = true;
     tr.fill.scale.set(1, h, 1);
     tr.fill.position.y = bedBaseY + 0.11 + h / 2;
-    tr.peak.visible = frac > 0.08;
+    tr.peak.visible = frac > 0.06 && flatness < 0.99;
     const ps = Math.max(0.15, Math.min(1.05, frac * 1.15));
-    // Soft low mound leveled flat by the overhead scraper blade!
-    tr.peak.scale.set(ps * 1.05, ps * 0.34, ps * 1.85);
-    tr.peak.position.y = bedBaseY + 0.11 + h + (1.65 * ps * 0.34) * 0.30;
+    // Natural pyramid mound while filling (flatness=0), smoothly pushed flat by scraper at 100% FULL (flatness=1)!
+    const peakY = ps * (0.95 * (1 - flatness) + 0.06 * flatness);
+    tr.peak.scale.set(ps * (1.05 + flatness * 0.12), Math.max(0.02, peakY), ps * (1.65 + flatness * 0.35));
+    tr.peak.position.y = bedBaseY + 0.11 + h + (1.65 * Math.max(0.02, peakY)) * 0.32;
   }
 
   // Per-lane Overhead Auto-Leveling Scraper Gantry (flattens woodchips evenly inside the truck bed!)
@@ -2049,7 +2053,7 @@
     const cap = truckCapKg();
     lanes.forEach(ln => {
       const frac = Math.min(1, Math.max(0, ln.visualLoadKg / cap));
-      if (ln.queue[0]) applyTruckLoadVisual(ln.queue[0], frac);
+      if (ln.queue[0]) applyTruckLoadVisual(ln.queue[0], frac, ln.flatness || 0);
     });
   }
   syncDumpPile();
@@ -2836,7 +2840,7 @@
       const leaving = ln.queue.shift();
       leaving.speed = 1.8;
       departingTrucks.push(leaving);
-      ln.loadKg = 0; ln.visualLoadKg = 0; ln.pourStreamTimer = 0;
+      ln.loadKg = 0; ln.visualLoadKg = 0; ln.pourStreamTimer = 0; ln.levelSweep = -1; ln.levelDone = false; ln.flatness = 0;
       const backTruck = ln.queue[ln.queue.length - 1];
       const spawnZ = Math.min(-92, (backTruck ? backTruck.group.position.z : -48) - gap);
       const fresh = buildTruckEntity();
@@ -3681,25 +3685,41 @@
           tcs.x += delta * 0.018; tcs.y += delta * 0.012; tcs.z += delta * 0.015;
         }
         if (Math.abs(ln.loadKg - ln.visualLoadKg) < 0.15) ln.visualLoadKg = ln.loadKg;
-        if (ln.queue[0]) applyTruckLoadVisual(ln.queue[0], Math.min(1, Math.max(0, ln.visualLoadKg / truckCapKg())));
+        if (ln.queue[0]) applyTruckLoadVisual(ln.queue[0], Math.min(1, Math.max(0, ln.visualLoadKg / truckCapKg())), ln.flatness || 0);
       }
       if (ln.pourStreamTimer > 0) ln.pourStreamTimer = Math.max(0, ln.pourStreamTimer - dt);
       const lnPouring = ln.pourStreamTimer > 0 || Math.abs(lGap) > 0.35;
       if (lnPouring) anyLaneBusy = true;
-      // Animate overhead auto-leveling scraper blade back & forth over the pile top!
+      // Trigger ONE smooth flattening pass ONLY when the truck hits 100% FULL with its triangular mound!
+      const lnFull = ln.loadKg >= truckCapKg() - 0.01;
+      if (!lnFull) { ln.levelDone = false; ln.levelSweep = -1; ln.flatness = 0; }
+      else if (!ln.levelDone && ln.levelSweep < 0 && laneArrived(ln) && ln.visualLoadKg >= truckCapKg() * 0.96) {
+        ln.levelSweep = 0; // start one-shot sweep!
+      }
       if (ln.levelerCarriage && ln.levelerBlade) {
         const sc = curTruck().scale;
         const loadFrac = Math.min(1, Math.max(0, ln.visualLoadKg / truckCapKg()));
-        const pileTopY = (bedBaseY + 0.14 + loadFrac * (bedH - 0.18)) * sc;
-        if (lnPouring && laneArrived(ln)) {
-          ln.levelerPhase += dt * 1.85;
-          const tz = Math.sin(ln.levelerPhase) * 3.55;
-          ln.levelerCarriage.position.z += (tz - ln.levelerCarriage.position.z) * (1 - Math.exp(-8 * dt));
-          ln.levelerBlade.position.y += (pileTopY - ln.levelerBlade.position.y) * (1 - Math.exp(-7 * dt));
+        const rimTopY = (bedBaseY + 0.14 + loadFrac * (bedH - 0.18)) * sc;
+        if (ln.levelSweep >= 0) {
+          ln.levelSweep = Math.min(1, ln.levelSweep + dt * 0.58);
+          // Smooth back (-3.7m) -> front (+3.7m) single pass flattening the triangle mound!
+          const ease = ln.levelSweep < 0.5 ? 2 * ln.levelSweep * ln.levelSweep : 1 - Math.pow(-2 * ln.levelSweep + 2, 2) / 2;
+          const tz = -3.7 + ease * 7.4;
+          ln.levelerCarriage.position.z += (tz - ln.levelerCarriage.position.z) * (1 - Math.exp(-12 * dt));
+          ln.levelerBlade.position.y += (rimTopY - ln.levelerBlade.position.y) * (1 - Math.exp(-10 * dt));
+          ln.flatness = Math.min(1, Math.max(ln.flatness, ease * 1.08));
+          if (ln.queue[0]) applyTruckLoadVisual(ln.queue[0], loadFrac, ln.flatness);
+          anyLaneBusy = true;
+          if (ln.levelSweep >= 1) {
+            ln.levelSweep = -1;
+            ln.levelDone = true;
+            ln.flatness = 1;
+            if (ln.queue[0]) applyTruckLoadVisual(ln.queue[0], loadFrac, 1);
+          }
         } else {
-          // Park cleanly at the back, raised clear of the truck bed
+          // Stay parked cleanly out of the way at the back while filling as a natural triangle mound
           ln.levelerCarriage.position.z += (-3.85 - ln.levelerCarriage.position.z) * (1 - Math.exp(-3.5 * dt));
-          const parkY = Math.max(pileTopY + 0.6, (bedBaseY + bedH + 0.45) * sc);
+          const parkY = Math.max(rimTopY + 0.65, (bedBaseY + bedH + 0.5) * sc);
           ln.levelerBlade.position.y += (parkY - ln.levelerBlade.position.y) * (1 - Math.exp(-4.0 * dt));
         }
       }
