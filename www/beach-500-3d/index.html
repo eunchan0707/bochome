@@ -992,6 +992,66 @@
       });
     });
 
+    // Exterior Asphalt (Ascon) 3-Lane Truck Roads outside North & South Shutter Gates
+    const makeAsphaltTex = () => {
+      const sz = 256;
+      const c = document.createElement('canvas'); c.width = c.height = sz;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#26292e'; ctx.fillRect(0, 0, sz, sz);
+      // Tire wear tracks along vertical (Z) travel axis
+      [0.28, 0.72].forEach(tx => {
+        const grad = ctx.createLinearGradient(tx * sz - 24, 0, tx * sz + 24, 0);
+        grad.addColorStop(0, 'rgba(18,20,24,0)');
+        grad.addColorStop(0.5, 'rgba(14,16,20,0.42)');
+        grad.addColorStop(1, 'rgba(18,20,24,0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(tx * sz - 24, 0, 48, sz);
+      });
+      // Coarse & fine crushed aggregate mineral speckles
+      let s = 90913;
+      const r = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+      for (let i = 0; i < 6500; i++) {
+        const px = r() * sz, py = r() * sz, ps = 0.8 + r() * 1.9;
+        const v = 24 + Math.floor(r() * 44);
+        ctx.fillStyle = r() < 0.14 ? `rgba(115,120,128,0.42)` : `rgb(${v},${v + 2},${v + 5})`;
+        ctx.fillRect(px, py, ps, ps);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(8, 28);
+      tex.anisotropy = 8;
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    };
+    const asphaltMat = new THREE.MeshStandardMaterial({
+      map: makeAsphaltTex(), roughness: 0.92, metalness: 0.04
+    });
+    const whiteLineMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
+    const curbMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.88, metalness: 0.05 });
+    const roadW = 46.0, roadX = 71.0, extLen = 162.0;
+    [-(Math.abs(Wz0) + extLen / 2 + 0.1), Math.abs(Wz1) + extLen / 2 + 0.1].forEach(rz => {
+      const road = new THREE.Mesh(new THREE.PlaneGeometry(roadW, extLen), asphaltMat);
+      road.rotation.x = -Math.PI / 2; road.position.set(roadX, 0.018, rz); road.receiveShadow = true;
+      scene.add(road);
+      // Outer yellow shoulder lines + concrete curbs
+      [roadX - roadW / 2 + 1.4, roadX + roadW / 2 - 1.4].forEach(ex => {
+        const yLine = new THREE.Mesh(new THREE.PlaneGeometry(0.32, extLen), stripeMat);
+        yLine.rotation.x = -Math.PI / 2; yLine.position.set(ex, 0.026, rz); scene.add(yLine);
+      });
+      [roadX - roadW / 2 - 0.55, roadX + roadW / 2 + 0.55].forEach(cx => {
+        const curb = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.32, extLen), curbMat);
+        curb.position.set(cx, 0.16, rz); curb.receiveShadow = true; scene.add(curb);
+      });
+      // White dashed lane dividers between Lanes 1/2 (x=63.9) and 2/3 (x=78.1)
+      const zStart = rz - extLen / 2 + 4.0, zEnd = rz + extLen / 2 - 4.0;
+      for (let dz = zStart; dz <= zEnd; dz += 9.0) {
+        [63.9, 78.1].forEach(lx => {
+          const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 4.4), whiteLineMat);
+          dash.rotation.x = -Math.PI / 2; dash.position.set(lx, 0.026, dz); scene.add(dash);
+        });
+      }
+    });
+
     // Vertical structural H-beam columns along inner walls
     for (let x = Wx0; x <= Wx1; x += 18) {
       [Wz0 + 0.55, Wz1 - 0.55].forEach(z => {
@@ -1202,6 +1262,63 @@
   window.addEventListener('beforeunload', flushAndSaveAll);
   document.addEventListener('visibilitychange', () => { if (document.hidden) flushAndSaveAll(); });
 
+  // Reusable world-space triplanar woodchip shader (zero vertical stretching on slopes/cones/walls!)
+  function applyTriplanarWoodchip(mat, triScale, cacheKey) {
+    mat.customProgramCacheKey = () => cacheKey;
+    mat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vTriPos;\nvarying vec3 vTriNorm;')
+        .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+          vec4 triWp = vec4( transformed, 1.0 );
+          #ifdef USE_INSTANCING
+            triWp = instanceMatrix * triWp;
+          #endif
+          triWp = modelMatrix * triWp;
+          vTriPos = triWp.xyz;
+          vTriNorm = normalize( mat3( modelMatrix ) * objectNormal );`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vTriPos;\nvarying vec3 vTriNorm;')
+        .replace('#include <map_fragment>', `
+          vec3 triW = pow( abs( vTriNorm ), vec3( 4.0 ) );
+          triW /= max( triW.x + triW.y + triW.z, 0.0001 );
+          const float triS = ${triScale.toFixed(3)};
+          vec2 triUvX = vTriPos.zy * triS;
+          vec2 triUvY = vTriPos.xz * triS;
+          vec2 triUvZ = vTriPos.xy * triS;
+          #ifdef USE_MAP
+            vec4 tx = texture2D( map, triUvX );
+            vec4 ty = texture2D( map, triUvY );
+            vec4 tz = texture2D( map, triUvZ );
+            vec4 triCol = tx * triW.x + ty * triW.y + tz * triW.z;
+            // Macro non-repeating tone breakup + subtle steep-wall crevice AO
+            float macroTone = 0.90 + 0.16 * sin( vTriPos.x * 0.09 + vTriPos.z * 0.07 ) * cos( vTriPos.y * 0.11 - vTriPos.x * 0.05 );
+            float wallAo = mix( 0.80, 1.0, smoothstep( 0.15, 0.88, abs( vTriNorm.y ) ) );
+            triCol.rgb *= macroTone * wallAo;
+            diffuseColor *= triCol;
+          #endif`)
+        .replace('#include <roughnessmap_fragment>', `
+          float roughnessFactor = roughness;
+          #ifdef USE_ROUGHNESSMAP
+            float rx = texture2D( roughnessMap, triUvX ).g;
+            float ry = texture2D( roughnessMap, triUvY ).g;
+            float rz = texture2D( roughnessMap, triUvZ ).g;
+            roughnessFactor *= ( rx * triW.x + ry * triW.y + rz * triW.z );
+          #endif`)
+        .replace('#include <normal_fragment_maps>', `
+          #ifdef USE_NORMALMAP
+            vec3 nxS = texture2D( normalMap, triUvX ).xyz * 2.0 - 1.0;
+            vec3 nyS = texture2D( normalMap, triUvY ).xyz * 2.0 - 1.0;
+            vec3 nzS = texture2D( normalMap, triUvZ ).xyz * 2.0 - 1.0;
+            nxS.xy *= normalScale; nyS.xy *= normalScale; nzS.xy *= normalScale;
+            vec3 tNx = vec3( 0.0, nxS.y, nxS.x );
+            vec3 tNy = vec3( nyS.x, 0.0, nyS.y );
+            vec3 tNz = vec3( nzS.x, nzS.y, 0.0 );
+            vec3 wN = normalize( vTriNorm + tNx * triW.x + tNy * triW.y + tNz * triW.z );
+            normal = normalize( ( viewMatrix * vec4( wN, 0.0 ) ).xyz );
+          #endif`);
+    };
+  }
+
   const { map: sandMap, normalMap: sandNormal, roughnessMap: sandRough, bump: sandBump } = makeSandTextures();
   const sandMat = new THREE.MeshStandardMaterial({
     map: sandMap,
@@ -1213,60 +1330,7 @@
     vertexColors: true,
     flatShading: false
   });
-  // World-space triplanar mapping so dug crater walls NEVER stretch woodchips vertically!
-  sandMat.customProgramCacheKey = () => 'woodchip-triplanar-v1';
-  sandMat.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vTriPos;\nvarying vec3 vTriNorm;')
-      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
-        vec4 triWp = vec4( transformed, 1.0 );
-        #ifdef USE_INSTANCING
-          triWp = instanceMatrix * triWp;
-        #endif
-        triWp = modelMatrix * triWp;
-        vTriPos = triWp.xyz;
-        vTriNorm = normalize( mat3( modelMatrix ) * objectNormal );`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vTriPos;\nvarying vec3 vTriNorm;')
-      .replace('#include <map_fragment>', `
-        vec3 triW = pow( abs( vTriNorm ), vec3( 4.0 ) );
-        triW /= max( triW.x + triW.y + triW.z, 0.0001 );
-        const float triS = 0.24;
-        vec2 triUvX = vTriPos.zy * triS;
-        vec2 triUvY = vTriPos.xz * triS;
-        vec2 triUvZ = vTriPos.xy * triS;
-        #ifdef USE_MAP
-          vec4 tx = texture2D( map, triUvX );
-          vec4 ty = texture2D( map, triUvY );
-          vec4 tz = texture2D( map, triUvZ );
-          vec4 triCol = tx * triW.x + ty * triW.y + tz * triW.z;
-          // Macro non-repeating tone breakup + subtle steep-wall crevice AO
-          float macroTone = 0.90 + 0.16 * sin( vTriPos.x * 0.09 + vTriPos.z * 0.07 ) * cos( vTriPos.y * 0.11 - vTriPos.x * 0.05 );
-          float wallAo = mix( 0.80, 1.0, smoothstep( 0.15, 0.88, abs( vTriNorm.y ) ) );
-          triCol.rgb *= macroTone * wallAo;
-          diffuseColor *= triCol;
-        #endif`)
-      .replace('#include <roughnessmap_fragment>', `
-        float roughnessFactor = roughness;
-        #ifdef USE_ROUGHNESSMAP
-          float rx = texture2D( roughnessMap, triUvX ).g;
-          float ry = texture2D( roughnessMap, triUvY ).g;
-          float rz = texture2D( roughnessMap, triUvZ ).g;
-          roughnessFactor *= ( rx * triW.x + ry * triW.y + rz * triW.z );
-        #endif`)
-      .replace('#include <normal_fragment_maps>', `
-        #ifdef USE_NORMALMAP
-          vec3 nxS = texture2D( normalMap, triUvX ).xyz * 2.0 - 1.0;
-          vec3 nyS = texture2D( normalMap, triUvY ).xyz * 2.0 - 1.0;
-          vec3 nzS = texture2D( normalMap, triUvZ ).xyz * 2.0 - 1.0;
-          nxS.xy *= normalScale; nyS.xy *= normalScale; nzS.xy *= normalScale;
-          vec3 tNx = vec3( 0.0, nxS.y, nxS.x );
-          vec3 tNy = vec3( nyS.x, 0.0, nyS.y );
-          vec3 tNz = vec3( nzS.x, nzS.y, 0.0 );
-          vec3 wN = normalize( vTriNorm + tNx * triW.x + tNy * triW.y + tNz * triW.z );
-          normal = normalize( ( viewMatrix * vec4( wN, 0.0 ) ).xyz );
-        #endif`);
-  };
+  applyTriplanarWoodchip(sandMat, 0.24, 'woodchip-triplanar-v1');
   const sandMesh = new THREE.Mesh(sandGeo, sandMat);
   sandMesh.castShadow = true;
   sandMesh.receiveShadow = true;
@@ -1698,7 +1762,11 @@
   const dtRimMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.25 });
   const dtGlassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.12 });
   const bedW = 4.2, bedL = 9.4, bedH = 2.6, bedBaseY = 1.75;
-  const truckChipMat = new THREE.MeshStandardMaterial({ map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(1.2, 1.2), roughnessMap: sandRough, roughness: 1.0 });
+  const truckChipMat = new THREE.MeshStandardMaterial({
+    map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(1.45, 1.45),
+    roughnessMap: sandRough, roughness: 1.0, metalness: 0.04
+  });
+  applyTriplanarWoodchip(truckChipMat, 0.42, 'woodchip-triplanar-truck-v1');
 
   function buildTruckEntity() {
     const g = new THREE.Group();
