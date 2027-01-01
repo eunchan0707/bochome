@@ -3138,38 +3138,53 @@
     }
     clouds.forEach(c => { c.position.x += dt * 0.55; if (c.position.x > 85) c.position.x = -85; });
 
-    // 20° Inclined Conveyor Belt: EMPTY until sand is actually poured or loaded by the animated Haul-Bot!
+    // 20° Inclined Conveyor Belt: stops automatically when all unlocked trucks are 100% FULL!
+    const hasOpenLane = !!pickTargetLane();
+    const beltBlocked = !hasOpenLane || !activeTruckArrived();
     if (digBeltKick > 0) digBeltKick = Math.max(0, digBeltKick - dt * 1.4);
-    if (pendingBeltGrains > 0 && t - lastBeltSpawn >= 0.24) {
+    if (!beltBlocked && pendingBeltGrains > 0 && t - lastBeltSpawn >= 0.24) {
       const take = Math.max(1, Math.round(Math.min(pendingBeltGrains, Math.max(1, pendingBeltGrains * 0.45))));
       pendingBeltGrains = Math.max(0, pendingBeltGrains - take);
       spawnBeltPacket(take);
       lastBeltSpawn = t;
     }
-    const beltActive = haulBotRemaining > 0 || beltPackets.length > 0 || digBeltKick > 0.05;
-    const beltSpeed = beltActive ? (0.95 + digBeltKick * 0.35) : 0.22;
-    beltTex.offset.y += dt * beltSpeed * 3.8; // Scroll UP & OUT toward the dumping pit!
+    const beltActive = !beltBlocked && (haulBotRemaining > 0 || beltPackets.length > 0 || digBeltKick > 0.05);
+    const beltSpeed = beltBlocked ? 0 : (beltActive ? (0.95 + digBeltKick * 0.35) : 0.22);
+    if (!beltBlocked) beltTex.offset.y += dt * beltSpeed * 3.8; // Stop belt visually when full!
     for (let i = beltPackets.length - 1; i >= 0; i--) {
       const bp = beltPackets[i];
+      if (beltBlocked) continue;
       bp.u += dt * beltSpeed * 0.42;
       if (bp.u >= 1) {
         const dropKg = Math.max(1, bp.amt || 5);
-        pitArrivedGrains = Math.min(TOTAL_GRAINS, pitArrivedGrains + dropKg);
-        const targetLn = pickTargetLane() || lanes[0];
-        targetLn.loadKg += dropKg;
-        targetLn.pourStreamTimer = Math.max(targetLn.pourStreamTimer, 1.45);
+        const targetLn = pickTargetLane();
+        if (!targetLn) {
+          bp.u = 0.99;
+          continue;
+        }
         const capKg = truckCapKg();
+        const roomKg = Math.max(0, capKg - targetLn.loadKg);
+        const acceptedKg = Math.min(dropKg, roomKg);
+        const leftoverKg = dropKg - acceptedKg;
+        pitArrivedGrains = Math.min(TOTAL_GRAINS, pitArrivedGrains + acceptedKg);
+        targetLn.loadKg += acceptedKg;
+        targetLn.pourStreamTimer = Math.max(targetLn.pourStreamTimer, 1.45);
+        if (leftoverKg > 0) {
+          // Never lose or overflow: keep the extra woodchips queued on the stopped belt!
+          pendingBeltGrains += leftoverKg;
+        }
         if (targetLn.loadKg >= capKg) {
           targetLn.loadKg = capKg;
           if (!targetLn.fullNotified) {
             targetLn.fullNotified = true;
             const tr = curTruck();
             const rc = fullReadyLanes().length;
+            const waitTotal = pendingBeltGrains + beltPackets.reduce((sum, x, idx) => idx === i ? sum : sum + (x.amt || 0), 0);
             sfxCoin(true);
             showToast(
               isEn()
-                ? tr.emo + ' Lane ' + (targetLn.idx + 1) + ' 100% FULL! (' + rc + ' ready)'
-                : tr.emo + ' ' + (targetLn.idx + 1) + '호기 만차! (' + rc + '대 동시 출하 가능)',
+                ? tr.emo + ' Lane ' + (targetLn.idx + 1) + ' FULL — belt paused!' + (waitTotal > 0 ? ' (' + fmtMass(waitTotal) + ' waiting)' : '')
+                : tr.emo + ' ' + (targetLn.idx + 1) + '호기 만차! 벨트 정지' + (waitTotal > 0 ? ' (남은 ' + fmtMass(waitTotal) + ' 대기)' : ' · ' + rc + '대 출하 가능'),
               'rare'
             );
           }
