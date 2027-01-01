@@ -2423,19 +2423,22 @@
   }
 
   const raycaster = new THREE.Raycaster(), centerNdc = new THREE.Vector2(0, 0);
+  let lastDeformRatio = 1;
   function deformAt(wx, wz, rad, depth) {
-    let removed = 0; const rSq = rad * rad;
+    let removed = 0, maxPossible = 0; const rSq = rad * rad;
     for (let i = 0; i < posAttr.count; i++) {
       const vx = posAttr.getX(i), vz = posAttr.getZ(i), dSq = (vx - wx) * (vx - wx) + (vz - wz) * (vz - wz);
       if (dSq < rSq) {
-        const curY = posAttr.getY(i); if (curY <= 0.0) continue;
         const fall = 1 - Math.sqrt(dSq) / rad;
+        maxPossible += depth * fall;
+        const curY = posAttr.getY(i); if (curY <= 0.0) continue;
         const rawNext = curY - depth * fall;
         const nextY = rawNext <= 0.04 ? -0.45 : rawNext;
         const delta = Math.max(0, curY - Math.max(0, rawNext));
         if (delta > 0.0001) { posAttr.setY(i, nextY); colorByHeight(i, Math.max(0, nextY)); removed += delta; }
       }
     }
+    lastDeformRatio = maxPossible > 0 ? Math.max(0, Math.min(1, removed / maxPossible)) : 0;
     if (removed > 0) {
       curVol = Math.max(0, curVol - removed);
       posAttr.needsUpdate = true; sandGeo.attributes.color.needsUpdate = true; sandGeo.computeVertexNormals();
@@ -2499,7 +2502,9 @@
     const removed = deformAt(wx, wz, curRadius(), curDepth() * Math.min(2, mult || 1));
     if (removed <= 0) return;
     state.digCount++;
-    let g = Math.max(1, Math.round(singleTapGrains() * (mult || 1)));
+    // Scale yield realistically by how much woodchip volume was ACTUALLY removed (pea-sized nub != 150kg!)
+    const ratio = Math.max(0.02, lastDeformRatio);
+    let g = Math.max(1, Math.round(singleTapGrains() * (mult || 1) * ratio));
     const space = Math.max(0, Math.round(carryCap() - carriedSand));
     if (space <= 0) return;
     g = Math.min(g, space);
@@ -3044,7 +3049,8 @@
             const rem = deformAt(pt.x, pt.z, curRadius(), curDepth());
             if (rem > 0) {
               state.digCount++;
-              addGrainsRemoved(Math.round(gps * stepSec));
+              const ratio = Math.max(0.02, lastDeformRatio);
+              addGrainsRemoved(Math.max(1, Math.round(gps * stepSec * ratio)));
               spawnBurst(pt.x, pt.y, pt.z, buffStream > 0 ? 7 : 3, buffStream > 0);
               swingAnim = 0.7; tryDropCoin(0.7); checkCratesHit(pt.x, pt.z, curRadius());
               saveState(); renderHUD();
