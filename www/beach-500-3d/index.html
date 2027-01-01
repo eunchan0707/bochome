@@ -301,9 +301,8 @@
     { id: 'aura',       emo: '✨', name: '전기 오라',       desc: '5초마다 내 주변 작은 모래 자동 제거',      base: 90,  mult: 1.75, max: 5 },
     { id: 'detector',   emo: '📡', name: '금속탐지기',      desc: '클립과 상자 금속에 삐삐 반응! (낚시 주의)', base: 80, mult: 1,    max: 1 },
     { id: 'golden',     emo: '🪙', name: '황금 손길',       desc: '모래 속 동전 보상 +30%',                   base: 30,  mult: 1.62, max: 10 },
-    { id: 'crate_rate', emo: '📦', name: '쇼핑 폭주',       desc: '보급 상자 출현 빈도 증가',                 base: 50,  mult: 1.7,  max: 6 },
-    { id: 'crate_dur',  emo: '⏳', name: '보증 연장',       desc: '상자 버프 지속시간 +20% (기본 30초)',      base: 65,  mult: 1.75, max: 5 },
-    { id: 'conveyor',   emo: '🏗️', name: '컨베이어 벨트',   desc: '옆 배출 더미로 모래 자동 이송 (+1.2만/초)', base: 60,  mult: 1.72, max: 5 }
+    { id: 'crate_rate', emo: '📦', name: '쇼핑 폭주',       desc: '모래 속 드랍 아이템 탐색 보너스',          base: 50,  mult: 1.7,  max: 6 },
+    { id: 'crate_dur',  emo: '⏳', name: '보증 연장',       desc: '상자 버프 지속시간 +20% (기본 30초)',      base: 65,  mult: 1.75, max: 5 }
   ];
 
   const ALL_UPGS = [...HAND_UPG, ...ANIMAL_UPG, ...SPECIAL_UPG];
@@ -380,9 +379,8 @@
     aura: { name: 'Electric Aura', sub: 'Auto zap 5s' },
     detector: { name: 'Metal Detector', sub: 'Beep near metal' },
     golden: { name: 'Golden Touch', sub: 'Coins +30%' },
-    crate_rate: { name: 'Crate Frenzy', sub: 'More crates' },
-    crate_dur: { name: 'Extended Warranty', sub: 'Buff +20%' },
-    conveyor: { name: 'Conveyor Belt', sub: 'Auto haul +12k/s' }
+    crate_rate: { name: 'Crate Frenzy', sub: 'Drop bonus' },
+    crate_dur: { name: 'Extended Warranty', sub: 'Buff +20%' }
   };
   const contName = c => isEn() ? (EN_CONTAINERS[c.idx]?.name || c.name) : c.name;
   const contSub = c => isEn() ? (EN_CONTAINERS[c.idx]?.sub || c.sub) : c.sub;
@@ -465,6 +463,7 @@
     if (typeof carriedSand !== 'undefined') lsSet('carriedSand', Math.round(carriedSand));
     if (typeof pouredTotal !== 'undefined') lsSet('pouredTotal', Math.round(pouredTotal));
     if (typeof pitArrivedGrains !== 'undefined') lsSet('pitArrivedGrains', Math.round(pitArrivedGrains));
+    if (typeof collectedPickups !== 'undefined') lsSet('collectedPickups', collectedPickups);
     ALL_UPGS.forEach(u => lsSet('u_' + u.id, state.upg[u.id] || 0));
   }
 
@@ -484,8 +483,8 @@
   function upgCost(u) { return Math.floor(u.base * Math.pow(u.mult, state.upg[u.id] || 0)); }
 
   function curContainer() { return CONTAINERS[Math.max(0, Math.min(CONTAINERS.length - 1, state.containerIdx || 0))]; }
-  function carryCap() { return (state.upg.conveyor || 0) > 0 ? Infinity : curContainer().cap; }
-  function isCarryFull() { return (state.upg.conveyor || 0) <= 0 && carriedSand >= carryCap(); }
+  function carryCap() { return curContainer().cap; }
+  function isCarryFull() { return carriedSand >= carryCap(); }
   function singleTapGrains() {
     const w = curWeapon();
     if (!w) return (state.upg.pick5 ? 10 : 1) * (buffStream > 0 ? 4 : 1) * (isDualActive() ? 2 : 1);
@@ -1221,9 +1220,8 @@
   const chunkGeo = new THREE.DodecahedronGeometry(0.42, 0);
   const chunkMat = new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.38, color: 0xe3c282, roughness: 0.96, metalness: 0.02 });
   function feedBeltSand(grains) {
-    // Player carries dug sand manually up to container cap; auto-feeds only once conveyor upgrade is owned
-    if ((state.upg.conveyor || 0) > 0) pendingBeltGrains += Math.max(0, grains);
-    else carriedSand = Math.min(carryCap(), carriedSand + Math.max(0, grains));
+    // Player always carries dug sand manually up to container cap; only the haul-bot pickup auto-feeds the belt!
+    carriedSand = Math.min(carryCap(), carriedSand + Math.max(0, grains));
   }
   function pourCarriedSand() {
     if (carriedSand <= 0) return;
@@ -1495,10 +1493,23 @@
   );
   ringMesh.visible = false; scene.add(ringMesh);
 
-  // Spinning 3D Item Pickups tucked right into the sand mountain (no boxy crates!)
+  // Spinning 3D Item Pickups buried at FIXED random spots once per round inside the sand mountain!
   const crates = [];
+  let collectedPickups = Array.isArray(lsGet('collectedPickups', [])) ? lsGet('collectedPickups', []) : [];
   function buildPickupShape(kind) {
     const g = new THREE.Group();
+    if (kind === 'haul_bot') {
+      // Cute industrial yellow mini-loader pickup (moves 1,000,000 grains automatically!)
+      const yMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.38, metalness: 0.35 });
+      const dMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.6 });
+      const glow = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 1.2, roughness: 0.2 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.36, 0.52), yMat); body.position.y = 0.08;
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.42), dMat); cab.position.set(-0.08, 0.34, 0);
+      const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.14, 10), glow); beacon.position.set(-0.08, 0.52, 0);
+      const scoop = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.24, 0.56), dMat); scoop.position.set(0.46, 0.04, 0); scoop.rotation.z = 0.32;
+      g.add(body, cab, beacon, scoop);
+      return g;
+    }
     if (kind === 'bomb') {
       const body = new THREE.Mesh(
         new THREE.SphereGeometry(0.42, 18, 14),
@@ -1553,18 +1564,92 @@
     }
     return g;
   }
-  function spawnCrate() {
-    if (crates.length >= 2) return;
-    const a = Math.random() * Math.PI * 2, r = 3.5 + Math.random() * 12.5;
-    const cx = Math.cos(a) * r, cz = -2 + Math.sin(a) * r, cy = getHeightAt(cx, cz);
-    if (cy < 0.8) return;
-    const roll = Math.random();
-    const kind = roll < 0.28 ? 'bomb' : (roll < 0.54 ? 'stream' : (roll < 0.78 ? 'dual' : 'rage'));
-    const m = buildPickupShape(kind);
-    m.position.set(cx, cy + 0.34, cz); scene.add(m);
-    crates.push({ x: cx, z: cz, y: cy + 0.34, mesh: m, kind, phase: Math.random() * 6 });
+  function spawnRoundPickups(seed) {
+    crates.forEach(c => scene.remove(c.mesh));
+    crates.length = 0;
+    let s = (Number(seed) || 123456) ^ 0x5bd1e995;
+    const rng = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    const total = 18;
+    const kindPool = ['haul_bot', 'haul_bot', 'haul_bot', 'haul_bot', 'bomb', 'bomb', 'bomb', 'bomb', 'stream', 'stream', 'stream', 'dual', 'dual', 'dual', 'rage', 'rage', 'rage', 'bomb'];
+    // Shuffle kind pool deterministically per round
+    for (let i = kindPool.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = kindPool[i]; kindPool[i] = kindPool[j]; kindPool[j] = tmp;
+    }
+    for (let i = 0; i < total; i++) {
+      const a = rng() * Math.PI * 2;
+      const r = 3.2 + rng() * 21.5;
+      const cx = Math.cos(a) * r;
+      const cz = -2 + Math.sin(a) * r;
+      const baseSurf = getHeightAt(cx, cz);
+      // Varied burial depth inside the sand mountain (never repeating the same spot!)
+      const depthFrac = 0.08 + rng() * 0.42;
+      const cy = Math.max(0.45, baseSurf * (1 - depthFrac));
+      if (collectedPickups.includes(i)) continue; // Already dug & used this round!
+      const kind = kindPool[i % kindPool.length];
+      const m = buildPickupShape(kind);
+      m.position.set(cx, cy + 0.25, cz);
+      m.visible = getHeightAt(cx, cz) <= cy + 0.55;
+      scene.add(m);
+      crates.push({ slot: i, x: cx, z: cz, y: cy, mesh: m, kind, phase: rng() * 6, exposed: m.visible });
+    }
   }
-  spawnCrate();
+  function spawnCrate() { /* Fixed per-round buried pickups replace repeating random respawns! */ }
+  spawnRoundPickups(state.nailSeed);
+
+  // ---------- Animated 3D Auto-Haul Machine (moves 1,000,000 grains from sand mound -> conveyor hopper!) ----------
+  let haulBotRemaining = 0;
+  let haulBotPhase = 0;
+  let haulBotScoopTick = 0;
+  const haulBotGroup = new THREE.Group();
+  const hbYellow = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.36, metalness: 0.32 });
+  const hbDark = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.62, metalness: 0.58 });
+  const hbSteel = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.32, metalness: 0.85 });
+  const hbBeaconMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 1.5, roughness: 0.15 });
+  // Tracks / wheels
+  [-0.95, 0.95].forEach(tz => {
+    const tr = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.62, 0.52), hbDark);
+    tr.position.set(0, 0.31, tz); tr.castShadow = true; haulBotGroup.add(tr);
+    [-0.92, 0, 0.92].forEach(wx => {
+      const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.56, 12), hbSteel);
+      wh.rotation.x = Math.PI / 2; wh.position.set(wx, 0.31, tz); haulBotGroup.add(wh);
+    });
+  });
+  // Main yellow loader body & cab
+  const hbBody = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.05, 1.5), hbYellow);
+  hbBody.position.set(0, 0.98, 0); hbBody.castShadow = true;
+  const hbCab = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.95, 1.25), hbDark);
+  hbCab.position.set(-0.35, 1.85, 0); hbCab.castShadow = true;
+  const hbGlass = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.58, 1.3), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.15, metalness: 0.5, transparent: true, opacity: 0.72 }));
+  hbGlass.position.set(-0.32, 1.92, 0);
+  const hbBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.28, 12), hbBeaconMat);
+  hbBeacon.position.set(-0.35, 2.48, 0);
+  // Articulated lift arm + scoop bucket + sand load inside bucket!
+  const hbArmPivot = new THREE.Group();
+  hbArmPivot.position.set(0.75, 1.25, 0);
+  const hbBoom = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.26, 0.32), hbYellow);
+  hbBoom.position.set(0.92, 0.05, -0.55); hbBoom.castShadow = true;
+  const hbBoom2 = hbBoom.clone(); hbBoom2.position.z = 0.55;
+  const hbBucketPivot = new THREE.Group();
+  hbBucketPivot.position.set(1.88, 0.05, 0);
+  const hbBucketBack = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.75, 1.55), hbSteel);
+  hbBucketBack.position.set(0, 0.12, 0);
+  const hbBucketFloor = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.14, 1.55), hbSteel);
+  hbBucketFloor.position.set(0.45, -0.22, 0);
+  const hbSandLoad = new THREE.Mesh(
+    new THREE.ConeGeometry(0.62, 0.72, 10),
+    new THREE.MeshStandardMaterial({ map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(0.9, 0.9), color: 0xe6c88a, roughness: 0.95 })
+  );
+  hbSandLoad.position.set(0.45, 0.15, 0);
+  hbSandLoad.scale.set(0.85, 0.85, 1.15);
+  hbSandLoad.visible = false;
+  hbBucketPivot.add(hbBucketBack, hbBucketFloor, hbSandLoad);
+  hbArmPivot.add(hbBoom, hbBoom2, hbBucketPivot);
+  haulBotGroup.add(hbBody, hbCab, hbGlass, hbBeacon, hbArmPivot);
+  haulBotGroup.visible = false;
+  const hbMoundPos = new THREE.Vector3(21.5, 0, 12.5);
+  const hbHopperPos = new THREE.Vector3(beltIntakePos.x - 2.6, 0, beltIntakePos.z);
+  scene.add(haulBotGroup);
 
   // First-person 3D Dual-Wield Tools (detailed multi-part models!)
   let toolSpinners = [];
@@ -1852,9 +1937,9 @@
     const c = curContainer();
     showToast(c.emo + ' ' + contName(c) + (isEn() ? ' FULL! (' : ' 가득 참! (') + Math.round(carriedSand).toLocaleString('ko-KR') + '/' + c.cap.toLocaleString('ko-KR') + (isEn() ? ') Pour at hopper!' : '알) 투입구로 가세요!'), 'rare');
   }
-  function addGrainsRemoved(n) {
+  function addGrainsRemoved(n, bypassCap) {
     let add = Math.max(0, Math.round(n));
-    if ((state.upg.conveyor || 0) <= 0) {
+    if (!bypassCap) {
       const space = Math.max(0, Math.round(carryCap() - carriedSand));
       if (space <= 0) return;
       add = Math.min(add, space);
@@ -1897,10 +1982,18 @@
 
   function triggerCrate(idx, wx, wz) {
     const c = crates[idx]; scene.remove(c.mesh); crates.splice(idx, 1);
+    if (typeof c.slot === 'number' && !collectedPickups.includes(c.slot)) {
+      collectedPickups.push(c.slot);
+      saveState();
+    }
     const dur = buffDur();
-    const roll = Math.random();
     const kind = c.kind || 'bomb';
-    if (kind === 'bomb') {
+    if (kind === 'haul_bot') {
+      haulBotRemaining += 1000000;
+      haulBotGroup.visible = true;
+      sfxCoin(true);
+      showToast(isEn() ? '🤖 Auto-Loader deployed! Hauling 1,000,000 grains!' : '🤖 자동 운반기 투입! 100만 알 자동 이송 시작!', 'rare');
+    } else if (kind === 'bomb') {
       // Bomb
       deformAt(wx, wz, curRadius() * 2.2, curDepth() * 2.8);
       const g = Math.round(Math.max(12000, singleTapGrains() * 14));
@@ -1914,13 +2007,16 @@
     } else {
       buffRage = dur; sfxCoin(true); showToast(isEn() ? '⚡ Lightning Rush! ' + dur + 's fast CD!' : '⚡ 광란의 돌진! ' + dur + '초간 쿨타임 초단축!', 'rare');
     }
-    const cd = Math.max(4000, 14000 - (state.upg.crate_rate || 0) * 1600);
-    setTimeout(spawnCrate, cd);
   }
 
   function checkCratesHit(wx, wz, rad) {
     for (let i = crates.length - 1; i >= 0; i--) {
-      if (Math.hypot(crates[i].x - wx, crates[i].z - wz) < rad + 1.05) {
+      const c = crates[i];
+      if (!c.exposed) {
+        if (getHeightAt(c.x, c.z) <= c.y + 0.65) { c.exposed = true; c.mesh.visible = true; }
+        else continue;
+      }
+      if (Math.hypot(c.x - wx, c.z - wz) < rad + 1.05) {
         triggerCrate(i, wx, wz);
       }
     }
@@ -1934,11 +2030,9 @@
     if (removed <= 0) return;
     state.digCount++;
     let g = Math.max(1, Math.round(singleTapGrains() * (mult || 1)));
-    if ((state.upg.conveyor || 0) <= 0) {
-      const space = Math.max(0, Math.round(carryCap() - carriedSand));
-      if (space <= 0) return;
-      g = Math.min(g, space);
-    }
+    const space = Math.max(0, Math.round(carryCap() - carriedSand));
+    if (space <= 0) return;
+    g = Math.min(g, space);
     addGrainsRemoved(g);
     if (showPop) spawnGrainPop(g, '', '#fff6d1');
     spawnBurst(wx, wy, wz, buffStream > 0 ? 12 : 7, buffStream > 0);
@@ -2089,11 +2183,10 @@
     soundBtn.textContent = state.sound ? '🔊' : '🔇';
 
     let bh = '';
-    if ((state.upg.conveyor || 0) <= 0) {
-      const c = curContainer();
-      const full = isCarryFull();
-      bh += '<span class="buff-pill ' + (full ? '' : 'gold') + '">' + c.emo + ' ' + contName(c) + ' ' + fmtNum(carriedSand) + '/' + fmtNum(c.cap) + (isEn() ? '' : '알') + (full ? (isEn() ? ' (FULL!)' : ' (가득!)') : '') + '</span>';
-    }
+    const c = curContainer();
+    const full = isCarryFull();
+    bh += '<span class="buff-pill ' + (full ? '' : 'gold') + '">' + c.emo + ' ' + contName(c) + ' ' + fmtNum(carriedSand) + '/' + fmtNum(c.cap) + (isEn() ? '' : '알') + (full ? (isEn() ? ' (FULL!)' : ' (가득!)') : '') + '</span>';
+    if (haulBotRemaining > 0) bh += '<span class="buff-pill gold">🤖 ' + (isEn() ? 'Loader ' : '자동 운반기 ') + fmtNum(haulBotRemaining) + (isEn() ? ' left' : '알 남음') + '</span>';
     if (buffStream > 0) bh += '<span class="buff-pill">🔥 5갈래 ' + Math.ceil(buffStream) + 's</span>';
     if (buffDual > 0) bh += '<span class="buff-pill dual">🤲 쌍수 ' + Math.ceil(buffDual) + 's</span>';
     if (buffRage > 0) bh += '<span class="buff-pill rage">⚡ 광란 ' + Math.ceil(buffRage) + 's</span>';
@@ -2147,7 +2240,7 @@
     const col3 = [];
     SPECIAL_UPG.forEach(u => {
       const lv = state.upg[u.id] || 0, max = lv >= u.max, cost = upgCost(u);
-      const sub = u.id === 'charge' ? '20m·50만알' : u.id === 'charge_cd' ? '쿨타임 -18%' : u.id === 'aura' ? '5초 자동 제거' : u.id === 'detector' ? '클립·상자 반응' : u.id === 'golden' ? '동전 +30%' : u.id === 'crate_rate' ? '출현율 ↑' : u.id === 'conveyor' ? '자동 이송 +1.2만/초' : '버프 +20%';
+      const sub = u.id === 'charge' ? '20m·50만알' : u.id === 'charge_cd' ? '쿨타임 -18%' : u.id === 'aura' ? '5초 자동 제거' : u.id === 'detector' ? '클립·상자 반응' : u.id === 'golden' ? '동전 +30%' : u.id === 'crate_rate' ? '탐색 보너스' : '버프 +20%';
       col3.push(nodeHTML({ ...u, name: isEn() ? (EN_UPGS[u.id]?.name || u.name) : u.name }, { owned: max, can: !max && state.money >= cost, cost, lvText: u.max > 1 ? 'Lv.' + lv + '/' + u.max : '', sub: isEn() ? (EN_UPGS[u.id]?.sub || sub) : sub, doneText: max && u.max > 1 ? 'MAX' : (isEn() ? 'Owned' : '보유'), attr: 'data-upg="' + u.id + '"' }));
     });
 
@@ -2255,6 +2348,8 @@
     state.weaponIdx = -1; state.containerIdx = 0; state.animalIdx = -1; state.autoOn = false; state.won = false; state.startMs = Date.now();
     carriedSand = 0; pendingBeltGrains = 0;
     try { localStorage.removeItem(KEY_PREFIX + 'terrain'); } catch {}
+    collectedPickups = [];
+    haulBotRemaining = 0; haulBotGroup.visible = false;
     state.foundCoins = [];
     buffStream = buffDual = buffRage = buffGold = 0;
     ALL_UPGS.forEach(u => { state.upg[u.id] = 0; });
@@ -2268,7 +2363,7 @@
     syncGrainDotsNear(0, 0, 60);
     syncDumpPile();
     syncClipMaterial();
-    placeNail(null); scatterBuriedCoins(state.nailSeed); spawnCrate(); syncToolMeshes(); saveState(); renderHUD(); renderAllTabs();
+    placeNail(null); scatterBuriedCoins(state.nailSeed); spawnRoundPickups(state.nailSeed); syncToolMeshes(); saveState(); renderHUD(); renderAllTabs();
     showToast(curTier().emo + ' ' + curTier().name + ' 도전 시작! (도감 보너스 유지)', 'rare');
   }
 
@@ -2462,7 +2557,15 @@
       }
     }
 
-    crates.forEach(c => { c.phase += dt * 3; c.mesh.rotation.y += dt * 1.4; c.mesh.position.y = getHeightAt(c.x, c.z) + 0.52 + Math.sin(c.phase) * 0.1; });
+    crates.forEach(c => {
+      if (!c.exposed) {
+        if (getHeightAt(c.x, c.z) <= c.y + 0.65) { c.exposed = true; c.mesh.visible = true; }
+        else return;
+      }
+      c.phase += dt * 3;
+      c.mesh.rotation.y += dt * 1.4;
+      c.mesh.position.y = Math.max(c.y, getHeightAt(c.x, c.z)) + 0.34 + Math.sin(c.phase) * 0.1;
+    });
     for (let i = poppedCoins.length - 1; i >= 0; i--) {
       const pc = poppedCoins[i]; pc.life -= dt; if (pc.life <= 0) { scene.remove(pc.m); poppedCoins.splice(i, 1); continue; }
       pc.vy -= 10 * dt; pc.m.position.y += pc.vy * dt; pc.m.rotation.y += dt * 11;
@@ -2474,17 +2577,16 @@
     }
     clouds.forEach(c => { c.position.x += dt * 0.55; if (c.position.x > 85) c.position.x = -85; });
 
-    // 45° Inclined Conveyor Belt: EMPTY until sand is actually fed in! Only proportional chunks ride over the fence!
+    // 20° Inclined Conveyor Belt: EMPTY until sand is actually poured or loaded by the animated Haul-Bot!
     if (digBeltKick > 0) digBeltKick = Math.max(0, digBeltKick - dt * 1.4);
-    const convLv = state.upg.conveyor || 0;
     if (pendingBeltGrains > 0 && t - lastBeltSpawn >= 0.24) {
       const take = Math.max(1, Math.round(Math.min(pendingBeltGrains, Math.max(1, pendingBeltGrains * 0.45))));
       pendingBeltGrains = Math.max(0, pendingBeltGrains - take);
       spawnBeltPacket(take);
       lastBeltSpawn = t;
     }
-    const beltActive = convLv > 0 || beltPackets.length > 0 || digBeltKick > 0.05;
-    const beltSpeed = beltActive ? (0.85 + convLv * 0.30 + digBeltKick * 0.35) : 0.22;
+    const beltActive = haulBotRemaining > 0 || beltPackets.length > 0 || digBeltKick > 0.05;
+    const beltSpeed = beltActive ? (0.95 + digBeltKick * 0.35) : 0.22;
     beltTex.offset.y += dt * beltSpeed * 3.8; // Scroll UP & OUT toward the dumping pit!
     for (let i = beltPackets.length - 1; i >= 0; i--) {
       const bp = beltPackets[i];
@@ -2500,18 +2602,73 @@
       }
     }
     hopperRing.material.opacity = 0.42 + Math.sin(t * 4) * 0.28;
-    if (convLv > 0 && !state.won && remainingGrains() > 0) {
-      convAcc += dt;
-      if (convAcc >= 0.4) {
-        const sec = convAcc; convAcc = 0;
-        const g = Math.round(12000 * convLv * permDigMult() * sec);
-        addGrainsRemoved(g);
-        pitArrivedGrains = Math.min(TOTAL_GRAINS, pitArrivedGrains + g);
-        const rx = 11 + Math.random() * 5, rz = -7 + Math.random() * 6;
-        deformAt(rx, rz, 1.4, 0.008 * convLv);
-        syncDumpPile();
+
+    // Animated 3D Auto-Haul Loader Machine: scoops sand from mound -> drives to hopper -> dumps onto conveyor!
+    if (haulBotRemaining > 0 && !state.won && remainingGrains() > 0) {
+      haulBotGroup.visible = true;
+      hbBeacon.visible = Math.floor(t * 6) % 2 === 0;
+      haulBotPhase = (haulBotPhase + dt * 0.46) % 1; // ~2.2s per full scoop->drive->dump->return cycle!
+      if (haulBotPhase < 0.22) {
+        // Phase 1: Lower arm & scoop sand from mound edge
+        const p = haulBotPhase / 0.22;
+        haulBotGroup.position.copy(hbMoundPos);
+        haulBotGroup.rotation.y = Math.PI; // face -X toward sand mound
+        hbArmPivot.rotation.z = -0.35 + p * 0.18;
+        hbBucketPivot.rotation.z = 0.45 - p * 0.85;
+        hbSandLoad.visible = p > 0.45;
+        if (p > 0.5 && haulBotScoopTick !== 1) {
+          haulBotScoopTick = 1;
+          deformAt(hbMoundPos.x - 3.0, hbMoundPos.z, 1.8, 0.14);
+          spawnBurst(hbMoundPos.x - 2.6, 0.9, hbMoundPos.z, 8, false);
+        }
+      } else if (haulBotPhase < 0.52) {
+        // Phase 2: Drive from sand mound to orange conveyor hopper carrying full scoop
+        const p = (haulBotPhase - 0.22) / 0.30;
+        haulBotGroup.position.lerpVectors(hbMoundPos, hbHopperPos, p);
+        haulBotGroup.position.y = Math.sin(t * 16) * 0.04;
+        haulBotGroup.rotation.y = Math.atan2(-(hbHopperPos.z - hbMoundPos.z), hbHopperPos.x - hbMoundPos.x);
+        hbArmPivot.rotation.z = 0.25;
+        hbBucketPivot.rotation.z = -0.35;
+        hbSandLoad.visible = true;
+        haulBotScoopTick = 0;
+      } else if (haulBotPhase < 0.72) {
+        // Phase 3: Lift arm & dump real sand packet straight into conveyor hopper!
+        const p = (haulBotPhase - 0.52) / 0.20;
+        haulBotGroup.position.copy(hbHopperPos);
+        haulBotGroup.rotation.y = 0; // face +X toward hopper
+        hbArmPivot.rotation.z = 0.45 + p * 0.12;
+        hbBucketPivot.rotation.z = -0.35 + p * 1.45;
+        hbSandLoad.visible = p < 0.55;
+        if (p > 0.45 && haulBotScoopTick !== 2) {
+          haulBotScoopTick = 2;
+          const load = Math.min(haulBotRemaining, 200000); // 5 full animated trips = 1,000,000 grains!
+          haulBotRemaining = Math.max(0, haulBotRemaining - load);
+          addGrainsRemoved(load, true);
+          pendingBeltGrains += load;
+          pouredTotal += load;
+          const earned = Math.floor(pouredTotal / 1000) - Math.floor((pouredTotal - load) / 1000);
+          if (earned > 0) { const gain = Math.round(earned * coinMult()); state.money += gain; state.totalCoins += gain; }
+          spawnBurst(beltIntakePos.x, beltIntakePos.y + 1.0, beltIntakePos.z, 10, true);
+          saveState(); renderHUD();
+        }
+      } else {
+        // Phase 4: Drive empty back to mound edge for next scoop
+        const p = (haulBotPhase - 0.72) / 0.28;
+        haulBotGroup.position.lerpVectors(hbHopperPos, hbMoundPos, p);
+        haulBotGroup.position.y = Math.sin(t * 16) * 0.04;
+        haulBotGroup.rotation.y = Math.PI;
+        hbArmPivot.rotation.z = 0.10 * (1 - p);
+        hbBucketPivot.rotation.z = 0.55 * (1 - p);
+        hbSandLoad.visible = false;
+        haulBotScoopTick = 0;
+      }
+      if (haulBotRemaining <= 0) {
+        haulBotGroup.visible = false;
+        showToast(isEn() ? '🤖 Auto-Loader finished 1,000,000 grains!' : '🤖 자동 운반기 100만 알 이송 완료!', 'rare');
         renderHUD();
       }
+    } else if (haulBotGroup.visible) {
+      haulBotGroup.visible = false;
     }
     // Rainbow royal shimmer for tier 5 clip
     if (state.tierIdx === 5 && nailGroup.visible) {
