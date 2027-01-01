@@ -1148,12 +1148,12 @@
   let totalInitVol = 1, curVol = 1;
 
   function colorByHeight(i, h) {
-    if (h <= 0.06) tmpCol.setHex(0xb89668);
+    if (h <= 0.06) tmpCol.setHex(0x8e6438);
     else {
       const band = Math.sin(h * 1.9);
-      if (band > 0.35) tmpCol.setHex(0xf3dfb0);
-      else if (band > -0.25) tmpCol.setHex(0xe3c282);
-      else tmpCol.setHex(0xc89a59);
+      if (band > 0.35) tmpCol.setHex(0xd4ad76);
+      else if (band > -0.25) tmpCol.setHex(0xbe8f54);
+      else tmpCol.setHex(0x9e6e39);
     }
     colors[i * 3] = tmpCol.r; colors[i * 3 + 1] = tmpCol.g; colors[i * 3 + 2] = tmpCol.b;
   }
@@ -1331,14 +1331,16 @@
   const sandMat = new THREE.MeshStandardMaterial({
     map: sandMap,
     normalMap: sandNormal,
-    normalScale: new THREE.Vector2(1.45, 1.45),
+    normalScale: new THREE.Vector2(1.65, 1.65),
     roughnessMap: sandRough,
     roughness: 1.0,
-    metalness: 0.04,
+    metalness: 0.0,
+    envMapIntensity: 0.22,
     vertexColors: true,
-    flatShading: false
+    flatShading: false,
+    side: THREE.DoubleSide
   });
-  applyTriplanarWoodchip(sandMat, 0.24, 'woodchip-triplanar-v1');
+  applyTriplanarWoodchip(sandMat, 0.24, 'woodchip-triplanar-v2');
   const sandMesh = new THREE.Mesh(sandGeo, sandMat);
   sandMesh.castShadow = true;
   sandMesh.receiveShadow = true;
@@ -1613,7 +1615,11 @@
   let pendingBeltGrains = 0;
   let lastBeltSpawn = 0;
   const chunkGeo = new THREE.DodecahedronGeometry(0.42, 0);
-  const chunkMat = new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.38, color: 0xe3c282, roughness: 0.96, metalness: 0.02 });
+  const chunkMat = new THREE.MeshStandardMaterial({
+    map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(1.55, 1.55),
+    roughnessMap: sandRough, color: 0xc89a60, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.22
+  });
+  applyTriplanarWoodchip(chunkMat, 0.85, 'woodchip-triplanar-chunk-v1');
   function feedBeltSand(grains) {
     // Player always carries dug sand manually up to container cap; only the haul-bot pickup auto-feeds the belt!
     carriedSand = Math.min(carryCap(), carriedSand + Math.max(0, grains));
@@ -1772,10 +1778,11 @@
   const dtGlassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.12 });
   const bedW = 4.2, bedL = 9.4, bedH = 2.6, bedBaseY = 1.75;
   const truckChipMat = new THREE.MeshStandardMaterial({
-    map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(1.45, 1.45),
-    roughnessMap: sandRough, roughness: 1.0, metalness: 0.04
+    map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(1.65, 1.65),
+    roughnessMap: sandRough, color: 0xc89a60, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.22,
+    side: THREE.DoubleSide
   });
-  applyTriplanarWoodchip(truckChipMat, 0.42, 'woodchip-triplanar-truck-v1');
+  applyTriplanarWoodchip(truckChipMat, 0.42, 'woodchip-triplanar-truck-v2');
 
   function buildTruckEntity() {
     const g = new THREE.Group();
@@ -1926,9 +1933,15 @@
   // Smooth continuous visual fill + per-lane live falling woodchip cascade stream
   let visualTruckLoadKg = lanes[0].visualLoadKg;
   let pourStreamTimer = 0;
-  const chuteChipGeo = new THREE.BoxGeometry(0.18, 0.08, 0.24);
-  const chuteChipMatA = new THREE.MeshStandardMaterial({ color: 0xd9a762, roughness: 0.9 });
-  const chuteChipMatB = new THREE.MeshStandardMaterial({ color: 0xb67f43, roughness: 0.92 });
+  const chuteChipGeo = new THREE.BoxGeometry(0.20, 0.09, 0.28);
+  const chuteChipMatA = new THREE.MeshStandardMaterial({
+    map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(1.45, 1.45),
+    roughnessMap: sandRough, color: 0xc89a60, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.22
+  });
+  const chuteChipMatB = new THREE.MeshStandardMaterial({
+    map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(1.45, 1.45),
+    roughnessMap: sandRough, color: 0xa6743d, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.22
+  });
   lanes.forEach(ln => {
     for (let i = 0; i < 18; i++) {
       const cm = new THREE.Mesh(chuteChipGeo, i % 2 === 0 ? chuteChipMatA : chuteChipMatB);
@@ -2262,9 +2275,11 @@
     const g = new THREE.Group();
     cartWheelMeshes = [];
     const fillMat = new THREE.MeshStandardMaterial({
-      map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(0.85, 0.85),
-      color: 0xe6c88a, roughness: 0.92, metalness: 0.04
+      map: sandMap, normalMap: sandNormal, normalScale: new THREE.Vector2(1.55, 1.55),
+      roughnessMap: sandRough, color: 0xc89a60, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.22,
+      side: THREE.DoubleSide
     });
+    applyTriplanarWoodchip(fillMat, 1.65, 'woodchip-triplanar-carry-v1');
     const darkMetal = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.78, roughness: 0.32 });
     const chrome = new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.9, roughness: 0.22 });
     const tireMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.92, metalness: 0.05 });
