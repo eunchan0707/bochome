@@ -247,8 +247,18 @@
 
   // Internal mass unit = kg. 1,000,000,000,000 kg = 1,000,000,000 t (10억 톤!)
   const TOTAL_GRAINS = 1000000000000;
-  const TRUCK_CAP_KG = 25000;  // 25-ton dump truck
-  const TRUCK_PAY_USD = 60;    // Real-world Korea avg ~80,000 KRW (~$60) per 25t load
+  const TRUCKS = [
+    { idx: 0, emo: '🛻', name: '1톤 트럭',  cap: 1000,  pay: 5,  cost: 0,   scale: 0.62, sub: '기본 · 1t ($5/차)' },
+    { idx: 1, emo: '🚚', name: '5톤 트럭',  cap: 5000,  pay: 18, cost: 35,  scale: 0.78, sub: '5t ($18/차)' },
+    { idx: 2, emo: '🚛', name: '15톤 덤프', cap: 15000, pay: 42, cost: 160, scale: 0.90, sub: '15t ($42/차)' },
+    { idx: 3, emo: '🚛', name: '25톤 덤프', cap: 25000, pay: 60, cost: 650, scale: 1.00, sub: '25t ($60/차)' }
+  ];
+  const EN_TRUCKS = [
+    { name: '1t Truck', sub: 'Default · 1t ($5)' },
+    { name: '5t Truck', sub: '5t ($18/load)' },
+    { name: '15t Dump', sub: '15t ($42/load)' },
+    { name: '25t Dump', sub: '25t ($60/load)' }
+  ];
   const KEY_PREFIX = 'bnail3d_v10_';
 
   // ---------- CONTAINERS (Real-world 2025/2026 Korea prices in USD, caps in kg) ----------
@@ -321,6 +331,7 @@
     grainsRemoved: Number(lsGet('grainsRemoved', 0)) || 0,
     weaponIdx: Number(lsGet('weaponIdx', -1)),
     containerIdx: Number(lsGet('containerIdx', 0)) || 0,
+    truckIdx: Number(lsGet('truckIdx', 0)) || 0,
     animalIdx: Number(lsGet('animalIdx', -1)),
     autoOn: Boolean(lsGet('autoOn', false)),
     sound: lsGet('sound', true) !== false,
@@ -465,6 +476,7 @@
     lsSet('grainsRemoved', Math.floor(state.grainsRemoved));
     lsSet('weaponIdx', state.weaponIdx);
     lsSet('containerIdx', state.containerIdx);
+    lsSet('truckIdx', state.truckIdx || 0);
     lsSet('animalIdx', state.animalIdx);
     lsSet('autoOn', state.autoOn);
     lsSet('won', state.won);
@@ -497,6 +509,11 @@
   function upgCost(u) { return Math.floor(u.base * Math.pow(u.mult, state.upg[u.id] || 0)); }
 
   function curContainer() { return CONTAINERS[Math.max(0, Math.min(CONTAINERS.length - 1, state.containerIdx || 0))]; }
+  function curTruck() { return TRUCKS[Math.max(0, Math.min(TRUCKS.length - 1, state.truckIdx || 0))]; }
+  function truckCapKg() { return curTruck().cap; }
+  function truckPayUsd() { return curTruck().pay; }
+  function truckName(t) { return isEn() ? (EN_TRUCKS[t.idx]?.name || t.name) : t.name; }
+  function truckSub(t) { return isEn() ? (EN_TRUCKS[t.idx]?.sub || t.sub) : t.sub; }
   function carryCap() { return curContainer().cap; }
   function isCarryFull() { return carriedSand >= carryCap(); }
   function singleTapGrains() {
@@ -1308,7 +1325,7 @@
     digBeltKick = 1.2;
     sfxDig();
     spawnGrainPop(amt, '🪣 상차!', '#fde047');
-    const estPct = Math.min(100, ((truckLoadKg + amt) / TRUCK_CAP_KG) * 100).toFixed(2);
+    const estPct = Math.min(100, ((truckLoadKg + amt) / truckCapKg()) * 100).toFixed(1);
     showToast(
       (isEn() ? '🪣 Loaded ' + fmtMass(amt) + ' onto belt! Truck ~' + estPct + '%' : '🪣 ' + fmtMass(amt) + ' 컨베이어 투입! (덤프 약 ' + estPct + '%)'),
       ''
@@ -1487,8 +1504,15 @@
   dumpTruckGroup.add(dtFrame, dtCab, dtWind, dtGrille, dtBeacon, bFloor, bLeft, bRight, bFront, bRear, truckSandFill, truckSandPeak);
   scene.add(dumpTruckGroup);
 
+  function syncTruckScale() {
+    const sc = curTruck().scale;
+    dumpTruckGroup.scale.set(sc, sc, sc);
+    dumpTruckGroup.position.y = 0;
+  }
+  syncTruckScale();
+
   function syncDumpPile() {
-    const frac = Math.min(1, Math.max(0, truckLoadKg / TRUCK_CAP_KG));
+    const frac = Math.min(1, Math.max(0, truckLoadKg / truckCapKg()));
     if (frac <= 0.001) {
       truckSandFill.visible = false;
       truckSandPeak.visible = false;
@@ -2357,7 +2381,7 @@
     const c = curContainer();
     const full = isCarryFull();
     bh += '<span class="buff-pill ' + (full ? '' : 'gold') + '">' + c.emo + ' ' + contName(c) + ' ' + fmtMass(carriedSand) + '/' + fmtMass(c.cap) + (full ? (isEn() ? ' (FULL!)' : ' (가득!)') : '') + '</span>';
-    bh += '<span class="buff-pill">' + (isEn() ? '🚚 Truck ' : '🚚 덤프 ') + (truckLoadKg / 1000).toFixed(2) + '/25.0t' + (trucksShipped > 0 ? ' · ' + trucksShipped + (isEn() ? ' sent' : '차') : '') + '</span>';
+    bh += '<span class="buff-pill">' + curTruck().emo + ' ' + truckName(curTruck()) + ' ' + (truckLoadKg / 1000).toFixed(2) + '/' + (truckCapKg() / 1000) + 't' + (trucksShipped > 0 ? ' · ' + trucksShipped + (isEn() ? ' sent' : '차') : '') + '</span>';
     if (haulBotRemaining > 0) bh += '<span class="buff-pill gold">🤖 ' + (isEn() ? 'Loader ' : '자동 운반기 ') + fmtMass(haulBotRemaining) + (isEn() ? ' left' : ' 남음') + '</span>';
     if (buffStream > 0) bh += '<span class="buff-pill">🔥 5갈래 ' + Math.ceil(buffStream) + 's</span>';
     if (buffDual > 0) bh += '<span class="buff-pill dual">🤲 쌍수 ' + Math.ceil(buffDual) + 's</span>';
@@ -2395,6 +2419,10 @@
     });
 
     const col2 = [];
+    TRUCKS.forEach(t => {
+      const owned = t.idx <= (state.truckIdx || 0), next = t.idx === (state.truckIdx || 0) + 1;
+      col2.push(nodeHTML({ ...t, name: truckName(t) }, { owned, can: next && state.money >= t.cost, locked: !owned && !next, cost: t.cost, sub: truckSub(t), doneText: owned && t.idx === (state.truckIdx || 0) ? (isEn() ? 'Active' : '운행 중') : (isEn() ? 'Owned' : '보유'), attr: 'data-truck="' + t.idx + '"' }));
+    });
     CONTAINERS.forEach(c => {
       const owned = c.idx <= (state.containerIdx || 0), next = c.idx === (state.containerIdx || 0) + 1;
       col2.push(nodeHTML({ ...c, name: contName(c) }, { owned, can: next && state.money >= c.cost, locked: !owned && !next, cost: c.cost, sub: contSub(c), doneText: owned && c.idx === (state.containerIdx || 0) ? (isEn() ? 'Equipped' : '장착 중') : (isEn() ? 'Owned' : '보유'), attr: 'data-container="' + c.idx + '"' }));
@@ -2418,7 +2446,7 @@
 
     document.getElementById('treeGrid').innerHTML =
       '<div class="tree-col"><div class="col-head">' + (isEn() ? '🛠️ Tools' : '🛠️ 손·무기') + '</div>' + col1.join('<div class="tree-arrow">↓</div>') + '</div>' +
-      '<div class="tree-col"><div class="col-head">' + (isEn() ? '🐾 Carry & Pets' : '🐾 운반·생물') + '</div>' + col2.join('<div class="tree-arrow">↓</div>') + '</div>' +
+      '<div class="tree-col"><div class="col-head">' + (isEn() ? '🚚 Trucks & Carry' : '🚚 트럭·운반·생물') + '</div>' + col2.join('<div class="tree-arrow">↓</div>') + '</div>' +
       '<div class="tree-col"><div class="col-head">' + (isEn() ? '⚡ Special' : '⚡ 특수·유틸') + '</div>' + col3.join('<div class="tree-arrow">↓</div>') + '</div>';
   }
 
@@ -2427,12 +2455,21 @@
   document.getElementById('drawerCloseBtn').addEventListener('click', () => drawer.classList.remove('open'));
   drawer.addEventListener('click', e => { if (e.target === drawer) drawer.classList.remove('open'); });
   drawer.addEventListener('click', e => {
+    const tb = e.target.closest('[data-truck]');
+    if (tb && !tb.disabled) {
+      const idx = Number(tb.dataset.truck), t = TRUCKS[idx];
+      if (state.money >= t.cost && idx === (state.truckIdx || 0) + 1) {
+        state.money -= t.cost; state.truckIdx = idx; saveState(); syncTruckScale(); syncDumpPile();
+        sfxTruckHorn(); showToast(t.emo + ' ' + truckName(t) + (isEn() ? ' unlocked! (' + truckSub(t) + ')' : ' 업그레이드! (' + t.sub + ')'), 'rare'); renderHUD(); renderAllTabs();
+      }
+      return;
+    }
     const cb = e.target.closest('[data-container]');
     if (cb && !cb.disabled) {
       const idx = Number(cb.dataset.container), c = CONTAINERS[idx];
       if (state.money >= c.cost && idx === (state.containerIdx || 0) + 1) {
         state.money -= c.cost; state.containerIdx = idx; saveState(); syncToolMeshes();
-        sfxCoin(true); showToast(c.emo + ' ' + c.name + ' 업그레이드! (' + c.cap.toLocaleString('ko-KR') + '알 적재)'); renderHUD(); renderAllTabs();
+        sfxCoin(true); showToast(c.emo + ' ' + contName(c) + (isEn() ? ' upgraded! (' : ' 업그레이드! (') + fmtMass(c.cap) + ')'); renderHUD(); renderAllTabs();
       }
       return;
     }
@@ -2517,7 +2554,7 @@
 
   function startRoundKeepingDex() {
     state.money = 0; state.totalCoins = 0; state.digCount = 0; state.grainsRemoved = 0;
-    state.weaponIdx = -1; state.containerIdx = 0; state.animalIdx = -1; state.autoOn = false; state.won = false; state.startMs = Date.now();
+    state.weaponIdx = -1; state.containerIdx = 0; state.truckIdx = 0; state.animalIdx = -1; state.autoOn = false; state.won = false; state.startMs = Date.now();
     carriedSand = 0; pendingBeltGrains = 0;
     try { localStorage.removeItem(KEY_PREFIX + 'terrain'); } catch {}
     collectedPickups = [];
@@ -2529,7 +2566,7 @@
     crates.forEach(c => scene.remove(c.mesh)); crates.length = 0;
     poppedCoins.forEach(pc => scene.remove(pc.m)); poppedCoins.length = 0;
     initMountainHeights();
-    pitArrivedGrains = 0; truckLoadKg = 0; trucksShipped = 0; truckAnimTimer = 0; dumpTruckGroup.position.set(dtX, 0, dtZ);
+    pitArrivedGrains = 0; truckLoadKg = 0; trucksShipped = 0; truckAnimTimer = 0; syncTruckScale(); dumpTruckGroup.position.set(dtX, 0, dtZ);
     pouredTotal = 0;
     saveState();
     syncGrainDotsNear(0, 0, 60);
@@ -2767,15 +2804,17 @@
         const dropKg = Math.max(1, bp.amt || 5);
         pitArrivedGrains = Math.min(TOTAL_GRAINS, pitArrivedGrains + dropKg);
         truckLoadKg += dropKg;
-        if (truckLoadKg >= TRUCK_CAP_KG) {
-          const loads = Math.floor(truckLoadKg / TRUCK_CAP_KG);
-          truckLoadKg -= loads * TRUCK_CAP_KG;
+        const capKg = truckCapKg();
+        if (truckLoadKg >= capKg) {
+          const loads = Math.floor(truckLoadKg / capKg);
+          truckLoadKg -= loads * capKg;
           trucksShipped += loads;
-          const pay = Math.round(loads * TRUCK_PAY_USD * coinMult());
+          const pay = Math.round(loads * truckPayUsd() * coinMult());
           state.money += pay; state.totalCoins += pay;
           truckAnimTimer = 3.2;
           sfxTruckHorn();
-          showToast(isEn() ? '🚚 25t Dump Truck Shipped! +' + fmtMoney(pay) + ' (Total ' + trucksShipped + ')' : '🚚 25톤 덤프 출하 완료! +' + fmtMoney(pay) + ' (총 ' + trucksShipped + '차)', 'rare');
+          const tr = curTruck();
+          showToast(isEn() ? tr.emo + ' ' + truckName(tr) + ' Shipped! +' + fmtMoney(pay) + ' (Total ' + trucksShipped + ')' : tr.emo + ' ' + truckName(tr) + ' 출하 완료! +' + fmtMoney(pay) + ' (총 ' + trucksShipped + '차)', 'rare');
         }
         convGroup.remove(bp.mesh);
         beltPackets.splice(i, 1);
