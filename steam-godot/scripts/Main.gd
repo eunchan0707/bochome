@@ -157,7 +157,8 @@ const CHUTE_START_Y: float = 10.95
 #     cyclone at (20, 1.8), motorized hose reel 4.7 m to its west at (15.3, 1.8). Measured world bounds:
 #     reel x 14.04..16.89 / z 0.52..2.97, tank x 17.04..22.96 / z -0.76..4.36, hopper 3 body ends at
 #     z = -1.086 -> 0.33 m clear of the tank leg pads and 1.60 m clear of the reel; pile concrete skirt
-#     starts z = 7.04 (height > 0.25) -> 2.68 m clear; carrier slot 3 (5, -9) is 18.5 m away. All flat
+#     starts z = 7.04 (height > 0.25) at the pile's north tip -> 2.68 m worst-case clear, and 12.9 m
+#     clear at x = 20 where the round skirt only reaches z = 17.25; carrier slot 3 (5, -9) is 18.5 m away. All flat
 #     concrete h = 0.000. The z midpoint of 투입구 3 (z = -5) and the pile north edge (z = +7.7) is 1.35.
 const CYCLONE_POS := Vector3(20.0, 0.0, 1.8)
 const CYCLONE_INTAKE := Vector3(16.8, 6.6, 1.8)
