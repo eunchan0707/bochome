@@ -112,10 +112,12 @@ const ROAD_HALF_W: float = 6.5
 const EAST_GATE_HALF: float = 6.5
 const WEST_GATE_HALF: float = 6.5
 const DEPART_MAX_X: float = 108.0
-# North skirt of the woodchip pile is cut cleanly north of this z line (CUT_EDGE_Z) so roads #2
-# (z = -40) and #3 (z = -22) run straight through the pile footprint with a concrete retaining wall.
-const CUT_EDGE_Z: float = -14.5
-const RETAIN_WALL_Z: float = -14.55
+# North skirt of the woodchip pile is cut cleanly north of this z line (CUT_EDGE_Z) so the three
+# one-way horizontal truck roads (z = -58 / -40 / -22) plus a generous flat concrete apron south
+# of the last road (11.0 m from road #3's south edge z = -15.5 to RETAIN_WALL_Z = -4.55) are clear
+# of woodchips, with a concrete retaining wall holding back the cut pile face.
+const CUT_EDGE_Z: float = -4.5
+const RETAIN_WALL_Z: float = -4.55
 const RETAIN_WALL_T: float = 1.9
 # 90° head transfer chute / lengthwise feeder belt at the top exit of every conveyor (Option 1):
 # turns the arriving woodchips +90° so they ride +X along the road axis (rear -> front over the bed).
@@ -1611,8 +1613,9 @@ func _build_warehouse() -> void:
 
 func _build_retaining_walls() -> void:
 	# Clean zero-rust concrete retaining wall (옹벽) holding back the woodchip pile along the road cut.
-	# The pile is cut at z = CUT_EDGE_Z for the one-way drive-through roads; the wall covers the cut
-	# face flush with the pile so it reads as a real industrial woodchip-yard cut.
+	# The pile is cut at z = CUT_EDGE_Z (-4.5) for the one-way drive-through roads + the 11 m flat
+	# apron south of road #3; the wall at z = RETAIN_WALL_Z (-4.55) covers the cut face flush with
+	# the pile so it reads as a real industrial woodchip-yard cut.
 	var wall_mat: Material = _mat_concrete_prop
 	var cap_mat: Material = _mat_steel_bare
 	var xw0: float = -64.0
@@ -1657,12 +1660,13 @@ func _init_mountain_heights() -> void:
 
 
 func _carve_road_corridors() -> bool:
-	# ONE-WAY DRIVE-THROUGH ROAD CUT (Option A): everything north of the retaining-wall line
-	# CUT_EDGE_Z is cleared down to the concrete slab so the three horizontal truck roads
-	# (z = -58 / -40 / -22) run straight from the WEST entrance gates to the EAST exit gates through
-	# the north skirt of the woodchip pile without clipping it. The 44 m peak, south slope, player
-	# spawn, workbench and heavy excavator positions (all z > 0) are untouched. Also applied to saved
-	# heightmaps in _init_or_load_heights() so existing saves get the same clean cut.
+	# ONE-WAY DRIVE-THROUGH ROAD CUT (Option A): everything north of CUT_EDGE_Z (-4.5) is cleared
+	# down to the concrete slab so the three horizontal truck roads (z = -58 / -40 / -22) run straight
+	# from the WEST entrance gates to the EAST exit gates, and road #3 (south edge z = -15.5) gets a
+	# generous flat 11.0 m concrete apron up to the retaining wall at RETAIN_WALL_Z (-4.55). The 44 m
+	# peak, south slope, player spawn, workbench and heavy excavator positions (all z > 0) are
+	# untouched. Also applied to saved heightmaps in _init_or_load_heights() so existing saves get the
+	# same clean cut.
 	var changed: bool = false
 	for gz in range(STRIDE):
 		var wz: float = -64.0 + float(gz)
