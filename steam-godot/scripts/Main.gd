@@ -67,7 +67,7 @@ const SPECIAL_UPG := [
 	{"id": "charge", "emo": "⚡", "name": "불도저 돌진", "en": "Dozer Dash", "desc": "전방 최대 20m 관통! 최대 500kg 급속 제거", "sub": "20m·500kg", "sub_en": "20m · 500kg", "base": 45, "mult": 1.0, "max": 1},
 	{"id": "charge_cd", "emo": "🔧", "name": "유압 부스터", "en": "Hydro Booster", "desc": "돌진 쿨타임 -18% & 작업 폭 확장", "sub": "쿨타임 -18%", "sub_en": "CD -18%", "base": 55, "mult": 1.65, "max": 4},
 	{"id": "aura", "emo": "🌀", "name": "집진 흡입기", "en": "Dust Vacuum", "desc": "5초마다 내 주변 잔여 우드칩 자동 흡입", "sub": "5초 자동 흡입", "sub_en": "Auto suck 5s", "base": 90, "mult": 1.75, "max": 5},
-	{"id": "detector", "emo": "📡", "name": "금속탐지기", "en": "Metal Detector", "desc": "클립과 금속 아이템에 삐삐 반응!", "sub": "클립·금속 반응", "sub_en": "Beep near metal", "base": 80, "mult": 1.0, "max": 1},
+	{"id": "detector", "emo": "📡", "name": "금속탐지기", "en": "Metal Detector", "desc": "클립과 금속 아이템에 삐삐 반응!", "sub": "클립·금속 반응", "sub_en": "Beep near metal", "base": 5000, "mult": 1.0, "max": 1},
 	{"id": "golden", "emo": "🪙", "name": "동전 회수 숙련", "en": "Coin Recovery", "desc": "우드칩 속 동전 보상 +30%", "sub": "동전 +30%", "sub_en": "Coins +30%", "base": 30, "mult": 1.62, "max": 10},
 	{"id": "crate_rate", "emo": "📦", "name": "현장 보급 수색", "en": "Supply Search", "desc": "우드칩 속 드랍 아이템 탐색 보너스", "sub": "탐색 보너스", "sub_en": "Drop bonus", "base": 50, "mult": 1.7, "max": 6},
 	{"id": "crate_dur", "emo": "⏳", "name": "장비 내구성 강화", "en": "Durability", "desc": "버프 지속시간 +20% (기본 30초)", "sub": "버프 +20%", "sub_en": "Buff +20%", "base": 65, "mult": 1.75, "max": 5},
@@ -204,6 +204,17 @@ const HOSE_DROP_REACH: float = 0.55   # horizontal drift while the hose droops s
 const HOSE_REEL_RISE_RUN: float = 0.90  # horizontal run of the short final rise into the reel fairlead
 # Rear hose port of the handheld vacuum canister in viewmodel tool-model space (VacCanister front collar)
 const HOSE_HAND_LOCAL := Vector3(0.17, -0.11, -0.145)
+# --- Overhead hose boom arm (공중 호스 붐대): slewing jib on top of the cyclone stand (~10 m up)
+#     pointing toward the player; the flexible hose hangs from the boom tip down to the nozzle, kept
+#     high above the flat apron (carriers drive freely underneath) and above the woodchip pile.
+const BOOM_PIVOT_Y: float = 10.30
+const BOOM_LEN: float = 3.25
+const BOOM_TIP_LOCAL := Vector3(0.0, 9.42, 3.25)   # local to the boom root at (CYCLONE_POS.x, 0, CYCLONE_POS.z)
+const HOSE_PILE_CLEAR: float = 0.14                # extra clearance above the pile surface (m)
+const HOSE_APRON_MIN_Y: float = 4.05               # min hose centreline height over flat concrete apron (m)
+const HOSE_NORMAL_R: float = 0.11                  # mean hose radius for clearance math
+const SPOUT_POUR_TIME: float = 0.5                 # falling-chip stream linger per load discharge (s)
+const SPOUT_STREAM_N: int = 64                     # falling woodchip chunks
 # Hand tools (막삽/각삽/푸셔) only load the carrier when the player stands within this horizontal range of it
 const HAND_LOAD_MAX_DIST: float = 8.0
 # --- Fixed flat-concrete waiting slots for the autonomous tracked carriers around the pile foot
@@ -221,6 +232,8 @@ const VAC_HOLD_Z: float = 2.0
 # Staging queue lane: runs EAST along z = VAC_QUEUE_Z from the spout waypoint (20, 5.9) over the open
 # apron (x = 20 + gap*k, k = 1..8) -> holds all 9 carriers on flat concrete clear of the pile/reel/tank.
 const VAC_QUEUE_Z: float = 9.0
+const VAC_DROP_Z: float = -2.55           # drop-bay Z (beside each hopper, west of its body)
+const CARRIER_SPEED_MULT: float = 1.8     # autonomous carrier drive speed multiplier
 # --- NORTH-WALL 16:9 2x2 4-CHANNEL CCTV JUMBOTRON (田) — centered on the factory's centre axis
 #     x = -6.0 (same axis as the centre conveyor 2호기, the woodchip pile and the player spawn).
 #     Overall cabinet 62.756 m x 35.3 m = EXACT 16:9 (x = -37.38 .. +25.38, y = 13.35 .. 48.65),
@@ -242,24 +255,26 @@ const CCTV_QUAD_GAP: float = 0.0       # zero gap: quadrants tile the screen exa
 const CCTV_BEZEL_H: float = 1.95556    # side steel bezel rail width = (OUT_W - INNER_W) / 2
 const CCTV_VP_SIZE := Vector2i(960, 540)   # 960 / 540 = 16 / 9 -> exact match with every wall quad
 const CCTV_SPECS := [
-	# CH1 (top-left): 1호기 (lane 0) truck bed close-up — angled into the bed from the south so you
-	# watch the woodchips pile up under the chute and the truck pull away east.
+	# CH1-CH3 (top-left / top-right / bottom-left): per-lane ELEVATED 3/4 diagonal load-bay cameras
+	# (south-west, looking ~58 deg DOWN into the open dump bed from higher Y). The live framing box
+	# covers the whole truck + the overhead conveyor head chute and auto-fits every tier
+	# (1t..450t) inside the 16:9 feed with clean breathing room — see _update_cctv_bed_cam().
 	{"name": "CH1", "ko": "CH1 · 1호기 트럭 적재함", "en": "CH1 · Lane 1 Truck Bed",
 		"cap_ko": "1호기 슈트에서 적재함으로 쏟아지는 우드칩 — 적재 높이와 출발까지 한눈에", "cap_en": "Lane 1 close-up — woodchips pour in, watch the bed fill as the truck pulls away",
 		"pos": Vector3(-26.4, 5.8, -44.7), "look": Vector3(-28.3, 5.1, -58.0), "up": Vector3.UP,
-		"fov": 36.0, "ortho": 0.0, "rot": 0.0, "dyn": "bed", "lane": 0},
+		"fov": 42.0, "ortho": 0.0, "rot": 0.0, "dyn": "bed", "lane": 0},
 	# CH2 (top-right): 2호기 (lane 1) truck bed close-up; while lane 2 is still locked the live feed
 	# shows the empty bay/road under a dark translucent NO SIGNAL badge (vanishes once unlocked).
 	{"name": "CH2", "ko": "CH2 · 2호기 트럭 적재함", "en": "CH2 · Lane 2 Truck Bed",
 		"cap_ko": "2호기 슈트에서 적재함으로 쏟아지는 우드칩 — 적재 높이와 출발까지 한눈에", "cap_en": "Lane 2 close-up — woodchips pour in, watch the bed fill as the truck pulls away",
 		"pos": Vector3(-4.4, 5.8, -26.7), "look": Vector3(-6.3, 5.1, -40.0), "up": Vector3.UP,
-		"fov": 36.0, "ortho": 0.0, "rot": 0.0, "dyn": "bed", "lane": 1,
+		"fov": 42.0, "ortho": 0.0, "rot": 0.0, "dyn": "bed", "lane": 1,
 		"lock_lane": 1, "nosig_ko": "2호기 미가동", "nosig_en": "LANE 2 OFFLINE"},
 	# CH3 (bottom-left): 3호기 (lane 2) truck bed close-up; NO SIGNAL / 3호기 미가동 while lane 3 locked.
 	{"name": "CH3", "ko": "CH3 · 3호기 트럭 적재함", "en": "CH3 · Lane 3 Truck Bed",
 		"cap_ko": "3호기 슈트에서 적재함으로 쏟아지는 우드칩 — 적재 높이와 출발까지 한눈에", "cap_en": "Lane 3 close-up — woodchips pour in, watch the bed fill as the truck pulls away",
 		"pos": Vector3(17.6, 5.8, -8.7), "look": Vector3(15.7, 5.1, -22.0), "up": Vector3.UP,
-		"fov": 36.0, "ortho": 0.0, "rot": 0.0, "dyn": "bed", "lane": 2,
+		"fov": 42.0, "ortho": 0.0, "rot": 0.0, "dyn": "bed", "lane": 2,
 		"lock_lane": 2, "nosig_ko": "3호기 미가동", "nosig_en": "LANE 3 OFFLINE"},
 	# CH4 (bottom-right): zoomed-in view from the 44 m woodchip pile peak looking down/north across the
 	# front slope — the 3 stepped belts, the cyclone vacuum + hose reel, the worker and the 3 truck
@@ -616,6 +631,13 @@ var _hose_mi: MeshInstance3D
 var _hose_am: ArrayMesh
 var _hose_mat: Material
 var _hose_pts: Array = []
+var _hose_boom_root: Node3D
+var _boom_yaw: float = 0.0
+var _spout_stream_mmi: MultiMeshInstance3D
+var _spout_stream_mm: MultiMesh
+var _spout_parts: Array = []
+var _spout_stream_pos: Array = []
+var _spout_pour_t: float = 0.0
 var _hose_anchor_a := Vector3.ZERO
 var _hose_anchor_b := Vector3.ZERO
 var _hose_len: float = 0.0
@@ -627,6 +649,10 @@ var _hose_path_full_len: float = 0.0
 # --- fixed cyclone tank internal buffer (kg, max CYCLONE_BUF_MAX = 1,000 kg) + vacuum carrier rotation
 var cyclone_buf: float = 0.0
 var _vac_turn: int = 0          # last launched carrier + 1 (compat hint only; dispatch is free-for-all)
+var _vac_cor_dir: int = 0       # vacuum-flow main corridor owner: -1 westbound / +1 eastbound / 0 none
+var _vac_cor_turn: int = -1     # direction to grant next when both directions wait (anti-starvation)
+var _vac_wd_si: int = -1        # wind-down: carrier index currently driving back to its parking slot
+var _vac_wd_last_pos: Vector3 = Vector3.ZERO  # wind-down: last seen position of that mover (progress check)
 var _vac_ticket_n: int = 0      # stable FIFO ticket counter for the staging queue (no rank oscillation)
 var _launch_seq_n: int = 0      # launch order (older launch has bay priority when 2 carriers share one hopper)
 var _vac_transfer_amt: float = 0.0   # kg moved cyclone buffer -> parked carrier this frame (spout FX)
@@ -4553,6 +4579,7 @@ func _setup_shuttle() -> void:
 			"spawned": false, "home": Vector3.ZERO, "home_ready": false, "drop_target": Vector3.ZERO, "active": false,
 			"yaw": 0.0, "ground_y": 0.0, "pitch": 0.0, "roll": 0.0, "tilt_ready": false,
 			"vac_claim": 0, "vac_in_band": false, "vac_go": false, "vac_dest": Vector3.ZERO, "lane": 0, "ticket": -1, "launch_seq": 0,
+			"vac_lane": -1, "vac_crossing": false, "vac_role": "", "vac_dest_kind": "",
 		}
 		shuttles.append(sh)
 		_rebuild_shuttle_entity_for(si)
@@ -4578,7 +4605,12 @@ func _carrier_count() -> int:
 
 
 func _carrier_lane(si: int) -> int:
-	# Hopper / conveyor lane served by carrier `si` (0..unlocked_lanes-1); extras rotate evenly.
+	# Hopper / conveyor lane served by carrier `si`. Vacuum flow assigns the best available hopper
+	# dynamically at launch (`vac_lane`); hand-tool mode / unassigned carriers rotate evenly.
+	if _vac_mode() and si >= 0 and si < shuttles.size():
+		var vl: int = int(shuttles[si].get("vac_lane", -1))
+		if vl >= 0:
+			return vl
 	var n: int = maxi(1, _unlocked_lanes())
 	return posmod(si, n)
 
@@ -4758,7 +4790,18 @@ func _vac_flow_active() -> bool:
 	# leaving the spout still finishes its run to its own hopper regardless of flow state).
 	if not _vac_mode():
 		return false
-	return cyclone_buf > 0.01 or carried > 0.01
+	if cyclone_buf > 0.01 or carried > 0.01:
+		return true
+	# a carrier on its way to a hopper / tipping keeps the flow active even if the tank was just
+	# emptied into it (no mid-flight wind-down flicker that would strand the fleet on the corridor)
+	for si in range(mini(_carrier_count(), shuttles.size())):
+		var sh: Dictionary = shuttles[si]
+		if not bool(sh.get("active", false)):
+			continue
+		var st: String = str(sh["state"])
+		if st == "to_hopper" or st == "dumping" or st == "returning":
+			return true
+	return false
 
 
 func _vac_pick_head() -> int:
@@ -4924,277 +4967,504 @@ func _vac_line_order(head: int) -> Array:
 	return out
 
 
-func _vac_plan(vac_line: Array, vac_head: int) -> void:
-	# One planning pass per frame under the continuous cyclone flow. For every active carrier it sets
-	#   sh["vac_dest"] — its spout / staging-queue destination this frame,
-	#   sh["vac_go"]   — whether it is cleared to drive there now,
-	# and arbitrates the single-lane shared street with directional claims:
-	#   +2 = street-inbound (hold point / parking slot -> junction), exclusive;
-	#   +1 = column-bound   (staging queue <-> spout), may convoy with spacing;
-	#   -1 = street-outbound (spout -> own hopper drop column), exclusive vs inbound.
-	var n: int = mini(_carrier_count(), shuttles.size())
-	var gap: float = _vac_queue_gap()
-	var clear_x: float = maxf(2.6, 2.0 * _carrier_half_width() + 0.6)
-	var has_chips: bool = cyclone_buf > 0.01 or carried > 0.01
-	for si in range(n):
-		shuttles[si]["vac_go"] = false
-		shuttles[si]["vac_dest"] = Vector3.ZERO
-	# --- 1) release claims that are no longer valid (left the street band / changed state)
-	for si in range(n):
-		var sh: Dictionary = shuttles[si]
-		var cl: int = int(sh.get("vac_claim", 0))
-		if cl == 0:
-			sh["vac_in_band"] = false
+func _vac_z_main() -> float:
+	# Main apron corridor centreline Z: south of the hose reel (max z 3.00) and the cyclone's
+	# south-west leg footing (z 4.36), north of the woodchip pile skirt (z 7.7 at x = -6). Adapts to
+	# the carrier tier so bigger tracked haulers keep their full half-width clear.
+	var c: float = _carrier_half_width() + 0.24
+	var z_lo: float = 4.36 + c + 0.10
+	var z_hi: float = 7.74 - c - 0.15
+	return clampf(5.95, minf(z_lo, z_hi), maxf(z_lo, z_hi))
+
+
+func _vac_dq() -> float:
+	# Lateral gap between a lane's drop entry column and its one-way exit column, and between the
+	# main corridor and the staging line (min_sep + margin so a waiting carrier never crowds the road).
+	return _vac_min_sep() + 0.55
+
+
+func _vac_exit_dx() -> float:
+	# Lateral gap between a lane's drop entry column and its one-way exit column (>= min_sep).
+	return _vac_dq()
+
+
+func _vac_line_gap() -> float:
+	# Bumper-to-bumper spacing along the staging line: just above the anti-overlap guard distance so
+	# the whole queue can shuffle forward together without the guard ever blocking a follower.
+	return _vac_min_sep() + 0.28
+
+
+func _vac_drop_z() -> float:
+	return VAC_DROP_Z
+
+
+func _vac_drop_point(lane: int) -> Vector3:
+	var lx: float = float(CONVEYOR_LANES[clampi(lane, 0, CONVEYOR_LANES.size() - 1)]["x"])
+	return Vector3(lx - 3.2, 0.0, VAC_DROP_Z)
+
+
+func _vac_line_point_s(s: float, s1: float, s2: float, dq: float, z_q: float, q1x: float) -> Vector2:
+	# Point on the spout staging polyline at arc length s from the spout (s = 0):
+	#   spout (20, 1.8) -> junction (20, z_main) [s1] -> Q1 (20 + dq, z_q) [s2] -> ray east along z_q.
+	if s <= 0.0:
+		return Vector2(CYCLONE_POS.x, CYCLONE_POS.z)
+	if s <= s1:
+		return Vector2(CYCLONE_POS.x, CYCLONE_POS.z + s)
+	if s <= s2:
+		var t: float = (s - s1) / maxf(0.001, s2 - s1)
+		return Vector2(CYCLONE_POS.x + dq * t, (CYCLONE_POS.z + s1) + dq * t)
+	return Vector2(q1x + (s - s2), z_q)
+
+
+func _vac_line_project(px: float, pz: float, s1: float, s2: float, dq: float, z_q: float, q1x: float) -> Array:
+	# Nearest point on the staging polyline -> [arc length s, distance].
+	var best_s: float = 0.0
+	var best_d: float = 1.0e9
+	var az0: float = CYCLONE_POS.z
+	var az1: float = CYCLONE_POS.z + s1
+	var tA: float = clampf((pz - az0) / maxf(0.001, az1 - az0), 0.0, 1.0)
+	var dA: float = Vector2(px - CYCLONE_POS.x, pz - (az0 + (az1 - az0) * tA)).length()
+	if dA < best_d:
+		best_d = dA
+		best_s = s1 * tA
+	var p1: Vector2 = Vector2(CYCLONE_POS.x, az1)
+	var p2: Vector2 = Vector2(q1x, z_q)
+	var ab: Vector2 = p2 - p1
+	var tB: float = clampf(Vector2(px - p1.x, pz - p1.y).dot(ab) / maxf(0.0001, ab.length_squared()), 0.0, 1.0)
+	var dB: float = Vector2(px - (p1.x + ab.x * tB), pz - (p1.y + ab.y * tB)).length()
+	if dB < best_d:
+		best_d = dB
+		best_s = s1 + (s2 - s1) * tB
+	var tC: float = maxf(q1x, px)
+	var dC: float = Vector2(px - tC, pz - z_q).length()
+	if dC < best_d:
+		best_d = dC
+		best_s = s2 + (tC - q1x)
+	return [best_s, best_d]
+
+
+func _vac_cross_ok(si: int, role_arr: Array, p_arr: Array, active_arr: Array, intent_arr: Array, z_main: float, q1x: float) -> bool:
+	# True when the front of the staging line may pull out of Q1 and drive under the cyclone spout:
+	# the spout pocket / junction is empty of every other carrier and nobody is about to pass on the
+	# main corridor right at the junction.
+	var sep: float = _vac_min_sep()
+	var pocket_hw: float = sep + 0.15
+	for j in range(active_arr.size()):
+		if j == si or not bool(active_arr[j]):
 			continue
-		var sn: Node3D = sh["node"]
-		if sn == null or not sn.visible or not bool(sh.get("active", false)):
-			sh["vac_claim"] = 0
-			sh["vac_in_band"] = false
+		var rj: String = str(role_arr[j])
+		if rj == "line" or rj == "off":
 			continue
-		var p: Vector3 = sn.position
-		var st: String = str(sh["state"])
-		var state_ok: bool = (st == "to_hopper") if cl == -1 else (st == "parked" or st == "returning")
-		if not state_ok:
-			sh["vac_claim"] = 0
-			sh["vac_in_band"] = false
-			continue
-		var vd_rel: Vector3 = sh.get("vac_dest", Vector3.ZERO)
-		var at_dest_rel: bool = Vector2(p.x - vd_rel.x, p.z - vd_rel.z).length() < 0.80
-		if (not has_chips) and cl != -1:
-			# tank empty and nothing carried: cancel any inbound / column claim so a carrier leaving
-			# the spout is never blocked by traffic heading to a spout with nothing to load
-			sh["vac_claim"] = 0
-			sh["vac_in_band"] = false
-			continue
-		if cl == 2:
-			# inbound street claim is kept until the carrier actually reaches its spout / queue slot
-			var at_spout_rel: bool = Vector2(p.x - CYCLONE_POS.x, p.z - CYCLONE_POS.z).length() < 0.88
-			if at_dest_rel or at_spout_rel:
-				sh["vac_claim"] = 0
-				sh["vac_in_band"] = false
-				continue
-			if _vac_carrier_in_street(p):
-				sh["vac_in_band"] = true
-		elif cl == 1:
-			# column claim is released as soon as the carrier is parked on its target slot
-			if at_dest_rel:
-				sh["vac_claim"] = 0
-				sh["vac_in_band"] = false
-				continue
-			if _vac_carrier_in_street(p):
-				sh["vac_in_band"] = true
-		else:
-			if _vac_carrier_in_street(p):
-				sh["vac_in_band"] = true
-			elif bool(sh.get("vac_in_band", false)):
-				sh["vac_claim"] = 0
-				sh["vac_in_band"] = false
-	# --- 2) outbound carriers (launched from the spout) claim the street before exiting
-	for si in range(n):
-		var sh: Dictionary = shuttles[si]
-		if str(sh["state"]) != "to_hopper":
-			continue
-		var sn: Node3D = sh["node"]
-		if sn == null or not sn.visible or not bool(sh.get("active", false)):
-			continue
-		var p: Vector3 = sn.position
-		var near_spout: bool = absf(p.x - CYCLONE_POS.x) < 4.0 and p.z < 3.0
-		if not near_spout:
-			sh["vac_go"] = true
-			continue
-		if int(sh.get("vac_claim", 0)) == -1:
-			sh["vac_go"] = true
-			continue
-		if int(sh.get("vac_claim", 0)) != 0:
-			continue
-		# bay gate: only one carrier per hopper bay at a time -> wait at the spout until the bay is free
-		if _carrier_bay_busy(si):
-			continue
-		var free_ok: bool = true
-		for j in range(n):
+		if rj == "spout" or rj == "crossing":
+			return false
+		var pj: Vector3 = p_arr[j]
+		if absf(pj.x - CYCLONE_POS.x) < pocket_hw and pj.z > 0.25 and pj.z < z_main + 1.6:
+			return false
+		if pj.z > z_main - 1.8 and pj.z < z_main + 1.8:
+			var itj: int = int(intent_arr[j])
+			if rj == "west":
+				if pj.x > CYCLONE_POS.x - pocket_hw and pj.x < q1x + 1.2:
+					return false
+			elif rj == "east":
+				# eastbound traffic that has not yet passed the junction blocks the crossing; once it is
+				# east of Q1 it is pulling away to its line slot and never conflicts with the crossing
+				if pj.x < q1x + 1.5:
+					return false
+			elif rj == "joiner":
+				if itj == 1:
+					if pj.x < q1x + 1.5:
+						return false
+				elif itj == -1:
+					if pj.x > CYCLONE_POS.x - pocket_hw and pj.x < q1x + 1.2:
+						return false
+	return true
+
+
+func _vac_choose_lane(si: int) -> int:
+	# Dynamic hopper dispatch: for a full carrier leaving the spout pick the BEST unlocked hopper:
+	# prefer an unoccupied drop bay, then the one with the fewest carriers already heading there,
+	# then the closest to the cyclone spout (hopper #3 -> #2 -> #1 fills naturally, minimal driving).
+	var nl: int = maxi(1, _unlocked_lanes())
+	if nl <= 1:
+		return 0
+	var z_main: float = _vac_z_main()
+	var exd: float = _vac_exit_dx()
+	var hw: float = _carrier_half_width()
+	var best_l: int = 0
+	var best_key: float = 1.0e18
+	for l in range(nl):
+		var dp: Vector3 = _vac_drop_point(l)
+		var xe: float = dp.x - exd
+		var heading: int = 0
+		var occupied: bool = false
+		for j in range(mini(_carrier_count(), shuttles.size())):
 			if j == si:
 				continue
 			var shj: Dictionary = shuttles[j]
 			if not bool(shj.get("active", false)):
 				continue
-			var cj_o: int = int(shj.get("vac_claim", 0))
-			if cj_o == 2:
-				free_ok = false
-				break
-			var snj: Node3D = shj["node"]
-			var pj_o: Vector3 = snj.position if (snj != null and snj.visible) else Vector3.ZERO
-			if cj_o == 1:
-				# a column-bound carrier waiting at a queue slot (south of the waypoint) does not block
-				# our exit; one that is crossing the junction / pocket mouth does
-				if _vac_carrier_in_street(pj_o) or (absf(pj_o.x - CYCLONE_POS.x) < 3.2 and pj_o.z > CYCLONE_POS.z - 2.2 and pj_o.z < VAC_SPOUT_WAYPOINT_Z + 0.9):
-					free_ok = false
-					break
+			var stj: String = str(shj["state"])
+			if stj != "to_hopper" and stj != "dumping" and stj != "returning":
 				continue
-			if cj_o != -1 and snj != null and snj.visible and _vac_carrier_in_street(pj_o):
-				free_ok = false
-				break
-		if free_ok:
-			sh["vac_claim"] = -1
-			sh["vac_in_band"] = false
-			sh["vac_go"] = true
-	# --- 3) ready carriers in the flow line: spout head + staging queue (only while chips are waiting)
-	for li in range(vac_line.size() if has_chips else 0):
-		var si: int = int(vac_line[li])
-		if si < 0 or si >= n:
-			continue
+			var snj: Node3D = shj["node"]
+			if snj == null or not snj.visible:
+				continue
+			var pj: Vector3 = snj.position
+			var in_loop: bool = pj.z < z_main - 0.9 and pj.x > xe - 2.2 - hw and pj.x < dp.x + 2.2 + hw
+			if in_loop:
+				occupied = true
+			if int(shj.get("vac_lane", -1)) != l:
+				continue
+			if stj == "to_hopper" or stj == "dumping":
+				heading += 1
+			elif in_loop:
+				heading += 1
+		var dist: float = Vector2(dp.x - CYCLONE_POS.x, dp.z - CYCLONE_POS.z).length()
+		var key: float = (1000.0 if occupied else 0.0) + 100.0 * float(heading) + dist * 0.02
+		if key < best_key:
+			best_key = key
+			best_l = l
+	return best_l
+
+
+func _vac_plan(flow: bool = true) -> void:
+	# Cyclone carrier traffic planner (flow = the tank / a carrier still holds chips).
+	#   - Comb road graph at z = Z_MAIN: spout bay column x = 20 (1.8..Z_MAIN), main corridor along
+	#     Z_MAIN, and per-lane ONE-WAY drop loops (entry column at drop x -> dump -> exit column
+	#     dq west -> back down to the corridor) so a hopper bay is never a dead-end.
+	#   - The corridor is single-lane two-way: `_vac_cor_dir` owns it (-1 westbound to hoppers,
+	#     +1 eastbound returning to the queue); same-direction carriers CONVOY together (the
+	#     min-sep guard keeps spacing) and the owner flips when the corridor is clear.
+	#   - The queue is a slot-less staging line: every waiting carrier holds `line_gap` behind the
+	#     one ahead along the spout polyline; the whole line shuffles forward together and the front
+	#     pulls straight under the spout the moment the loaded carrier clears the pocket.
+	var n: int = mini(_carrier_count(), shuttles.size())
+	if n <= 0:
+		return
+	for si in range(n):
+		shuttles[si]["vac_go"] = false
+		shuttles[si]["vac_dest"] = Vector3.ZERO
+		shuttles[si]["vac_role"] = ""
+		shuttles[si]["vac_dest_kind"] = ""
+	var z_main: float = _vac_z_main()
+	if not flow:
+		_vac_plan_winddown(n, z_main)
+		return
+	var dq: float = _vac_dq()
+	var z_q: float = z_main + dq
+	var q1x: float = CYCLONE_POS.x + dq
+	var s1: float = z_main - CYCLONE_POS.z
+	var s2: float = s1 + dq * 1.41421356
+	var gap_line: float = _vac_line_gap()
+	var band_lo: float = z_main - 1.55
+	var band_hi: float = z_main + 1.55
+	var stop_z: float = z_main - _vac_min_sep() - 1.0
+	var x_min_cor: float = _vac_drop_point(0).x - dq - 3.5
+	var x_max_cor: float = q1x + gap_line * 10.0 + 4.0
+	var p_arr: Array = []
+	var role_arr: Array = []
+	var s_arr: Array = []
+	var intent_arr: Array = []
+	var active_arr: Array = []
+	var band_arr: Array = []
+	for si in range(n):
+		intent_arr.append(0)
 		var sh: Dictionary = shuttles[si]
 		var sn: Node3D = sh["node"]
-		if sn == null or not sn.visible or not bool(sh.get("active", false)):
-			continue
-		var st3: String = str(sh["state"])
-		if st3 == "to_hopper" or st3 == "dumping":
-			continue  # outbound carrier is driven by the step-2 claim logic only
-		var p: Vector3 = sn.position
-		var dest: Vector3 = CYCLONE_POS if li == 0 else _vac_queue_pos(li)
-		sh["vac_dest"] = dest
-		var cl: int = int(sh.get("vac_claim", 0))
-		if li == 0 and Vector2(p.x - CYCLONE_POS.x, p.z - CYCLONE_POS.z).length() < 0.9:
-			# already standing under the spout
-			sh["vac_go"] = true
-			continue
-		var dest_d: float = Vector2(p.x - dest.x, p.z - dest.z).length()
-		if li != 0 and dest_d < 0.60:
-			# already at its assigned staging slot: settle in, no street/column claim needed
-			sh["vac_go"] = dest_d > 0.16
-			if cl == 1 or cl == 2:
-				sh["vac_claim"] = 0
-				sh["vac_in_band"] = false
-			continue
-		if cl == -1:
-			continue
-		# Column-bound zone: the spout corridor (x = 20 column, z 2.3..8.5) plus the east staging
-		# queue lane (z = VAC_QUEUE_Z, x east of the spout waypoint). Carriers there advance slot by
-		# slot with a +1 convoy claim; carriers elsewhere use a +2 street-inbound claim.
-		var on_col: bool = (absf(p.x - CYCLONE_POS.x) < 3.0 and p.z > 2.3 and p.z < VAC_QUEUE_Z - 0.5) or (p.z >= VAC_QUEUE_Z - 1.4 and p.z <= VAC_QUEUE_Z + 1.4 and p.x > CYCLONE_POS.x - 2.0)
-		if cl != 0 and not ((cl == 1 and on_col) or cl == 2):
-			continue
-		if cl == 2:
-			# already cleared street-inbound: keep driving to its queue / spout destination
-			sh["vac_go"] = true
-			continue
-		if cl == 1:
-			if li == 0:
-				if _vac_pocket_clear_for(si):
-					sh["vac_go"] = true
+		var act: bool = bool(sh.get("active", false)) and sn != null and sn.visible
+		active_arr.append(act)
+		var p: Vector3 = sn.position if sn != null else Vector3.ZERO
+		p_arr.append(p)
+		var inb: bool = act and p.z >= band_lo and p.z <= band_hi and p.x >= x_min_cor and p.x <= x_max_cor
+		band_arr.append(inb)
+		var st: String = str(sh["state"])
+		var role: String = "off"
+		var s_v: float = -1.0
+		if act:
+			if st == "to_hopper":
+				role = "west"
+			elif st == "dumping":
+				role = "dump"
+			elif st == "returning":
+				role = "east"
 			else:
-				if _vac_queue_slot_free(si, dest, gap):
-					sh["vac_go"] = true
+				if Vector2(p.x - CYCLONE_POS.x, p.z - CYCLONE_POS.z).length() < 0.45:
+					role = "spout"
+					sh["vac_crossing"] = false
+				elif bool(sh.get("vac_crossing", false)) and float(_vac_line_project(p.x, p.z, s1, s2, dq, z_q, q1x)[1]) < 1.6 and float(_vac_line_project(p.x, p.z, s1, s2, dq, z_q, q1x)[0]) < s2 + 0.8:
+					role = "crossing"
+				else:
+					sh["vac_crossing"] = false
+					var pr: Array = _vac_line_project(p.x, p.z, s1, s2, dq, z_q, q1x)
+					if float(pr[1]) < 0.33 and float(pr[0]) > 0.25 and p.z > z_main + 0.35:
+						role = "line"
+						s_v = float(pr[0])
+					else:
+						role = "joiner"
+		s_arr.append(s_v)
+		role_arr.append(role)
+		sh["vac_role"] = role
+	# --- staging line participants (spout + crossing + line), ordered by arc length from the spout
+	var parts: Array = []
+	for si in range(n):
+		var r0: String = str(role_arr[si])
+		if r0 == "spout":
+			parts.append([0.0, si])
+		elif r0 == "crossing":
+			var pc: Vector3 = p_arr[si]
+			var prc: Array = _vac_line_project(pc.x, pc.z, s1, s2, dq, z_q, q1x)
+			parts.append([maxf(0.0, float(prc[0])), si])
+		elif r0 == "line":
+			parts.append([float(s_arr[si]), si])
+	parts.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+	var max_line_s: float = 0.0
+	for pt in parts:
+		var rp: String = str(role_arr[int(pt[1])])
+		if rp == "line" or rp == "crossing":
+			max_line_s = maxf(max_line_s, float(pt[0]))
+	var s_tail: float = maxf(s2, max_line_s + gap_line)
+	var tail_pt: Vector2 = _vac_line_point_s(s_tail, s1, s2, dq, z_q, q1x)
+	var front_si: int = -1
+	if not parts.is_empty() and str(role_arr[int(parts[0][1])]) == "line":
+		front_si = int(parts[0][1])
+	# --- corridor occupancy & waiting demand
+	var w_occ: int = 0
+	var e_occ_w: int = 0
+	var w_want: bool = false
+	var e_want: bool = false
+	var drop_col_arr: Array = []
+	for si in range(n):
+		drop_col_arr.append(false)
+	for si in range(n):
+		if not bool(active_arr[si]):
 			continue
-		# claim == 0: try to acquire a claim for this move
-		if on_col:
-			# column-bound move (Q2 -> Q1, Q1/Q2 -> spout)
-			var other_claim_bad: bool = false
-			for j in range(n):
-				if j == si or not bool(shuttles[j].get("active", false)):
-					continue
-				var shj_c: Dictionary = shuttles[j]
-				var cj: int = int(shj_c.get("vac_claim", 0))
-				if cj == 2:
-					other_claim_bad = true
+		var r1: String = str(role_arr[si])
+		var p1v: Vector3 = p_arr[si]
+		if r1 == "west":
+			var sh1: Dictionary = shuttles[si]
+			var lane1: int = int(sh1.get("vac_lane", -1))
+			var dt1: Vector3 = sh1.get("drop_target", Vector3.ZERO)
+			var std1: bool = lane1 >= 0 and lane1 < CONVEYOR_LANES.size() and Vector2(dt1.x - _vac_drop_point(lane1).x, dt1.z - _vac_drop_point(lane1).z).length() < 0.5
+			var in_col: bool = std1 and p1v.z < z_main - 0.65 and absf(p1v.x - CYCLONE_POS.x) > 1.3
+			drop_col_arr[si] = in_col
+			if std1:
+				if bool(band_arr[si]):
+					w_occ += 1
+				if not in_col:
+					w_want = true
+		elif r1 == "east":
+			if bool(band_arr[si]) and p1v.x < q1x + 0.6:
+				e_occ_w += 1
+			e_want = true
+		elif r1 == "joiner":
+			var it1: int = 0
+			if tail_pt.x >= p1v.x + 0.5:
+				it1 = 1
+			elif tail_pt.x <= p1v.x - 0.5:
+				it1 = -1
+			intent_arr[si] = it1
+			if bool(band_arr[si]):
+				if it1 == -1:
+					w_occ += 1
+				elif it1 == 1 and p1v.x < q1x + 0.6:
+					e_occ_w += 1
+			if it1 == -1:
+				w_want = true
+			elif it1 == 1:
+				e_want = true
+		elif r1 == "crossing":
+			w_occ += 1
+			w_want = true
+		elif r1 == "spout":
+			if carried > 0.01:
+				w_want = true
+	var q1pt: Vector2 = Vector2(q1x, z_q)
+	var front_at_q1: bool = false
+	if front_si >= 0:
+		var pf: Vector3 = p_arr[front_si]
+		front_at_q1 = Vector2(pf.x - q1pt.x, pf.z - q1pt.y).length() < 0.55
+	var cross_ok: bool = false
+	if front_si >= 0 and front_at_q1:
+		cross_ok = _vac_cross_ok(front_si, role_arr, p_arr, active_arr, intent_arr, z_main, q1x)
+		if cross_ok:
+			w_want = true
+	var dir_now: int = 0
+	if w_occ > 0:
+		dir_now = -1
+	elif e_occ_w > 0:
+		dir_now = 1
+	if dir_now != 0:
+		_vac_cor_dir = dir_now
+	else:
+		var keep: bool = (_vac_cor_dir == -1 and w_want) or (_vac_cor_dir == 1 and e_want)
+		if not keep:
+			var pick: int = 0
+			if w_want and e_want:
+				pick = _vac_cor_turn if _vac_cor_turn != 0 else -1
+			elif w_want:
+				pick = -1
+			elif e_want:
+				pick = 1
+			if pick != 0 and pick != _vac_cor_dir:
+				_vac_cor_turn = -pick
+			_vac_cor_dir = pick
+	# --- per-carrier orders
+	for si in range(n):
+		if not bool(active_arr[si]):
+			continue
+		var sh2: Dictionary = shuttles[si]
+		var r2: String = str(role_arr[si])
+		var p2v: Vector3 = p_arr[si]
+		if r2 == "west":
+			var lane2: int = int(sh2.get("vac_lane", -1))
+			var dt2: Vector3 = sh2.get("drop_target", Vector3.ZERO)
+			var std2: bool = lane2 >= 0 and lane2 < CONVEYOR_LANES.size() and Vector2(dt2.x - _vac_drop_point(lane2).x, dt2.z - _vac_drop_point(lane2).z).length() < 0.5
+			sh2["vac_dest"] = dt2
+			sh2["vac_dest_kind"] = "drop"
+			if std2:
+				if bool(drop_col_arr[si]):
+					sh2["vac_go"] = true
+				else:
+					sh2["vac_go"] = (_vac_cor_dir != 1)
+			else:
+				sh2["vac_go"] = true
+		elif r2 == "east":
+			sh2["vac_dest"] = Vector3(tail_pt.x, 0.0, tail_pt.y)
+			sh2["vac_dest_kind"] = "queue"
+			if p2v.z > z_main + 1.55:
+				sh2["vac_go"] = true
+			elif p2v.z >= stop_z:
+				sh2["vac_go"] = (_vac_cor_dir == 1) or (p2v.x >= q1x - 0.3)
+			else:
+				sh2["vac_go"] = true
+		elif r2 == "joiner":
+			sh2["vac_dest"] = Vector3(tail_pt.x, 0.0, tail_pt.y)
+			sh2["vac_dest_kind"] = "queue"
+			var it2: int = int(intent_arr[si])
+			if it2 == 0:
+				# aligned with the tail column: only cross the corridor when nobody is passing near it
+				var near_block: bool = false
+				for jj in range(n):
+					if jj == si or not bool(active_arr[jj]):
+						continue
+					var rjj: String = str(role_arr[jj])
+					if rjj == "line" or rjj == "joiner" or rjj == "off" or rjj == "dump":
+						continue
+					var pjj: Vector3 = p_arr[jj]
+					if pjj.z > band_lo and pjj.z < band_hi and absf(pjj.x - p2v.x) < _vac_min_sep() + 1.6:
+						near_block = true
+						break
+				if p2v.z < band_lo:
+					sh2["vac_go"] = not (p2v.z >= stop_z and near_block)
+				else:
+					sh2["vac_go"] = true
+			else:
+				var allow_j: bool = (_vac_cor_dir == it2) or (_vac_cor_dir == 0) or (it2 == 1 and p2v.x >= q1x - 0.3)
+				if bool(band_arr[si]):
+					sh2["vac_go"] = allow_j
+				elif p2v.z < z_main - 0.65:
+					sh2["vac_go"] = not (p2v.z >= stop_z and not allow_j)
+				else:
+					sh2["vac_go"] = true
+		elif r2 == "spout":
+			sh2["vac_dest"] = Vector3(CYCLONE_POS.x, 0.0, CYCLONE_POS.z)
+			sh2["vac_dest_kind"] = "spout"
+			sh2["vac_go"] = true
+		elif r2 == "crossing":
+			sh2["vac_dest"] = Vector3(CYCLONE_POS.x, 0.0, CYCLONE_POS.z)
+			sh2["vac_dest_kind"] = "spout"
+			sh2["vac_go"] = true
+		elif r2 == "line":
+			var my_idx: int = -1
+			for pi in range(parts.size()):
+				if int(parts[pi][1]) == si:
+					my_idx = pi
 					break
-				if cj == -1:
-					# an outbound carrier already past the junction no longer blocks the queue column
-					var pj_c: Vector3 = (shj_c["node"] as Node3D).position
-					if not (bool(shj_c.get("vac_in_band", false)) and pj_c.x < CYCLONE_POS.x - (clear_x + 1.2)):
-						other_claim_bad = true
-						break
-			if other_claim_bad:
+			var my_s: float = float(s_arr[si])
+			if my_idx <= 0:
+				var hp1: Vector2 = _vac_line_point_s(s2, s1, s2, dq, z_q, q1x)
+				var d_q1: float = Vector2(p2v.x - hp1.x, p2v.z - hp1.y).length()
+				if d_q1 > 0.32:
+					sh2["vac_dest"] = Vector3(hp1.x, 0.0, hp1.y)
+					sh2["vac_dest_kind"] = "queue"
+					sh2["vac_go"] = true
+				elif cross_ok:
+					sh2["vac_dest"] = Vector3(CYCLONE_POS.x, 0.0, CYCLONE_POS.z)
+					sh2["vac_dest_kind"] = "spout"
+					sh2["vac_go"] = true
+					sh2["vac_crossing"] = true
+				else:
+					sh2["vac_dest"] = Vector3(hp1.x, 0.0, hp1.y)
+					sh2["vac_dest_kind"] = "queue"
+					sh2["vac_go"] = false
+			else:
+				var s_ahead: float = float(parts[my_idx - 1][0])
+				var s_t: float = maxf(s2, s_ahead - gap_line)
+				var hp2: Vector2 = _vac_line_point_s(s_t, s1, s2, dq, z_q, q1x)
+				sh2["vac_dest"] = Vector3(hp2.x, 0.0, hp2.y)
+				sh2["vac_dest_kind"] = "queue"
+				sh2["vac_go"] = my_s > s_t + 0.08
+
+
+func _vac_plan_winddown(n: int, z_main: float) -> void:
+	# Cyclone flow has stopped: every carrier calmly returns to its own parking slot. One mover at a
+	# time (round robin) uses the corridor so there is never a head-on standoff; to_hopper carriers
+	# still finish their drop run.
+	for si in range(n):
+		var sh: Dictionary = shuttles[si]
+		var sn: Node3D = sh["node"]
+		if not bool(sh.get("active", false)) or sn == null or not sn.visible:
+			continue
+		sh["vac_crossing"] = false
+		var st: String = str(sh["state"])
+		if st == "dumping":
+			sh["vac_role"] = "dump"
+			continue
+		if st == "to_hopper":
+			sh["vac_role"] = "west"
+			sh["vac_dest"] = sh.get("drop_target", Vector3.ZERO)
+			sh["vac_dest_kind"] = "drop"
+			sh["vac_go"] = true
+			continue
+		sh["vac_role"] = "wind"
+		sh["vac_dest_kind"] = "slot"
+		var slot: Vector3 = _carrier_park_slot(si)
+		sh["vac_dest"] = Vector3(slot.x, 0.0, slot.z)
+		sh["vac_go"] = false
+	# one mover at a time so wind-down never has a head-on corridor standoff; the current mover keeps
+	# its turn while it is actually making progress, otherwise the turn passes on (round robin) so a
+	# mover boxed in by a stationary neighbor never stalls the whole wind-down
+	var chosen: int = -1
+	var cur_ok: bool = false
+	if _vac_wd_si >= 0 and _vac_wd_si < n and str(shuttles[_vac_wd_si].get("vac_role", "")) == "wind":
+		var shc: Dictionary = shuttles[_vac_wd_si]
+		var snc: Node3D = shc["node"]
+		var slotc: Vector3 = _carrier_park_slot(_vac_wd_si)
+		var pc: Vector3 = snc.position
+		var home_c: bool = str(shc["state"]) == "parked" and Vector2(pc.x - slotc.x, pc.z - slotc.z).length() < 0.45
+		if not home_c and Vector2(pc.x - _vac_wd_last_pos.x, pc.z - _vac_wd_last_pos.z).length() > 0.04:
+			cur_ok = true
+	if cur_ok:
+		chosen = _vac_wd_si
+	else:
+		for off in range(n):
+			var si2: int = ((_vac_wd_si + 1 + off) % n) if _vac_wd_si >= 0 else off
+			var sh2: Dictionary = shuttles[si2]
+			if str(sh2.get("vac_role", "")) != "wind":
 				continue
-			if li == 0:
-				if _vac_pocket_clear_for(si):
-					sh["vac_claim"] = 1
-					sh["vac_in_band"] = false
-					sh["vac_go"] = true
-			else:
-				if _vac_queue_slot_free(si, dest, gap):
-					sh["vac_claim"] = 1
-					sh["vac_in_band"] = false
-					sh["vac_go"] = true
-		else:
-			# street-inbound move (off-street standby point -> junction -> destination)
-			var granted: bool = false
-			var is_head_li: bool = li == 0
-			var head_claim: int = 0
-			var head_at_spout: bool = false
-			if vac_head >= 0 and vac_head < n:
-				var shh: Dictionary = shuttles[vac_head]
-				head_claim = int(shh.get("vac_claim", 0))
-				var snh: Node3D = shh["node"]
-				if snh != null and snh.visible:
-					var ph: Vector3 = snh.position
-					head_at_spout = Vector2(ph.x - CYCLONE_POS.x, ph.z - CYCLONE_POS.z).length() < 0.95
-			var head_engaged: bool = head_claim == 1 or head_claim == 2
-			if is_head_li:
-				# the head may start its run to the spout only when the street & pocket are free
-				if _vac_pocket_clear_for(si):
-					var ok_in: bool = true
-					for j in range(n):
-						if j == si:
-							continue
-						var shj: Dictionary = shuttles[j]
-						if not bool(shj.get("active", false)):
-							continue
-						var cj_in: int = int(shj.get("vac_claim", 0))
-						var snj: Node3D = shj["node"]
-						var pj: Vector3 = snj.position if (snj != null and snj.visible) else Vector3.ZERO
-						if cj_in != 0:
-							# outbound carriers already west of my column move away from me: allowed
-							if not (cj_in == -1 and _vac_outbound_clears_for(p.x, pj)):
-								ok_in = false
-								break
-							continue
-						if snj == null or not snj.visible:
-							continue
-						if _vac_carrier_in_street(pj):
-							ok_in = false
-							break
-						if absf(pj.x - CYCLONE_POS.x) < 3.0 and pj.z > 2.3 and pj.z < dest.z + 0.8 + _carrier_footprint_len():
-							ok_in = false
-							break
-					if ok_in and _vac_queue_slot_free(si, dest, gap):
-						granted = true
-			else:
-				# queue-bound street-inbound move (slot / hopper bay -> assigned staging slot Qk): one
-				# carrier at a time in line order (li) — no pairing with the head required, so a returning
-				# carrier always gets out to its queue slot even while the spout is busy.
-				var ok_q: bool = true
-				for j in range(n):
-					if j == si:
-						continue
-					var shj: Dictionary = shuttles[j]
-					if not bool(shj.get("active", false)):
-						continue
-					var cj: int = int(shj.get("vac_claim", 0))
-					var snj: Node3D = shj["node"]
-					var pj: Vector3 = snj.position if (snj != null and snj.visible) else Vector3.ZERO
-					if cj == 2:
-						ok_q = false
-						break
-					if cj != 0:
-						# head moving (claim 1) blocks; outbound (-1) only blocks until it has cleared my column
-						if not (cj == -1 and _vac_outbound_clears_for(p.x, pj)):
-							ok_q = false
-							break
-						continue
-					if snj == null or not snj.visible:
-						continue
-					if _vac_carrier_in_street(pj):
-						ok_q = false
-						break
-				if ok_q and _vac_queue_slot_free(si, dest, gap):
-					granted = true
-			if granted:
-				sh["vac_claim"] = 2
-				sh["vac_in_band"] = false
-				sh["vac_go"] = true
-			else:
-				# not cleared for the street yet: stay put (slot / bay) until it is this carrier's turn
-				sh["vac_go"] = false
+			var sn2: Node3D = sh2["node"]
+			var slot2: Vector3 = _carrier_park_slot(si2)
+			var p2: Vector3 = sn2.position
+			var home_ok: bool = str(sh2["state"]) == "parked" and Vector2(p2.x - slot2.x, p2.z - slot2.z).length() < 0.45
+			if not home_ok:
+				chosen = si2
+				break
+	_vac_wd_si = chosen
+	if chosen >= 0:
+		shuttles[chosen]["vac_go"] = true
+		_vac_wd_last_pos = (shuttles[chosen]["node"] as Node3D).position
+	else:
+		_vac_wd_last_pos = Vector3.ZERO
 
 
 func _vac_outbound_clears_for(px: float, pj: Vector3) -> bool:
@@ -5393,10 +5663,8 @@ func _active_hopper_machines() -> Array:
 func _hopper_drop_point(si: int) -> Vector3:
 	# Standing spot where carrier `si` tips its load into its assigned hopper `_carrier_lane(si)` (just
 	# west of the hopper funnel, 3.2 m from the hopper centre -> the tipping bed stays clear of the wall).
-	# Carriers 0/1/2 keep their original hoppers 1/2/3; extras 3..8 rotate over the same three bays
-	# (the _carrier_bay_busy gate lets only one of them enter a bay at a time).
 	var hp: Vector3 = _machine_hopper_center(_carrier_lane(si))
-	return hp + Vector3(-3.2, 0.0, 0.3)
+	return Vector3(hp.x - 3.2, 0.0, VAC_DROP_Z)
 
 
 func _feed_belt(mi: int, amt: float) -> void:
@@ -5424,8 +5692,12 @@ func _launch_shuttle(si: int) -> void:
 	sh["state"] = "to_hopper"
 	sh["dump_t"] = 0.0
 	sh["feeding"] = false
-	sh["lane"] = _carrier_lane(si)
-	sh["drop_target"] = _hopper_drop_point(si)
+	# dynamic hopper dispatch: pick the best available unlocked hopper at launch time
+	sh["vac_crossing"] = false
+	var pick_lane: int = _vac_choose_lane(si) if _vac_mode() else _carrier_lane(si)
+	sh["lane"] = pick_lane
+	sh["vac_lane"] = pick_lane if _vac_mode() else -1
+	sh["drop_target"] = _vac_drop_point(pick_lane) if _vac_mode() else _hopper_drop_point(si)
 	sh["ticket"] = -1
 	_launch_seq_n += 1
 	sh["launch_seq"] = _launch_seq_n
@@ -5565,20 +5837,20 @@ func _drive_carrier(sh: Dictionary, tx: float, tz: float, speed: float, dt: floa
 	var d: float = sqrt(dx * dx + dz * dz)
 	if d <= stop_r:
 		return true
-	var wp_c: Vector2 = _carrier_waypoint(px, pz, tx, tz)
+	var wp_c: Vector2 = _carrier_waypoint(px, pz, tx, tz, int(sh.get("si", -1)))
 	var steer_x: float = wp_c.x
 	var steer_z: float = wp_c.y
 	var want: float = atan2(steer_x - px, steer_z - pz)
 	var yaw_c: float = float(sh.get("yaw", 0.0))
 	var err: float = wrapf(want - yaw_c, -PI, PI)
-	var max_turn: float = 1.9 * dt
+	var max_turn: float = 5.2 * dt
 	var turned: float = clampf(err, -max_turn, max_turn)
 	yaw_c = wrapf(yaw_c + turned, -PI, PI)
 	sh["yaw"] = yaw_c
 	err = wrapf(want - yaw_c, -PI, PI)
 	var align: float = cos(err)
-	if align < 0.85:
-		# tracked carrier: pivot in place on its tracks until it faces the lane (error > ~32 deg),
+	if align < 0.78:
+		# tracked carrier: pivot crisply in place on its tracks until it faces the lane (error > ~39 deg),
 		# then drive straight forward — it never sweeps a wide arc into a hopper while turning
 		return false
 	var step: float = minf(speed * dt * align, d)
@@ -5602,7 +5874,78 @@ func _drive_carrier(sh: Dictionary, tx: float, tz: float, speed: float, dt: floa
 	return arrived
 
 
-func _carrier_waypoint(px: float, pz: float, gx: float, gz: float) -> Vector2:
+func _vac_generic_waypoint(px: float, pz: float, gx: float, gz: float, z_main: float) -> Vector2:
+	# Arbitrary goal (test / scripted drop targets): L-route via the main corridor.
+	if pz < z_main - 0.9 and absf(px - gx) > 0.9:
+		return Vector2(px, z_main)
+	if absf(pz - z_main) < 1.3 and absf(px - gx) > 0.9:
+		return Vector2(gx, z_main)
+	return Vector2(gx, gz)
+
+
+func _carrier_waypoint(px: float, pz: float, gx: float, gz: float, si: int = -1) -> Vector2:
+	# Vacuum-flow comb routing (shortest clean obstacle-free path):
+	#   - to_hopper : spout column -> main corridor (z = Z_MAIN) west -> lane drop corner -> north up
+	#                 the lane's entry column to the drop bay
+	#   - returning : dump bay -> dq west to the lane's exit column -> south -> corridor east ->
+	#                 turn south into the assigned tail point of the staging line
+	#   - joiner    : parking slot column -> corridor -> assigned tail point of the staging line
+	#   - line      : along the staging polyline; the front crosses the junction (20, Z_MAIN) to the spout
+	#   - wind      : wind-down -> corridor -> own parking slot column
+	if _vac_mode() and si >= 0 and si < shuttles.size():
+		var sh: Dictionary = shuttles[si]
+		var z_main: float = _vac_z_main()
+		var role: String = str(sh.get("vac_role", ""))
+		var st: String = str(sh.get("state", ""))
+		if role == "wind":
+			if pz < z_main - 0.65:
+				if absf(px - gx) < 0.6:
+					return Vector2(gx, gz)
+				return Vector2(px, z_main)
+			if absf(px - gx) > 0.55:
+				return Vector2(gx, z_main)
+			return Vector2(gx, gz)
+		if role == "west":
+			var lane: int = int(sh.get("vac_lane", -1))
+			if lane >= 0 and lane < CONVEYOR_LANES.size():
+				var dp: Vector3 = _vac_drop_point(lane)
+				var dt: Vector3 = sh.get("drop_target", dp)
+				if Vector2(dt.x - dp.x, dt.z - dp.z).length() < 0.5:
+					var xd: float = dp.x
+					var zd: float = dp.z
+					if pz < z_main - 0.65:
+						if absf(px - CYCLONE_POS.x) <= 1.3:
+							return Vector2(CYCLONE_POS.x, z_main)
+						return Vector2(xd, zd)
+					if absf(px - xd) < 0.62:
+						return Vector2(xd, zd)
+					return Vector2(xd, z_main)
+			return _vac_generic_waypoint(px, pz, gx, gz, z_main)
+		if role == "east" or role == "joiner":
+			if role == "east":
+				var lane2: int = int(sh.get("vac_lane", -1))
+				if lane2 >= 0 and lane2 < CONVEYOR_LANES.size():
+					var xd2: float = _vac_drop_point(lane2).x
+					var xe2: float = xd2 - _vac_exit_dx()
+					if pz < z_main - 0.65:
+						if absf(px - xe2) >= 0.55 and pz < -1.0:
+							return Vector2(xe2, _vac_drop_z())
+						return Vector2(xe2, z_main)
+				if pz < z_main - 0.65:
+					return Vector2(px, z_main)
+			else:
+				if pz < z_main - 0.65:
+					return Vector2(px, z_main)
+			if pz > z_main + 1.1:
+				return Vector2(gx, gz)
+			if absf(gx - px) > 0.5:
+				return Vector2(gx, z_main)
+			return Vector2(gx, gz)
+		if Vector2(gx - CYCLONE_POS.x, gz - CYCLONE_POS.z).length() < 1.3:
+			if pz > z_main + 0.5 and absf(px - CYCLONE_POS.x) > 0.5:
+				return Vector2(CYCLONE_POS.x, z_main)
+			return Vector2(gx, gz)
+		return Vector2(gx, gz)
 	# Fixed flat-apron road graph for the tracked carriers:
 	#   - main street: z = 5.6 spanning the whole apron (x -58..84; clear of hoppers, belts, reel, tank, pile)
 	#   - carrier slots (9 slots on z = -9, x -54..48) and hopper drop points (lx-3.2, -2.55) sit on their
@@ -5652,30 +5995,15 @@ func _update_shuttle(dt: float) -> void:
 		shuttles[si_a]["active"] = si_a < active_n
 	var vac_on: bool = _vac_mode()
 	var vac_flow: bool = vac_on and _vac_flow_active()
-	var vac_head: int = -1
-	var vac_line: Array = []
-	if vac_flow:
-		# stable FIFO queue tickets: assigned once to every ready carrier, dropped when it hauls
-		for si_t in range(active_n):
-			var sh_t: Dictionary = shuttles[si_t]
-			var st_t: String = str(sh_t["state"])
-			if st_t == "parked" or st_t == "returning":
-				if int(sh_t.get("ticket", -1)) < 0:
-					_vac_ticket_n += 1
-					sh_t["ticket"] = _vac_ticket_n
-			else:
-				sh_t["ticket"] = -1
-		vac_head = _vac_pick_head()
-		if vac_head >= 0:
-			_vac_turn = vac_head
-			vac_line = _vac_line_order(vac_head)
-		_vac_plan(vac_line, vac_head)
+	if vac_on:
+		_vac_plan(vac_flow)
 	else:
 		for si_r in range(shuttles.size()):
 			var sh_r: Dictionary = shuttles[si_r]
 			sh_r["vac_go"] = false
 			sh_r["vac_claim"] = 0
 			sh_r["vac_in_band"] = false
+			sh_r["vac_role"] = ""
 	for si in range(shuttles.size()):
 		var sh: Dictionary = shuttles[si]
 		var sn: Node3D = sh["node"]
@@ -5713,16 +6041,10 @@ func _update_shuttle(dt: float) -> void:
 			var side_p: Vector3 = _carrier_park_slot(si)
 			var drive_to: Vector3 = Vector3(side_p.x, _shuttle_ground_y(side_p.x, side_p.z), side_p.z)
 			var can_drive: bool = true
-			if vac_flow:
+			if vac_on:
 				can_drive = bool(sh.get("vac_go", false))
-				var vd: Vector3 = sh.get("vac_dest", CYCLONE_POS)
+				var vd: Vector3 = sh.get("vac_dest", side_p)
 				drive_to = Vector3(vd.x, _shuttle_ground_y(vd.x, vd.z), vd.z)
-			elif vac_on:
-				# cyclone wind-down: calmly return to the parking slot; wait at the hold point until the
-				# shared street is clear before merging onto it
-				var at_slot_wd: bool = Vector2(sn.position.x - side_p.x, sn.position.z - side_p.z).length() < 0.6
-				if not at_slot_wd and _vac_winddown_blocked(si, sn.position):
-					can_drive = false
 			else:
 				var s0: Vector3 = _carrier_slot(si)
 				drive_to = Vector3(s0.x, _shuttle_ground_y(s0.x, s0.z), s0.z)
@@ -5739,11 +6061,23 @@ func _update_shuttle(dt: float) -> void:
 				var node_flat := Vector2(sn.position.x, sn.position.z)
 				if node_flat.distance_to(Vector2(drive_to.x, drive_to.z)) > 0.30:
 					if can_drive:
-						var appr_spd: float = 4.6 if vac_on else 3.2
+						var appr_spd: float = 4.6 * CARRIER_SPEED_MULT if vac_on else 3.2 * CARRIER_SPEED_MULT
 						_drive_carrier(sh, drive_to.x, drive_to.z, appr_spd, dt, 0.28)
 				else:
-					# resting carrier: face the woodchip pile calmly (pivot in place only)
-					sh["yaw"] = lerp_angle(float(sh["yaw"]), atan2(PILE_CENTER.x - sn.position.x, PILE_CENTER.y - sn.position.z), 1.0 - exp(-1.5 * dt))
+					# resting carrier: face the woodchip pile calmly (pivot in place only).
+					# Vacuum flow: the carrier under the spout already faces the exit (south) so it pulls
+					# out the instant it is full; staging-line carriers face the next point ahead.
+					var face_yaw: float = atan2(PILE_CENTER.x - sn.position.x, PILE_CENTER.y - sn.position.z)
+					if vac_on:
+						var vr: String = str(sh.get("vac_role", ""))
+						if vr == "spout":
+							face_yaw = 0.0
+						elif vr == "line" or vr == "joiner":
+							var ddx: float = drive_to.x - sn.position.x
+							var ddz: float = drive_to.z - sn.position.z
+							if ddx * ddx + ddz * ddz > 0.09:
+								face_yaw = atan2(ddx, ddz)
+					sh["yaw"] = lerp_angle(float(sh["yaw"]), face_yaw, 1.0 - exp(-2.4 * dt))
 		elif state == "to_hopper":
 			# natural tracked drive: turn smoothly toward the hopper FIRST, then pull forward along heading
 			# (vacuum flow: driven by the planner's vac_go; hand-tool mode: wait while another carrier is
@@ -5751,7 +6085,7 @@ func _update_shuttle(dt: float) -> void:
 			var can_go_t: bool = bool(sh.get("vac_go", true)) if vac_flow else (not _carrier_bay_busy(si))
 			if can_go_t:
 				var dtgt: Vector3 = sh["drop_target"]
-				var arrived_t: bool = _drive_carrier(sh, dtgt.x, dtgt.z, 4.5, dt, 0.35)
+				var arrived_t: bool = _drive_carrier(sh, dtgt.x, dtgt.z, 4.5 * CARRIER_SPEED_MULT, dt, 0.35)
 				if arrived_t:
 					sh["state"] = "dumping"
 					sh["dump_t"] = 0.0
@@ -5792,17 +6126,16 @@ func _update_shuttle(dt: float) -> void:
 			# carrier skips its parking slot entirely and drives straight back into the rotation.
 			var home_r: Vector3 = sh["home"]
 			var can_ret: bool = true
-			if vac_flow:
+			if vac_on:
 				can_ret = bool(sh.get("vac_go", false))
 				var vdr: Vector3 = sh.get("vac_dest", home_r)
 				home_r = Vector3(vdr.x, _shuttle_ground_y(vdr.x, vdr.z), vdr.z)
-			elif vac_on:
-				if _vac_winddown_blocked(si, sn.position):
-					can_ret = false
 			if can_ret:
-				var arrived_r: bool = _drive_carrier(sh, home_r.x, home_r.z, 4.6, dt, 0.35)
+				var arrived_r: bool = _drive_carrier(sh, home_r.x, home_r.z, 4.6 * CARRIER_SPEED_MULT, dt, 0.35)
 				if arrived_r:
 					sh["state"] = "parked"
+					if vac_on:
+						sh["vac_role"] = "line" if _vac_flow_active() else "wind"
 		# sluggish, natural pitch/roll hugging of the woodchip slope (4-point terrain sampling)
 		# throttled slope hugging: re-sample the 4-point terrain at ~25 Hz (or immediately on spawn / snap) so
 		# the three parked carriers don't churn 12 heightfield lookups every single frame
@@ -8500,6 +8833,9 @@ func _sell_extra_carrier() -> void:
 	money += EXTRA_CARRIER_SELL
 	if _vac_turn >= maxi(1, _carrier_count()):
 		_vac_turn = 0
+	_vac_cor_dir = 0
+	_vac_cor_turn = -1
+	_vac_wd_si = -1
 	_play_sfx("coin_big", -4.0)
 	_show_toast(_t("🚜 캐리어 판매 완료! +$%d 환급 (보유 %d/%d대)" % [EXTRA_CARRIER_SELL, _carrier_count(), MAX_CARRIERS], "🚜 Carrier sold! +$%d refund (%d/%d carriers)" % [EXTRA_CARRIER_SELL, _carrier_count(), MAX_CARRIERS]), "rare")
 	_mark_meta_dirty()
@@ -10245,28 +10581,72 @@ func _setup_cctv() -> void:
 
 
 func _update_cctv_bed_cam(cam: Camera3D, spec: Dictionary) -> void:
-	# CH1-CH3: per-lane angled close-up into the truck loading bed under that lane's chute — follows
-	# the truck's bay position and tier scale so 1t ~ 450t dump beds always fill the 16:9 frame and
-	# the woodchips can be seen pouring in, piling up and the full truck pulling away east.
+	# CH1-CH3: clean ELEVATED 3/4 diagonal load-bay cameras (south-west, looking down into the open
+	# dump bed from ~33 deg above). The framing box covers the whole truck (tailgate -> cab front)
+	# plus the overhead conveyor head chute above the bed, and the camera distance is solved every
+	# frame so all 8 box corners fit inside the 16:9 feed with clean breathing room for every tier
+	# (1t / 5t / 15t / 25t / 50t trailer / 450t mega haul truck) — zero roof cropping, zero wall cut.
 	var li: int = int(spec.get("lane", 0))
-	var sc: float = float(_cur_truck()["scale"])
-	var bd: Dictionary = _bed_dims_for_tier(truck_idx)
+	var ti: int = clampi(truck_idx, 0, TRUCKS.size() - 1)
+	var sc: float = float(TRUCKS[ti]["scale"])
+	var bd: Dictionary = _bed_dims_for_tier(ti)
 	var rzz: float = _lane_road_z(li)
 	var gx: float = _truck_bay_x(li)
 	if lanes.size() > li and (lanes[li]["queue"] as Array).size() > 0:
 		var qg: Node3D = lanes[li]["queue"][0]["group"]
 		if qg != null and is_instance_valid(qg):
 			gx = qg.position.x
-	var bed_x: float = gx + float(bd["cz"]) * sc
-	var bed_y: float = float(bd["base"]) * sc
-	var bl: float = float(bd["l"]) * sc
-	var bw: float = float(bd["w"]) * sc
-	var bh: float = float(bd["h"]) * sc
-	var dist: float = maxf(14.5, bl * 1.7 + 4.0)
-	var cam_pos := Vector3(bed_x + bl * 0.30, bed_y + maxf(4.4, bw * 1.45), rzz + dist)
-	var look_pos := Vector3(bed_x - bl * 0.06, bed_y + 2.7 + bh * 0.72, rzz)
-	cam.fov = float(spec["fov"])
-	cam.look_at_from_position(cam_pos, look_pos, Vector3.UP)
+	var lane_x: float = float(CONVEYOR_LANES[clampi(li, 0, CONVEYOR_LANES.size() - 1)]["x"])
+	var rear_e: float = float(bd["rear"]) * sc + 0.35
+	var front_e: float = (float(bd["model_len"]) - float(bd["rear"])) * sc + 0.35
+	var hw_t: float = (2.55 if ti >= 5 else 1.45) * sc + 0.15
+	# focus box: whole truck + the overhead conveyor head chute over the bed
+	var bx0: float = minf(gx - rear_e, lane_x - 1.25)
+	var bx1: float = maxf(gx + front_e, lane_x + 3.45)
+	var by0: float = 0.10
+	var by1: float = 12.45
+	var bz0: float = rzz - maxf(hw_t, 1.20)
+	var bz1: float = rzz + maxf(hw_t, 1.20)
+	var ctr := Vector3((bx0 + bx1) * 0.5, (by0 + by1) * 0.5, (bz0 + bz1) * 0.5)
+	# fixed clean elevated 3/4 diagonal view (camera south-west of the bay, looking north-east & down)
+	var az: float = deg_to_rad(30.0)
+	var el: float = deg_to_rad(58.0)
+	var dir_v := Vector3(-sin(az) * cos(el), sin(el), cos(az) * cos(el))
+	var fov_v: float = float(spec["fov"])
+	var tan_v: float = tan(deg_to_rad(fov_v * 0.5))
+	var aspect: float = float(CCTV_VP_SIZE.x) / float(CCTV_VP_SIZE.y)
+	var tan_h: float = tan_v * aspect
+	var fill: float = 0.86
+	var dist: float = 18.0
+	for it in range(16):
+		var cpos: Vector3 = ctr + dir_v * dist
+		var fw: Vector3 = (ctr - cpos).normalized()
+		var rt: Vector3 = fw.cross(Vector3.UP).normalized()
+		var upv: Vector3 = rt.cross(fw).normalized()
+		var req: float = 0.0
+		for ci in range(8):
+			var corner := Vector3(
+				bx0 if (ci & 1) == 0 else bx1,
+				by0 if (ci & 2) == 0 else by1,
+				bz0 if (ci & 4) == 0 else bz1)
+			var rel: Vector3 = corner - cpos
+			var dz: float = rel.dot(fw)
+			if dz < 0.2:
+				continue
+			var x_r: float = absf(rel.dot(rt)) / dz
+			var y_r: float = absf(rel.dot(upv)) / dz
+			req = maxf(req, maxf(y_r / tan_v, x_r / tan_h))
+		if req <= 0.0001:
+			break
+		var k: float = req / fill
+		if absf(k - 1.0) < 0.012:
+			break
+		dist = clampf(dist * k, 8.0, 90.0)
+	var cam_pos: Vector3 = ctr + dir_v * dist
+	# keep the camera above ground and clear of hoppers / tank / reel (safety for big tiers)
+	cam_pos.y = maxf(cam_pos.y, 4.0)
+	cam.fov = fov_v
+	cam.look_at_from_position(cam_pos, ctr, Vector3.UP)
 
 
 func _update_cctv(_dt: float) -> void:
@@ -10329,7 +10709,15 @@ func _build_cyclone_vacuum() -> void:
 			_add_box(base, Vector3(0.26, 5.3, 0.26), Vector3(lx, 2.65, lz), steel)
 			_add_box(base, Vector3(0.72, 0.2, 0.72), Vector3(lx, 0.1, lz), _mat_concrete_prop)
 		_add_box(base, Vector3(0.16, 0.16, 4.66), Vector3(lx, 5.2, 0.0), steel)
-		_add_box(base, Vector3(0.14, 0.14, 3.9), Vector3(lx, 1.5, 0.0), yellow, Vector3(0.6 if lx > 0.0 else -0.6, 0.0, 0.0))
+		# diagonal safety brace snapped exactly between the two corner posts of this side frame
+		# (endpoints embedded in the posts at z = -2.2 / +2.2, y = 0.55 / 2.70 -> nothing floating)
+		var br_a := Vector3(lx, 2.70, -2.2) if lx < 0.0 else Vector3(lx, 0.55, 2.2)
+		var br_b := Vector3(lx, 0.55, 2.2) if lx < 0.0 else Vector3(lx, 2.70, -2.2)
+		var br_d: Vector3 = br_b - br_a
+		var br_len: float = br_d.length()
+		var br_rot: float = atan2(-br_d.y, br_d.z)
+		var br_mi: MeshInstance3D = _add_box(base, Vector3(0.14, 0.14, br_len), (br_a + br_b) * 0.5, yellow, Vector3(br_rot, 0.0, 0.0))
+		br_mi.name = "CycloneSideBrace"
 	for lz2 in [-2.2, 2.2]:
 		_add_box(base, Vector3(5.46, 0.16, 0.16), Vector3(0.0, 5.2, lz2), steel)
 	_add_box(base, Vector3(5.5, 0.16, 4.7), Vector3(0.0, 5.34, 0.0), _mat_painted_dark)
@@ -10352,15 +10740,33 @@ func _build_cyclone_vacuum() -> void:
 	_add_box(base, Vector3(1.4, 0.5, 1.0), Vector3(1.45, 6.6, 0.0), gun)
 	# spout woodchip stream (visible while suction fills the carrier parked under the spout)
 	_spout_chips = []
-	var chip_box: BoxMesh = _box_mesh(Vector3(0.16, 0.09, 0.2))
-	for ci in range(8):
-		var cm := MeshInstance3D.new()
-		cm.mesh = chip_box
-		cm.material_override = _chip_mat_a if ci % 2 == 0 else _chip_mat_b
-		cm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		cm.visible = false
-		add_child(cm)
-		_spout_chips.append({"mesh": cm, "p": randf(), "ox": (randf() - 0.5) * 0.5, "oz": (randf() - 0.5) * 0.5, "spd": 1.4 + randf() * 0.6})
+	# Crisp falling woodchip stream (MultiMesh, 64 opaque brown chip chunks, 2 draw calls):
+	# falls straight from the cyclone bottom discharge spout into the open carrier bed below.
+	var chip_box: BoxMesh = _box_mesh(Vector3(0.11, 0.05, 0.16))
+	_spout_stream_mm = MultiMesh.new()
+	_spout_stream_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_spout_stream_mm.mesh = chip_box
+	_spout_stream_mm.instance_count = SPOUT_STREAM_N
+	_spout_parts = []
+	var rng_c := RandomNumberGenerator.new()
+	rng_c.seed = 977123
+	for ci in range(SPOUT_STREAM_N):
+		var ang_c: float = rng_c.randf() * TAU
+		var rr_c: float = sqrt(rng_c.randf()) * 0.26
+		_spout_parts.append({
+			"p": rng_c.randf(), "ox": cos(ang_c) * rr_c / 0.26, "oz": sin(ang_c) * rr_c / 0.26,
+			"spd": 2.4 + rng_c.randf() * 1.1, "spin": (rng_c.randf() - 0.5) * 9.0,
+			"ph": rng_c.randf() * TAU, "sc": 0.75 + rng_c.randf() * 0.6,
+		})
+		_spout_stream_mm.set_instance_transform(ci, Transform3D(Basis.IDENTITY, Vector3(CYCLONE_POS.x, -50.0, CYCLONE_POS.z)))
+	_spout_stream_mmi = MultiMeshInstance3D.new()
+	_spout_stream_mmi.name = "SpoutChipStream"
+	_spout_stream_mmi.multimesh = _spout_stream_mm
+	_spout_stream_mmi.material_override = _chip_mat_a
+	_spout_stream_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_spout_stream_mmi.set_meta("no_shadow", true)
+	_spout_stream_mmi.visible = false
+	add_child(_spout_stream_mmi)
 	# --- ONE single continuous smooth vacuum hose tube (ONE ArrayMesh, 1 draw call). The 60-station
 	#     circular tube is rebuilt every frame from the handheld nozzle hose coupling, droops down
 	#     onto the woodchip surface and drapes along the terrain to the motorized hose reel fairlead
@@ -10382,6 +10788,8 @@ func _build_cyclone_vacuum() -> void:
 	_add_torus(base, 0.16, 0.245, Vector3(-3.40, 6.6, 0.0), yellow, Vector3(0.0, 0.0, PI * 0.5), 20, 10)
 	# --- motorized steel hose reel (전동 호스 감개) beside the tank + rigid connector pipe to the flange
 	_build_hose_reel()
+	# --- overhead slewing hose boom arm on top of the cyclone stand (hose hangs from its tip to the player)
+	_build_hose_boom(base)
 	# --- direct cyclone -> belt transfer pipes (직결 배관): 1 per lane, visible only when purchased
 	_build_direct_pipes()
 
@@ -10466,6 +10874,78 @@ func _hose_floor_y(x: float, z: float) -> float:
 	# Gravity-drape surface: the hose centerline rests on the real terrain / concrete slab at
 	# _get_height_at + HOSE_DRAPE_CLEAR (0.14 m) — never above it, never floating in the air.
 	return _get_height_at(x, z) + HOSE_DRAPE_CLEAR
+
+
+func _build_hose_boom(base: Node3D) -> void:
+	# Industrial overhead slewing hose boom (공중 호스 붐대) mounted on the cyclone's exhaust stack top:
+	# a yellow turret ring at y ~ 10.1, an A-frame king post and a jib arm reaching 3.25 m out toward
+	# the player at tip height ~ 9.42 m. The flexible vacuum hose leaves the tip sheave, arcs down to
+	# the player's nozzle; the fixed hose riser feeds the turret from the hose reel below.
+	var steel: Material = _mat_steel_bare
+	var yellow: Material = _mat_painted_yellow
+	var dark: Material = _mat_painted_dark
+	var gun: Material = _mat_gunmetal
+	var hose_m: Material = _hose_mat
+	# fixed hose riser (world 16.62, 6.75..10.05, 1.8) continuing up from the existing connector pipe
+	# top + horizontal run into the slewing turret at (20, 10.05, 1.8)
+	_add_cyl(base, 0.135, 0.135, 3.35, 14, Vector3(-3.38, 8.43, 0.0), hose_m)
+	_add_cyl(base, 0.20, 0.20, 0.14, 14, Vector3(-3.38, 8.95, 0.0), yellow)
+	_add_cyl(base, 0.19, 0.19, 0.12, 14, Vector3(-3.38, 7.55, 0.0), steel)
+	_add_sphere(base, 0.19, Vector3(-3.38, 10.05, 0.0), gun, 12)
+	_add_cyl(base, 0.135, 0.135, 3.30, 14, Vector3(-1.72, 10.05, 0.0), hose_m, Vector3(0.0, 0.0, PI * 0.5))
+	_add_box(base, Vector3(0.10, 0.26, 0.42), Vector3(-2.65, 10.05, 0.0), steel)
+	_add_box(base, Vector3(0.10, 0.26, 0.42), Vector3(-0.95, 10.05, 0.0), steel)
+	# rotating boom root at the cyclone axis (yaw follows the player)
+	_hose_boom_root = Node3D.new()
+	_hose_boom_root.name = "HoseBoomArm"
+	_hose_boom_root.position = Vector3(CYCLONE_POS.x, 0.0, CYCLONE_POS.z)
+	add_child(_hose_boom_root)
+	var root: Node3D = _hose_boom_root
+	# turret: slewing collar on the exhaust stack top + dark bearing ring + cap
+	_add_cyl(root, 0.34, 0.42, 0.52, 18, Vector3(0.0, 10.14, 0.0), yellow)
+	_add_cyl(root, 0.47, 0.47, 0.13, 18, Vector3(0.0, 9.97, 0.0), gun)
+	_add_cyl(root, 0.28, 0.28, 0.18, 16, Vector3(0.0, 10.46, 0.0), dark)
+	# A-frame king post + stay to the jib tip
+	_add_cyl(root, 0.09, 0.13, 1.20, 12, Vector3(0.0, 11.05, -0.05), yellow)
+	_add_sphere(root, 0.14, Vector3(0.0, 11.65, -0.05), dark, 10)
+	var st_a := Vector3(0.0, 11.62, -0.05)
+	var st_b := Vector3(0.0, 9.60, 3.12)
+	var st_d: Vector3 = st_b - st_a
+	var st_len: float = st_d.length()
+	_add_cyl(root, 0.035, 0.035, st_len, 8, (st_a + st_b) * 0.5, steel, Vector3(atan2(-st_d.y, st_d.z), 0.0, 0.0))
+	# jib arm: yellow box girder from the turret (0, 10.28, 0) to the tip (0, 9.46, 3.25)
+	var j_a := Vector3(0.0, BOOM_PIVOT_Y - 0.02, 0.0)
+	var j_b := Vector3(BOOM_TIP_LOCAL.x, BOOM_TIP_LOCAL.y + 0.04, BOOM_TIP_LOCAL.z)
+	var j_d: Vector3 = j_b - j_a
+	var j_len: float = j_d.length()
+	var j_rot: float = atan2(-j_d.y, j_d.z)
+	var j_mid: Vector3 = (j_a + j_b) * 0.5
+	_add_box(root, Vector3(0.24, 0.30, j_len), j_mid, yellow, Vector3(j_rot, 0.0, 0.0))
+	# twin steel chords along the jib + diagonal web struts (lattice look)
+	for sx_b in [-0.16, 0.16]:
+		_add_cyl(root, 0.045, 0.045, j_len * 0.96, 8, j_mid + Vector3(sx_b, 0.20, 0.0) - Vector3(0.0, 0.0, 0.0), steel, Vector3(j_rot, 0.0, 0.0))
+	for fr in [0.28, 0.55, 0.80]:
+		var wc: Vector3 = j_a + j_d * fr
+		_add_box(root, Vector3(0.38, 0.07, 0.07), wc + Vector3(0.0, 0.20, 0.0), dark, Vector3(j_rot, 0.0, 0.0))
+	# counterweight bracket at the rear of the turret
+	_add_box(root, Vector3(0.52, 0.34, 0.52), Vector3(0.0, 10.28, -0.52), dark)
+	# tip sheave housing: cheek plates, pulley wheel, guide bell, amber beacon
+	var tp := BOOM_TIP_LOCAL
+	for sx_c in [-0.17, 0.17]:
+		_add_box(root, Vector3(0.06, 0.56, 0.56), tp + Vector3(sx_c, 0.08, 0.0), yellow)
+	_add_cyl(root, 0.24, 0.24, 0.16, 18, tp + Vector3(0.0, 0.10, -0.02), gun, Vector3(0.0, 0.0, PI * 0.5))
+	_add_cyl(root, 0.085, 0.085, 0.44, 12, tp + Vector3(0.0, 0.10, -0.02), steel, Vector3(0.0, 0.0, PI * 0.5))
+	_add_cyl(root, 0.21, 0.15, 0.34, 14, tp + Vector3(0.0, -0.22, 0.0), yellow)
+	_add_cyl(root, 0.10, 0.10, 0.22, 12, tp + Vector3(0.0, -0.44, 0.0), hose_m)
+	_add_sphere(root, 0.075, tp + Vector3(0.0, 0.42, 0.0), _emissive(Color(1.0, 0.62, 0.08), Color(1.0, 0.5, 0.05), 2.0), 10)
+	_hose_boom_root.rotation.y = 0.0
+	_boom_yaw = 0.0
+
+
+func _hose_boom_tip_world() -> Vector3:
+	if _hose_boom_root == null or not is_instance_valid(_hose_boom_root):
+		return Vector3(CYCLONE_POS.x, BOOM_TIP_LOCAL.y, CYCLONE_POS.z + BOOM_TIP_LOCAL.z)
+	return _hose_boom_root.global_transform * BOOM_TIP_LOCAL
 
 
 func _build_hose_reel() -> void:
@@ -10687,57 +11167,73 @@ func _vac_hand_anchor_world() -> Vector3:
 
 
 func _hose_curve_points(a: Vector3, b: Vector3, n: int) -> Array:
-	# Heavy gravity-draped rubber hose from `a` (handheld nozzle coupling) to `b` (motorized hose reel
-	# fairlead feed exit): the hose leaves the hand, droops straight DOWN to the woodchip surface
-	# (quadratic ease-in that lands tangent to the floor) and then hugs the real terrain along the
-	# ground (`_get_height_at + HOSE_DRAPE_CLEAR` = 0.14 m) all the way to the reel — NO upward
-	# rainbow arch in front of the player's face. The real arc length is capped at HOSE_MAX_LEN
-	# (100 m): when the drape path is longer, the hose simply ends on the ground at 100 m from the
-	# reel (no rubber-band stretching; suction is cut off by _hose_over).
+	# Overhead boom hose from the handheld nozzle coupling `a` up to the boom tip `b` (~9.4 m above
+	# the cyclone). The hose leaves the boom tip, stays high over the flat concrete apron (>= 4.0 m,
+	# all carriers drive freely underneath) and arcs down in a natural hanging curve to the nozzle.
+	# Every station is lifted above the LOCAL MAX terrain (5-sample neighbourhood) + hose radius +
+	# HOSE_PILE_CLEAR (0.14 m) so the stepped woodchip pile can never poke through the tube.
+	# Arc length is capped at HOSE_MAX_LEN (100 m) from the boom tip; if longer the free end stops
+	# short of the hand (no rubber-band stretch; suction is cut off by _hose_over).
 	if not (is_finite(a.x) and is_finite(a.y) and is_finite(a.z)):
 		a = Vector3(player_pos.x, player_pos.y, player_pos.z)
 	if not (is_finite(b.x) and is_finite(b.y) and is_finite(b.z)):
-		b = HOSE_REEL_EXIT
+		b = _hose_boom_tip_world()
 	if n < 2:
 		return [a, b]
-	# --- 1) dense ground-profile polyline from the hand (a) to the reel feed exit (b)
-	var dx: float = b.x - a.x
-	var dz: float = b.z - a.z
+	# --- 1) dense profile polyline from the boom tip (b) to the hand (a)
+	var dx: float = a.x - b.x
+	var dz: float = a.z - b.z
 	var dist_xz: float = sqrt(dx * dx + dz * dz)
-	var dirx: float = 0.0
-	var dirz: float = -1.0
-	if dist_xz > 0.001:
-		dirx = dx / dist_xz
-		dirz = dz / dist_xz
-	var drop_run: float = minf(HOSE_DROP_REACH, dist_xz * 0.35)
-	var rise_run: float = minf(HOSE_REEL_RISE_RUN, maxf(0.0, dist_xz - drop_run) * 0.5)
-	var drape_end_s: float = dist_xz - rise_run
-	var steps: int = maxi(24, int(ceil(dist_xz / 0.25)))
+	var drop_y: float = b.y - a.y
+	var steps: int = maxi(48, int(ceil(maxf(dist_xz, absf(drop_y)) / 0.22)))
 	var dense: Array = []
 	for i in range(steps + 1):
-		var s: float = dist_xz * float(i) / float(steps)
-		var px: float = a.x + dirx * s
-		var pz: float = a.z + dirz * s
-		var fy: float = _hose_floor_y(px, pz)
-		var py: float = fy
-		if s < drop_run and drop_run > 0.0001:
-			# gravity droop: leaves the hand steeply and lands tangent to the surface (slope -> 0)
-			var u: float = s / drop_run
-			var k: float = 1.0 - u
-			py = fy + (a.y - fy) * k * k
-			if py < fy:
-				py = fy
-		elif s > drape_end_s and rise_run > 0.0001:
-			# short smooth rise into the reel fairlead
-			var u2: float = clampf((s - drape_end_s) / rise_run, 0.0, 1.0)
-			var e2: float = u2 * u2 * (3.0 - 2.0 * u2)
-			py = fy + (b.y - fy) * e2
+		var t: float = float(i) / float(steps)
+		var px: float = b.x + dx * t
+		var pz: float = b.z + dz * t
+		var rad_t: float = lerpf(HOSE_R_TANK, HOSE_R_HAND, t)
+		# hanging arc: stays high near the boom, then dives toward the nozzle (power curve) + sag
+		var y_des: float = b.y - drop_y * pow(t, 1.72) - minf(1.10, 0.055 * dist_xz) * sin(PI * t)
+		# local max terrain over a small neighbourhood (pile cells are stepped -> sample around)
+		var terr: float = _get_height_at(px, pz)
+		terr = maxf(terr, _get_height_at(px + 0.42, pz))
+		terr = maxf(terr, _get_height_at(px - 0.42, pz))
+		terr = maxf(terr, _get_height_at(px, pz + 0.42))
+		terr = maxf(terr, _get_height_at(px, pz - 0.42))
+		terr = maxf(terr, _get_height_at(px + 0.30, pz + 0.30))
+		terr = maxf(terr, _get_height_at(px - 0.30, pz - 0.30))
+		var floor_y: float = terr + rad_t + HOSE_PILE_CLEAR + (0.05 if terr > 0.05 else 0.0)
+		if terr < 0.05:
+			# flat concrete apron: keep the hose at least HOSE_APRON_MIN_Y high wherever it is over the
+			# yard (only the last ~4 m next to the worker's nozzle may come down to hand height)
+			var d_hand_xz: float = Vector2(px - a.x, pz - a.z).length()
+			var w_apron: float = clampf((d_hand_xz - 2.2) / 1.8, 0.0, 1.0)
+			floor_y = maxf(floor_y, HOSE_APRON_MIN_Y * w_apron)
+		var py: float = maxf(y_des, floor_y)
 		if i == 0:
-			py = a.y
-		elif i == steps:
 			py = b.y
+		elif i == steps:
+			py = a.y
 		dense.append(Vector3(px, py, pz))
-	# --- 2) real arc length along the dense polyline (+ truncate to HOSE_MAX_LEN from the reel end)
+	# --- 1b) smooth the vertical profile (2 passes) then re-apply the terrain/apron floors
+	for pass_i in range(2):
+		for i in range(1, dense.size() - 1):
+			var p0: Vector3 = dense[i - 1]
+			var p1: Vector3 = dense[i]
+			var p2: Vector3 = dense[i + 1]
+			var sm_y: float = (p0.y + 2.0 * p1.y + p2.y) * 0.25
+			var terr2: float = _get_height_at(p1.x, p1.z)
+			terr2 = maxf(terr2, _get_height_at(p1.x + 0.42, p1.z))
+			terr2 = maxf(terr2, _get_height_at(p1.x - 0.42, p1.z))
+			terr2 = maxf(terr2, _get_height_at(p1.x, p1.z + 0.42))
+			terr2 = maxf(terr2, _get_height_at(p1.x, p1.z - 0.42))
+			var rad_s: float = lerpf(HOSE_R_TANK, HOSE_R_HAND, float(i) / float(dense.size() - 1))
+			var fl2: float = terr2 + rad_s + HOSE_PILE_CLEAR + (0.05 if terr2 > 0.05 else 0.0)
+			if terr2 < 0.05:
+				var dh2: float = Vector2(p1.x - a.x, p1.z - a.z).length()
+				fl2 = maxf(fl2, HOSE_APRON_MIN_Y * clampf((dh2 - 2.2) / 1.8, 0.0, 1.0))
+			dense[i] = Vector3(p1.x, maxf(sm_y, fl2), p1.z)
+	# --- 2) real arc length (+ truncate at HOSE_MAX_LEN measured from the boom tip)
 	var cum: Array = [0.0]
 	var full_len: float = 0.0
 	for i in range(1, dense.size()):
@@ -10746,23 +11242,22 @@ func _hose_curve_points(a: Vector3, b: Vector3, n: int) -> Array:
 	_hose_path_full_len = full_len
 	var pts_src: Array = dense
 	if full_len > HOSE_MAX_LEN + 0.0001:
-		# hose cannot stretch past its real 100 m: cut the free end off on the ground, measured from
-		# the reel end `b` (the reel stops unspooling; the player's hand is no longer connected).
-		var cut_from_end: float = full_len - HOSE_MAX_LEN
+		# hose cannot stretch past its real 100 m: the free (hand) end stops short of the worker
 		var kept: Array = []
 		for i in range(0, dense.size()):
-			if float(cum[i]) <= cut_from_end:
-				continue
-			if kept.is_empty():
-				var c0: float = float(cum[i - 1])
-				var c1: float = float(cum[i])
-				var tt: float = 0.0
-				if c1 > c0:
-					tt = clampf((cut_from_end - c0) / (c1 - c0), 0.0, 1.0)
-				kept.append((dense[i - 1] as Vector3).lerp(dense[i] as Vector3, tt))
-			kept.append(dense[i])
+			if float(cum[i]) <= HOSE_MAX_LEN + 0.0001:
+				kept.append(dense[i])
+			else:
+				if not kept.is_empty():
+					var c0: float = float(cum[i - 1])
+					var c1: float = float(cum[i])
+					var tt0: float = 0.0
+					if c1 > c0:
+						tt0 = clampf((HOSE_MAX_LEN - c0) / (c1 - c0), 0.0, 1.0)
+					kept.append((dense[i - 1] as Vector3).lerp(dense[i] as Vector3, tt0))
+				break
 		if kept.size() < 2:
-			kept = [dense[dense.size() - 2], dense[dense.size() - 1]]
+			kept = [dense[0], dense[1]]
 		pts_src = kept
 	# --- 3) resample the source polyline into exactly `n` evenly arc-length spaced stations
 	var scum: Array = [0.0]
@@ -10841,7 +11336,7 @@ func _rebuild_hose_tube(pts: Array) -> void:
 				nrm = alt.normalized()
 		var bn: Vector3 = tg2.cross(nrm).normalized()
 		var t_rad: float = float(i) / float(rings - 1)
-		var rad: float = lerpf(HOSE_R_HAND, HOSE_R_TANK, t_rad)
+		var rad: float = lerpf(HOSE_R_TANK, HOSE_R_HAND, t_rad)
 		rad *= 1.0 + 0.055 * sin(float(i) * 2.4)   # subtle corrugation ribs baked into the single mesh
 		for s_i in range(sides):
 			var ang: float = TAU * float(s_i) / float(sides)
@@ -10901,19 +11396,27 @@ func _update_hose_reel() -> void:
 func _update_vacuum_system(dt: float) -> void:
 	if _hose_warn_cd > 0.0:
 		_hose_warn_cd -= dt
+	if _spout_pour_t > 0.0:
+		_spout_pour_t = maxf(0.0, _spout_pour_t - dt)
 	var vac_on: bool = _manual_weapon_index() == 2 and not won
 	if _hose_root != null:
 		_hose_root.visible = vac_on
 	if not vac_on:
 		_vac_sucking = false
 		_reel_active = false
-		for sc0 in _spout_chips:
-			(sc0["mesh"] as MeshInstance3D).visible = false
+		_spout_pour_t = 0.0
+		if _spout_stream_mmi != null:
+			_spout_stream_mmi.visible = false
 		return
+	# boom arm slews toward the player's horizontal direction (smooth, fast)
+	if _hose_boom_root != null and is_instance_valid(_hose_boom_root):
+		var want_yaw: float = atan2(player_pos.x - CYCLONE_POS.x, player_pos.z - CYCLONE_POS.z)
+		_boom_yaw = lerp_angle(_boom_yaw, want_yaw, 1.0 - exp(-4.5 * dt))
+		_hose_boom_root.rotation.y = _boom_yaw
 	# start: hose coupling on the player's handheld vacuum nozzle (viewmodel mapped into world space)
-	# end:   the motorized hose reel's pile-side fairlead feed exit beside the cyclone tank
+	# end:   the overhead boom tip (~9.4 m up on the cyclone stand)
 	var a: Vector3 = _vac_hand_anchor_world()
-	var b: Vector3 = HOSE_REEL_EXIT
+	var b: Vector3 = _hose_boom_tip_world()
 	_hose_anchor_a = a
 	_hose_anchor_b = b
 	_hose_pts = _hose_curve_points(a, b, HOSE_STATIONS)
@@ -10927,24 +11430,42 @@ func _update_vacuum_system(dt: float) -> void:
 		_rebuild_hose_tube(_hose_pts)
 	# motorized reel: drum rotation + coiled hose radius follow the deployed length
 	_update_hose_reel()
-	# --- spout drop: chips fall from the cyclone spout into the carrier bed parked beneath it
-	#     (or while the cyclone tank buffer is automatically discharging into the carrier under it)
+	# --- spout drop stream: crisp opaque woodchip chunks falling from the cyclone bottom discharge
+	#     spout into the parked carrier's open bed while the tank discharges into it (stops right
+	#     after the transfer).
 	var parked_under: bool = false
 	if container_idx >= 2:
 		parked_under = _carrier_at_cyclone() >= 0
 	var suction_on: bool = (hold_dig or auto_on) and not _autonomous_dig_blocked() and not _hose_over
 	_vac_sucking = (parked_under and suction_on) or _vac_transfer_amt > 0.0
-	for ci in range(_spout_chips.size()):
-		var sc2: Dictionary = _spout_chips[ci]
-		var cm: MeshInstance3D = sc2["mesh"]
-		if not _vac_sucking:
-			cm.visible = false
-			continue
-		sc2["p"] = fmod(float(sc2["p"]) + dt * float(sc2["spd"]), 1.0)
-		var u: float = float(sc2["p"])
-		cm.visible = true
-		cm.position = Vector3(CYCLONE_POS.x + float(sc2["ox"]), CYCLONE_SPOUT_Y - u * 1.45, CYCLONE_POS.z + float(sc2["oz"]))
-		cm.rotation = Vector3(model_t * 6.0 + float(ci), model_t * 4.5 + float(ci) * 0.6, model_t * 5.0)
+	if _vac_transfer_amt > 0.03:
+		_spout_pour_t = SPOUT_POUR_TIME
+	var pouring: bool = _spout_pour_t > 0.0 or (parked_under and cyclone_buf > 0.01)
+	if _spout_stream_mmi != null:
+		_spout_stream_mmi.visible = pouring
+		if pouring:
+			var fall_len: float = 1.42
+			if parked_under:
+				var ci_u: int = _carrier_at_cyclone()
+				if ci_u >= 0 and ci_u < shuttles.size():
+					var sc_car: float = _carrier_scale()
+					fall_len = clampf(CYCLONE_SPOUT_Y - 0.95 - 0.45 * sc_car, 0.8, 1.7)
+			_spout_stream_pos.resize(_spout_parts.size())
+			for ci in range(_spout_parts.size()):
+				var pt: Dictionary = _spout_parts[ci]
+				pt["p"] = fmod(float(pt["p"]) + dt * float(pt["spd"]) / maxf(0.5, fall_len), 1.0)
+				var u: float = float(pt["p"])
+				# cone: tight at the spout mouth, spreading slightly as it falls into the bed
+				var spread: float = 0.16 + 0.30 * u
+				var cx_s: float = CYCLONE_POS.x + float(pt["ox"]) * spread
+				var cz_s: float = CYCLONE_POS.z + float(pt["oz"]) * spread
+				var cy_s: float = CYCLONE_SPOUT_Y - 0.05 - u * fall_len
+				var ang_a: float = float(pt["ph"]) + float(pt["spin"]) * model_t
+				var ang_b: float = float(pt["ph"]) * 1.7 + float(pt["spin"]) * 0.6 * model_t
+				var bs := Basis.from_euler(Vector3(ang_a, ang_b, ang_a * 0.7))
+				var sc_p: float = float(pt["sc"]) * (1.0 - 0.25 * u)
+				_spout_stream_pos[ci] = Vector3(cx_s, cy_s, cz_s)
+				_spout_stream_mm.set_instance_transform(ci, Transform3D(bs.scaled(Vector3(sc_p, sc_p, sc_p)), Vector3(cx_s, cy_s, cz_s)))
 
 
 func _update_machine_belt_visuals(mi: int, dt: float, belt_speed: float) -> void:
