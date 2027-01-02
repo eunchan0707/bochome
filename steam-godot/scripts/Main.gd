@@ -78,17 +78,24 @@ const SPECIAL_UPG := [
 # FULL round 44.3 m woodchip pile centered at (-6, +52) (skirt z = +7.7 .. +96.3, x = -50.3 .. +38.3)
 # fits completely with zero cut and zero retaining wall. ROAD 3's south edge is at z = -15.5, leaving
 # a clean 23.2 m wide flat concrete apron between the road and the pile's north skirt (z = +7.7).
-const M_SEG_X: int = 128
+const M_SEG_X: int = 148
 const M_SEG_Z: int = 176
-const STRIDE: int = 129
+const STRIDE: int = 149
 const ROWS: int = 177
-const GRID_X0: float = -64.0
+const GRID_X0: float = -80.0
 const GRID_Z0: float = -64.0
-const GRID_X1: float = 64.0
+const GRID_X1: float = 68.0
 const GRID_Z1: float = 112.0
-const PILE_CENTER := Vector2(-6.0, 52.0)
-const PILE_RADIUS: float = 44.3
-const TERRAIN_VER: String = "fullpile44_v4"
+# --- 27 m WIDE low pile (fullpile27_v1): same woodchip volume as the old 44 m cone, spread far wider
+#     left/right (X semi-axis 72 m) and slightly south (Z semi-axis 46 m): peak ~27 m at (-6, 53.7),
+#     skirt x = -77.5 .. +65.5 (144 m wide), z = +8.0 .. +99.4 (91 m deep).
+const PILE_CENTER := Vector2(-6.0, 53.7)
+const PILE_RADIUS: float = 46.0          # Z semi-axis (north-south skirt radius)
+const PILE_RADIUS_X: float = 72.0        # X semi-axis (left-right)
+const PILE_HEIGHT: float = 27.45         # peak height before the natural ridge noise (~27.0 m grid peak)
+const PILE_EXP: float = 1.32             # wide conical profile exponent (same shape language as before)
+const PILE_NOISE: float = 0.55           # ridge noise amplitude factor (kept inside 26.5..28.0 m)
+const TERRAIN_VER: String = "fullpile27_v1"
 const H_MIN: float = -0.5
 const H_SPAN: float = 52.0
 const W_X0: float = -96.0
@@ -168,11 +175,13 @@ const CYCLONE_SPOUT_Y: float = 2.5
 # buffer discharges into it automatically (1:1 kg). Suction pauses only when this buffer is full.
 const CYCLONE_BUF_MAX: float = 10000.0
 const HOSE_MAX_LEN: float = 100.0
-# --- carrier fleet: 1..3 conveyor-lane carriers + purchasable extra carriers ($120 each, max 9 total;
-#     selling an extra carrier refunds 50% = $60).
+# --- carrier fleet: 1..3 conveyor-lane carriers + purchasable extra carriers (max 9 total). The extra
+#     carrier price follows the equipped carrier tier: buy = CONTAINERS[container_idx]["cost"],
+#     sell refund = 50% of that (mini 500kg $120/$60, large 1.5t $450/$225, e-dump 3.0t $1,200/$600,
+#     medium track dumper 6.0t $2,600/$1,300).
 const MAX_CARRIERS: int = 9
-const EXTRA_CARRIER_COST: int = 120
-const EXTRA_CARRIER_SELL: int = 60
+const EXTRA_CARRIER_COST: int = 120      # tier-2 (mini 500kg) base price; live price = _extra_carrier_cost()
+const EXTRA_CARRIER_SELL: int = 60       # tier-2 50% refund; live refund = _extra_carrier_sell()
 # --- direct cyclone -> belt transfer pipes (직결 배관): $3,000 per lane, 300 kg/s each, 1:1 from tank
 const PIPE_COST: int = 3000
 const PIPE_FLOW_KG_S: float = 300.0
@@ -203,16 +212,53 @@ const HOSE_DRAPE_CLEAR: float = 0.14  # gravity-draped hose centerline height ab
 const HOSE_DROP_REACH: float = 0.55   # horizontal drift while the hose droops straight down from the hand
 const HOSE_REEL_RISE_RUN: float = 0.90  # horizontal run of the short final rise into the reel fairlead
 # Rear hose port of the handheld vacuum canister in viewmodel tool-model space (VacCanister front collar)
-const HOSE_HAND_LOCAL := Vector3(0.17, -0.11, -0.145)
+const HOSE_HAND_LOCAL := Vector3(0.27, -0.185, 0.30)   # viewmodel rear handle coupling (camera space ~ (0.73,-0.57,-0.44): right + DOWN + behind the eye, never in the centre view)
 # --- Overhead hose boom arm (공중 호스 붐대): slewing jib on top of the cyclone stand (~10 m up)
 #     pointing toward the player; the flexible hose hangs from the boom tip down to the nozzle, kept
 #     high above the flat apron (carriers drive freely underneath) and above the woodchip pile.
-const BOOM_PIVOT_Y: float = 10.30
-const BOOM_LEN: float = 3.25
-const BOOM_TIP_LOCAL := Vector3(0.0, 9.42, 3.25)   # local to the boom root at (CYCLONE_POS.x, 0, CYCLONE_POS.z)
-const HOSE_PILE_CLEAR: float = 0.14                # extra clearance above the pile surface (m)
+# --- OVERHEAD BRIDGE-CRANE VACUUM HOSE (천장 크레인 집진 호스) ---
+# Two runway I-beams along X at the ceiling (y = CRANE_RAIL_Y): runway A passes directly over the
+# cyclone at z = CYCLONE_POS.z = 1.8 (the vertical dust riser column rises from the cyclone top to
+# it), runway B at z = CRANE_RUNWAY_BZ = 100 near the south wall. A bridge girder spans the two
+# runways along Z and travels along X; the trolley rides the bridge along Z, so the hose outlet
+# always hovers above the player's shoulder (offset right + behind by yaw). A festoon (U-loop cable
+# carrier) runs along runway A from the feed to the bridge end, then along the bridge to the trolley.
+const CRANE_RAIL_Y: float = 42.2            # runway rail top / bridge girder bottom (ceiling truss bottom 49.29 -> clear)
+const CRANE_GIRDER_TOP_Y: float = 42.8      # top of the bridge girder
+const CRANE_RUNWAY_AZ: float = 1.8         # runway A Z (= CYCLONE_POS.z): feed point straight above the cyclone
+const CRANE_RUNWAY_BZ: float = 100.0       # runway B Z (near the south wall, clear of the shredder trestle 102)
+const CRANE_RAIL_X0: float = -78.0          # runway X span
+const CRANE_RAIL_X1: float = 66.0
+const CRANE_FEED_X: float = 20.0           # fixed hose feed on runway A (= CYCLONE_POS.x)
+const CRANE_RISER_TOP_Y: float = 41.3      # riser collar under runway A
+const CRANE_TROLLEY_OUT_Y: float = 41.2    # hose outlet under the trolley
+const CRANE_FESTOON_SAG: float = 0.85      # festoon U-loop drop below the track (m)
+const CRANE_TROLLEY_OFF_R: float = 0.86     # trolley sits this far RIGHT of the player (shoulder side)
+const CRANE_TROLLEY_OFF_B: float = 0.78     # ... and this far BEHIND the player -> never in front of the camera
+const CRANE_TROLLEY_FOLLOW: float = 12.0    # trolley follow rate (1/s) -> lag at 8.6 m/s walk = 0.72 m
+const HOSE_PILE_CLEAR: float = 0.02                # tight surface contact gap above (local max terrain + hose radius)
 const HOSE_APRON_MIN_Y: float = 4.05               # min hose centreline height over flat concrete apron (m)
 const HOSE_NORMAL_R: float = 0.11                  # mean hose radius for clearance math
+const HOSE_KINK_MAX_DEG: float = 24.0              # max bend between adjacent hose stations (no sharp V-kink)
+const HOSE_U_RADIUS: float = 0.58                  # radius of the surface-resting U at the worker's feet
+const HOSE_LOW_SPAN: float = 3.4                   # lowest arc span (m) that gets dense 0.2 m station spacing
+# --- 45 random woodchip pickups (fullpile27 item rework): 3 auto-loader tiers x10 + booster x10 + bomb x5
+const PICKUP_TOTAL: int = 45
+const HAUL_SMALL_KG: float = 5000.0        # small auto-loader = 5 t
+const HAUL_MID_KG: float = 15000.0         # mid auto-loader = 15 t
+const HAUL_BIG_KG: float = 40000.0         # large auto-loader = 40 t
+const BOOST_MULT: float = 3.0              # booster: all work speed x3
+const BOOST_DUR: float = 30.0              # ... for 30 s (base, before crate_dur +20%/lv)
+const BOOST_STACK_MAX: float = 180.0       # stacked booster pickups extend the timer up to this
+const BOMB_EVAP_KG: float = 1000000.0      # bomb: 1,000 t evaporate (1,000,000 kg), zero reward
+const BOMB_CRATER_R: float = 7.0           # wide crater radius (m)
+const BOMB_CRATER_PASSES: int = 4          # repeated carve passes -> deep bowl
+# --- lowered top shredder / discharge chute (fits the 27 m pile: was housing 46.5 / chute 44.8 on the 44 m pile)
+const SHRED_HOUSING_Y: float = 31.70               # shredder housing centre height (south wall, x = PILE_CENTER.x)
+const SHRED_CHUTE_Y: float = 30.00                 # chute centreline height at SHRED_CHUTE_CZ (bottom clears the peak by ~0.3 m)
+const SHRED_CHUTE_CZ: float = 77.6                 # chute midpoint Z (runs z = 53.6 .. 101.6)
+const SHRED_CHUTE_LEN: float = 48.0
+const SHRED_CHUTE_TILT: float = -0.055             # rad: mouth (south, z=53.6) is 2.6 m lower than the wall end
 const SPOUT_POUR_TIME: float = 0.5                 # falling-chip stream linger per load discharge (s)
 const SPOUT_STREAM_N: int = 64                     # falling woodchip chunks
 # Hand tools (막삽/각삽/푸셔) only load the carrier when the player stands within this horizontal range of it
@@ -276,13 +322,14 @@ const CCTV_SPECS := [
 		"pos": Vector3(17.6, 5.8, -8.7), "look": Vector3(15.7, 5.1, -22.0), "up": Vector3.UP,
 		"fov": 42.0, "ortho": 0.0, "rot": 0.0, "dyn": "bed", "lane": 2,
 		"lock_lane": 2, "nosig_ko": "3호기 미가동", "nosig_en": "LANE 3 OFFLINE"},
-	# CH4 (bottom-right): zoomed-in view from the 44 m woodchip pile peak looking down/north across the
+	# CH4 (bottom-right): zoomed-in view from the 27 m woodchip pile peak looking down/north across the
 	# front slope — the 3 stepped belts, the cyclone vacuum + hose reel, the worker and the 3 truck
-	# lanes all in one frame. Camera sits just above the peak (y = 50.5 > peak 43.7, below the roof)
-	# and renders layer 2 ONLY -> the CeilingRig (layer 9) never blocks this feed.
+	# lanes all in one frame. Re-framed for the new wide 27 m pile: camera sits 7.5 m above the peak
+	# (y = 34.4, below the ceiling crane at 42.2) and renders layer 2 ONLY -> the CeilingRig (layer 9)
+	# never blocks this feed.
 	{"name": "CH4", "ko": "CH4 · 우드칩 꼭대기 확대 뷰", "en": "CH4 · Woodchip Peak Zoom View",
-		"cap_ko": "44m 우드칩 산 꼭대기에서 내려다본 전경 — 계단식 벨트 3줄 · 흡입기 · 호스 감개 · 작업자 · 트럭 레인 3줄", "cap_en": "From the 44 m pile peak — 3 stepped belts, cyclone, hose reel, worker, 3 truck lanes",
-		"pos": Vector3(-6.0, 50.5, 58.0), "look": Vector3(0.0, 0.0, -25.0), "up": Vector3.UP,
+		"cap_ko": "27m 우드칩 산 꼭대기에서 내려다본 전경 — 계단식 벨트 3줄 · 흡입기 · 호스 감개 · 작업자 · 트럭 레인 3줄", "cap_en": "From the 27 m pile peak — 3 stepped belts, cyclone, hose reel, worker, 3 truck lanes",
+		"pos": Vector3(-6.0, 34.4, 59.7), "look": Vector3(0.0, -16.1, -25.0), "up": Vector3.UP,
 		"fov": 44.0, "ortho": 0.0, "rot": 0.0, "dyn": ""}
 ]
 const DT_Z: float = 4.5
@@ -369,7 +416,7 @@ var weapon_idx: int = -1
 var container_idx: int = 0
 var truck_idx: int = 0
 var conveyor_lanes: int = 1
-var extra_carriers: int = 0        # extra purchasable carriers ($120 each, total carriers <= 9)
+var extra_carriers: int = 0        # extra purchasable carriers (price follows the equipped carrier tier, total <= 9)
 var pipe_unlocked: Array = [false, false, false]   # direct cyclone->belt pipes (직결 배관) per lane
 var auto_ship: bool = false        # 자동 출하 ($1,000): full trucks dispatch automatically
 var _pipe_turn: int = 0
@@ -429,10 +476,9 @@ var slump_z: float = 0.0
 var slump_r: float = 5.0
 
 # buffs & cooldowns
-var buff_stream: float = 0.0
-var buff_dual: float = 0.0
-var buff_rage: float = 0.0
+var buff_boost: float = 0.0        # booster pickup: whole-factory work speed x3
 var buff_gold: float = 0.0
+var last_autoload: Dictionary = {} # last auto-loader pickup allocation (truck #, kg) for toasts/tests
 var cannon_cd: float = 0.0
 var charge_cd: float = 0.0
 var charge_timer: float = 0.0
@@ -631,8 +677,16 @@ var _hose_mi: MeshInstance3D
 var _hose_am: ArrayMesh
 var _hose_mat: Material
 var _hose_pts: Array = []
-var _hose_boom_root: Node3D
-var _boom_yaw: float = 0.0
+var _crane_bridge: Node3D
+var _crane_trolley: Node3D
+var _festoon_am: ArrayMesh
+var _festoon_mi: MeshInstance3D
+var _festoon_pts: Array = []
+var _festoon_dirty: bool = true
+var _festoon_bx: float = -999.0
+var _festoon_bz: float = -999.0
+var _trolley_x: float = 20.0
+var _trolley_z: float = 2.8
 var _spout_stream_mmi: MultiMeshInstance3D
 var _spout_stream_mm: MultiMesh
 var _spout_parts: Array = []
@@ -642,6 +696,8 @@ var _hose_anchor_a := Vector3.ZERO
 var _hose_anchor_b := Vector3.ZERO
 var _hose_len: float = 0.0
 var _hose_over: bool = false
+var _hose_last_a: Vector3 = Vector3(1.0e9, 1.0e9, 1.0e9)   # last hand anchor the hose curve was built for (cache)
+var _hose_last_b: Vector3 = Vector3(1.0e9, 1.0e9, 1.0e9)   # last trolley outlet the hose curve was built for
 var _spout_chips: Array = []
 var _hose_warn_cd: float = 0.0
 var _vac_sucking: bool = false
@@ -679,6 +735,12 @@ var _wa_walk_phase: float = 0.0
 # --- player XZ push-out colliders (built once after the world exists; dynamic ones added per frame)
 var _static_col_boxes: Array = []     # [minx, minz, maxx, maxz]
 var _static_col_circles: Array = []   # [cx, cz, r]
+var _static_col_yboxes: Array = []    # [minx, minz, maxx, maxz, miny, maxy] — height-aware (elevated shredder / chute / hood)
+var env_dressing_stats: Dictionary = {}  # floor stain / paint / grime batch counts (env finishing)
+var _suppress_coin_reward: bool = false  # bomb crater carve: no coin money reward during the blast
+var autoload_credits_kg: float = 0.0    # total kg credited into truck loads by auto-loader pickups (mass audit)
+var autoload_pending_kg: float = 0.0    # total kg parked on belt queues when trucks were full (mass audit)
+var bomb_evap_kg_total: float = 0.0     # total kg evaporated by bomb pickups (mass audit: zero reward loss)
 var _dyn_col_boxes: Array = []
 var _dyn_col_circles: Array = []
 # --- startup crash trace (user://crash_debug.log) — flushed line by line so a hard GPU/driver crash
@@ -1059,7 +1121,7 @@ func _woodchip_mat(tri: float, world: bool, nrm_scale: float) -> StandardMateria
 	# No subsurface scattering / backlight / rim washout — matte dry wood only.
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = _woodchip_albedo
-	m.albedo_color = Color(0.42, 0.41, 0.40)
+	m.albedo_color = Color(0.445, 0.43, 0.40)
 	m.metallic = 0.0
 	m.metallic_specular = 0.30
 	m.roughness = 1.0
@@ -1077,7 +1139,7 @@ func _woodchip_mat(tri: float, world: bool, nrm_scale: float) -> StandardMateria
 		m.ao_enabled = true
 		m.ao_texture = _woodchip_ao
 		m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-		m.ao_light_affect = 0.55
+		m.ao_light_affect = 0.66
 	return m
 
 
@@ -1635,6 +1697,282 @@ func _wall_segment(width: float, cx: float, cz: float, ry: float) -> void:
 	_add_box(self, Vector3(width, W_H - W_LOWER_H, 0.8), Vector3(cx, W_LOWER_H + (W_H - W_LOWER_H) * 0.5, cz), _wall_up_mat, Vector3(0.0, ry, 0.0))
 
 
+func _fx_quad_batch_mesh(list: Array, material: Material, nm: String) -> MeshInstance3D:
+	# One draw call for many flat decal quads: entries are dictionaries
+	#   {"x","y","z","sx","sz","rot","col"}  (stain / paint)  or  {"strip": true, "a": Vector3, "b": Vector3, "h": float, "cb": Color, "ct": Color, "nx", "nz"} (wall grime gradient strips)
+	if list.is_empty():
+		return null
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	for it in list:
+		var d: Dictionary = it
+		var base: int = verts.size()
+		if bool(d.get("strip", false)):
+			var a: Vector3 = d["a"]
+			var b2: Vector3 = d["b"]
+			var up := Vector3(0.0, float(d["h"]), 0.0)
+			var n := Vector3(float(d.get("nx", 0.0)), 0.0, float(d.get("nz", 1.0))).normalized()
+			verts.append(a)
+			verts.append(b2)
+			verts.append(b2 + up)
+			verts.append(a + up)
+			for _k in range(4):
+				norms.append(n)
+			uvs.append(Vector2(0.0, 0.0))
+			uvs.append(Vector2(1.0, 0.0))
+			uvs.append(Vector2(1.0, 1.0))
+			uvs.append(Vector2(0.0, 1.0))
+			var cb: Color = d["cb"]
+			var ct: Color = d["ct"]
+			cols.append(cb)
+			cols.append(cb)
+			cols.append(ct)
+			cols.append(ct)
+			idx.append_array(PackedInt32Array([base, base + 1, base + 2, base, base + 2, base + 3]))
+		else:
+			var cx: float = float(d["x"])
+			var cy: float = float(d["y"])
+			var cz: float = float(d["z"])
+			var sx: float = float(d["sx"]) * 0.5
+			var sz: float = float(d["sz"]) * 0.5
+			var rot: float = float(d.get("rot", 0.0))
+			var ca: float = cos(rot)
+			var sa: float = sin(rot)
+			var c: Color = d["col"]
+			var corners: Array = [Vector2(-sx, -sz), Vector2(sx, -sz), Vector2(sx, sz), Vector2(-sx, sz)]
+			for q in corners:
+				var qv: Vector2 = q
+				verts.append(Vector3(cx + qv.x * ca + qv.y * sa, cy, cz - qv.x * sa + qv.y * ca))
+				norms.append(Vector3.UP)
+				cols.append(c)
+			uvs.append(Vector2(0.0, 0.0))
+			uvs.append(Vector2(1.0, 0.0))
+			uvs.append(Vector2(1.0, 1.0))
+			uvs.append(Vector2(0.0, 1.0))
+			idx.append_array(PackedInt32Array([base, base + 2, base + 1, base, base + 3, base + 2]))
+	var arr: Array = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_INDEX] = idx
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mi := MeshInstance3D.new()
+	mi.name = nm
+	mi.mesh = am
+	mi.material_override = material
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("no_shadow", true)
+	add_child(mi)
+	return mi
+
+
+func _build_env_dressing() -> void:
+	# PHOTOREAL ENVIRONMENT FINISH (1차 실사 마감) — all decals are batched into THREE meshes (stains /
+	# AO, floor paint, wall grime strips) so the 60 fps budget stays intact (zero shadow casters added).
+	var rng := Rng32.new(0x27C0DE)
+	var stains: Array = []      # radial soft blobs (oil, sawdust drift, tyre/track streaks, cracks, contact AO)
+	var paint: Array = []       # crisp opaque floor paint (yellow safety lines, zone frames, stockpile outline)
+	var grime: Array = []       # vertical gradient strips on the wall bottoms
+	# ---------- 1) SAWDUST / WOODCHIP DRIFT ring hugging the whole 27 m pile skirt ----------
+	var ring_n: int = 54
+	for i in range(ring_n):
+		var t: float = TAU * (float(i) + 0.4 * (rng.next() - 0.5)) / float(ring_n)
+		var rho: float = 1.015 + rng.next() * 0.06
+		var px: float = PILE_CENTER.x + cos(t) * PILE_RADIUS_X * rho
+		var pz: float = PILE_CENTER.y + sin(t) * PILE_RADIUS * rho
+		if px < W_X0 + 4.0 or px > W_X1 - 4.0 or pz < W_Z0 + 2.5 or pz > W_Z1 - 2.5:
+			continue
+		var tang: float = atan2(cos(t) * PILE_RADIUS, sin(t) * PILE_RADIUS_X)
+		stains.append({"x": px, "y": 0.0235, "z": pz, "sx": 4.5 + rng.next() * 4.5, "sz": 2.6 + rng.next() * 2.2, "rot": tang + (rng.next() - 0.5) * 0.5, "col": Color(0.56, 0.43, 0.28, 0.24 + rng.next() * 0.12)})
+	# extra sawdust spill patches at the 3 hopper feet and around the cyclone / reel
+	for def in CONVEYOR_LANES:
+		var lx: float = float(def["x"])
+		stains.append({"x": lx, "y": 0.0235, "z": -2.6, "sx": 7.5, "sz": 5.0, "rot": 0.0, "col": Color(0.58, 0.44, 0.28, 0.22)})
+		stains.append({"x": lx + 1.2, "y": 0.0236, "z": 1.6, "sx": 3.4, "sz": 2.6, "rot": 0.4, "col": Color(0.55, 0.42, 0.27, 0.18)})
+	stains.append({"x": CYCLONE_POS.x, "y": 0.0235, "z": CYCLONE_POS.z, "sx": 8.5, "sz": 7.5, "rot": 0.0, "col": Color(0.50, 0.38, 0.24, 0.20)})
+	stains.append({"x": HOSE_REEL_POS.x, "y": 0.0235, "z": HOSE_REEL_POS.z, "sx": 4.6, "sz": 4.0, "rot": 0.3, "col": Color(0.48, 0.36, 0.23, 0.18)})
+	# ---------- 2) TYRE / CRAWLER TRACK streaks on the apron & road edges ----------
+	for i in range(9):
+		var bx: float = -70.0 + float(i) * 17.5 + (rng.next() - 0.5) * 3.0
+		var bz: float = 1.2 + rng.next() * 4.6
+		for side in [-1.0, 1.0]:
+			stains.append({"x": bx + side * 0.62, "y": 0.0238, "z": bz, "sx": 0.62, "sz": 4.2 + rng.next() * 2.2, "rot": PI * 0.5 + (rng.next() - 0.5) * 0.06, "col": Color(0.05, 0.05, 0.06, 0.20)})
+	for i in range(6):
+		# short crawler-tread ladders (무한궤도 자국) near the apron
+		var cx2: float = -55.0 + float(i) * 21.0 + (rng.next() - 0.5) * 4.0
+		var cz2: float = 4.4 + rng.next() * 2.0
+		for k in range(9):
+			stains.append({"x": cx2, "y": 0.0239, "z": cz2 - 1.6 + float(k) * 0.40, "sx": 1.35, "sz": 0.17, "rot": (rng.next() - 0.5) * 0.05, "col": Color(0.04, 0.04, 0.05, 0.30)})
+	# ---------- 3) OIL / MOISTURE stains ----------
+	var oil_pts: Array = [Vector2(11.6, 3.6), Vector2(24.6, -0.4), Vector2(17.2, 6.4), Vector2(-22.0, 0.4), Vector2(-31.5, 2.8), Vector2(3.5, 1.1), Vector2(9.5, -0.8), Vector2(27.5, 3.2), Vector2(-47.0, 3.0), Vector2(41.0, 2.2), Vector2(-64.0, 0.5), Vector2(52.0, 4.0)]
+	for op in oil_pts:
+		var ov: Vector2 = op
+		stains.append({"x": ov.x, "y": 0.0241, "z": ov.y, "sx": 2.2 + rng.next() * 2.6, "sz": 1.8 + rng.next() * 2.0, "rot": rng.next() * TAU, "col": Color(0.07, 0.055, 0.04, 0.30)})
+		stains.append({"x": ov.x + (rng.next() - 0.5) * 1.4, "y": 0.0242, "z": ov.y + (rng.next() - 0.5) * 1.4, "sx": 1.0 + rng.next() * 1.2, "sz": 0.9 + rng.next() * 1.0, "rot": rng.next() * TAU, "col": Color(0.05, 0.045, 0.035, 0.34)})
+	# ---------- 4) FLOOR CRACKS (thin tapered dark streaks) ----------
+	for i in range(44):
+		var kx: float = W_X0 + 6.0 + rng.next() * (W_X1 - W_X0 - 12.0)
+		var kz: float = -12.0 + rng.next() * (W_Z1 + 8.0)
+		if _get_height_at(kx, kz) > 0.2:
+			continue
+		var ka: float = rng.next() * TAU
+		var klen: float = 2.6 + rng.next() * 4.4
+		stains.append({"x": kx, "y": 0.0233, "z": kz, "sx": klen, "sz": 0.12 + rng.next() * 0.06, "rot": ka, "col": Color(0.035, 0.035, 0.04, 0.55)})
+	# ---------- 5) WALL-BASE CONTACT AO (soft dark halo along every inner wall) ----------
+	var ao_h: float = 0.26
+	for wx in range(int(W_X0) + 8, int(W_X1), 14):
+		stains.append({"x": float(wx), "y": 0.0215, "z": W_Z0 + 1.6, "sx": 11.0, "sz": 4.2, "rot": 0.0, "col": Color(0.0, 0.0, 0.0, ao_h)})
+		stains.append({"x": float(wx), "y": 0.0215, "z": W_Z1 - 1.7, "sx": 11.0, "sz": 4.4, "rot": 0.0, "col": Color(0.0, 0.0, 0.0, ao_h)})
+	for wz in range(int(W_Z0) + 8, int(W_Z1), 14):
+		stains.append({"x": W_X0 + 1.6, "y": 0.0215, "z": float(wz), "sx": 4.2, "sz": 11.0, "rot": 0.0, "col": Color(0.0, 0.0, 0.0, ao_h)})
+		stains.append({"x": W_X1 - 1.7, "y": 0.0215, "z": float(wz), "sx": 4.4, "sz": 11.0, "rot": 0.0, "col": Color(0.0, 0.0, 0.0, ao_h)})
+	# contact AO under hoppers, cyclone, reel and the 3 conveyor lines
+	for def2 in CONVEYOR_LANES:
+		var lx2: float = float(def2["x"])
+		stains.append({"x": lx2, "y": 0.0218, "z": -3.2, "sx": 6.2, "sz": 5.4, "rot": 0.0, "col": Color(0.0, 0.0, 0.0, 0.36)})
+	stains.append({"x": CYCLONE_POS.x, "y": 0.0218, "z": CYCLONE_POS.z, "sx": 7.6, "sz": 6.8, "rot": 0.0, "col": Color(0.0, 0.0, 0.0, 0.38)})
+	stains.append({"x": HOSE_REEL_POS.x, "y": 0.0218, "z": HOSE_REEL_POS.z, "sx": 4.4, "sz": 4.0, "rot": 0.0, "col": Color(0.0, 0.0, 0.0, 0.34)})
+	for li_c in range(conv_machines.size()):
+		var cm_c: Dictionary = conv_machines[li_c]
+		var bl_c: float = float(cm_c["length"])
+		var ex_c: Vector3 = cm_c["exit"]
+		var in_c: Vector3 = cm_c["intake"]
+		var mid_c: Vector3 = (ex_c + in_c) * 0.5
+		var yaw_c: float = atan2(ex_c.x - in_c.x, ex_c.z - in_c.z)
+		stains.append({"x": mid_c.x, "y": 0.0212, "z": mid_c.z, "sx": 2.6, "sz": bl_c * 0.9, "rot": -yaw_c, "col": Color(0.0, 0.0, 0.0, 0.24)})
+	# ---------- 6) YELLOW SAFETY PAINT (opaque floor markings) ----------
+	var yel := Color(0.86, 0.66, 0.10, 1.0)
+	var yel_worn := Color(0.62, 0.50, 0.14, 1.0)
+	# 6a) stockpile zone outline following the 27 m pile footprint (rho = 1.045)
+	var seg: int = 56
+	for i in range(seg):
+		var t0: float = TAU * float(i) / float(seg)
+		var t1: float = TAU * float(i + 1) / float(seg)
+		var tm: float = (t0 + t1) * 0.5
+		var pxm: float = PILE_CENTER.x + cos(tm) * PILE_RADIUS_X * 1.045
+		var pzm: float = PILE_CENTER.y + sin(tm) * PILE_RADIUS * 1.045
+		if pxm < W_X0 + 3.0 or pxm > W_X1 - 3.0 or pzm < W_Z0 + 1.2 or pzm > W_Z1 - 1.2:
+			continue
+		var p0x: float = PILE_CENTER.x + cos(t0) * PILE_RADIUS_X * 1.045
+		var p0z: float = PILE_CENTER.y + sin(t0) * PILE_RADIUS * 1.045
+		var p1x: float = PILE_CENTER.x + cos(t1) * PILE_RADIUS_X * 1.045
+		var p1z: float = PILE_CENTER.y + sin(t1) * PILE_RADIUS * 1.045
+		var slen2: float = sqrt((p1x - p0x) * (p1x - p0x) + (p1z - p0z) * (p1z - p0z)) * 1.04
+		var ang2: float = atan2(-(p1z - p0z), p1x - p0x)
+		paint.append({"x": pxm, "y": 0.0335, "z": pzm, "sx": slen2, "sz": 0.22, "rot": ang2, "col": yel_worn if (i % 7 == 3) else yel})
+	# 6b) cyclone + hose-reel work zone frame (rectangle with corner ticks)
+	var zx0: float = 11.6
+	var zx1: float = 23.6
+	var zz0: float = -1.7
+	var zz1: float = 5.2
+	var zy: float = 0.034
+	paint.append({"x": (zx0 + zx1) * 0.5, "y": zy, "z": zz0, "sx": zx1 - zx0, "sz": 0.18, "rot": 0.0, "col": yel})
+	paint.append({"x": (zx0 + zx1) * 0.5, "y": zy, "z": zz1, "sx": zx1 - zx0, "sz": 0.18, "rot": 0.0, "col": yel_worn})
+	paint.append({"x": zx0, "y": zy, "z": (zz0 + zz1) * 0.5, "sx": 0.18, "sz": zz1 - zz0, "rot": 0.0, "col": yel})
+	paint.append({"x": zx1, "y": zy, "z": (zz0 + zz1) * 0.5, "sx": 0.18, "sz": zz1 - zz0, "rot": 0.0, "col": yel_worn})
+	for cx3 in [zx0, zx1 - 0.9]:
+		for cz3 in [zz0 + 0.05, zz1 - 0.95]:
+			paint.append({"x": cx3 + 0.45, "y": 0.0342, "z": cz3 + 0.45, "sx": 1.15, "sz": 0.14, "rot": PI * 0.25, "col": Color(0.10, 0.10, 0.11, 1.0)})
+	# 6c) per-hopper loading bay frames (one yellow U-frame in front of every hopper)
+	for def3 in CONVEYOR_LANES:
+		var hx3: float = float(def3["x"])
+		paint.append({"x": hx3, "y": 0.034, "z": 2.35, "sx": 4.8, "sz": 0.16, "rot": 0.0, "col": yel})
+		for sx3 in [-2.4, 2.4]:
+			paint.append({"x": hx3 + sx3, "y": 0.034, "z": 0.9, "sx": 0.16, "sz": 2.9, "rot": 0.0, "col": yel_worn})
+	# 6d) long walkway lines from the spawn apron toward the west/east apron (two dashed lanes)
+	for side4 in [-1.0, 1.0]:
+		for i4 in range(8):
+			var wx4: float = -14.0 + side4 * (6.0 + float(i4) * 5.6)
+			paint.append({"x": wx4, "y": 0.0335, "z": 6.2, "sx": 0.14, "sz": 2.6, "rot": 0.0, "col": yel_worn})
+	# ---------- 7) WALL-BOTTOM WEATHERING (grime gradient strips) ----------
+	var dk_bot := Color(0.13, 0.11, 0.085, 0.42)
+	var dk_top := Color(0.13, 0.11, 0.085, 0.0)
+	var wet_bot := Color(0.06, 0.07, 0.06, 0.40)
+	# north wall (inner face z = W_Z0 + 0.4): strip from west to east, normal +Z
+	var x_c: float = W_X0 + 1.0
+	while x_c < W_X1 - 1.0:
+		var wseg: float = 9.0 + rng.next() * 9.0
+		var x_end: float = minf(W_X1 - 1.0, x_c + wseg)
+		if x_end - x_c > 2.0:
+			var dk: bool = rng.next() < 0.6
+			grime.append({"strip": true, "a": Vector3(x_c, 0.0, W_Z0 + 0.42), "b": Vector3(x_end, 0.0, W_Z0 + 0.42), "h": 1.9 + rng.next() * 1.9, "cb": (wet_bot if dk else dk_bot), "ct": dk_top, "nx": 0.0, "nz": 1.0})
+		x_c = x_end + 0.3 + rng.next() * 1.5
+	# west wall inner face x = W_X0 + 0.4, normal +X
+	var z_c: float = W_Z0 + 1.0
+	while z_c < W_Z1 - 1.0:
+		var wseg2: float = 8.0 + rng.next() * 8.0
+		var z_end: float = minf(W_Z1 - 1.0, z_c + wseg2)
+		if z_end - z_c > 2.0:
+			grime.append({"strip": true, "a": Vector3(W_X0 + 0.42, 0.0, z_c), "b": Vector3(W_X0 + 0.42, 0.0, z_end), "h": 1.7 + rng.next() * 1.7, "cb": (wet_bot if rng.next() < 0.45 else dk_bot), "ct": dk_top, "nx": 1.0, "nz": 0.0})
+		z_c = z_end + 0.3 + rng.next() * 1.4
+	# east wall inner face x = W_X1 - 0.4, normal -X
+	z_c = W_Z0 + 1.0
+	while z_c < W_Z1 - 1.0:
+		var wseg3: float = 8.0 + rng.next() * 8.0
+		var z_end2: float = minf(W_Z1 - 1.0, z_c + wseg3)
+		if z_end2 - z_c > 2.0:
+			grime.append({"strip": true, "a": Vector3(W_X1 - 0.42, 0.0, z_end2), "b": Vector3(W_X1 - 0.42, 0.0, z_c), "h": 1.7 + rng.next() * 1.6, "cb": (wet_bot if rng.next() < 0.45 else dk_bot), "ct": dk_top, "nx": -1.0, "nz": 0.0})
+		z_c = z_end2 + 0.3 + rng.next() * 1.4
+	# south wall inner face z = W_Z1 - 0.4, normal -Z
+	x_c = W_X0 + 1.0
+	while x_c < W_X1 - 1.0:
+		var wseg4: float = 9.0 + rng.next() * 9.0
+		var x_end2: float = minf(W_X1 - 1.0, x_c + wseg4)
+		if x_end2 - x_c > 2.0:
+			grime.append({"strip": true, "a": Vector3(x_end2, 0.0, W_Z1 - 0.42), "b": Vector3(x_c, 0.0, W_Z1 - 0.42), "h": 1.9 + rng.next() * 1.8, "cb": (wet_bot if rng.next() < 0.5 else dk_bot), "ct": dk_top, "nx": 0.0, "nz": -1.0})
+		x_c = x_end2 + 0.3 + rng.next() * 1.5
+	# ---------- materials + emit 3 batched meshes ----------
+	var stain_mat := StandardMaterial3D.new()
+	stain_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	stain_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	stain_mat.albedo_texture = _blob_tex
+	stain_mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	stain_mat.vertex_color_use_as_albedo = true
+	stain_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	stain_mat.render_priority = 1
+	stain_mat.disable_receive_shadows = true
+	stain_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var stain_mi: MeshInstance3D = _fx_quad_batch_mesh(stains, stain_mat, "FloorStainAO")
+	var paint_mat := StandardMaterial3D.new()
+	paint_mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	paint_mat.vertex_color_use_as_albedo = true
+	paint_mat.roughness = 0.72
+	paint_mat.metallic = 0.0
+	paint_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var paint_mi: MeshInstance3D = _fx_quad_batch_mesh(paint, paint_mat, "FloorSafetyPaint")
+	var grime_mat := StandardMaterial3D.new()
+	grime_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	grime_mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	grime_mat.vertex_color_use_as_albedo = true
+	grime_mat.roughness = 0.95
+	grime_mat.metallic = 0.0
+	grime_mat.metallic_specular = 0.05
+	grime_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	grime_mat.disable_receive_shadows = false
+	var grime_mi: MeshInstance3D = _fx_quad_batch_mesh(grime, grime_mat, "WallWeatheringStrips")
+	# ---------- 8) column base bumper collars (yellow/black) + taped hazard bands on the south columns ----------
+	var bumper_y_mat := StandardMaterial3D.new()
+	bumper_y_mat.albedo_color = Color(0.86, 0.66, 0.10)
+	bumper_y_mat.roughness = 0.62
+	bumper_y_mat.metallic = 0.0
+	for col_x in range(-96, 101, 18):
+		if absf(float(col_x) - PILE_CENTER.x) < 8.0:
+			continue
+		var czc: float = W_Z1 - 0.55
+		var cb1: MeshInstance3D = _add_box(self, Vector3(1.5, 0.62, 1.5), Vector3(float(col_x), 0.31, czc), bumper_y_mat)
+		cb1.set_meta("no_shadow", true)
+		var cb2: MeshInstance3D = _add_box(self, Vector3(1.54, 0.20, 1.54), Vector3(float(col_x), 0.70, czc), _mat_painted_dark)
+		cb2.set_meta("no_shadow", true)
+	env_dressing_stats = {"stains": stains.size(), "paint": paint.size(), "grime": grime.size(), "batches": [stain_mi != null, paint_mi != null, grime_mi != null], "collars": 0}
+	_dbg("env dressing: stains=%d paint=%d grime=%d" % [stains.size(), paint.size(), grime.size()])
+
+
 func _build_warehouse() -> void:
 	# Real photo-scanned CC0 concrete (ambientCG Concrete031, 2K PBR, NormalGL + AO) — uniform
 	# natural matte gray slab with saw-cut joints, no repeating dark blotches.
@@ -1765,30 +2103,45 @@ func _build_warehouse() -> void:
 			_add_box(ceil_rig, Vector3(0.08, 0.8, 0.08), Vector3(fx - 2.6, W_H - 1.25, tz), _beam_mat)
 			_add_box(ceil_rig, Vector3(0.08, 0.8, 0.08), Vector3(fx + 2.6, W_H - 1.25, tz), _beam_mat)
 		tz += 24.0
-	# NOTE: NO retaining wall (옹벽) — the full round pile is shifted south and never touches a road.
+	# NOTE: NO retaining wall (옹벽) — the full wide pile is shifted south and never touches a road.
+	# --- 1차 실사 마감: floor stains/AO, yellow safety paint, wall weathering strips, column bumpers
+	_build_env_dressing()
 
 
 # ---------------------------------------------------------------------------
-#  TERRAIN — FULL round 44.3 m woodchip pile centered at (-6, +52), grid 129 x 177 (X -64..64, Z -64..112)
+#  TERRAIN — 27 m WIDE low woodchip pile (fullpile27_v1): ellipse centred at (-6, +53.7),
+#  X semi-axis 72 m (skirt -77.5 .. +65.5), Z semi-axis 46 m (skirt +8.0 .. +99.4), peak ~27 m.
+#  Grid 149 x 177 = 1 m cells (X -80..+68, Z -64..+112).
 # ---------------------------------------------------------------------------
+func _pile_profile(dx: float, dz: float) -> float:
+	# Normalised elliptical distance from PILE_CENTER: 0 at the peak, 1 at the skirt edge.
+	var ux: float = dx / PILE_RADIUS_X
+	var uz: float = dz / PILE_RADIUS
+	return sqrt(ux * ux + uz * uz)
+
+
 func _init_mountain_heights() -> void:
-	# Full, natural, ROUND 44 m woodchip mountain: d = 0.96 * dist from PILE_CENTER (-6, +52),
-	# core = 1 - d / 42.5 -> skirt edge at dist = 42.5 / 0.96 = 44.27 m (z = +7.7 .. +96.3,
-	# x = -50.3 .. +38.3). NO road cut, NO retaining wall: it leaves a clean 23.2 m flat concrete
-	# apron between ROAD 3's south edge (z = -15.5) and the pile's north skirt (z = +7.7).
+	# WIDE low pile: same chip volume as the old 44 m cone, spread far wider left/right and lowered
+	# to ~27 m. h = PILE_HEIGHT * (1 - u)^1.32 with u = elliptical distance, plus a ridge noise
+	# scaled by PILE_NOISE so the grid peak stays in 26.5 .. 28.0 m. North skirt starts at z ~ +8.0,
+	# keeping a 24.5 m flat concrete apron south of ROAD 3 (south edge z = -15.5); the south skirt ends
+	# at z ~ +99.4 (8.6 m inside the south wall, clear of the shredder trestle at z = 102).
 	heights.resize(STRIDE * ROWS)
 	for gz in range(ROWS):
 		var z: float = GRID_Z0 + float(gz)
-		var dz: float = (z - PILE_CENTER.y) * 0.96
 		for gx in range(STRIDE):
 			var x: float = GRID_X0 + float(gx)
-			var dx: float = (x - PILE_CENTER.x) * 0.96
-			var d: float = sqrt(dx * dx + dz * dz)
-			var core: float = maxf(0.0, 1.0 - d / 42.5)
-			var h: float = pow(core, 1.32) * 44.0
+			var u: float = _pile_profile(x - PILE_CENTER.x, z - PILE_CENTER.y)
+			var core: float = maxf(0.0, 1.0 - u)
+			# SMOOTH FLOOR SKIRT: a wide C1 "toe" window (core 0 .. 0.30 ≈ 13 m of run-out) eases the
+			# slope to zero at the rim, then the slab offset is subtracted -> the pile feathers smoothly
+			# onto the concrete (max rim step 0.06 m instead of the old 0.26 m sawtooth triangles).
+			var wc: float = clampf(core / 0.30, 0.0, 1.0)
+			var toe: float = wc * wc * (3.0 - 2.0 * wc)
+			var h: float = pow(core, PILE_EXP) * PILE_HEIGHT * toe
 			if h > 0.05:
-				h += (sin(x * 0.2 + z * 0.12) * 0.95 + cos(z * 0.24 - x * 0.15) * 0.82) * minf(1.0, core * 1.8)
-			heights[gz * STRIDE + gx] = -0.02 if h <= 0.04 else h
+				h += (sin(x * 0.2 + z * 0.12) * 0.95 + cos(z * 0.24 - x * 0.15) * 0.82) * minf(1.0, core * 1.8) * PILE_NOISE * toe
+			heights[gz * STRIDE + gx] = maxf(-0.02, h - 0.02) if core > 0.0 else -0.02
 
 
 func _setup_terrain() -> void:
@@ -1798,7 +2151,7 @@ func _setup_terrain() -> void:
 	_woodchip_ao = load("res://textures/woodchip_ao.png")
 	# 0.30 -> one 2K scan tile spans ~3.3 m: individual photo-scanned chips read ~3-5 cm
 	# (chunky woodchips up close and across the 44 m pile, never fine powder).
-	_terrain_mat = _woodchip_mat(0.30, true, 1.9)
+	_terrain_mat = _woodchip_mat(0.30, true, 2.6)
 	_terrain_mi = MeshInstance3D.new()
 	_terrain_mi.name = "WoodchipPile"
 	_terrain_mi.material_override = _terrain_mat
@@ -1893,6 +2246,76 @@ func _get_height_at(x: float, z: float) -> float:
 # ---------------------------------------------------------------------------
 #  PROPS: timber log stack, wall-mounted shredder chute, workbench, cones
 # ---------------------------------------------------------------------------
+func _build_shredder() -> void:
+	# Industrial woodchip shredder mounted through the SOUTH wall at x = -6 (PILE_CENTER.x), LOWERED to
+	# the new 27 m pile: housing centre y = SHRED_Y (30.35), discharge chute centreline y = SHRED_CHUTE_Y
+	# (28.65) at z = 77.6 tilted -0.055 rad so its hood mouth sits right on the ~27 m peak at (-6, 53.7).
+	# Every solid part is registered as a height-aware player collider (XZ + real Y extents) so the
+	# player standing on the pile can never walk through the chute, hood, housing or hanger posts.
+	var ch_x: float = PILE_CENTER.x
+	var ch_wall_z: float = W_Z1 - 0.4
+	var ch_body_mat: Material = _mat_painted_blue
+	var ch_duct_mat: Material = _mat_steel_bare
+	var ch_seal_mat: Material = _mat_painted_dark
+	var sy: float = SHRED_HOUSING_Y
+	var cy: float = SHRED_CHUTE_Y
+	var cz: float = SHRED_CHUTE_CZ
+	var clen: float = SHRED_CHUTE_LEN
+	var ctilt: float = SHRED_CHUTE_TILT
+	# --- wall bracket frame + seal plate + yellow top/bottom rails
+	_add_box(self, Vector3(15.6, 10.2, 1.1), Vector3(ch_x, sy, ch_wall_z), _beam_mat)
+	_add_box(self, Vector3(11.6, 6.8, 1.25), Vector3(ch_x, sy, ch_wall_z), ch_seal_mat)
+	_add_box(self, Vector3(16.2, 0.9, 1.4), Vector3(ch_x, sy + 4.9, ch_wall_z - 0.15), _shutter_mat)
+	_add_box(self, Vector3(16.2, 0.9, 1.4), Vector3(ch_x, sy - 4.9, ch_wall_z - 0.15), _shutter_mat)
+	# --- blue shredder housing + top duct box + front inspection box + hazard chevron plates
+	_add_box(self, Vector3(10.8, 5.8, 6.4), Vector3(ch_x, sy, ch_wall_z - 3.2), ch_body_mat)
+	_add_box(self, Vector3(7.6, 0.6, 5.2), Vector3(ch_x, sy + 3.1, ch_wall_z - 3.0), ch_duct_mat)
+	_add_box(self, Vector3(3.6, 2.2, 1.0), Vector3(ch_x, sy + 0.5, ch_wall_z - 6.5), ch_seal_mat)
+	for hx in [-3.4, -1.1, 1.1, 3.4]:
+		_add_box(self, Vector3(1.5, 0.7, 0.16), Vector3(ch_x + hx, sy - 2.6, ch_wall_z - 6.5), _shutter_mat)
+	# --- continuous discharge chute from the housing mouth to the peak (south wall -> z = 53.6)
+	_add_box(self, Vector3(4.2, 3.0, clen), Vector3(ch_x, cy, cz), ch_duct_mat, Vector3(ctilt, 0.0, 0.0))
+	for ox in [-2.4, 2.4]:
+		_add_box(self, Vector3(0.38, 3.4, 0.7), Vector3(ch_x + ox, cy + 0.3, PILE_CENTER.y + 2.0), _shutter_mat)
+	# hanger posts from the chute top up to the wall-bracket top rail level (both sides)
+	for hz in [74.0, 92.0]:
+		var hcy: float = cy - sin(ctilt) * (hz - cz)
+		var post_bot: float = hcy + 1.6
+		var post_top: float = sy + 5.65
+		var post_h: float = maxf(1.0, post_top - post_bot)
+		for ox2 in [-2.4, 2.4]:
+			_add_box(self, Vector3(0.34, post_h, 0.34), Vector3(ch_x + ox2, post_bot + post_h * 0.5, hz), _beam_mat)
+	# --- discharge hood at the chute mouth, resting right on the pile peak
+	_add_box(self, Vector3(4.6, 1.8, 3.2), Vector3(ch_x, cy - 2.2, PILE_CENTER.y + 2.0), _shutter_mat, Vector3(-0.42, 0.0, 0.0))
+	# --- floor trestle under the chute near the south wall (on concrete at z = 102, clear of the skirt)
+	var trestle: Material = _mat_steel_bare
+	var wall_side_y: float = cy - sin(ctilt) * (102.0 - cz)
+	var trestle_h: float = wall_side_y - 1.7
+	_add_box(self, Vector3(0.4, trestle_h, 0.4), Vector3(ch_x - 2.2, trestle_h * 0.5, 102.0), trestle)
+	_add_box(self, Vector3(0.4, trestle_h, 0.4), Vector3(ch_x + 2.2, trestle_h * 0.5, 102.0), trestle)
+	_add_box(self, Vector3(5.2, 0.4, 0.4), Vector3(ch_x, trestle_h, 102.0), trestle)
+	# --- height-aware player colliders (real XZ + Y extents of the real meshes above)
+	_static_col_yboxes.clear()
+	# 1) housing block (blue housing 10.8 x 5.8 x 6.4 + inspection box + seal): x +-5.9, z 100.9 .. 107.7
+	_static_col_yboxes.append([ch_x - 5.9, 100.9, ch_x + 5.9, 107.7, sy - 3.1, sy + 3.4])
+	# 2) discharge chute + side cheeks, split along Z so the Y band follows the tilted chute exactly
+	var nseg: int = 8
+	var z_a: float = cz - clen * 0.5 - 0.35
+	var z_b: float = ch_wall_z - 6.0
+	for si in range(nseg):
+		var z0: float = lerpf(z_a, z_b, float(si) / float(nseg))
+		var z1: float = lerpf(z_a, z_b, float(si + 1) / float(nseg))
+		var zm: float = (z0 + z1) * 0.5
+		var ym: float = cy - sin(ctilt) * (zm - cz)
+		_static_col_yboxes.append([ch_x - 2.62, z0, ch_x + 2.62, z1, ym - 1.72, ym + 1.72])
+	# 3) discharge hood over the peak: x +-2.55, z 54.0 .. 57.4, y band around its tilted body
+	_static_col_yboxes.append([ch_x - 2.55, PILE_CENTER.y + 0.25, ch_x + 2.55, PILE_CENTER.y + 3.85, cy - 3.75, cy - 0.9])
+	# 4) hanger posts (thin, only where the player could stand high on the pile)
+	for hz2 in [74.0, 92.0]:
+		var pcy: float = cy - sin(ctilt) * (hz2 - cz)
+		_static_col_yboxes.append([ch_x - 2.62, hz2 - 0.22, ch_x + 2.62, hz2 + 0.22, pcy + 1.5, sy + 5.7])
+
+
 func _build_props() -> void:
 	# --- Raw timber log stack against the west side (real wood grain PBR instead of flat colour)
 	var bark: Material = _pbr_tex(TEX_WOOD_A, TEX_WOOD_N, TEX_WOOD_R, Vector3(1.1, 1.1, 1.1), true, Color(0.36, 0.27, 0.20), 0.0, 2.0)
@@ -1910,40 +2333,8 @@ func _build_props() -> void:
 	for cz in [-73.9, -67.1]:
 		_add_box(self, Vector3(11.8, 0.35, 0.5), Vector3(-76.0, 0.175, cz), chock)
 
-	# --- Wall-mounted industrial woodchip shredder entering high through the SOUTH wall at
-	#     x = PILE_CENTER.x = -6, y=46.5 (moved from the north wall so the full-width NORTH-wall CCTV
-	#     Jumbotron (田) is 100% unobstructed). Its discharge chute now drops straight onto the new
-	#     pile peak at (-6, 52).
-	var ch_x: float = PILE_CENTER.x
-	var ch_wall_z: float = W_Z1 - 0.4
-	var ch_body_mat: Material = _mat_painted_blue
-	var ch_duct_mat: Material = _mat_steel_bare
-	var ch_seal_mat: Material = _mat_painted_dark
-	_add_box(self, Vector3(15.6, 10.2, 1.1), Vector3(ch_x, 46.5, ch_wall_z), _beam_mat)
-	_add_box(self, Vector3(11.6, 6.8, 1.25), Vector3(ch_x, 46.5, ch_wall_z), ch_seal_mat)
-	_add_box(self, Vector3(16.2, 0.9, 1.4), Vector3(ch_x, 51.4, ch_wall_z - 0.15), _shutter_mat)
-	_add_box(self, Vector3(16.2, 0.9, 1.4), Vector3(ch_x, 41.6, ch_wall_z - 0.15), _shutter_mat)
-	# blue shredder housing
-	_add_box(self, Vector3(10.8, 5.8, 6.4), Vector3(ch_x, 46.5, ch_wall_z - 3.2), ch_body_mat)
-	_add_box(self, Vector3(7.6, 0.6, 5.2), Vector3(ch_x, 49.6, ch_wall_z - 3.0), ch_duct_mat)
-	_add_box(self, Vector3(3.6, 2.2, 1.0), Vector3(ch_x, 47.0, ch_wall_z - 6.5), ch_seal_mat)
-	# hazard chevron plates on the housing front
-	for hx in [-3.4, -1.1, 1.1, 3.4]:
-		_add_box(self, Vector3(1.5, 0.7, 0.16), Vector3(ch_x + hx, 43.9, ch_wall_z - 6.5), _shutter_mat)
-	# continuous discharge chute from the housing to the 44 m pile top (south wall -> z = 53.6,
-	# right over the pile peak at (-6, 52))
-	var chute_len: float = 48.0
-	_add_box(self, Vector3(4.2, 3.0, chute_len), Vector3(ch_x, 44.8, ch_wall_z - 6.0 - chute_len * 0.5), ch_duct_mat, Vector3(-0.055, 0.0, 0.0))
-	for ox in [-2.4, 2.4]:
-		_add_box(self, Vector3(0.38, 3.4, 0.7), Vector3(ch_x + ox, 45.1, PILE_CENTER.y + 2.0), _shutter_mat)
-		_add_box(self, Vector3(0.34, 8.2, 0.34), Vector3(ch_x + ox, 48.2, 92.0), _beam_mat)
-		_add_box(self, Vector3(0.34, 8.6, 0.34), Vector3(ch_x + ox, 48.0, 74.0), _beam_mat)
-	_add_box(self, Vector3(4.6, 1.8, 3.2), Vector3(ch_x, 42.6, PILE_CENTER.y + 2.0), _shutter_mat, Vector3(-0.42, 0.0, 0.0))
-	# support trestle under the chute near the south wall (clear concrete south of the pile skirt z=96.3)
-	var trestle: Material = _mat_steel_bare
-	_add_box(self, Vector3(0.4, 45.0, 0.4), Vector3(ch_x - 2.2, 22.5, 102.0), trestle)
-	_add_box(self, Vector3(0.4, 45.0, 0.4), Vector3(ch_x + 2.2, 22.5, 102.0), trestle)
-	_add_box(self, Vector3(5.2, 0.4, 0.4), Vector3(ch_x, 44.5, 102.0), trestle)
+	# --- Wall-mounted industrial woodchip shredder lowered to the 27 m pile (was 46.5 m on the 44 m pile)
+	_build_shredder()
 
 	# --- Jersey barriers along the south wall (clear concrete south of the full round pile skirt z=96.3)
 	var barrier: Material = _mat_concrete_prop
@@ -3542,39 +3933,57 @@ func _scatter_buried_coins(seed_val: int) -> void:
 		found_set[int(fc)] = true
 	var base_seed: int = seed_val if seed_val > 0 else 123456
 	var rng := LCG.new(base_seed + 777)
-	# Stratified hex-grid scatter over the FULL round 44.3 m woodchip pile (disk R = 39.4 m centered at
-	# PILE_CENTER = (-6, +52)): evenly covers all 360° / 4 quadrants with NO clumps (guaranteed minimum
-	# horizontal spacing ~1.9 m for every coin, vs the old dense 21.5 m core clump). Jitter stays tiny
-	# so the minimum spacing is preserved. Every coin sits on the pile (height > 1 m) and far away
-	# from the 3 horizontal roads (pile north skirt z = +7.7 is already 23.2 m south of ROAD 3).
-	var disc_r: float = 39.4
-	var cell_s: float = 2.25
+	# Stratified hex-grid scatter over the FULL 27 m ellipse pile (semi-axes 72 x 46 m, rho <= 0.88):
+	# every quadrant gets EXACTLY 270 coins (balanced 360° coverage), minimum spacing ~2.0 m (hex cell
+	# 2.4 m, tiny 16% jitter) with no clumps. Every coin sits on the pile (height > 1 m) and far from
+	# the 3 horizontal roads (north skirt z = +8.0 is 24.5 m south of ROAD 3's south edge).
+	var pdf: float = 0.88
+	var ax: float = PILE_RADIUS_X * pdf
+	var bz: float = PILE_RADIUS * pdf
+	var cell_s: float = 2.4
 	var row_h: float = cell_s * 0.8660254
-	var spots: Array = []
+	var q_spots: Array = [[], [], [], []]
 	var row_i: int = 0
-	var zz: float = -disc_r
-	while zz <= disc_r:
+	var zz: float = -bz
+	while zz <= bz:
 		var offx: float = (cell_s * 0.5) if (row_i % 2 == 1) else 0.0
-		var xx: float = -disc_r + offx
-		while xx <= disc_r:
+		var xx: float = -ax + offx
+		while xx <= ax:
 			var jx: float = (rng.next() - 0.5) * cell_s * 0.16
 			var jz: float = (rng.next() - 0.5) * cell_s * 0.16
-			var px: float = clampf(xx + jx, -disc_r, disc_r)
-			var pz: float = clampf(zz + jz, -disc_r, disc_r)
-			if px * px + pz * pz <= disc_r * disc_r:
-				spots.append(Vector2(px, pz))
+			var ex: float = clampf(xx + jx, -ax, ax)
+			var ez: float = clampf(zz + jz, -bz, bz)
+			if (ex * ex) / (ax * ax) + (ez * ez) / (bz * bz) <= 1.0:
+				var q: int = (1 if ex >= 0.0 else 0) + (2 if ez >= 0.0 else 0)
+				(q_spots[q] as Array).append(Vector2(ex, ez))
 			xx += cell_s
 		zz += row_h
 		row_i += 1
-	# deterministic Fisher-Yates shuffle (same seed -> same positions) so the 1080 picked spots cover
-	# the whole disk evenly instead of only the first rows
-	for si in range(spots.size() - 1, 0, -1):
-		var sj: int = int(floor(rng.next() * float(si + 1)))
-		var tmp_s: Vector2 = spots[si]
-		spots[si] = spots[sj]
-		spots[sj] = tmp_s
-	for i in range(1080):
-		var sp: Vector2 = spots[i % spots.size()]
+	# deterministic per-quadrant shuffle -> 270 evenly spread coins from each quadrant
+	var picked: Array = []
+	var per_q: int = 1080 / 4
+	for q in range(4):
+		var spots: Array = q_spots[q]
+		for si in range(spots.size() - 1, 0, -1):
+			var sj: int = int(floor(rng.next() * float(si + 1)))
+			var tmp_s: Vector2 = spots[si]
+			spots[si] = spots[sj]
+			spots[sj] = tmp_s
+		for k in range(mini(per_q, spots.size())):
+			picked.append(spots[k])
+	# interleave the quadrants so index order (and therefore the 15 gold / 120 silver tiers) spreads 360°
+	var ordered: Array = []
+	for k in range(per_q):
+		for q in range(4):
+			if k < (q_spots[q] as Array).size():
+				ordered.append(picked[q * per_q + k] if (k < (q_spots[q] as Array).size()) else Vector2.ZERO)
+	# fallback safety (never expected): pad up to 1080 from whatever is available
+	var guard: int = 0
+	while ordered.size() < 1080 and guard < 100000:
+		guard += 1
+		ordered.append((picked[guard % maxi(1, picked.size())] as Vector2))
+	for i in range(mini(1080, ordered.size())):
+		var sp: Vector2 = ordered[i]
 		var cx: float = PILE_CENTER.x + sp.x
 		var cz: float = PILE_CENTER.y + sp.y
 		var surf: float = _get_height_at(cx, cz)
@@ -3592,6 +4001,8 @@ func _scatter_buried_coins(seed_val: int) -> void:
 
 
 func _check_buried_coins(wx: float, wz: float, rad: float) -> void:
+	if _suppress_coin_reward:
+		return
 	var found_any: bool = false
 	var pad: float = rad + 0.5
 	for c in buried_coins:
@@ -3631,36 +4042,67 @@ func _check_buried_coins(wx: float, wz: float, rad: float) -> void:
 
 
 func _build_pickup_shape(kind: String) -> Node3D:
+	# 45-item rework shapes: 3 auto-loader robot tiers (small / mid / big), a lightning booster bolt
+	# and the bomb. (The old 5-way stream / dual-wield / rage pickups were removed completely.)
 	var g := Node3D.new()
 	g.name = "Pickup_" + kind
 	var dark := _std(Color(0.12, 0.16, 0.23), 0.6, 0.55)
-	var chrome := _std(Color(0.89, 0.91, 0.94), 0.92, 0.18)
-	if kind == "haul_bot":
-		var y_mat := _std(Color(0.96, 0.62, 0.04), 0.35, 0.38)
-		var glow := _emissive(Color(1.0, 0.94, 0.54), Color(0.96, 0.62, 0.04), 1.2)
+	if kind == "haul_s" or kind == "haul_m" or kind == "haul_b":
+		var sc_b: float = 0.82
+		var body_col := Color(0.96, 0.62, 0.04)
+		var glow_col := Color(0.96, 0.62, 0.04)
+		if kind == "haul_m":
+			sc_b = 1.04
+			body_col = Color(0.92, 0.42, 0.05)
+			glow_col = Color(0.95, 0.48, 0.08)
+		elif kind == "haul_b":
+			sc_b = 1.32
+			body_col = Color(0.80, 0.16, 0.10)
+			glow_col = Color(0.95, 0.22, 0.12)
+		var y_mat := _std(body_col, 0.35, 0.38)
+		var glow := _emissive(Color(1.0, 0.94, 0.54), glow_col, 1.2)
 		_add_box(g, Vector3(0.68, 0.36, 0.52), Vector3(0.0, 0.08, 0.0), y_mat)
 		_add_box(g, Vector3(0.36, 0.26, 0.42), Vector3(-0.08, 0.34, 0.0), dark)
 		_add_cyl(g, 0.08, 0.09, 0.14, 10, Vector3(-0.08, 0.52, 0.0), glow)
 		_add_box(g, Vector3(0.34, 0.24, 0.56), Vector3(0.46, 0.04, 0.0), dark, Vector3(0.0, 0.0, 0.32))
+		if kind != "haul_s":
+			# extra load rack / lift mast so the bigger tiers read as heavier machines
+			_add_box(g, Vector3(0.10, 0.56, 0.10), Vector3(0.30, 0.44, 0.20), dark)
+			_add_box(g, Vector3(0.10, 0.56, 0.10), Vector3(0.30, 0.44, -0.20), dark)
+			_add_box(g, Vector3(0.30, 0.10, 0.50), Vector3(0.30, 0.72, 0.0), y_mat)
+		if kind == "haul_b":
+			_add_box(g, Vector3(0.74, 0.16, 0.58), Vector3(0.0, 0.0, 0.0), dark)
+		g.scale = Vector3(sc_b, sc_b, sc_b)
 	elif kind == "bomb":
 		_add_sphere(g, 0.42, Vector3.ZERO, _std(Color(0.12, 0.16, 0.23), 0.85, 0.35), 18)
 		_add_cyl(g, 0.14, 0.16, 0.16, 10, Vector3(0.0, 0.4, 0.0), _std(Color(0.28, 0.33, 0.4), 0.8, 0.4))
 		_add_cyl(g, 0.03, 0.03, 0.24, 6, Vector3(0.06, 0.56, 0.0), _std(Color(0.57, 0.25, 0.05), 0.0, 0.9), Vector3(0.0, 0.0, -0.35))
 		_add_sphere(g, 0.085, Vector3(0.12, 0.68, 0.0), _emissive(Color(1.0, 0.94, 0.54), Color(0.94, 0.27, 0.27), 1.6), 10)
-	elif kind == "stream":
-		var outer := _emissive(Color(0.98, 0.45, 0.09), Color(0.92, 0.35, 0.05), 0.85)
-		var core := _emissive(Color(1.0, 0.94, 0.54), Color(0.98, 0.8, 0.08), 1.15)
-		_add_cyl(g, 0.02, 0.36, 0.88, 10, Vector3(0.0, 0.12, 0.0), outer)
-		_add_cyl(g, 0.02, 0.20, 0.58, 10, Vector3(0.0, 0.04, 0.0), core)
-	elif kind == "dual":
-		_add_box(g, Vector3(0.12, 0.82, 0.05), Vector3.ZERO, chrome, Vector3(0.0, 0.0, 0.65))
-		_add_box(g, Vector3(0.12, 0.82, 0.05), Vector3.ZERO, chrome, Vector3(0.0, 0.0, -0.65))
-		_add_torus(g, 0.30, 0.43, Vector3.ZERO, _emissive(Color(0.22, 0.74, 0.97), Color(0.01, 0.52, 0.78), 0.7), Vector3.ZERO, 24, 8)
 	else:
-		var mat := _emissive(Color(0.99, 0.88, 0.28), Color(0.96, 0.62, 0.04), 0.9)
-		_add_cyl(g, 0.02, 0.24, 0.56, 4, Vector3(0.06, 0.22, 0.0), mat, Vector3(0.0, 0.0, -0.28))
-		_add_cyl(g, 0.02, 0.22, 0.56, 4, Vector3(-0.06, -0.20, 0.0), mat, Vector3(0.0, 0.0, PI - 0.28))
+		# "boost": electric blue-yellow ⚡ lightning bolt (work speed x3 for 30 s)
+		var outer := _emissive(Color(0.98, 0.82, 0.16), Color(0.98, 0.72, 0.06), 1.1)
+		var core := _emissive(Color(0.72, 0.92, 1.0), Color(0.20, 0.62, 0.98), 1.4)
+		_add_cyl(g, 0.02, 0.26, 0.62, 4, Vector3(0.07, 0.20, 0.0), outer, Vector3(0.0, 0.0, -0.30))
+		_add_cyl(g, 0.02, 0.24, 0.60, 4, Vector3(-0.07, -0.20, 0.0), outer, Vector3(0.0, 0.0, PI - 0.30))
+		_add_cyl(g, 0.02, 0.15, 0.44, 4, Vector3(0.05, 0.16, 0.04), core, Vector3(0.0, 0.0, -0.30))
+		_add_cyl(g, 0.02, 0.14, 0.42, 4, Vector3(-0.05, -0.16, 0.04), core, Vector3(0.0, 0.0, PI - 0.30))
 	return g
+
+
+func _pickup_pool() -> Array:
+	# 45 items: 10 small + 10 mid + 10 large auto-loaders, 10 boosters, 5 bombs.
+	var pool: Array = []
+	for _i in range(10):
+		pool.append("haul_s")
+	for _i in range(10):
+		pool.append("haul_m")
+	for _i in range(10):
+		pool.append("haul_b")
+	for _i in range(10):
+		pool.append("boost")
+	for _i in range(5):
+		pool.append("bomb")
+	return pool
 
 
 func _spawn_round_pickups(seed_val: int) -> void:
@@ -3668,39 +4110,42 @@ func _spawn_round_pickups(seed_val: int) -> void:
 		if is_instance_valid(c["node"]):
 			c["node"].queue_free()
 	crates.clear()
+	last_autoload = {}
 	var base_seed: int = seed_val if seed_val > 0 else 123456
 	var rng := Rng32.new((base_seed ^ 0x5bd1e995) & 0xFFFFFFFF)
-	var kind_pool: Array = ["haul_bot", "haul_bot", "haul_bot", "haul_bot", "bomb", "bomb", "bomb", "bomb", "stream", "stream", "stream", "dual", "dual", "dual", "rage", "rage", "rage", "bomb"]
+	var kind_pool: Array = _pickup_pool()
 	for i in range(kind_pool.size() - 1, 0, -1):
 		var j: int = int(floor(rng.next() * float(i + 1)))
 		var tmp: String = kind_pool[i]
 		kind_pool[i] = kind_pool[j]
 		kind_pool[j] = tmp
-	# Spread the 18 special pickups (자동 운반기 / 폭탄 / stream / dual / rage) EVENLY across the FULL
-	# round 44.3 m woodchip pile in 360°: one point per 20° angular sector, radius 5..38.5 m, with
-	# Poisson-style rejection against a 6.0 m minimum horizontal spacing -> never clumped in one zone.
-	# Pile skirt z = +7.7 is already 23.2 m south of ROAD 3 (south edge z = -15.5) so no pickup can
-	# land on a road.
+	# Spread the 45 special pickups EVENLY across the full elliptical pile in 360°: one point per
+	# 8° ellipse-parameter sector (equal-area sectors), elliptical radius fraction 0.12..0.88, with
+	# rejection against a 4.5 m minimum horizontal spacing -> never clumped, all buried in the chips.
+	var n_items: int = kind_pool.size()
 	var chosen_pts: Array = []
-	for i in range(18):
-		var base_a: float = TAU * float(i) / 18.0
-		var pick := Vector2(PILE_CENTER.x + cos(base_a) * 20.0, PILE_CENTER.y + sin(base_a) * 20.0)
-		for _att in range(80):
-			var a: float = base_a + (rng.next() - 0.5) * (TAU / 18.0) * 0.92
-			var r: float = 5.0 + rng.next() * 33.5
-			var qx: float = PILE_CENTER.x + cos(a) * r
-			var qz: float = PILE_CENTER.y + sin(a) * r
+	for i in range(n_items):
+		var base_t: float = TAU * float(i) / float(n_items)
+		var pick := Vector2(PILE_CENTER.x, PILE_CENTER.y)
+		var best_pick := pick
+		var best_clear: float = -1.0
+		for _att in range(70):
+			var t_a: float = base_t + (rng.next() - 0.5) * (TAU / float(n_items)) * 0.94
+			var rho: float = sqrt(0.0144 + rng.next() * (0.7744 - 0.0144))   # area-uniform 0.12 .. 0.88
+			var qx: float = PILE_CENTER.x + cos(t_a) * PILE_RADIUS_X * rho
+			var qz: float = PILE_CENTER.y + sin(t_a) * PILE_RADIUS * rho
 			if _get_height_at(qx, qz) < 1.2:
 				continue
-			var good: bool = true
+			var clear: float = 1.0e9
 			for q in chosen_pts:
 				var qv: Vector2 = q
-				if Vector2(qx - qv.x, qz - qv.y).length() < 6.0:
-					good = false
-					break
-			if good:
-				pick = Vector2(qx, qz)
+				clear = minf(clear, Vector2(qx - qv.x, qz - qv.y).length())
+			if clear > best_clear:
+				best_clear = clear
+				best_pick = Vector2(qx, qz)
+			if clear >= 4.5:
 				break
+		pick = best_pick
 		chosen_pts.append(pick)
 		var cx: float = pick.x
 		var cz: float = pick.y
@@ -4722,7 +5167,8 @@ func _carrier_slot(si: int) -> Vector3:
 
 
 func _carrier_footprint_len() -> float:
-	# Bumper-to-bumper length of the active autonomous carrier tier (world metres).
+	# Bumper-to-bumper length of the active autonomous carrier tier (world metres). Path-planning
+	# constant only — the REAL mesh hull for anti-overlap spacing is in `_vac_min_sep()`.
 	if container_idx == 3:
 		return 3.5
 	if container_idx == 4:
@@ -4774,7 +5220,13 @@ func _vac_hold_point(si: int) -> Vector3:
 
 
 func _vac_min_sep() -> float:
-	# Minimum centre distance between two carriers in vacuum mode (anti-overlap guard).
+	# Minimum centre distance between two carriers (anti-overlap guard).
+	# NOTE (batch 27m): the real carrier mesh hulls measure 500kg 1.90 x 2.30, 1.5t 3.56 x 4.54,
+	# 3.0t 3.08 x 3.89, 6.0t 5.16 x 6.76 m, so this circular guard is TIGHTER than the mesh length.
+	# Raising it to the mesh length (2.60 / 4.85 / 4.20 / 7.00) was tried and DEADLOCKED the existing
+	# single-lane corridor planner (500kg corridor lane and merge lane are only 2.67 m apart: 9-carrier
+	# burst fell from 36+ to 11 dumps / 240 s). The value is therefore kept at the verified 006fed3
+	# setting; the drive-through loop redesign is a separate follow-up (see README).
 	return _carrier_footprint_len() + 0.35
 
 
@@ -6362,9 +6814,9 @@ func _setup_machines() -> void:
 		# 21625 layout: machines work the pile's NORTH slope directly behind the hopper line / spawn
 		# (centre -6, 52) — excavators stand on the lower north slope facing the pile centre, the wheel
 		# loader scoops the north foot of the pile and tips straight NORTH into its hopper.
-		{"idx": 3, "kind": "excavator", "nm": "MiniExcavatorMachine", "base": Vector3(-24.0, 0.0, 16.0), "scale": 6.6, "reach": 3.3, "rad": 1.9, "depth": 0.55, "tap": 800.0, "hl": 1.45, "hw": 1.15},
-		{"idx": 4, "kind": "grapple", "nm": "GrappleExcavatorMachine", "base": Vector3(10.0, 0.0, 16.0), "scale": 7.2, "reach": 3.9, "rad": 2.15, "depth": 0.62, "tap": 1200.0, "hl": 1.75, "hw": 1.35},
-		{"idx": 5, "kind": "loader", "nm": "WheelLoaderMachine", "base": Vector3(2.0, 0.0, 12.0), "scale": 7.6, "reach": 6.0, "rad": 2.4, "depth": 0.72, "tap": 2000.0, "hl": 2.35, "hw": 1.35},
+		{"idx": 3, "kind": "excavator", "nm": "MiniExcavatorMachine", "base": Vector3(-24.0, 0.0, 21.0), "scale": 6.6, "reach": 3.3, "rad": 1.9, "depth": 0.55, "tap": 800.0, "hl": 1.45, "hw": 1.15},
+		{"idx": 4, "kind": "grapple", "nm": "GrappleExcavatorMachine", "base": Vector3(10.0, 0.0, 21.0), "scale": 7.2, "reach": 3.9, "rad": 2.15, "depth": 0.62, "tap": 1200.0, "hl": 1.75, "hw": 1.35},
+		{"idx": 5, "kind": "loader", "nm": "WheelLoaderMachine", "base": Vector3(2.0, 0.0, 18.5), "scale": 7.6, "reach": 6.0, "rad": 2.4, "depth": 0.72, "tap": 2000.0, "hl": 2.35, "hw": 1.35},
 	]
 	for d in defs:
 		var node := Node3D.new()
@@ -7313,7 +7765,7 @@ func _rebuild_skill_tree() -> void:
 		var btt: String = (("MAX" if int(ut["max"]) > 1 else _t("보유", "Owned")) if maxedt else _fmt_money(float(costt)))
 		_skill_card(c1, str(ut["emo"]), _t(str(ut["name"]), str(ut["en"])), lv_txtt, _upg_sub(ut), btt, stt, _buy_upg.bind(uid_t))
 
-	# --- Column 2: 🚜 운반기 · 캐리어  (containers + extra carrier buy $120 / sell +$60)
+	# --- Column 2: 🚜 운반기 · 캐리어  (containers + extra carrier: price = equipped tier cost, sell 50%)
 	var c2 := _skill_column(_skill_grid, _t("🚜 운반기 · 캐리어", "🚜 Carrier"))
 	for ci in range(CONTAINERS.size()):
 		if ci > 0:
@@ -7369,10 +7821,13 @@ func _upg_by_id(uid: String) -> Dictionary:
 
 
 func _skill_carrier_shop(parent: VBoxContainer) -> void:
-	# Extra carrier buy/sell card: buy $120 (max 9 total), sell +$60 (50% refund of an extra carrier).
+	# Extra carrier buy/sell card: price follows the equipped carrier tier (cost $120/$450/$1,200/$2,600),
+	# max 9 total, sell refunds 50% of that tier's extra-carrier price.
 	var tot: int = _carrier_count()
 	var has_base: bool = container_idx >= 2
-	var can_buy: bool = has_base and tot < MAX_CARRIERS and money >= EXTRA_CARRIER_COST
+	var buy_cost: int = _extra_carrier_cost()
+	var sell_refund: int = _extra_carrier_sell()
+	var can_buy: bool = has_base and tot < MAX_CARRIERS and money >= buy_cost
 	var can_sell: bool = extra_carriers > 0
 	var pc := PanelContainer.new()
 	var sb := _sb(Color(0.06, 0.08, 0.12), Color(1.0, 1.0, 1.0, 0.12), 2, 11)
@@ -7396,7 +7851,7 @@ func _skill_carrier_shop(parent: VBoxContainer) -> void:
 	var lv_txt: String = _t("보유 %d / %d대 · 추가 %d대" % [tot, MAX_CARRIERS, extra_carriers], "%d / %d carriers · %d extra" % [tot, MAX_CARRIERS, extra_carriers]) if has_base else _t("미니 캐리어 보유 후 구매 가능", "Own the mini carrier first")
 	var lv := _mk_label(vb, lv_txt, 15, Color(0.49, 0.83, 0.99))
 	lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var s_lbl := _mk_label(vb, _t("구매 $120 고정 · 최대 9대 · 판매 50%% ($%d) 환급" % EXTRA_CARRIER_SELL, "Buy $120 fixed · max 9 · sell 50%% ($%d) refund" % EXTRA_CARRIER_SELL), 14, Color(0.62, 0.68, 0.76))
+	var s_lbl := _mk_label(vb, _t("현재 등급 기준 구매 $%d · 최대 9대 · 판매 50%% (+$%d) 환급" % [buy_cost, sell_refund], "Equipped tier price: buy $%d · max 9 · sell 50%% (+$%d) refund" % [buy_cost, sell_refund]), 14, Color(0.62, 0.68, 0.76))
 	s_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	s_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var row := HBoxContainer.new()
@@ -7405,7 +7860,7 @@ func _skill_carrier_shop(parent: VBoxContainer) -> void:
 	var b_buy := Button.new()
 	b_buy.focus_mode = Control.FOCUS_NONE
 	b_buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b_buy.text = _t("구매 $%d" % EXTRA_CARRIER_COST, "Buy $%d" % EXTRA_CARRIER_COST)
+	b_buy.text = _t("구매 $%d" % buy_cost, "Buy $%d" % buy_cost)
 	if has_base and tot >= MAX_CARRIERS:
 		b_buy.text = _t("MAX %d대" % MAX_CARRIERS, "MAX %d" % MAX_CARRIERS)
 	b_buy.disabled = not can_buy
@@ -7421,7 +7876,7 @@ func _skill_carrier_shop(parent: VBoxContainer) -> void:
 	var b_sell := Button.new()
 	b_sell.focus_mode = Control.FOCUS_NONE
 	b_sell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b_sell.text = _t("판매 +$%d" % EXTRA_CARRIER_SELL, "Sell +$%d" % EXTRA_CARRIER_SELL) if can_sell else _t("판매 불가", "No extras")
+	b_sell.text = _t("판매 +$%d" % sell_refund, "Sell +$%d" % sell_refund) if can_sell else _t("판매 불가", "No extras")
 	b_sell.disabled = not can_sell
 	if can_sell:
 		_style_btn(b_sell, Color(0.2, 0.3, 0.5), Color(0.9, 0.95, 1.0), Color(0.6, 0.75, 1.0, 0.6), 17)
@@ -7801,12 +8256,8 @@ func _refresh_hud() -> void:
 	if container_idx >= 2 and _manual_weapon_index() == 2 and not won:
 		var cbuf_full: bool = cyclone_buf >= CYCLONE_BUF_MAX - 0.01
 		parts.append("🌀 " + _t("싸이클론 저장 ", "Cyclone tank ") + "%s/%skg" % [_fmt_int(roundi(cyclone_buf)), _fmt_int(int(CYCLONE_BUF_MAX))] + (_t(" (가득!)", " (FULL!)") if cbuf_full else ""))
-	if buff_stream > 0.0:
-		parts.append("🔥 5갈래 %ds" % int(ceil(buff_stream)))
-	if buff_dual > 0.0:
-		parts.append("🤲 쌍수 %ds" % int(ceil(buff_dual)))
-	if buff_rage > 0.0:
-		parts.append("⚡ 광란 %ds" % int(ceil(buff_rage)))
+	if buff_boost > 0.0:
+		parts.append("⚡ 부스터 3x · %ds" % int(ceil(buff_boost)))
 	if buff_gold > 0.0:
 		parts.append("🪙 2배 %ds" % int(ceil(buff_gold)))
 	var sig: String = "|".join(PackedStringArray(parts))
@@ -7852,7 +8303,14 @@ func _perm_dig_mult() -> float:
 
 
 func _is_dual_active() -> bool:
-	return int(upg.get("dualWield", 0)) > 0 or buff_dual > 0.0
+	# permanent dual-wield upgrade (skill tree) only — the old temporary 쌍수 pickup is gone
+	return int(upg.get("dualWield", 0)) > 0
+
+
+func _work_mult() -> float:
+	# booster pickup: EVERY work speed (player dig/suck, autonomous carriers, conveyor belts, heavy
+	# machines, direct pipes) runs x BOOST_MULT while buff_boost is running.
+	return BOOST_MULT if buff_boost > 0.0 else 1.0
 
 
 func _coin_mult() -> float:
@@ -7864,7 +8322,7 @@ func _area_mult() -> float:
 
 
 func _eff_mult() -> float:
-	return (1.0 + float(upg.get("biggerArea", 0)) * 0.25) * _perm_dig_mult() * (2.0 if _is_dual_active() else 1.0) * (4.0 if buff_stream > 0.0 else 1.0)
+	return (1.0 + float(upg.get("biggerArea", 0)) * 0.25) * _perm_dig_mult() * (2.0 if _is_dual_active() else 1.0) * _work_mult()
 
 
 func _carry_cap() -> float:
@@ -7879,7 +8337,7 @@ func _single_tap() -> float:
 	var w: Variant = _cur_weapon()
 	if w == null:
 		# 기본 막삽: realistic 5 kg per dig (no fake 60 kg hand shovel)
-		return 5.0 * (4.0 if buff_stream > 0.0 else 1.0) * (2.0 if _is_dual_active() else 1.0)
+		return 5.0 * (2.0 if _is_dual_active() else 1.0) * _work_mult()
 	return roundf(float(w["tap"]) * _eff_mult())
 
 
@@ -8205,7 +8663,7 @@ func _perform_dig(wx: float, wz: float, wy: float, mult: float, show_pop: bool) 
 	_add_sucked(g)
 	if show_pop:
 		_spawn_grain_pop(g, "", Color(1.0, 0.96, 0.82))
-	_spawn_burst(wx, wy, wz, 12 if buff_stream > 0.0 else 7, buff_stream > 0.0)
+	_spawn_burst(wx, wy, wz, 7, false)
 	swing_anim = 1.0
 	shake_amt = minf(0.11, shake_amt + (0.045 if weapon_idx >= 3 else 0.022))
 	_play_dig_sfx()
@@ -8295,6 +8753,8 @@ func _setup_player_colliders() -> void:
 	# cyclone tank + hose reel
 	_static_col_boxes.append([CYCLONE_POS.x - 2.96, CYCLONE_POS.z - 2.56, CYCLONE_POS.x + 2.96, CYCLONE_POS.z + 2.56])
 	_static_col_boxes.append([HOSE_REEL_POS.x - 1.26, HOSE_REEL_POS.z - 1.30, HOSE_REEL_POS.x + 1.32, HOSE_REEL_POS.z + 1.20])
+	# shredder floor trestle (posts + crossbar at z = 102, reaches the concrete floor -> always solid)
+	_static_col_boxes.append([PILE_CENTER.x - 2.5, 101.75, PILE_CENTER.x + 2.5, 102.25])
 
 
 func _truck_half_width_world() -> float:
@@ -8417,6 +8877,21 @@ func _resolve_player_colliders() -> void:
 				px += float(res2[0])
 				pz += float(res2[1])
 				moved = true
+		# height-aware structures (elevated shredder housing / discharge chute / hood / hanger posts):
+		# block only when the player's body [ground + 0.1, ground + 1.9] vertically overlaps the box
+		if not _static_col_yboxes.is_empty():
+			var gy_b: float = _get_height_at(px, pz)
+			var body_lo: float = gy_b + 0.10
+			var body_hi: float = gy_b + 1.92
+			for bi3 in range(_static_col_yboxes.size()):
+				var b3: Array = _static_col_yboxes[bi3]
+				if body_hi <= float(b3[4]) or body_lo >= float(b3[5]):
+					continue
+				var res5: Array = _circle_box_push(px, pz, rr, float(b3[0]), float(b3[1]), float(b3[2]), float(b3[3]))
+				if res5.size() > 0:
+					px += float(res5[0])
+					pz += float(res5[1])
+					moved = true
 		for ci in range(_static_col_circles.size()):
 			var c: Array = _static_col_circles[ci]
 			var res3: Array = _circle_circle_push(px, pz, rr, float(c[0]), float(c[1]), float(c[2]))
@@ -8452,6 +8927,14 @@ func _player_collider_penetration() -> float:
 		var cz: float = clampf(pz, float(b[1]), float(b[3]))
 		var d: float = sqrt((px - cx) * (px - cx) + (pz - cz) * (pz - cz))
 		worst = maxf(worst, rr - d)
+	for yb in _static_col_yboxes:
+		var gy_p: float = _get_height_at(px, pz)
+		if gy_p + 1.92 <= float(yb[4]) or gy_p + 0.10 >= float(yb[5]):
+			continue
+		var cx3: float = clampf(px, float(yb[0]), float(yb[2]))
+		var cz3: float = clampf(pz, float(yb[1]), float(yb[3]))
+		var d3: float = sqrt((px - cx3) * (px - cx3) + (pz - cz3) * (pz - cz3))
+		worst = maxf(worst, rr - d3)
 	var all_c: Array = []
 	all_c.append_array(_static_col_circles)
 	all_c.append_array(_dyn_col_circles)
@@ -8641,6 +9124,90 @@ func _pick_up_nail() -> void:
 	_refresh_hud()
 
 
+func _lane_cap_kg(_li: int) -> float:
+	# Max tonnage of the truck currently running on lane `li` (all lanes share the equipped tier).
+	return float(_cur_truck()["cap"])
+
+
+func _auto_load_trucks(amount: float) -> Dictionary:
+	# Auto-loader pickup loading rule (strict):
+	#   1) among the UNLOCKED lanes, pick the highest-tonnage truck first (max cap);
+	#   2) tie on capacity -> the truck with the LOWEST current load (fill) first;
+	#   3) load 1:1 kg into its bed; a full truck passes the remainder to the next lowest-load truck;
+	#   4) if every unlocked truck is full, the remainder waits 1:1 on that lane's belt queue (pending)
+	#      -> 0 % loss, nothing is created or destroyed.
+	var n_un: int = _unlocked_lanes()
+	var count: int = mini(n_un, lanes.size())
+	var order: Array = []
+	for i in range(count):
+		order.append(i)
+	order.sort_custom(func(a: int, b: int) -> bool:
+		var ca: float = _lane_cap_kg(a)
+		var cb: float = _lane_cap_kg(b)
+		if absf(ca - cb) > 0.001:
+			return ca > cb
+		var fa: float = float(lanes[a]["load_kg"])
+		var fb: float = float(lanes[b]["load_kg"])
+		if absf(fa - fb) > 0.0001:
+			return fa < fb
+		return a < b)
+	var remaining: float = maxf(0.0, amount)
+	var alloc: Array = []
+	for li in order:
+		if remaining <= 0.0001:
+			break
+		var ln: Dictionary = lanes[li]
+		var cap: float = _lane_cap_kg(li)
+		var room: float = maxf(0.0, cap - float(ln["load_kg"]))
+		if room <= 0.0001:
+			continue
+		var take: float = minf(room, remaining)
+		ln["load_kg"] = float(ln["load_kg"]) + take
+		ln["pour_stream_timer"] = maxf(float(ln["pour_stream_timer"]), 1.45)
+		ln["kick"] = maxf(float(ln["kick"]), 0.6)
+		pit_arrived = minf(TOTAL_GRAINS, pit_arrived + take)
+		remaining -= take
+		alloc.append({"lane": li, "kg": take})
+		if float(ln["load_kg"]) >= cap - 0.0001:
+			ln["load_kg"] = cap
+	var pending_kg: float = 0.0
+	if remaining > 0.0001 and count > 0:
+		# every unlocked truck is full -> the remainder rides that lane's belt queue 1:1 (no loss)
+		var pl: Dictionary = lanes[order[0]]
+		pl["pending"] = float(pl["pending"]) + remaining
+		pending_kg = remaining
+		alloc.append({"lane": -1, "kg": remaining})
+		remaining = 0.0
+	var res: Dictionary = {"amount": amount, "alloc": alloc, "loaded": amount - pending_kg, "pending": pending_kg}
+	autoload_credits_kg += amount - pending_kg
+	autoload_pending_kg += pending_kg
+	last_autoload = res
+	_mark_meta_dirty()
+	return res
+
+
+func _bomb_blast(wx: float, wz: float) -> void:
+	# Bomb pickup: NO money, NO truck load, NO bonus. 1,000 t of woodchips evaporate from the pile
+	# and a wide, clearly visible crater is carved around the blast point (repeated carve passes +
+	# slow slump trigger + big burst / boom / screen shake).
+	_suppress_coin_reward = true
+	for pass_i in range(BOMB_CRATER_PASSES):
+		var rad_p: float = BOMB_CRATER_R - float(pass_i) * (BOMB_CRATER_R * 0.135)
+		var dep_p: float = 1.30 - float(pass_i) * 0.12
+		_deform_at(wx, wz, maxf(1.2, rad_p), dep_p)
+	_suppress_coin_reward = false
+	_queue_slow_slump(wx, wz, BOMB_CRATER_R + 0.5)
+	_add_grains_removed(BOMB_EVAP_KG, true, false)
+	bomb_evap_kg_total += BOMB_EVAP_KG
+	var hy: float = _get_height_at(wx, wz)
+	_spawn_burst(wx, hy + 0.3, wz, 26, true)
+	_spawn_burst(wx, hy + 0.8, wz, 14, true)
+	_play_sfx("boom", -1.0)
+	shake_amt = minf(0.34, shake_amt + 0.30)
+	_spawn_grain_pop(BOMB_EVAP_KG, "💣", Color(0.99, 0.55, 0.22))
+	_show_toast(_t("💣 폭발! 우드칩 1,000톤 증발 (보상 없음)", "💣 BOOM! 1,000 t evaporated (no reward)"), "rare")
+
+
 func _trigger_crate(c: Dictionary, wx: float, wz: float) -> void:
 	if is_instance_valid(c["node"]):
 		c["node"].queue_free()
@@ -8648,37 +9215,44 @@ func _trigger_crate(c: Dictionary, wx: float, wz: float) -> void:
 	if not collected_pickups.has(slot):
 		collected_pickups.append(slot)
 		_mark_meta_dirty()
-	var dur: float = _buff_dur()
 	var kind: String = str(c["kind"])
-	if kind == "haul_bot":
-		haul_bot_remaining += 12500.0
-		haul_bot_node.visible = true
+	if kind == "bomb":
+		_bomb_blast(wx, wz)
+	elif kind == "boost":
+		var dur_b: float = _buff_dur()
+		if buff_boost > 0.0:
+			buff_boost = minf(BOOST_STACK_MAX, buff_boost + dur_b)
+		else:
+			buff_boost = dur_b
 		_play_sfx("coin_big", -4.0)
-		_show_toast(_t("🤖 자동 운반기 투입! 12.5t 자동 상차 시작!", "🤖 Auto-Loader deployed! Hauling 12.5t!"), "rare")
-	elif kind == "bomb":
-		_deform_at(wx, wz, _radius() * 2.2, _depth() * 2.8)
-		var g: float = float(roundi(maxf(12000.0, _single_tap() * 14.0)))
-		_add_grains_removed(g)
-		_spawn_burst(wx, _get_height_at(wx, wz) + 0.3, wz, 14, true)
-		var bonus: int = roundi(8.0 * _coin_mult())
-		money += bonus
-		total_coins += bonus
-		_play_sfx("boom", -2.0)
-		shake_amt = 0.18
-		_spawn_grain_pop(g, "💣", Color(0.99, 0.88, 0.28))
-		_show_toast(_t("💣 폭탄 발견! 대폭발 + ", "💣 Bomb Pickup! BOOM + ") + _fmt_money(float(bonus)), "rare")
-	elif kind == "stream":
-		buff_stream = dur
-		_play_sfx("coin_big", -4.0)
-		_show_toast(_t("🔥 5갈래 폭주! %d초간 도구 ×4배!" % int(dur), "🔥 5-Way Flame! %ds ×4 power!" % int(dur)), "rare")
-	elif kind == "dual":
-		buff_dual = dur
-		_play_sfx("coin_big", -4.0)
-		_show_toast(_t("🤲 쌍수 체험! %d초간 양손 장착!" % int(dur), "🤲 Dual Wield! %ds!" % int(dur)), "rare")
+		_show_toast(_t("⚡ 부스터! %d초간 전체 작업속도 ×3배!" % int(roundf(buff_boost)), "⚡ BOOSTER! All work speed ×3 for %ds!" % int(roundf(buff_boost))), "rare")
 	else:
-		buff_rage = dur
+		var amt: float = HAUL_SMALL_KG
+		var tier_ko: String = _t("소형 자동운반기", "Small Auto-Loader")
+		var tier_en: String = "Small Auto-Loader"
+		if kind == "haul_m":
+			amt = HAUL_MID_KG
+			tier_ko = "중형 자동운반기"
+			tier_en = "Mid Auto-Loader"
+		elif kind == "haul_b":
+			amt = HAUL_BIG_KG
+			tier_ko = "대형 자동운반기"
+			tier_en = "Large Auto-Loader"
+		_add_grains_removed(amt, true, false)
+		var res: Dictionary = _auto_load_trucks(amt)
 		_play_sfx("coin_big", -4.0)
-		_show_toast(_t("⚡ 광란의 돌진! %d초간 쿨타임 초단축!" % int(dur), "⚡ Lightning Rush! %ds fast CD!" % int(dur)), "rare")
+		var segs: Array = []
+		for al in (res["alloc"] as Array):
+			var ad: Dictionary = al
+			var al_kg: float = float(ad["kg"])
+			if int(ad["lane"]) >= 0:
+				var li_a: int = int(ad["lane"])
+				segs.append(_t("%d호기 +%s (%.2f/%.2ft)" % [li_a + 1, _fmt_mass(al_kg), float(lanes[li_a]["load_kg"]) / 1000.0, _lane_cap_kg(li_a) / 1000.0], "Lane %d +%s (%.2f/%.2ft)" % [li_a + 1, _fmt_mass(al_kg), float(lanes[li_a]["load_kg"]) / 1000.0, _lane_cap_kg(li_a) / 1000.0]))
+			else:
+				segs.append(_t("트럭 만차 → 벨트 대기 %s" % _fmt_mass(al_kg), "Trucks full → belt queue %s" % _fmt_mass(al_kg)))
+		var head: String = ("🤖 " + (tier_ko if not lang_en else tier_en) + " " + _fmt_mass(amt)) if not lang_en else ("🤖 " + tier_en + " " + _fmt_mass(amt))
+		_show_toast(head + " → " + " · ".join(PackedStringArray(segs)), "rare")
+		_dbg("autoload %s %skg -> %s" % [kind, str(amt), str(segs)])
 	_refresh_hud()
 
 
@@ -8769,19 +9343,33 @@ func _buy_container(idx: int) -> void:
 	_rebuild_skill_tree()
 
 
+func _extra_carrier_cost() -> int:
+	# Price of ONE extra carrier = the equipped carrier tier's own price (500kg $120, 1.5t $450,
+	# 3.0t $1,200, 6.0t $2,600). Buying a higher tier makes extra carriers proportionally pricier.
+	if container_idx < 2 or container_idx >= CONTAINERS.size():
+		return EXTRA_CARRIER_COST
+	return int(CONTAINERS[container_idx]["cost"])
+
+
+func _extra_carrier_sell() -> int:
+	# Selling an extra carrier refunds exactly 50% of the current tier's extra-carrier price.
+	return int(_extra_carrier_cost() / 2)
+
+
 func _buy_extra_carrier() -> void:
-	# Extra autonomous carrier: fixed $120 each, total carriers capped at 9 (base + extras).
+	# Extra autonomous carrier: price follows the equipped carrier tier, total carriers capped at 9.
 	if container_idx < 2:
 		return
 	if _carrier_count() >= MAX_CARRIERS:
 		return
-	if money < EXTRA_CARRIER_COST:
+	var cost_now: int = _extra_carrier_cost()
+	if money < cost_now:
 		return
-	money -= EXTRA_CARRIER_COST
+	money -= cost_now
 	extra_carriers += 1
 	_play_sfx("coin_big", -4.0)
 	var tot: int = _carrier_count()
-	_show_toast(_t("🚜 캐리어 추가 구매 완료! 보유 %d/%d대" % [tot, MAX_CARRIERS], "🚜 Extra carrier purchased! %d/%d carriers" % [tot, MAX_CARRIERS]), "rare")
+	_show_toast(_t("🚜 캐리어 추가 구매 완료! (-$%d · 보유 %d/%d대)" % [cost_now, tot, MAX_CARRIERS], "🚜 Extra carrier purchased! (-$%d · %d/%d carriers)" % [cost_now, tot, MAX_CARRIERS]), "rare")
 	_mark_meta_dirty()
 	_refresh_hud()
 	_rebuild_skill_tree()
@@ -8830,14 +9418,15 @@ func _sell_extra_carrier() -> void:
 	if sn != null:
 		sn.visible = false
 	extra_carriers = maxi(0, mini(extra_carriers - 1, maxi(0, MAX_CARRIERS - base)))
-	money += EXTRA_CARRIER_SELL
+	var refund_now: int = _extra_carrier_sell()
+	money += refund_now
 	if _vac_turn >= maxi(1, _carrier_count()):
 		_vac_turn = 0
 	_vac_cor_dir = 0
 	_vac_cor_turn = -1
 	_vac_wd_si = -1
 	_play_sfx("coin_big", -4.0)
-	_show_toast(_t("🚜 캐리어 판매 완료! +$%d 환급 (보유 %d/%d대)" % [EXTRA_CARRIER_SELL, _carrier_count(), MAX_CARRIERS], "🚜 Carrier sold! +$%d refund (%d/%d carriers)" % [EXTRA_CARRIER_SELL, _carrier_count(), MAX_CARRIERS]), "rare")
+	_show_toast(_t("🚜 캐리어 판매 완료! +$%d 환급 (보유 %d/%d대)" % [refund_now, _carrier_count(), MAX_CARRIERS], "🚜 Carrier sold! +$%d refund (%d/%d carriers)" % [refund_now, _carrier_count(), MAX_CARRIERS]), "rare")
 	_mark_meta_dirty()
 	_refresh_hud()
 	_rebuild_skill_tree()
@@ -8996,7 +9585,7 @@ func _on_charge_pressed() -> void:
 		return
 	charge_timer = 0.48
 	var base_cd: float = maxf(2.2, 8.0 * pow(0.82, float(upg.get("charge_cd", 0))))
-	charge_cd = maxf(0.8, base_cd / 4.0) if buff_rage > 0.0 else base_cd
+	charge_cd = base_cd
 	_show_toast(_t("⚡ 돌진!! 최대 50만 kg 관통!", "⚡ DASH!! Up to 500t punch-through!"), "rare")
 	_refresh_hud()
 
@@ -9074,10 +9663,9 @@ func _start_round_keeping_dex() -> void:
 	haul_bot_remaining = 0.0
 	haul_bot_node.visible = false
 	found_coins = []
-	buff_stream = 0.0
-	buff_dual = 0.0
-	buff_rage = 0.0
+	buff_boost = 0.0
 	buff_gold = 0.0
+	last_autoload = {}
 	for u in all_upgs:
 		upg[u["id"]] = 0
 	for p in projectiles:
@@ -9405,6 +9993,11 @@ func _apply_loaded_state(save: Dictionary) -> void:
 		if cp_v is Array:
 			for v in cp_v:
 				collected_pickups.append(int(v))
+		# 45-item rework + rebuilt pile: slot indices from an older layout (18-item pool) no longer map
+		# to the same buried items -> respawn all 45 pickups and re-hide coins for the new pile.
+		if str(save.get("terrainVer", "")) != TERRAIN_VER:
+			collected_pickups = []
+			found_coins = []
 		var upg_v: Variant = save.get("upg", {})
 		if upg_v is Dictionary:
 			for k in (upg_v as Dictionary).keys():
@@ -9687,12 +10280,8 @@ func _process(delta: float) -> void:
 			_save_terrain_now()
 
 	# buff timers
-	if buff_stream > 0.0:
-		buff_stream = maxf(0.0, buff_stream - dt)
-	if buff_dual > 0.0:
-		buff_dual = maxf(0.0, buff_dual - dt)
-	if buff_rage > 0.0:
-		buff_rage = maxf(0.0, buff_rage - dt)
+	if buff_boost > 0.0:
+		buff_boost = maxf(0.0, buff_boost - dt)
 	if buff_gold > 0.0:
 		buff_gold = maxf(0.0, buff_gold - dt)
 	if cannon_cd > 0.0:
@@ -9700,16 +10289,18 @@ func _process(delta: float) -> void:
 	if charge_cd > 0.0:
 		charge_cd = maxf(0.0, charge_cd - dt)
 
+	# --- booster pickup (buff_boost): all work speeds run on the boosted clock
+	var dt_w: float = dt * _work_mult()
 	# --- Autonomous carrier shuttle (container_idx >= 2): auto dispatch at 100% full, dump, return
-	_update_shuttle(dt)
+	_update_shuttle(dt_w)
 	# --- Direct cyclone -> belt pipes ($3,000 each): tank buffer streams 1:1 onto linked belts
-	_update_direct_pipes(dt)
+	_update_direct_pipes(dt_w)
 	# --- Auto-ship ($1,000): every truck that reaches 100% dispatches automatically
 	if auto_ship and not _modal_any_open:
 		if (_full_ready_lanes() as Array).size() > 0:
 			_dispatch_truck()
 	# --- Autonomous heavy equipment (weapon_idx >= 3): excavators + wheel loader work the pile on their own
-	_update_machines(dt)
+	_update_machines(dt_w)
 	# --- Live 4-channel wall Jumbotron CCTV feeds (staggered 1 channel/frame)
 	_update_cctv(dt)
 
@@ -9829,7 +10420,7 @@ func _process(delta: float) -> void:
 						var ratio: float = maxf(0.02, last_deform_ratio)
 						var yield_amt: float = clampf(maxf(1.0, roundf(_single_tap() * float(steps_n) * ratio)), 1.0, space_h)
 						_add_sucked(yield_amt)
-						_spawn_burst(last_hit.x, last_hit.y, last_hit.z, 7 if buff_stream > 0.0 else 3, buff_stream > 0.0)
+						_spawn_burst(last_hit.x, last_hit.y, last_hit.z, 3, false)
 						swing_anim = 0.7
 						_play_dig_sfx()
 						_check_crates_hit(last_hit.x, last_hit.z, _radius())
@@ -9966,7 +10557,7 @@ func _process(delta: float) -> void:
 		var b_blocked: bool = (not _lane_arrived(bln)) or (not _lane_has_room(li))
 		bln["kick"] = maxf(0.0, float(bln["kick"]) - dt * 1.4)
 		var pkts: Array = bln["packets"]
-		if not b_blocked and float(bln["pending"]) > 0.00001 and pkts.size() < 36 and model_t - float(bln["last_spawn"]) >= 0.24:
+		if not b_blocked and float(bln["pending"]) > 0.00001 and pkts.size() < 36 and (model_t - float(bln["last_spawn"])) * _work_mult() >= 0.24:
 			var pend: float = float(bln["pending"])
 			# 1:1 mass: never take more than pending (no round-up creation) and only deduct when the
 			# packet was actually appended to the stream (no loss when all 36 packet slots are busy).
@@ -9980,13 +10571,13 @@ func _process(delta: float) -> void:
 			b_speed = (0.95 + float(bln["kick"]) * 0.35) if b_active else 0.22
 		bln["belt_active"] = b_active
 		bln["belt_speed"] = b_speed
-		_update_machine_belt_visuals(li, dt, b_speed)
+		_update_machine_belt_visuals(li, dt_w, b_speed)
 		var cap_kg: float = float(_cur_truck()["cap"])
 		for i in range(pkts.size() - 1, -1, -1):
 			var bp: Dictionary = pkts[i]
 			if b_blocked:
 				continue
-			bp["u"] = float(bp["u"]) + dt * b_speed * 0.42
+			bp["u"] = float(bp["u"]) + dt_w * b_speed * 0.42
 			if float(bp["u"]) >= 1.0:
 				var drop_kg: float = maxf(0.0001, float(bp["amt"]))
 				var room_kg: float = maxf(0.0, cap_kg - float(bln["load_kg"]))
@@ -10788,8 +11379,8 @@ func _build_cyclone_vacuum() -> void:
 	_add_torus(base, 0.16, 0.245, Vector3(-3.40, 6.6, 0.0), yellow, Vector3(0.0, 0.0, PI * 0.5), 20, 10)
 	# --- motorized steel hose reel (전동 호스 감개) beside the tank + rigid connector pipe to the flange
 	_build_hose_reel()
-	# --- overhead slewing hose boom arm on top of the cyclone stand (hose hangs from its tip to the player)
-	_build_hose_boom(base)
+	# --- overhead bridge crane (runways + bridge + trolley + festoon): hose hangs from the trolley
+	_build_hose_crane(base)
 	# --- direct cyclone -> belt transfer pipes (직결 배관): 1 per lane, visible only when purchased
 	_build_direct_pipes()
 
@@ -10876,76 +11467,157 @@ func _hose_floor_y(x: float, z: float) -> float:
 	return _get_height_at(x, z) + HOSE_DRAPE_CLEAR
 
 
-func _build_hose_boom(base: Node3D) -> void:
-	# Industrial overhead slewing hose boom (공중 호스 붐대) mounted on the cyclone's exhaust stack top:
-	# a yellow turret ring at y ~ 10.1, an A-frame king post and a jib arm reaching 3.25 m out toward
-	# the player at tip height ~ 9.42 m. The flexible vacuum hose leaves the tip sheave, arcs down to
-	# the player's nozzle; the fixed hose riser feeds the turret from the hose reel below.
+func _build_hose_crane(base: Node3D) -> void:
+	# Overhead bridge-crane dust collection (천장 크레인 집진 호스) replacing the old low boom arm:
+	#  - vertical steel mast + dust riser pipe from the cyclone top (y = 9.9) straight up to runway A
+	#    at y = 41.3 (30 m above the cyclone, directly under the feed point (20, 1.8)),
+	#  - runway A (z = 1.8, passes over the cyclone) and runway B (z = 100, south) I-beams along X
+	#    hung from the roof underside by slender steel hanger rods every 12 m,
+	#  - a bridge girder spanning the two runways along Z riding on runway end trucks (moves along X),
+	#  - a trolley on the bridge girder (moves along Z) with its hose outlet at y = CRANE_TROLLEY_OUT_Y.
+	# The festoon (U-loop cable carrier) runs from the feed along runway A to the bridge, then along
+	# the bridge to the trolley — rebuilt in _update_vacuum_system when the trolley moves.
 	var steel: Material = _mat_steel_bare
 	var yellow: Material = _mat_painted_yellow
-	var dark: Material = _mat_painted_dark
 	var gun: Material = _mat_gunmetal
 	var hose_m: Material = _hose_mat
-	# fixed hose riser (world 16.62, 6.75..10.05, 1.8) continuing up from the existing connector pipe
-	# top + horizontal run into the slewing turret at (20, 10.05, 1.8)
-	_add_cyl(base, 0.135, 0.135, 3.35, 14, Vector3(-3.38, 8.43, 0.0), hose_m)
-	_add_cyl(base, 0.20, 0.20, 0.14, 14, Vector3(-3.38, 8.95, 0.0), yellow)
-	_add_cyl(base, 0.19, 0.19, 0.12, 14, Vector3(-3.38, 7.55, 0.0), steel)
-	_add_sphere(base, 0.19, Vector3(-3.38, 10.05, 0.0), gun, 12)
-	_add_cyl(base, 0.135, 0.135, 3.30, 14, Vector3(-1.72, 10.05, 0.0), hose_m, Vector3(0.0, 0.0, PI * 0.5))
-	_add_box(base, Vector3(0.10, 0.26, 0.42), Vector3(-2.65, 10.05, 0.0), steel)
-	_add_box(base, Vector3(0.10, 0.26, 0.42), Vector3(-0.95, 10.05, 0.0), steel)
-	# rotating boom root at the cyclone axis (yaw follows the player)
-	_hose_boom_root = Node3D.new()
-	_hose_boom_root.name = "HoseBoomArm"
-	_hose_boom_root.position = Vector3(CYCLONE_POS.x, 0.0, CYCLONE_POS.z)
-	add_child(_hose_boom_root)
-	var root: Node3D = _hose_boom_root
-	# turret: slewing collar on the exhaust stack top + dark bearing ring + cap
-	_add_cyl(root, 0.34, 0.42, 0.52, 18, Vector3(0.0, 10.14, 0.0), yellow)
-	_add_cyl(root, 0.47, 0.47, 0.13, 18, Vector3(0.0, 9.97, 0.0), gun)
-	_add_cyl(root, 0.28, 0.28, 0.18, 16, Vector3(0.0, 10.46, 0.0), dark)
-	# A-frame king post + stay to the jib tip
-	_add_cyl(root, 0.09, 0.13, 1.20, 12, Vector3(0.0, 11.05, -0.05), yellow)
-	_add_sphere(root, 0.14, Vector3(0.0, 11.65, -0.05), dark, 10)
-	var st_a := Vector3(0.0, 11.62, -0.05)
-	var st_b := Vector3(0.0, 9.60, 3.12)
-	var st_d: Vector3 = st_b - st_a
-	var st_len: float = st_d.length()
-	_add_cyl(root, 0.035, 0.035, st_len, 8, (st_a + st_b) * 0.5, steel, Vector3(atan2(-st_d.y, st_d.z), 0.0, 0.0))
-	# jib arm: yellow box girder from the turret (0, 10.28, 0) to the tip (0, 9.46, 3.25)
-	var j_a := Vector3(0.0, BOOM_PIVOT_Y - 0.02, 0.0)
-	var j_b := Vector3(BOOM_TIP_LOCAL.x, BOOM_TIP_LOCAL.y + 0.04, BOOM_TIP_LOCAL.z)
-	var j_d: Vector3 = j_b - j_a
-	var j_len: float = j_d.length()
-	var j_rot: float = atan2(-j_d.y, j_d.z)
-	var j_mid: Vector3 = (j_a + j_b) * 0.5
-	_add_box(root, Vector3(0.24, 0.30, j_len), j_mid, yellow, Vector3(j_rot, 0.0, 0.0))
-	# twin steel chords along the jib + diagonal web struts (lattice look)
-	for sx_b in [-0.16, 0.16]:
-		_add_cyl(root, 0.045, 0.045, j_len * 0.96, 8, j_mid + Vector3(sx_b, 0.20, 0.0) - Vector3(0.0, 0.0, 0.0), steel, Vector3(j_rot, 0.0, 0.0))
-	for fr in [0.28, 0.55, 0.80]:
-		var wc: Vector3 = j_a + j_d * fr
-		_add_box(root, Vector3(0.38, 0.07, 0.07), wc + Vector3(0.0, 0.20, 0.0), dark, Vector3(j_rot, 0.0, 0.0))
-	# counterweight bracket at the rear of the turret
-	_add_box(root, Vector3(0.52, 0.34, 0.52), Vector3(0.0, 10.28, -0.52), dark)
-	# tip sheave housing: cheek plates, pulley wheel, guide bell, amber beacon
-	var tp := BOOM_TIP_LOCAL
-	for sx_c in [-0.17, 0.17]:
-		_add_box(root, Vector3(0.06, 0.56, 0.56), tp + Vector3(sx_c, 0.08, 0.0), yellow)
-	_add_cyl(root, 0.24, 0.24, 0.16, 18, tp + Vector3(0.0, 0.10, -0.02), gun, Vector3(0.0, 0.0, PI * 0.5))
-	_add_cyl(root, 0.085, 0.085, 0.44, 12, tp + Vector3(0.0, 0.10, -0.02), steel, Vector3(0.0, 0.0, PI * 0.5))
-	_add_cyl(root, 0.21, 0.15, 0.34, 14, tp + Vector3(0.0, -0.22, 0.0), yellow)
-	_add_cyl(root, 0.10, 0.10, 0.22, 12, tp + Vector3(0.0, -0.44, 0.0), hose_m)
-	_add_sphere(root, 0.075, tp + Vector3(0.0, 0.42, 0.0), _emissive(Color(1.0, 0.62, 0.08), Color(1.0, 0.5, 0.05), 2.0), 10)
-	_hose_boom_root.rotation.y = 0.0
-	_boom_yaw = 0.0
+	var rail_top: float = CRANE_RAIL_Y
+	var rail_len: float = CRANE_RAIL_X1 - CRANE_RAIL_X0
+	var rail_cx: float = (CRANE_RAIL_X1 + CRANE_RAIL_X0) * 0.5
+	# --- vertical mast + riser pipe from the cyclone top to the runway A feed box (world x 20, z 1.8)
+	var mast_bot: float = 9.9
+	var mast_top: float = CRANE_RISER_TOP_Y
+	var mast_h: float = mast_top - mast_bot
+	_add_box(base, Vector3(0.5, mast_h, 0.5), Vector3(0.0, mast_bot + mast_h * 0.5, 0.0), _beam_mat)
+	# dust riser pipe clamped to the front (-X pile side) face of the mast
+	var pipe_x: float = -0.42
+	var pipe_h: float = CRANE_RAIL_Y - 0.75 - mast_bot + 0.4
+	_add_cyl(base, 0.17, 0.17, pipe_h, 14, Vector3(pipe_x, mast_bot + pipe_h * 0.5, 0.0), hose_m)
+	var clamp_y: float = mast_bot + 2.4
+	while clamp_y < mast_top - 1.0:
+		_add_box(base, Vector3(0.34, 0.14, 0.44), Vector3(-0.22, clamp_y, 0.0), steel)
+		_add_cyl(base, 0.205, 0.205, 0.12, 12, Vector3(pipe_x, clamp_y, 0.0), yellow)
+		clamp_y += 5.2
+	# top flange collar where the riser enters the runway feed box
+	_add_cyl(base, 0.30, 0.24, 0.34, 16, Vector3(0.0, mast_top + 0.1, 0.0), steel)
+	_add_box(base, Vector3(0.9, 0.55, 0.9), Vector3(0.0, rail_top - 0.62, 0.0), gun)
+	_add_box(base, Vector3(1.1, 0.22, 1.1), Vector3(0.0, rail_top - 0.95, 0.0), yellow)
+	# --- two runway I-beams along X (web + top/bottom flanges) at z = 1.8 and z = 100
+	for rz in [CRANE_RUNWAY_AZ, CRANE_RUNWAY_BZ]:
+		_add_box(self, Vector3(rail_len, 0.65, 0.36), Vector3(rail_cx, rail_top - 0.425, rz), _beam_mat)
+		_add_box(self, Vector3(rail_len, 0.10, 0.56), Vector3(rail_cx, rail_top - 0.05, rz), _beam_mat)
+		_add_box(self, Vector3(rail_len, 0.10, 0.62), Vector3(rail_cx, rail_top - 0.80, rz), _beam_mat)
+		# slender hanger rods from the runway up to the roof underside (y = 51.9), every 12 m
+		var hx: float = CRANE_RAIL_X0 + 4.0
+		while hx <= CRANE_RAIL_X1 - 2.0:
+			var rod_bot: float = rail_top - 0.05
+			var rod_top: float = 51.9
+			for dz_r in [-0.2, 0.2]:
+				_add_box(self, Vector3(0.07, rod_top - rod_bot, 0.07), Vector3(hx, (rod_bot + rod_top) * 0.5, rz + dz_r), steel)
+			_add_box(self, Vector3(0.24, 0.10, 0.66), Vector3(hx, rod_top + 0.04, rz), gun)
+			hx += 12.0
+	# --- bridge girder riding on the two runways (moves along X) -> `_crane_bridge`
+	_crane_bridge = Node3D.new()
+	_crane_bridge.name = "OverheadCraneBridge"
+	_crane_bridge.position = Vector3(_trolley_x, rail_top, 0.0)
+	add_child(_crane_bridge)
+	var bb: Node3D = _crane_bridge
+	var span: float = CRANE_RUNWAY_BZ - CRANE_RUNWAY_AZ
+	var span_cz: float = (CRANE_RUNWAY_BZ + CRANE_RUNWAY_AZ) * 0.5
+	_add_box(bb, Vector3(0.50, 0.55, span + 1.1), Vector3(0.0, 0.33, span_cz), _beam_mat)
+	_add_box(bb, Vector3(0.86, 0.10, span + 1.1), Vector3(0.0, 0.63, span_cz), _beam_mat)
+	_add_box(bb, Vector3(0.74, 0.12, span + 0.6), Vector3(0.0, 0.05, span_cz), yellow)
+	for ez in [CRANE_RUNWAY_AZ, CRANE_RUNWAY_BZ]:
+		_add_box(bb, Vector3(1.0, 0.30, 1.5), Vector3(0.0, 0.16, ez), gun)
+		for wx in [-0.36, 0.36]:
+			_add_cyl(bb, 0.13, 0.13, 0.12, 14, Vector3(wx, -0.03, ez), steel, Vector3(0.0, 0.0, PI * 0.5))
+		_add_box(bb, Vector3(1.1, 0.14, 0.22), Vector3(0.0, 0.30, ez - 0.65), yellow)
+		_add_box(bb, Vector3(1.1, 0.14, 0.22), Vector3(0.0, 0.30, ez + 0.65), yellow)
+	# --- trolley hanging on the bridge girder (moves along Z) -> `_crane_trolley`
+	_crane_trolley = Node3D.new()
+	_crane_trolley.name = "OverheadCraneTrolley"
+	_crane_trolley.position = Vector3(_trolley_x, rail_top, _trolley_z)
+	add_child(_crane_trolley)
+	var tr: Node3D = _crane_trolley
+	for sx in [-0.36, 0.36]:
+		_add_box(tr, Vector3(0.09, 1.05, 1.0), Vector3(sx, 0.10, 0.0), yellow)
+		_add_cyl(tr, 0.10, 0.10, 0.08, 12, Vector3(sx * 0.9, 0.56, 0.34), gun, Vector3(0.0, 0.0, PI * 0.5))
+		_add_cyl(tr, 0.10, 0.10, 0.08, 12, Vector3(sx * 0.9, 0.56, -0.34), gun, Vector3(0.0, 0.0, PI * 0.5))
+	_add_box(tr, Vector3(0.86, 0.22, 1.04), Vector3(0.0, -0.28, 0.0), gun)
+	_add_box(tr, Vector3(0.60, 0.46, 0.72), Vector3(0.0, -0.56, 0.0), _mat_painted_blue)
+	_add_cyl(tr, 0.17, 0.17, 0.50, 14, Vector3(0.0, -0.62, 0.0), steel, Vector3(PI * 0.5, 0.0, 0.0))
+	_add_cyl(tr, 0.19, 0.19, 0.44, 16, Vector3(0.0, CRANE_TROLLEY_OUT_Y - rail_top + 0.24, 0.0), steel)
+	_add_cyl(tr, 0.23, 0.23, 0.10, 16, Vector3(0.0, CRANE_TROLLEY_OUT_Y - rail_top + 0.08, 0.0), yellow)
+	_add_sphere(tr, 0.08, Vector3(0.0, 0.28, 0.42), _emissive(Color(1.0, 0.62, 0.08), Color(1.0, 0.5, 0.05), 2.0), 10)
+	# --- festoon (U-loop cable carrier) mesh: rebuilt when the bridge/trolley moves
+	_festoon_am = ArrayMesh.new()
+	_festoon_mi = MeshInstance3D.new()
+	_festoon_mi.name = "OverheadFestoon"
+	_festoon_mi.mesh = _festoon_am
+	_festoon_mi.material_override = _hose_mat
+	_festoon_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_festoon_mi.set_meta("no_shadow", true)
+	add_child(_festoon_mi)
+	_festoon_mi.visible = false
+	_festoon_pts = []
+	_festoon_dirty = true
 
 
-func _hose_boom_tip_world() -> Vector3:
-	if _hose_boom_root == null or not is_instance_valid(_hose_boom_root):
-		return Vector3(CYCLONE_POS.x, BOOM_TIP_LOCAL.y, CYCLONE_POS.z + BOOM_TIP_LOCAL.z)
-	return _hose_boom_root.global_transform * BOOM_TIP_LOCAL
+func _hose_trolley_outlet_world() -> Vector3:
+	return Vector3(_trolley_x, CRANE_TROLLEY_OUT_Y, _trolley_z)
+
+
+func _festoon_polyline() -> Array:
+	# U-loop festoon route: feed on runway A (above the cyclone riser) -> along runway A south face
+	# to the bridge end -> over to the bridge girder -> along the bridge to the trolley -> down into
+	# the trolley hose outlet. Two runs of catenary-like U loops (sag CRANE_FESTOON_SAG).
+	var pts: Array = []
+	var bx: float = _trolley_x
+	var tz: float = _trolley_z
+	var y_run: float = CRANE_RAIL_Y - 0.42
+	var z_run: float = CRANE_RUNWAY_AZ + 0.44
+	var p_feed := Vector3(CRANE_FEED_X, y_run, z_run)
+	pts.append(p_feed)
+	# 1) runway run: from CRANE_FEED_X to bx
+	var dx: float = bx - CRANE_FEED_X
+	var len1: float = absf(dx)
+	if len1 > 0.4:
+		var n_l1: int = clampi(int(round(len1 / 3.2)), 1, 32)
+		var pitch1: float = len1 / float(n_l1)
+		var steps1: int = maxi(2, int(ceil(len1 / (pitch1 / 9.0))))
+		for i in range(1, steps1 + 1):
+			var s: float = float(i) / float(steps1) * len1
+			var u: float = fmod(s, pitch1) / pitch1
+			var sag: float = CRANE_FESTOON_SAG * (1.0 - cos(TAU * u)) * 0.5
+			pts.append(Vector3(CRANE_FEED_X + signf(dx) * s, y_run - sag, z_run))
+	else:
+		pts.append(Vector3(bx, y_run, z_run))
+	# 2) jog from the runway end to the bridge girder west side
+	var y_br: float = CRANE_RAIL_Y + 0.20
+	var x_br: float = bx - 0.46
+	var z_b0: float = CRANE_RUNWAY_AZ + 1.05
+	pts.append(Vector3(bx, y_run, z_run + 0.35))
+	pts.append(Vector3(x_br, y_br, z_b0 - 0.45))
+	pts.append(Vector3(x_br, y_br, z_b0))
+	# 3) bridge run: from z_b0 to tz
+	var dz: float = tz - z_b0
+	var len2: float = absf(dz)
+	if len2 > 0.4:
+		var n_l2: int = clampi(int(round(len2 / 3.2)), 1, 36)
+		var pitch2: float = len2 / float(n_l2)
+		var steps2: int = maxi(2, int(ceil(len2 / (pitch2 / 9.0))))
+		for i in range(1, steps2 + 1):
+			var s2: float = float(i) / float(steps2) * len2
+			var u2: float = fmod(s2, pitch2) / pitch2
+			var sag2: float = CRANE_FESTOON_SAG * (1.0 - cos(TAU * u2)) * 0.5
+			pts.append(Vector3(x_br, y_br - sag2, z_b0 + signf(dz) * s2))
+	else:
+		pts.append(Vector3(x_br, y_br, tz))
+	# 4) into the trolley outlet
+	pts.append(Vector3(bx - 0.30, y_br - 0.30, tz))
+	pts.append(Vector3(bx, CRANE_TROLLEY_OUT_Y + 0.15, tz))
+	pts.append(Vector3(bx, CRANE_TROLLEY_OUT_Y, tz))
+	return pts
 
 
 func _build_hose_reel() -> void:
@@ -11166,85 +11838,149 @@ func _vac_hand_anchor_world() -> Vector3:
 	return player_pos + cam_fwd * 1.15 + cam_right * 0.38 + Vector3(0.0, -0.42, 0.0)
 
 
+func _hose_terrain_max(x: float, z: float, rad: float) -> float:
+	# Highest terrain under the hose cross-section: the centre + 8 ring samples at the hose radius
+	# + 4 diagonal samples at 0.7 radius. The hose centerline must stay >= this + radius + gap.
+	var t: float = _get_height_at(x, z)
+	for k in range(8):
+		var ang: float = TAU * float(k) / 8.0
+		t = maxf(t, _get_height_at(x + cos(ang) * rad, z + sin(ang) * rad))
+	var d7: float = rad * 0.7 * 0.70710678
+	for k2 in range(4):
+		var sx: float = d7 if (k2 == 0 or k2 == 3) else -d7
+		var sz: float = d7 if (k2 == 0 or k2 == 1) else -d7
+		t = maxf(t, _get_height_at(x + sx, z + sz))
+	return t
+
+
+func _hose_floor_at(p: Vector3, rad: float, hand: Vector3) -> float:
+	# Lower bound for a hose station centerline: resting EXACTLY on the chips/slab with only the real
+	# hose radius (+ 2 cm contact gap) of clearance — never floating high, never penetrating.
+	var terr: float = _hose_terrain_max(p.x, p.z, rad)
+	var fl: float = terr + rad + HOSE_PILE_CLEAR
+	if terr < 0.05:
+		# flat concrete apron: keep clear of carriers (>= 4.05 m) except right around the worker
+		var dh: float = Vector2(p.x - hand.x, p.z - hand.z).length()
+		fl = maxf(fl, HOSE_APRON_MIN_Y * clampf((dh - 2.2) / 1.8, 0.0, 1.0))
+	return fl
+
+
+func _cr_vec(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: float) -> Vector3:
+	var t2: float = t * t
+	var t3: float = t2 * t
+	return 0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3)
+
+
 func _hose_curve_points(a: Vector3, b: Vector3, n: int) -> Array:
-	# Overhead boom hose from the handheld nozzle coupling `a` up to the boom tip `b` (~9.4 m above
-	# the cyclone). The hose leaves the boom tip, stays high over the flat concrete apron (>= 4.0 m,
-	# all carriers drive freely underneath) and arcs down in a natural hanging curve to the nozzle.
-	# Every station is lifted above the LOCAL MAX terrain (5-sample neighbourhood) + hose radius +
-	# HOSE_PILE_CLEAR (0.14 m) so the stepped woodchip pile can never poke through the tube.
-	# Arc length is capped at HOSE_MAX_LEN (100 m) from the boom tip; if longer the free end stops
-	# short of the hand (no rubber-band stretch; suction is cut off by _hose_over).
+	# OVERHEAD CRANE DROP HOSE (trolley outlet `b` -> hand nozzle coupling `a`).
+	# The hose hangs straight down from the trolley at the player's shoulder side (right + behind by
+	# yaw), lands ON the woodchip surface / concrete slab just behind-right of the worker, turns
+	# through a soft U (radius HOSE_U_RADIUS) resting on the surface, and rises into the rear of the
+	# nozzle coupling — never in front of the camera at any yaw.
+	#   * contact: construction bottom = local max terrain + hose radius + 2 cm (tight, zero poking)
+	#   * smooth: the U is a true arc + Catmull-Rom rise, refined by a few light Laplacian passes
+	#     with a floor re-clamp after every pass (no sharp V-kink above HOSE_KINK_MAX_DEG)
+	#   * stations: 60 rings concentrated on the lower 3.4 m (0.2 m apart, smooth U) and spaced on
+	#     the straight vertical drop above
+	#   * arc length capped at HOSE_MAX_LEN (100 m); if longer the free end stops short.
 	if not (is_finite(a.x) and is_finite(a.y) and is_finite(a.z)):
 		a = Vector3(player_pos.x, player_pos.y, player_pos.z)
 	if not (is_finite(b.x) and is_finite(b.y) and is_finite(b.z)):
-		b = _hose_boom_tip_world()
+		b = _hose_trolley_outlet_world()
 	if n < 2:
 		return [a, b]
-	# --- 1) dense profile polyline from the boom tip (b) to the hand (a)
-	var dx: float = a.x - b.x
-	var dz: float = a.z - b.z
-	var dist_xz: float = sqrt(dx * dx + dz * dz)
-	var drop_y: float = b.y - a.y
-	var steps: int = maxi(48, int(ceil(maxf(dist_xz, absf(drop_y)) / 0.22)))
+	var cam_right := Vector3(cos(yaw), 0.0, -sin(yaw))
+	var cam_back := Vector3(sin(yaw), 0.0, cos(yaw))
 	var dense: Array = []
-	for i in range(steps + 1):
-		var t: float = float(i) / float(steps)
-		var px: float = b.x + dx * t
-		var pz: float = b.z + dz * t
-		var rad_t: float = lerpf(HOSE_R_TANK, HOSE_R_HAND, t)
-		# hanging arc: stays high near the boom, then dives toward the nozzle (power curve) + sag
-		var y_des: float = b.y - drop_y * pow(t, 1.72) - minf(1.10, 0.055 * dist_xz) * sin(PI * t)
-		# local max terrain over a small neighbourhood (pile cells are stepped -> sample around)
-		var terr: float = _get_height_at(px, pz)
-		terr = maxf(terr, _get_height_at(px + 0.42, pz))
-		terr = maxf(terr, _get_height_at(px - 0.42, pz))
-		terr = maxf(terr, _get_height_at(px, pz + 0.42))
-		terr = maxf(terr, _get_height_at(px, pz - 0.42))
-		terr = maxf(terr, _get_height_at(px + 0.30, pz + 0.30))
-		terr = maxf(terr, _get_height_at(px - 0.30, pz - 0.30))
-		var floor_y: float = terr + rad_t + HOSE_PILE_CLEAR + (0.05 if terr > 0.05 else 0.0)
-		if terr < 0.05:
-			# flat concrete apron: keep the hose at least HOSE_APRON_MIN_Y high wherever it is over the
-			# yard (only the last ~4 m next to the worker's nozzle may come down to hand height)
-			var d_hand_xz: float = Vector2(px - a.x, pz - a.z).length()
-			var w_apron: float = clampf((d_hand_xz - 2.2) / 1.8, 0.0, 1.0)
-			floor_y = maxf(floor_y, HOSE_APRON_MIN_Y * w_apron)
-		var py: float = maxf(y_des, floor_y)
-		if i == 0:
-			py = b.y
-		elif i == steps:
-			py = a.y
-		dense.append(Vector3(px, py, pz))
-	# --- 1b) smooth the vertical profile (2 passes) then re-apply the terrain/apron floors
-	for pass_i in range(2):
-		for i in range(1, dense.size() - 1):
+	# --- landing geometry: C = (b.x, floor, b.z); u = horizontal unit vector from C toward the hand
+	var rad_land: float = 0.095
+	var to_hand := Vector2(a.x - b.x, a.z - b.z)
+	var hdist: float = to_hand.length()
+	var u2: Vector2 = to_hand / maxf(0.001, hdist)
+	# squeeze the U radius if the hand is unusually close to the drop line (never > half the distance)
+	var r_u: float = minf(HOSE_U_RADIUS, maxf(0.22, hdist * 0.46))
+	# resting height of the U = the HIGHEST surface under its 2r footprint (+ radius + 2 cm) so the hose
+	# lies ON the highest point of the chips/slab it crosses and bridges small dips (never pokes through)
+	var land_y: float = _hose_floor_at(Vector3(b.x, 0.0, b.z), rad_land, a)
+	# the rise end of the U must stay below the hand coupling
+	if land_y + r_u > a.y - 0.12:
+		land_y = maxf(0.05, a.y - 0.12 - r_u)
+	if hdist > 1.9:
+		# FAR HAND (player beyond the crane rail limits -> the trolley cannot follow): the hose hangs from
+		# the trolley in a sagging curve that arrives at the coupling, no ground contact (no U, no kink)
+		var l_c: float = clampf(0.30 * (b.y - a.y), 3.0, 14.0)
+		var ctl := Vector3(b.x, a.y + l_c, b.z)
+		var n_b: int = 34
+		for i_b in range(n_b + 1):
+			var tb: float = float(i_b) / float(n_b)
+			dense.append(b.lerp(ctl, tb).lerp(ctl.lerp(a, tb), tb))
+	else:
+		# --- 1) near-vertical drop from the trolley outlet down to the top of the U
+		var y_top_u: float = land_y + r_u
+		var drop_h: float = maxf(0.0, b.y - y_top_u)
+		var n_v: int = maxi(2, int(ceil(drop_h / 0.25)))
+		for i in range(n_v + 1):
+			var tv: float = float(i) / float(n_v)
+			dense.append(Vector3(b.x, b.y - drop_h * tv, b.z))
+		# --- 2) U arc (180 deg): from (b.x, land_y + r_u) down to the surface at C + u*r_u and back up
+		var n_u: int = 26
+		for i in range(1, n_u + 1):
+			var th: float = PI * float(i) / float(n_u)
+			var adv: float = r_u * (1.0 - cos(th))
+			var py: float = y_top_u - r_u * sin(th)
+			dense.append(Vector3(b.x + u2.x * adv, py, b.z + u2.y * adv))
+		# --- 3) rise from the U end into the nozzle rear coupling (Catmull-Rom, leading point on the arc)
+		var e_end := Vector3(b.x + u2.x * (2.0 * r_u), y_top_u, b.z + u2.y * (2.0 * r_u))
+		var th_lead: float = PI * 0.80
+		var e_lead := Vector3(b.x + u2.x * r_u * (1.0 - cos(th_lead)), y_top_u - r_u * sin(th_lead), b.z + u2.y * r_u * (1.0 - cos(th_lead)))
+		# rise from the U end: nearly straight up, arriving at the coupling from BELOW/BEHIND (no hook)
+		var p_mid := a + cam_back * 0.11 + Vector3(0.0, -0.44, 0.0)
+		var p_pre := a + cam_back * 0.045 + Vector3(0.0, -0.13, 0.0)
+		var ctrl: Array = [e_lead, e_end, p_mid, p_pre, a, a + (a - p_pre)]
+		for iv in range(3):
+			var q0: Vector3 = ctrl[iv]
+			var q1: Vector3 = ctrl[iv + 1]
+			var q2: Vector3 = ctrl[iv + 2]
+			var q3: Vector3 = ctrl[iv + 3]
+			for s_i in range(1, 11):
+				var tt: float = float(s_i) / 10.0
+				dense.append(_cr_vec(q0, q1, q2, q3, tt))
+	dense[dense.size() - 1] = a
+	# --- 4) lower bound (floor) per dense station: local max terrain + local hose radius + 2 cm
+	var m: int = dense.size()
+	var floors := PackedFloat32Array()
+	floors.resize(m)
+	var rads := PackedFloat32Array()
+	rads.resize(m)
+	for i in range(m):
+		var pi: Vector3 = dense[i]
+		var rad_i: float = lerpf(HOSE_R_TANK, HOSE_R_HAND, clampf(float(i) / float(m - 1), 0.0, 1.0))
+		rads[i] = rad_i
+		floors[i] = _hose_floor_at(pi, rad_i, a)
+	floors[0] = -1.0e9
+	floors[m - 1] = -1.0e9
+	# --- 5) obstacle relaxation (Y only): contact stations pinned ON the surface stay fixed while their
+	#        free neighbours smooth out -> C1 curve that rests on the chips/slab without any V corner
+	for _pass in range(4):
+		for i in range(1, m - 1):
 			var p0: Vector3 = dense[i - 1]
 			var p1: Vector3 = dense[i]
 			var p2: Vector3 = dense[i + 1]
-			var sm_y: float = (p0.y + 2.0 * p1.y + p2.y) * 0.25
-			var terr2: float = _get_height_at(p1.x, p1.z)
-			terr2 = maxf(terr2, _get_height_at(p1.x + 0.42, p1.z))
-			terr2 = maxf(terr2, _get_height_at(p1.x - 0.42, p1.z))
-			terr2 = maxf(terr2, _get_height_at(p1.x, p1.z + 0.42))
-			terr2 = maxf(terr2, _get_height_at(p1.x, p1.z - 0.42))
-			var rad_s: float = lerpf(HOSE_R_TANK, HOSE_R_HAND, float(i) / float(dense.size() - 1))
-			var fl2: float = terr2 + rad_s + HOSE_PILE_CLEAR + (0.05 if terr2 > 0.05 else 0.0)
-			if terr2 < 0.05:
-				var dh2: float = Vector2(p1.x - a.x, p1.z - a.z).length()
-				fl2 = maxf(fl2, HOSE_APRON_MIN_Y * clampf((dh2 - 2.2) / 1.8, 0.0, 1.0))
-			dense[i] = Vector3(p1.x, maxf(sm_y, fl2), p1.z)
-	# --- 2) real arc length (+ truncate at HOSE_MAX_LEN measured from the boom tip)
+			var sy: float = (p0.y + 2.0 * p1.y + p2.y) * 0.25
+			dense[i] = Vector3(p1.x, maxf(sy, floors[i]), p1.z)
+	dense[0] = b
+	dense[m - 1] = a
+	# --- 6) real arc length (+ truncate at HOSE_MAX_LEN measured from the trolley outlet)
 	var cum: Array = [0.0]
 	var full_len: float = 0.0
-	for i in range(1, dense.size()):
+	for i in range(1, m):
 		full_len += (dense[i] as Vector3).distance_to(dense[i - 1])
 		cum.append(full_len)
 	_hose_path_full_len = full_len
 	var pts_src: Array = dense
 	if full_len > HOSE_MAX_LEN + 0.0001:
-		# hose cannot stretch past its real 100 m: the free (hand) end stops short of the worker
 		var kept: Array = []
-		for i in range(0, dense.size()):
+		for i in range(0, m):
 			if float(cum[i]) <= HOSE_MAX_LEN + 0.0001:
 				kept.append(dense[i])
 			else:
@@ -11259,16 +11995,31 @@ func _hose_curve_points(a: Vector3, b: Vector3, n: int) -> Array:
 		if kept.size() < 2:
 			kept = [dense[0], dense[1]]
 		pts_src = kept
-	# --- 3) resample the source polyline into exactly `n` evenly arc-length spaced stations
+	# --- 7) resample into exactly `n` stations: dense (0.2 m) on the lower HOSE_LOW_SPAN metres
+	#        (the U + the rise into the nozzle), evenly spaced on the straight vertical drop above
 	var scum: Array = [0.0]
 	var slen: float = 0.0
 	for i in range(1, pts_src.size()):
 		slen += (pts_src[i] as Vector3).distance_to(pts_src[i - 1])
 		scum.append(slen)
+	var targets: Array = []
+	# when the U is squeezed (hand close to the drop line) shorten the dense span with it so the
+	# station spacing stays <= ~0.09 m -> per-station bend stays under HOSE_KINK_MAX_DEG
+	var low_span: float = minf(minf(HOSE_LOW_SPAN, 2.0 * r_u + 1.9), slen * 0.6)
+	var n_low: int = 30
+	if slen < 4.0:
+		low_span = slen
+		n_low = n
+	var n_up: int = n - n_low + 1
+	for k in range(n):
+		if k < n_up:
+			targets.append((slen - low_span) * float(k) / float(maxi(1, n_up - 1)))
+		else:
+			targets.append(slen - low_span + low_span * float(k - (n_up - 1)) / float(maxi(1, n_low - 1)))
 	var out: Array = []
 	var seg: int = 0
 	for k in range(n):
-		var target: float = slen * float(k) / float(n - 1)
+		var target: float = float(targets[k])
 		while seg < pts_src.size() - 2 and float(scum[seg + 1]) < target:
 			seg += 1
 		var s0: float = float(scum[seg])
@@ -11279,17 +12030,40 @@ func _hose_curve_points(a: Vector3, b: Vector3, n: int) -> Array:
 		out.append((pts_src[seg] as Vector3).lerp(pts_src[seg + 1] as Vector3, tt2))
 	out[0] = pts_src[0]
 	out[n - 1] = pts_src[pts_src.size() - 1]
+	# --- 8) final contact clamp on the resampled stations (chord sag guard) + very light re-smoothing
+	var ofloor := PackedFloat32Array()
+	ofloor.resize(n)
+	for k in range(n):
+		var pk: Vector3 = out[k]
+		var rk: float = lerpf(HOSE_R_TANK, HOSE_R_HAND, float(k) / float(n - 1))
+		ofloor[k] = _hose_floor_at(pk, rk, a)
+	for k in range(1, n - 1):
+		var q_d: Vector3 = out[k]
+		out[k] = Vector3(q_d.x, maxf(q_d.y, ofloor[k]), q_d.z)
+	# --- 9) obstacle relaxation on the lower span (U + rise): contact stations stay pinned on the
+	#        surface, free neighbours smooth out -> no sharp V corner at the landing or the rise
+	for _pass3 in range(12):
+		for k in range(maxi(1, n_up - 3), n - 1):
+			var r_a: Vector3 = out[k - 1]
+			var r_b: Vector3 = out[k]
+			var r_c: Vector3 = out[k + 1]
+			var sm3: Vector3 = (r_a + 2.0 * r_b + r_c) * 0.25
+			var fl_k: float = _hose_floor_at(Vector3(sm3.x, 0.0, sm3.z), lerpf(HOSE_R_TANK, HOSE_R_HAND, float(k) / float(n - 1)), a)
+			ofloor[k] = fl_k
+			out[k] = Vector3(sm3.x, maxf(sm3.y, fl_k), sm3.z)
+	for k in range(1, n - 1):
+		var q_e: Vector3 = out[k]
+		out[k] = Vector3(q_e.x, maxf(q_e.y, ofloor[k]), q_e.z)
+	out[0] = pts_src[0]
+	out[n - 1] = pts_src[pts_src.size() - 1]
 	return out
 
 
-func _rebuild_hose_tube(pts: Array) -> void:
-	# ONE continuous smooth circular tube ArrayMesh (HOSE_STATIONS rings x HOSE_RADIAL sides, 1 draw
-	# call). Frames are propagated with a parallel-transport (Bishop) frame: the previous normal is
-	# projected onto each next tangent plane, so the tube can never twist or flip, every ring is
-	# exactly perpendicular to its tangent, and neighbouring rings share their vertices along the
-	# length -> zero gaps, zero discontinuities, zero separate domino cylinders.
+func _rebuild_tube_mesh(am: ArrayMesh, pts: Array, r0: float, r1: float, ribs: bool) -> void:
+	# ONE continuous smooth circular tube ArrayMesh (rings x HOSE_RADIAL sides, 1 draw call).
+	# Parallel-transport (Bishop) frame along the tangent -> zero twists, zero gaps.
 	var rings: int = pts.size()
-	if rings < 2:
+	if rings < 2 or am == null:
 		return
 	for i_chk in range(rings):
 		var pp_chk: Vector3 = pts[i_chk]
@@ -11336,8 +12110,9 @@ func _rebuild_hose_tube(pts: Array) -> void:
 				nrm = alt.normalized()
 		var bn: Vector3 = tg2.cross(nrm).normalized()
 		var t_rad: float = float(i) / float(rings - 1)
-		var rad: float = lerpf(HOSE_R_TANK, HOSE_R_HAND, t_rad)
-		rad *= 1.0 + 0.055 * sin(float(i) * 2.4)   # subtle corrugation ribs baked into the single mesh
+		var rad: float = lerpf(r0, r1, t_rad)
+		if ribs:
+			rad *= 1.0 + 0.055 * sin(float(i) * 2.4)   # subtle corrugation ribs baked into the single mesh
 		for s_i in range(sides):
 			var ang: float = TAU * float(s_i) / float(sides)
 			var dir: Vector3 = nrm * cos(ang) + bn * sin(ang)
@@ -11366,8 +12141,22 @@ func _rebuild_hose_tube(pts: Array) -> void:
 	arr[Mesh.ARRAY_NORMAL] = norms
 	arr[Mesh.ARRAY_TEX_UV] = uvs
 	arr[Mesh.ARRAY_INDEX] = idx
-	_hose_am.clear_surfaces()
-	_hose_am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	am.clear_surfaces()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+
+
+func _rebuild_hose_tube(pts: Array) -> void:
+	_rebuild_tube_mesh(_hose_am, pts, HOSE_R_TANK, HOSE_R_HAND, true)
+
+
+func _rebuild_festoon() -> void:
+	if _festoon_am == null:
+		return
+	_festoon_pts = _festoon_polyline()
+	_rebuild_tube_mesh(_festoon_am, _festoon_pts, 0.13, 0.13, false)
+	_festoon_dirty = false
+	_festoon_bx = _trolley_x
+	_festoon_bz = _trolley_z
 
 
 func _update_hose_reel() -> void:
@@ -11401,6 +12190,8 @@ func _update_vacuum_system(dt: float) -> void:
 	var vac_on: bool = _manual_weapon_index() == 2 and not won
 	if _hose_root != null:
 		_hose_root.visible = vac_on
+	if _festoon_mi != null:
+		_festoon_mi.visible = vac_on
 	if not vac_on:
 		_vac_sucking = false
 		_reel_active = false
@@ -11408,28 +12199,57 @@ func _update_vacuum_system(dt: float) -> void:
 		if _spout_stream_mmi != null:
 			_spout_stream_mmi.visible = false
 		return
-	# boom arm slews toward the player's horizontal direction (smooth, fast)
-	if _hose_boom_root != null and is_instance_valid(_hose_boom_root):
-		var want_yaw: float = atan2(player_pos.x - CYCLONE_POS.x, player_pos.z - CYCLONE_POS.z)
-		_boom_yaw = lerp_angle(_boom_yaw, want_yaw, 1.0 - exp(-4.5 * dt))
-		_hose_boom_root.rotation.y = _boom_yaw
-	# start: hose coupling on the player's handheld vacuum nozzle (viewmodel mapped into world space)
-	# end:   the overhead boom tip (~9.4 m up on the cyclone stand)
+	# overhead crane trolley follows the player's XZ + shoulder offset (RIGHT + BEHIND by yaw) so the
+	# drop hose always falls behind/beside the shoulder — NEVER in front of the camera at any yaw.
+	var cam_right_c := Vector3(cos(yaw), 0.0, -sin(yaw))
+	var cam_back_c := Vector3(sin(yaw), 0.0, cos(yaw))
+	var tx_t: float = clampf(player_pos.x + cam_right_c.x * CRANE_TROLLEY_OFF_R + cam_back_c.x * CRANE_TROLLEY_OFF_B, CRANE_RAIL_X0 + 1.0, CRANE_RAIL_X1 - 1.0)
+	var tz_t: float = clampf(player_pos.z + cam_right_c.z * CRANE_TROLLEY_OFF_R + cam_back_c.z * CRANE_TROLLEY_OFF_B, CRANE_RUNWAY_AZ + 1.25, CRANE_RUNWAY_BZ - 1.25)
+	# camera guard: if the rail clamp pulled the trolley's drop line too close to the player (e.g.
+	# standing at the north end of runway A facing diagonally), slide it sideways along the bridge
+	# until the drop line is >= 1.35 m from the camera, so the hose can never hang in front of the
+	# view at any yaw.
+	var off_x2: float = tx_t - player_pos.x
+	var off_z2: float = tz_t - player_pos.z
+	var off_l2: float = sqrt(off_x2 * off_x2 + off_z2 * off_z2)
+	if off_l2 < 1.35:
+		var rem_x: float = sqrt(maxf(0.0, 1.35 * 1.35 - off_z2 * off_z2))
+		var sxg: float = -1.0 if off_x2 < -0.05 else 1.0
+		if absf(off_x2) <= 0.05 and absf(cam_right_c.x) > 0.1:
+			sxg = signf(cam_right_c.x)
+		tx_t = clampf(player_pos.x + sxg * maxf(absf(off_x2), rem_x), CRANE_RAIL_X0 + 1.0, CRANE_RAIL_X1 - 1.0)
+	var kf: float = 1.0 - exp(-CRANE_TROLLEY_FOLLOW * dt)
+	_trolley_x = lerpf(_trolley_x, tx_t, kf)
+	_trolley_z = lerpf(_trolley_z, tz_t, kf)
+	if _crane_bridge != null and is_instance_valid(_crane_bridge):
+		_crane_bridge.position.x = _trolley_x
+	if _crane_trolley != null and is_instance_valid(_crane_trolley):
+		_crane_trolley.position.x = _trolley_x
+		_crane_trolley.position.z = _trolley_z
+	if _festoon_dirty or absf(_festoon_bx - _trolley_x) > 0.03 or absf(_festoon_bz - _trolley_z) > 0.03:
+		_rebuild_festoon()
+	# start: hose coupling behind the player's handheld vacuum nozzle (viewmodel -> world space)
+	# end:   the overhead crane trolley outlet (y = 41.2, right/behind the shoulder)
 	var a: Vector3 = _vac_hand_anchor_world()
-	var b: Vector3 = _hose_boom_tip_world()
+	var b: Vector3 = _hose_trolley_outlet_world()
 	_hose_anchor_a = a
 	_hose_anchor_b = b
-	_hose_pts = _hose_curve_points(a, b, HOSE_STATIONS)
-	var full_len: float = _hose_path_full_len
-	_hose_over = full_len > HOSE_MAX_LEN + 0.0001
-	_hose_len = minf(full_len, HOSE_MAX_LEN)
-	if _hose_over and _hose_warn_cd <= 0.0:
-		_hose_warn_cd = 2.2
-		_show_toast(_t("⚠️ 호스 길이 초과! (최대 %.0fm)" % HOSE_MAX_LEN, "⚠️ Hose length exceeded! (max %.0fm)" % HOSE_MAX_LEN), "")
-	if _hose_am != null:
-		_rebuild_hose_tube(_hose_pts)
-	# motorized reel: drum rotation + coiled hose radius follow the deployed length
-	_update_hose_reel()
+	# rebuild the drop curve / tube only when the hand anchor or trolley outlet moved (> 1.5 cm);
+	# while standing still this keeps the frame budget free for the 60 fps target
+	if _hose_pts.size() != HOSE_STATIONS or a.distance_squared_to(_hose_last_a) > 0.000225 or b.distance_squared_to(_hose_last_b) > 0.000225:
+		_hose_last_a = a
+		_hose_last_b = b
+		_hose_pts = _hose_curve_points(a, b, HOSE_STATIONS)
+		var full_len: float = _hose_path_full_len
+		_hose_over = full_len > HOSE_MAX_LEN + 0.0001
+		_hose_len = minf(full_len, HOSE_MAX_LEN)
+		if _hose_over and _hose_warn_cd <= 0.0:
+			_hose_warn_cd = 2.2
+			_show_toast(_t("⚠️ 호스 길이 초과! (최대 %.0fm)" % HOSE_MAX_LEN, "⚠️ Hose length exceeded! (max %.0fm)" % HOSE_MAX_LEN), "")
+		if _hose_am != null:
+			_rebuild_hose_tube(_hose_pts)
+		# motorized reel: drum rotation + coiled hose radius follow the deployed length
+		_update_hose_reel()
 	# --- spout drop stream: crisp opaque woodchip chunks falling from the cyclone bottom discharge
 	#     spout into the parked carrier's open bed while the tank discharges into it (stops right
 	#     after the transfer).
@@ -11668,9 +12488,9 @@ func _setup_reflection_probe() -> void:
 
 
 func _build_grounding_ao() -> void:
-	# 4) big soft contact-AO halo under the 44 m woodchip pile (grounds it on the slab; 106 m disc
-	# centred on PILE_CENTER (-6, 52) -> spans z = -1 .. 105, cleanly inside the floor W_Z1 = 108)
-	_add_blob(Vector2(106.0, 106.0), Vector3(PILE_CENTER.x, 0.019, PILE_CENTER.y), 0.38)
+	# 4) big soft contact-AO halo under the 27 m wide woodchip pile (grounds it on the slab; 152 x 100 m
+	# ellipse footprint centred on PILE_CENTER (-6, 53.7) -> x -82..70, z 3.7..103.7, inside the floor)
+	_add_blob(Vector2(152.0, 100.0), Vector3(PILE_CENTER.x, 0.019, PILE_CENTER.y), 0.36)
 
 
 func _make_dust_mote_material() -> StandardMaterial3D:
