@@ -3,6 +3,26 @@
 웹판(`www/beach-500-3d/index.html`, 버전 `20270102-1434`, 커밋 `32a4244`)을 Godot 4.3
 `Forward+`로 1:1 이식한 스팀용 프로젝트입니다.
 
+## 2027-01-02 최종 실사 통합 업그레이드 (9항목)
+
+1. **모든 소품·벽면에 실제 CC0 PBR 텍스처 적용** — ambientCG 1K JPG를 PNG(알베도 1024 RGB · NormalGL 1024 RGB · 러프니스 512 L)로 변환해 추가:
+   - **긁힌 노출 강철** `steel_bare_*` — ambientCG **Metal038** (https://ambientcg.com/view?id=Metal038, CC0 1.0): 삽 날·호퍼 레일·컨베이어 강철 트러스/채널·아이들러 롤러·풀리 드럼·공구 금속부.
+   - **도장 벗겨진 산업용 강철(회청+녹)** `painted_steel_*` — ambientCG **PaintedMetal014** (https://ambientcg.com/view?id=PaintedMetal014, CC0 1.0): 셔터·호퍼 외벽·컨베이어 가드·덤프트럭 적재함/섀시/캡 도색·트럭 트림·툴박스·캐리어 프레임.
+   - **도장 벗겨진 산업용 노랑 강철(+녹)** `painted_yellow_*` — ambientCG **PaintedMetal009** (https://ambientcg.com/view?id=PaintedMetal009, CC0 1.0): 호퍼 벽·위험 스트라이프·컨베이어 세이프티 옐로·자재 박스·셔틀 캐리어·노란 공구 본체.
+   - **도장 골판지 강철** `corr_steel_*` — ambientCG **CorrugatedSteel003** (https://ambientcg.com/view?id=CorrugatedSteel003, CC0 1.0): 창고 상부 벽·게이트 헤더·지붕.
+   - **실제 나뭇결** `wood_grain_*` — ambientCG **Wood049** (https://ambientcg.com/view?id=Wood049, CC0 1.0): 막삽/각삽/스쿠프 자루, 작업대, 통나무 더미.
+   - 1인칭 뷰모델(SubViewport)은 오브젝트 스페이스 삼면투영(`_vm_mat_*`)으로 같은 CC0 맵을 작은 타일(≈0.12 m)로 적용해 클로즈업에서도 진짜 강철 긁힘·나뭇결이 보입니다.
+   - 뷰모델 조명을 공장 톤에 맞춤: `ambient_light_energy` 1.15 → **0.35**(쿨 슬레이트), 따뜻한 키 라이트(1.0, 0.82, 0.60 / 2.6) + 쿨 필(0.52, 0.66, 0.95 / 0.65) + 림 라이트 추가, `tonemap_exposure` 1.1 → 1.0.
+2. **따뜻한 단일 키 라이트 + 차가운 깊은 그림자** — 하이베이 플러드라이트 118 → **46**(20개), 베이 옴니 3.2 → 2.0, 입구 2.8 → 1.8, `spot_angle` 78°. 태양 `SunKeyLight` 색 (1.0, 0.84, 0.64)·에너지 2.4 → **4.2**·각도 (70, 36, 64)→(0, 6, 0)의 늦은 오후 사선광(4분할 4K 그림자). 환경 앰비언트 (0.34, 0.43, 0.60)·에너지 **0.31**, SSAO 강도 2.3 → **3.3**(반경 2.8). 글로우 `intensity 0.28 · bloom 0.08 · hdr_threshold 1.15`, ACES 유지, 컬러 그레이드 contrast 1.12/saturation 1.05/brightness 0.98.
+3. **흰 솜사탕 먼지 퍼프 제거** — `_make_puff_material()`에서 `backlight_enabled`·`proximity_fade_enabled` 삭제, 알베도 `Color(0.46, 0.37, 0.28)`의 흙빛 우드더스트 탄색. `_puff_quad` 0.6 → **0.2 m**(1/3), 파티클 스케일·`amount` 축소(11/26/20/9), 알파 최대 0.18~0.26으로 낮춤.
+4. **불투명 3D 우드칩 조각** — 파기 `DigChipBurst0~3`·경사 흘러내림 `SlumpSlideChips0~5`의 `QuadMesh` 빌보드(반투명 알파 페이드)를 `_build_chip_chunk_mesh()`의 불규칙 각진 3D 스플린터(약 0.15×0.031×0.06 m, 4단 테이퍼 단면·플랫 셰이딩)로 교체. 머티리얼은 `TRANSPARENCY_DISABLED` + CC0 `woodchip_albedo/normal/roughness` PBR(빌보드 없음). 알파 페이드 대신 `scale_curve`로 수명 끝에 크기를 0으로 줄이고, 3D 텀블링 각속도 ±320~520°/s, 중력 적용. 풀 이미터마다 노드를 기울여 텀블링 축을 다양화.
+5. **바닥(y=0) 경계 충돌 + 자연스러운 흩어짐** — `GPUParticlesCollisionBox3D`(Godot 4.3 실제 클래스명) `ChipFloorCollisionBox` 크기 **196×1×156 m**, 위치 **(2, −0.5, 0)** → 윗면 정확히 y=0. 파기·흘러내림 `ParticleProcessMaterial`에 `collision_mode = COLLISION_RIGID`, `collision_friction 0.65`, `collision_bounce 0.22`, `collision_use_scale = true`, `GPUParticles3D.collision_base_size = 0.05`.
+6. **자율 셔틀 캐리어(이륜 미니 캐리어 500kg · 전동 덤프 카트 3.0t)** — `container_idx >= 2`면 뷰모델 손 캐리어를 숨기고(`vm_cont_pivot.visible = false`) 월드에 실제 바퀴 달린 3D 캐리어 엔티티(`CarrierShuttle`, 2륜/4륜·적재함·우드칩 더미·경광등·PBR 재질)가 플레이어 옆에 대기. 파기로 `carried`가 100% 차면 자동으로 — 또는 `R`/버튼으로 조기 — 가장 가까운 열린 투입 호퍼로 출발 → 적재함을 기울여 쏟고(`_feed_belt`: `poured_total`/`pending_belt`/벨트 패킷, 손 쏟기와 동일 로직) → 플레이어에게 복귀. 운반 중에도 다음 적재분을 계속 파서 채울 수 있고, 벨트가 막혀 있으면 호퍼 앞에서 대기(칩 손실 없음). HUD에 `🚚 캐리어 투입 중...` 표시.
+7. **2·3호기 독립 컨베이어 기계(오버헤드 분기 브리지 제거)** — `LaneBridge` 삭제. `_add_conveyor_machine()`으로 3대를 각 레인 x(56.8 / 71.0 / 85.2)의 자기 트럭 베이에 맞춰 병렬 배치: 2호기 입구 x≈62.1 → 머리 67.7 (y 8.45), 3호기 입구 x≈76.3 → 머리 81.9 (y 8.45). 각 기계가 자체 호퍼·강철 트러스 격자·회전 아이들러 롤러(17개)·풀리 드럼·3D 트러프 벨트·우드칩 능선 스트림·A프레임 다리·컨택트 AO를 갖추고, 해금 전에는 노드·다리·호퍼·블롭·호퍼 AO 모두 숨김. 해당 레인에 상차가 들어오면 `_update_aux_belt_visuals()`가 벨트 스크롤·롤러 회전·칩 능선 흐름을 돌리고 머리 슈트에서 칩이 트럭으로 낙하. 최소 적재 레인 자동 분배·동시 출하 로직 유지.
+8. **대형 투입 호퍼** — `_build_hopper_at()`로 재구성: 주 호퍼 스케일 **(1.6, 1.32, 1.6)**(가로 1.73×·깊이 1.87×·높이 1.55×, 실측 4.16×1.77×4.26 m), 위쪽으로 벌어지는 경사 깔때기 입구(±0.22 rad), 두꺼운 PBR 강철 벽·상단 림 레일·보강 리브·노란 위험 스트라이프·강철 바닥. 2·3호기 호퍼도 같은 빌더(0.92/0.95배). 손 쏟기·셔틀·파쇄기 모두 어느 열린 호퍼로든 투입 가능(`_facing_hopper()` 다중 호퍼).
+9. **검증** — `python3 tools/check_gdscript.py` 통과, `gdparse scripts/Main.gd` 통과, 공식 Godot 4.3 headless `--import` 오류 0, 스크립트 테스트 74항목 전부 PASS(텍스처 로드·퍼프 속성·불투명 3D 칩·충돌 박스·독립 컨베이어 3대/브리지 없음·호퍼 확대 치수·자율 셔틀 자동 출발/투입/복귀/조기 출발) + 200프레임 라이브 루프 스모크 오류 0.
+
+
 ## 2027-01-02 업그레이드 (트럭 ×1.65 · 입체 트러프 벨트 · 흘러내림 입자 · 모바일 저장 이전)
 
 1. **전 차종 덤프트럭 ×1.65 확대** — `TRUCKS[i]["scale"]` `0.62/0.78/0.90/1.00` → **`1.023/1.287/1.485/1.650`**(25t 실차 약 14.3 m).
@@ -21,7 +41,7 @@
 - `scenes/Main.tscn` → `scripts/Main.gd` (단일 진입 스크립트, 전부 코드로 월드·UI·효과 생성)
 - `scripts/motion_blur.gdshader` — 이동 속도·시점 회전·돌진·파기 스윙에 반응하는 화면공간 모션 블러 (`CanvasLayer 1`, HUD는 레이어 2라 선명)
 - `textures/` — PBR 텍스처 2K/1K 세트
-  - **실사 사진 스캔(CC0)**: `woodchip_albedo/normal/roughness/ao.png` (ambientCG **WoodChips002**, https://ambientcg.com/view?id=WoodChips002, CC0 1.0), `concrete_albedo/normal/roughness/ao.png` (ambientCG **Concrete031**, https://ambientcg.com/view?id=Concrete031, CC0 1.0). 노멀 맵은 OpenGL(NormalGL, Y+) 규격이며 러프니스·AO는 L8 그레이스케일입니다.
+  - **실사 사진 스캔(CC0)**: `woodchip_albedo/normal/roughness/ao.png` (ambientCG **WoodChips002**, https://ambientcg.com/view?id=WoodChips002, CC0 1.0), `concrete_albedo/normal/roughness/ao.png` (ambientCG **Concrete031**, https://ambientcg.com/view?id=Concrete031, CC0 1.0), `steel_bare_*` (**Metal038**), `painted_steel_*` (**PaintedMetal014**), `painted_yellow_*` (**PaintedMetal009**), `corr_steel_*` (**CorrugatedSteel003**), `wood_grain_*` (**Wood049**) — 모두 ambientCG CC0 1.0, 1K JPG→PNG(알베도·NormalGL 1024 RGB, 러프니스 512 L). 노멀 맵은 OpenGL(NormalGL, Y+) 규격이며 러프니스·AO는 L8 그레이스케일입니다.
   - **절차 생성**: `asphalt_*` 1024, `corrugated_*` 512, `belt_*` 512, `gravel_albedo.png` 512, `sky_airy.jpg`, `site-sky.jpg`
 - `tools/gen_textures.py` — 절차 텍스처 생성기. 2027-01-02부터 `woodchip_*`·`concrete_*`는 실사 스캔으로 교체돼 기본 실행에서 **덮어쓰지 않습니다**(`--procedural-wood-concrete` 옵션을 줄 때만 재생성).
 - `tools/check_gdscript.py` — 엔진 없이 돌리는 정적 검증기 (탭 들여쓰기, 괄호 균형, `res://` 경로, Godot 3 문법, 헬퍼 참조)
@@ -55,7 +75,7 @@
 
 - `WASD`/방향키 이동, 마우스 시점, 좌클릭/누르고 있기 파기
 - `Tab` / `E` / `B` 스킬 트리, `Esc` 마우스 잠금 해제/닫기
-- `1` 장비 투입(파쇄기), `2` 불도저 돌진, `3` 자동 파기, `R` 투입구에 쏟기, `F` 클립 줍기, `G` 출하, `L` KO/EN
+- `1` 장비 투입(파쇄기), `2` 불도저 돌진, `3` 자동 파기, `R` 투입구에 쏟기(미니 캐리어/전동 덤프 카트 장착 시 조기 투입), `F` 클립 줍기, `G` 출하, `L` KO/EN
 - 화면 버튼: 클립 줍기 / 출하하기 / 투입구에 쏟기 / AUTO·돌진·투입
 
 ## 저장
