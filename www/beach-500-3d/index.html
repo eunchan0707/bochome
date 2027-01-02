@@ -171,7 +171,7 @@
 <div class="crosshair" id="crosshair"></div>
 <div class="det-badge" id="detBadge">📡 탐색 중…</div>
 <div class="toast" id="toast"></div>
-<div class="pc-hint" id="pcHint">WASD 이동 · 클릭 시점고정(ESC 해제) · 좌클릭 파기 · Tab 스킬트리 · 1 대포 · 2 돌진 · 3 자동 · F 줍기</div>
+<div class="pc-hint" id="pcHint">WASD 이동 · 클릭 시점고정(ESC 해제) · 좌클릭 파기 · Tab 스킬트리 · 1 투입 · 2 돌진 · 3 자동 · F 줍기</div>
 
 <div class="joy-zone" id="joyZone"><div class="joy-knob" id="joyKnob"></div></div>
 
@@ -179,7 +179,7 @@
   <div class="skill-row">
     <button class="skill-btn auto" id="autoBtn" type="button">AUTO</button>
     <button class="skill-btn charge" id="chargeBtn" type="button">⚡ 돌진</button>
-    <button class="skill-btn cannon" id="cannonBtn" type="button">🦀 대포</button>
+    <button class="skill-btn cannon" id="cannonBtn" type="button">🤖 투입</button>
   </div>
   <button class="dig-btn" id="digBtn" type="button">파기<span id="digSubTxt">1kg</span></button>
 </div>
@@ -300,33 +300,33 @@
   ];
 
   const HAND_UPG = [
-    { id: 'holdPick',   emo: '👆', name: '꾹 누르기',       desc: '누르고 있으면 초당 6회 자동 클릭!',      base: 15,  mult: 1,    max: 1 },
+    { id: 'holdPick',   emo: '⚡', name: '연속 작업 속도',  desc: '꾹 누르기·자동 속도 +10% (최대 5단계)',  base: 20,  mult: 1.55, max: 5 },
     { id: 'autoToggle', emo: '🔁', name: '자동 파기 토글',  desc: '손 떼고 있어도 알아서 계속 파기!',        base: 35,  mult: 1,    max: 1 },
     { id: 'dualWield',  emo: '🤲', name: '쌍수 장착 (영구)', desc: '양손에 도구 착용! 효율 영구 ×2배!',      base: 400, mult: 1,    max: 1 },
     { id: 'biggerArea', emo: '⭕', name: '범위·효율 확장',  desc: '도구 반경 +12%, 초당 제거량 +25%',        base: 25,  mult: 1.58, max: 10 }
   ];
 
   const ANIMALS = [
-    { idx: 0, emo: '🦀', name: '모래 게 (대포)',   desc: '발사 후 모래 파먹다 펑! 폭발 (1.8만알)', cost: 35,  eatGps: 8000,  boom: 18000,  rad: 1.7, col: 0xef4444, scale: 0.72 },
-    { idx: 1, emo: '🐚', name: '소라게 (대포)',    desc: '더 깊고 넓게 파먹다 폭발 (5.5만알)',     cost: 110, eatGps: 18000, boom: 55000,  rad: 2.3, col: 0xf97316, scale: 0.96 },
-    { idx: 2, emo: '🐢', name: '바다거북 (대포)',  desc: '우직하게 뚫고 초대형 폭발 (16만알)',     cost: 260, eatGps: 42000, boom: 160000, rad: 3.1, col: 0x16a34a, scale: 1.28 }
+    { idx: 0, emo: '🤖', name: '미니 로더 드론',   desc: '투입 시 주변 우드칩을 깎아 파쇄 (18kg)', cost: 35,  eatGps: 8000,  boom: 18000,  rad: 1.7, col: 0xf59e0b, scale: 0.78 },
+    { idx: 1, emo: '🚜', name: '스키드로더',       desc: '더 넓고 깊게 밀어내며 파쇄 (55kg)',      cost: 110, eatGps: 18000, boom: 55000,  rad: 2.3, col: 0xeab308, scale: 1.00 },
+    { idx: 2, emo: '💥', name: '유압 브레이커 포', desc: '대형 충격파로 대량 붕괴 (160kg)',        cost: 260, eatGps: 42000, boom: 160000, rad: 3.1, col: 0x475569, scale: 1.28 }
   ];
 
   const ANIMAL_UPG = [
-    { id: 'animal_cd',    emo: '⏱️', name: '무리 습격',       desc: '생물 대포 쿨타임 -15%',                  base: 45,  mult: 1.65, max: 4 },
-    { id: 'animal_multi', emo: '🎯', name: '멀티샷',          desc: '한 번에 동시 발사 +1마리',               base: 75,  mult: 1.85, max: 3 },
-    { id: 'animal_boom',  emo: '💥', name: '폭발 확대',       desc: '생물 폭발 범위·제거량 +25%',             base: 60,  mult: 1.65, max: 5 },
-    { id: 'animal_red',   emo: '🔴', name: '초대형 붉은 변이', desc: '2% 확률(강화 시 +2%) 거대 변이 3배 효과!', base: 90, mult: 1.9, max: 3 }
+    { id: 'animal_cd',    emo: '⏱️', name: '가동률 증설',     desc: '장비 투입 쿨타임 -15%',                  base: 45,  mult: 1.65, max: 4 },
+    { id: 'animal_multi', emo: '🎯', name: '동시 투입',       desc: '한 번에 추가 장비 +1기 투입',            base: 75,  mult: 1.85, max: 3 },
+    { id: 'animal_boom',  emo: '💥', name: '파쇄 출력',       desc: '파쇄 반경·제거량 +25%',                  base: 60,  mult: 1.65, max: 5 },
+    { id: 'animal_red',   emo: '🔥', name: '터보 과부하',     desc: '2%(강화 시 +2%) 확률 3배 출력 과부하!',  base: 90,  mult: 1.9,  max: 3 }
   ];
 
   const SPECIAL_UPG = [
-    { id: 'charge',     emo: '⚡', name: '돌진 (Charge)',   desc: '전방 최대 20m 돌진! 최대 50만 알 관통',    base: 45,  mult: 1,    max: 1 },
-    { id: 'charge_cd',  emo: '🏃', name: '아드레날린',      desc: '돌진 쿨타임 -18% & 폭 확장',              base: 55,  mult: 1.65, max: 4 },
-    { id: 'aura',       emo: '✨', name: '전기 오라',       desc: '5초마다 내 주변 작은 모래 자동 제거',      base: 90,  mult: 1.75, max: 5 },
-    { id: 'detector',   emo: '📡', name: '금속탐지기',      desc: '클립과 상자 금속에 삐삐 반응! (낚시 주의)', base: 80, mult: 1,    max: 1 },
-    { id: 'golden',     emo: '🪙', name: '황금 손길',       desc: '모래 속 동전 보상 +30%',                   base: 30,  mult: 1.62, max: 10 },
-    { id: 'crate_rate', emo: '📦', name: '쇼핑 폭주',       desc: '모래 속 드랍 아이템 탐색 보너스',          base: 50,  mult: 1.7,  max: 6 },
-    { id: 'crate_dur',  emo: '⏳', name: '보증 연장',       desc: '상자 버프 지속시간 +20% (기본 30초)',      base: 65,  mult: 1.75, max: 5 }
+    { id: 'charge',     emo: '⚡', name: '불도저 돌진',     desc: '전방 최대 20m 관통! 최대 500kg 급속 제거', base: 45,  mult: 1,    max: 1 },
+    { id: 'charge_cd',  emo: '🔧', name: '유압 부스터',     desc: '돌진 쿨타임 -18% & 작업 폭 확장',          base: 55,  mult: 1.65, max: 4 },
+    { id: 'aura',       emo: '🌀', name: '집진 흡입기',     desc: '5초마다 내 주변 잔여 우드칩 자동 흡입',    base: 90,  mult: 1.75, max: 5 },
+    { id: 'detector',   emo: '📡', name: '금속탐지기',      desc: '클립과 금속 아이템에 삐삐 반응!',          base: 80,  mult: 1,    max: 1 },
+    { id: 'golden',     emo: '🪙', name: '동전 회수 숙련',  desc: '우드칩 속 동전 보상 +30%',                 base: 30,  mult: 1.62, max: 10 },
+    { id: 'crate_rate', emo: '📦', name: '현장 보급 수색',  desc: '우드칩 속 드랍 아이템 탐색 보너스',        base: 50,  mult: 1.7,  max: 6 },
+    { id: 'crate_dur',  emo: '⏳', name: '장비 내구성 강화', desc: '버프 지속시간 +20% (기본 30초)',          base: 65,  mult: 1.75, max: 5 }
   ];
 
   const ALL_UPGS = [...HAND_UPG, ...ANIMAL_UPG, ...SPECIAL_UPG];
@@ -419,24 +419,24 @@
     { name: 'Air Vacuum' }, { name: 'Mini Excavator' }, { name: 'Grapple Excavator' }
   ];
   const EN_ANIMALS = [
-    { name: 'Sand Crab (Cannon)' }, { name: 'Hermit Crab (Cannon)' }, { name: 'Sea Turtle (Cannon)' }
+    { name: 'Mini Loader Drone' }, { name: 'Skid Loader' }, { name: 'Hydraulic Breaker' }
   ];
   const EN_UPGS = {
-    holdPick: { name: 'Hold to Dig', sub: '6 hits/sec' },
+    holdPick: { name: 'Hold Speed', sub: 'Speed +10%/lv' },
     autoToggle: { name: 'Auto Dig Toggle', sub: 'Auto ON/OFF' },
     dualWield: { name: 'Dual Wield (Perm)', sub: 'Efficiency ×2' },
     biggerArea: { name: 'Wide Reach', sub: 'Rad+12%·Eff+25%' },
-    animal_cd: { name: 'Swarm Attack', sub: 'CD -15%' },
-    animal_multi: { name: 'Multishot', sub: '+1 launch' },
-    animal_boom: { name: 'Bigger Boom', sub: 'Blast +25%' },
-    animal_red: { name: 'Red Mutant', sub: '2% giant 3x' },
-    charge: { name: 'Dash (Charge)', sub: '20m rush' },
-    charge_cd: { name: 'Adrenaline', sub: 'CD -18%' },
-    aura: { name: 'Electric Aura', sub: 'Auto zap 5s' },
+    animal_cd: { name: 'Cycle Boost', sub: 'CD -15%' },
+    animal_multi: { name: 'Multi Deploy', sub: '+1 unit' },
+    animal_boom: { name: 'Crush Power', sub: 'Blast +25%' },
+    animal_red: { name: 'Turbo Overdrive', sub: '2% 3x power' },
+    charge: { name: 'Dozer Dash', sub: '20m · 500kg' },
+    charge_cd: { name: 'Hydro Booster', sub: 'CD -18%' },
+    aura: { name: 'Dust Vacuum', sub: 'Auto suck 5s' },
     detector: { name: 'Metal Detector', sub: 'Beep near metal' },
-    golden: { name: 'Golden Touch', sub: 'Coins +30%' },
-    crate_rate: { name: 'Crate Frenzy', sub: 'Drop bonus' },
-    crate_dur: { name: 'Extended Warranty', sub: 'Buff +20%' }
+    golden: { name: 'Coin Recovery', sub: 'Coins +30%' },
+    crate_rate: { name: 'Supply Search', sub: 'Drop bonus' },
+    crate_dur: { name: 'Durability', sub: 'Buff +20%' }
   };
   const contName = c => isEn() ? (EN_CONTAINERS[c.idx]?.name || c.name) : c.name;
   const contSub = c => isEn() ? (EN_CONTAINERS[c.idx]?.sub || c.sub) : c.sub;
@@ -453,7 +453,7 @@
     document.getElementById('dexHeadBonus').textContent = isEn() ? 'Perm Bonus' : '영구 보너스';
     document.getElementById('pcHint').textContent = isEn()
       ? 'WASD Move · Click Lock Mouse (ESC unlock) · LMB Dig · Tab Skills · 1 Cannon · 2 Dash · 3 Auto · E Pour · F Pick'
-      : 'WASD 이동 · 클릭 시점고정(ESC 해제) · 좌클릭 파기 · Tab 스킬트리 · 1 대포 · 2 돌진 · 3 자동 · E 쏟기 · F 줍기';
+      : 'WASD 이동 · 클릭 시점고정(ESC 해제) · 좌클릭 파기 · Tab 스킬트리 · 1 투입 · 2 돌진 · 3 자동 · E 쏟기 · F 줍기';
     document.getElementById('nailCtaBtn').textContent = isEn() ? '📎 Pick up Clip!!' : '📎 클립 줍기!!';
     const dbtn = document.getElementById('digBtn');
     if (dbtn && dbtn.firstChild) dbtn.firstChild.nodeValue = isEn() ? 'DIG' : '파기';
@@ -557,10 +557,12 @@
     if (!w) return 1 * (buffStream > 0 ? 4 : 1) * (isDualActive() ? 2 : 1); // Default 막삽 = 1kg!
     return Math.round((w.tap || Math.max(5, w.gps * 0.22)) * effMult());
   }
-  const HOLD_INTERVAL = 0.14; // ~7.14 digs/sec so holding is clearly faster than tapping!
+  function curHoldInterval() {
+    return Math.max(0.07, 0.14 * Math.pow(0.90, state.upg.holdPick || 0)); // ~7.14/s base, +10% faster per level!
+  }
   function holdGps() {
     const w = curWeapon();
-    if (w || state.upg.holdPick) return Math.round(singleTapGrains() / HOLD_INTERVAL);
+    if (w || state.upg.holdPick) return Math.round(singleTapGrains() / curHoldInterval());
     return 0;
   }
   function curRadius() {
@@ -2197,7 +2199,7 @@
         m.rotation.z = Math.PI / 2;
         scene.add(m);
         poppedCoins.push({ m, vy: 4.8 + Math.random() * 1.6, life: 0.95 });
-        if (c.val >= 25) { sfxCoin(true); spawnGrainPop(gain, isEn() ? '✨Gold +' : '✨금화 +', '#fde047'); showToast((isEn() ? '✨ Gold Coin Found! +' : '✨ 모래 속 금화 발굴! +') + fmtMoney(gain), 'rare'); }
+        if (c.val >= 25) { sfxCoin(true); spawnGrainPop(gain, isEn() ? '✨Gold +' : '✨금화 +', '#fde047'); showToast((isEn() ? '✨ Gold Coin Found! +' : '✨ 우드칩 속 금화 발굴! +') + fmtMoney(gain), 'rare'); }
         else if (c.val >= 5) { sfxCoin(false); spawnGrainPop(gain, '🪙은화 +', '#e2e8f0'); }
         else { sfxCoin(false); spawnGrainPop(gain, '🪙동전 +', '#fbbf24'); }
       }
@@ -2642,12 +2644,19 @@
     const isRed = (state.upg.animal_red || 0) > 0 && Math.random() < redChance;
     const sc = a.scale * (isRed ? 1.9 : 1.0);
     const g = new THREE.Group();
-    const sh = new THREE.Mesh(new THREE.SphereGeometry(0.45 * sc, 10, 8), new THREE.MeshStandardMaterial({ color: isRed ? 0xdc2626 : a.col, roughness: 0.5, emissive: isRed ? 0x550000 : 0x000000 }));
-    sh.scale.set(1.15, 0.75, 1.2);
-    const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.08 * sc, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    e1.position.set(-0.22 * sc, 0.22 * sc, -0.42 * sc);
-    const e2 = e1.clone(); e2.position.x = 0.22 * sc;
-    g.add(sh, e1, e2);
+    const bodyMat = new THREE.MeshStandardMaterial({ color: isRed ? 0xef4444 : a.col, roughness: 0.42, metalness: 0.35, emissive: isRed ? 0x7f1d1d : 0x000000 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65, metalness: 0.5 });
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.86 * sc, 0.42 * sc, 1.05 * sc), bodyMat);
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(0.62 * sc, 0.30 * sc, 0.52 * sc), darkMat);
+    cab.position.set(0, 0.32 * sc, 0.08 * sc);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.98 * sc, 0.26 * sc, 0.16 * sc), darkMat);
+    blade.position.set(0, -0.06 * sc, -0.58 * sc);
+    const trackL = new THREE.Mesh(new THREE.BoxGeometry(0.18 * sc, 0.22 * sc, 1.02 * sc), darkMat);
+    trackL.position.set(-0.42 * sc, -0.22 * sc, 0);
+    const trackR = trackL.clone(); trackR.position.x = 0.42 * sc;
+    const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.07 * sc, 0.08 * sc, 0.12 * sc, 8), new THREE.MeshBasicMaterial({ color: isRed ? 0xff4444 : 0xfbbf24 }));
+    beacon.position.set(0, 0.52 * sc, 0.08 * sc);
+    g.add(chassis, cab, blade, trackL, trackR, beacon);
     const yaw = player.yaw + angleOffset;
     g.position.set(player.x - Math.sin(yaw) * 1.4, Math.max(0.4, player.y - 0.5), player.z - Math.cos(yaw) * 1.4);
     g.rotation.y = yaw;
@@ -2819,7 +2828,7 @@
     swingAnim = 1; shakeAmt = Math.min(0.11, shakeAmt + (state.weaponIdx >= 3 ? 0.045 : 0.022)); sfxDig();
     tryDropCoin(1);
     checkCratesHit(wx, wz, curRadius());
-    if (nailExposed && !state.won) showToast('📎 앗!! 모래 속에서 클립이 튀어나왔어요!!', 'rare');
+    if (nailExposed && !state.won) showToast('📎 앗!! 우드칩 속에서 클립이 튀어나왔어요!!', 'rare');
     saveState(); renderHUD();
   }
 
@@ -2978,7 +2987,7 @@
       spawnAnimalProjectile(off);
     }
     cannonCd = Math.max(2.5, 9.5 * Math.pow(0.85, state.upg.animal_cd || 0));
-    showToast(curAnimal().emo + ' ' + curAnimal().name + ' ' + count + '마리 발사!');
+    showToast(curAnimal().emo + ' ' + curAnimal().name + ' ' + count + '기 투입!');
     renderHUD();
   });
 
@@ -3006,7 +3015,7 @@
     const w = curWeapon(), tInfo = curTier();
     dpsTxt.textContent = w ? (w.emo + ' ' + fmtMass(w.gps * effMult()) + '/초') : ('🪏 ' + fmtMass(singleTapGrains()));
     nailStatTxt.textContent = state.won ? (tInfo.emo + (isEn() ? ' Claimed!' : ' 회수!')) : (nailExposed ? (tInfo.emo + (isEn() ? ' Found!' : ' 발견!')) : (tInfo.emo + ' ' + tierName(tInfo)));
-    digSubTxt.textContent = w ? (isDualActive() ? '쌍수' : 'HOLD') : (state.upg.holdPick ? (fmtMass(singleTapGrains() * 6) + '/초') : fmtMass(singleTapGrains()));
+    digSubTxt.textContent = w ? (isDualActive() ? '쌍수' : 'HOLD') : (state.upg.holdPick ? (fmtMass(holdGps()) + '/초') : fmtMass(singleTapGrains()));
     const dexCnt = document.getElementById('dexCountTxt');
     if (dexCnt) dexCnt.textContent = state.collectedClips.length + '/' + CLIP_TIERS.length;
     const readyLanes = fullReadyLanes();
@@ -3074,7 +3083,7 @@
     });
     HAND_UPG.forEach(u => {
       const lv = state.upg[u.id] || 0, max = lv >= u.max, cost = upgCost(u);
-      const sub = u.id === 'holdPick' ? '초당 6회' : u.id === 'autoToggle' ? '자동 ON/OFF' : u.id === 'dualWield' ? '효율 ×2' : '반경+12%·효율+25%';
+      const sub = u.id === 'holdPick' ? ('속도 +' + (lv * 10) + '%') : u.id === 'autoToggle' ? '자동 ON/OFF' : u.id === 'dualWield' ? '효율 ×2' : '반경+12%·효율+25%';
       col1.push(nodeHTML({ ...u, name: isEn() ? (EN_UPGS[u.id]?.name || u.name) : u.name }, { owned: max, can: !max && state.money >= cost, cost, lvText: u.max > 1 ? 'Lv.' + lv + '/' + u.max : '', sub: isEn() ? (EN_UPGS[u.id]?.sub || sub) : sub, doneText: max && u.max > 1 ? 'MAX' : (isEn() ? 'Owned' : '보유'), attr: 'data-upg="' + u.id + '"' }));
     });
 
@@ -3107,13 +3116,13 @@
     const col3 = [];
     SPECIAL_UPG.forEach(u => {
       const lv = state.upg[u.id] || 0, max = lv >= u.max, cost = upgCost(u);
-      const sub = u.id === 'charge' ? '20m·50만알' : u.id === 'charge_cd' ? '쿨타임 -18%' : u.id === 'aura' ? '5초 자동 제거' : u.id === 'detector' ? '클립·상자 반응' : u.id === 'golden' ? '동전 +30%' : u.id === 'crate_rate' ? '탐색 보너스' : '버프 +20%';
+      const sub = u.id === 'charge' ? '20m·500kg' : u.id === 'charge_cd' ? '쿨타임 -18%' : u.id === 'aura' ? '5초 자동 흡입' : u.id === 'detector' ? '클립·금속 반응' : u.id === 'golden' ? '동전 +30%' : u.id === 'crate_rate' ? '탐색 보너스' : '버프 +20%';
       col3.push(nodeHTML({ ...u, name: isEn() ? (EN_UPGS[u.id]?.name || u.name) : u.name }, { owned: max, can: !max && state.money >= cost, cost, lvText: u.max > 1 ? 'Lv.' + lv + '/' + u.max : '', sub: isEn() ? (EN_UPGS[u.id]?.sub || sub) : sub, doneText: max && u.max > 1 ? 'MAX' : (isEn() ? 'Owned' : '보유'), attr: 'data-upg="' + u.id + '"' }));
     });
 
     document.getElementById('treeGrid').innerHTML =
       '<div class="tree-col"><div class="col-head">' + (isEn() ? '🛠️ Tools' : '🛠️ 도구') + '</div>' + col1.join('<div class="tree-arrow">↓</div>') + '</div>' +
-      '<div class="tree-col"><div class="col-head">' + (isEn() ? '🚚 Trucks & Carry' : '🚚 트럭·운반·생물') + '</div>' + col2.join('<div class="tree-arrow">↓</div>') + '</div>' +
+      '<div class="tree-col"><div class="col-head">' + (isEn() ? '🚚 Trucks & Equip' : '🚚 출하·투입 장비') + '</div>' + col2.join('<div class="tree-arrow">↓</div>') + '</div>' +
       '<div class="tree-col"><div class="col-head">' + (isEn() ? '⚡ Special' : '⚡ 특수·유틸') + '</div>' + col3.join('<div class="tree-arrow">↓</div>') + '</div>';
   }
 
@@ -3402,9 +3411,10 @@
       if (holding) {
         digAccum += dt;
         const gps = holdGps();
-        if (digAccum >= HOLD_INTERVAL && gps > 0) {
-          const steps = Math.max(1, Math.floor(digAccum / HOLD_INTERVAL));
-          digAccum -= steps * HOLD_INTERVAL;
+        const holdIv = curHoldInterval();
+        if (digAccum >= holdIv && gps > 0) {
+          const steps = Math.max(1, Math.floor(digAccum / holdIv));
+          digAccum -= steps * holdIv;
           if (isCarryFull()) {
             notifyCarryFull();
           } else {
@@ -3483,8 +3493,8 @@
     } else beaconRing.visible = false;
 
     // Cooldowns & Animal Cannon Projectiles
-    if (cannonCd > 0) { cannonCd = Math.max(0, cannonCd - dt); cannonBtn.disabled = cannonCd > 0; cannonBtn.textContent = cannonCd > 0 ? '🦀 ' + Math.ceil(cannonCd) + 's' : '🦀 대포'; }
-    else if (curAnimal()) { cannonBtn.disabled = false; cannonBtn.textContent = curAnimal().emo + ' 대포'; }
+    if (cannonCd > 0) { cannonCd = Math.max(0, cannonCd - dt); cannonBtn.disabled = cannonCd > 0; cannonBtn.textContent = cannonCd > 0 ? (curAnimal()?.emo || '🤖') + ' ' + Math.ceil(cannonCd) + 's' : (curAnimal()?.emo || '🤖') + ' 투입'; }
+    else if (curAnimal()) { cannonBtn.disabled = false; cannonBtn.textContent = curAnimal().emo + ' 투입'; }
     if (chargeCd > 0) { chargeCd = Math.max(0, chargeCd - dt); chargeBtn.disabled = chargeCd > 0; chargeBtn.textContent = chargeCd > 0 ? '⚡ ' + Math.ceil(chargeCd) + 's' : '⚡ 돌진'; }
     else if (state.upg.charge) { chargeBtn.disabled = false; chargeBtn.textContent = '⚡ 돌진'; }
 
