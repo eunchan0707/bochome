@@ -74,15 +74,33 @@ const SPECIAL_UPG := [
 ]
 
 # Terrain / world layout (exact from web)
-const M_SIZE: float = 128.0
-const M_SEG: int = 128
+# Heightfield grid: 1 m cells. X keeps its 128 m span (-64..+64); Z is extended south to +112 so the
+# FULL round 44.3 m woodchip pile centered at (-18, +32) (skirt z = -12.3 .. +76.3) fits completely
+# with zero cut and zero retaining wall.
+const M_SEG_X: int = 128
+const M_SEG_Z: int = 176
 const STRIDE: int = 129
+const ROWS: int = 177
+const GRID_X0: float = -64.0
+const GRID_Z0: float = -64.0
+const GRID_X1: float = 64.0
+const GRID_Z1: float = 112.0
+const PILE_CENTER := Vector2(-18.0, 32.0)
+const PILE_RADIUS: float = 44.3
+const TERRAIN_VER: String = "fullpile44_v3"
 const H_MIN: float = -0.5
 const H_SPAN: float = 52.0
 const W_X0: float = -96.0
 const W_X1: float = 100.0
 const W_Z0: float = -78.0
-const W_Z1: float = 78.0
+const W_Z1: float = 90.0
+const PLAYER_MIN_X: float = -92.0
+const PLAYER_MAX_X: float = 94.0
+const PLAYER_MIN_Z: float = -74.0
+const PLAYER_MAX_Z: float = 86.0
+const SPAWN_POS := Vector3(-18.0, 2.3, 80.0)
+const SPAWN_YAW: float = 0.0
+const SPAWN_PITCH: float = 0.10
 const W_H: float = 52.0
 const W_LOWER_H: float = 8.0
 const GATE_HALF: float = 4.6
@@ -112,13 +130,10 @@ const ROAD_HALF_W: float = 6.5
 const EAST_GATE_HALF: float = 6.5
 const WEST_GATE_HALF: float = 6.5
 const DEPART_MAX_X: float = 108.0
-# North skirt of the woodchip pile is cut cleanly north of this z line (CUT_EDGE_Z) so the three
-# one-way horizontal truck roads (z = -58 / -40 / -22) plus a generous flat concrete apron south
-# of the last road (11.0 m from road #3's south edge z = -15.5 to RETAIN_WALL_Z = -4.55) are clear
-# of woodchips, with a concrete retaining wall holding back the cut pile face.
-const CUT_EDGE_Z: float = -4.5
-const RETAIN_WALL_Z: float = -4.55
-const RETAIN_WALL_T: float = 1.9
+# NO retaining wall and NO pile cut: the FULL round 44.3 m woodchip pile is shifted SOUTH so its
+# centre sits at PILE_CENTER = (-18, +32) -> skirt spans z = -12.3 .. +76.3, leaving a clean 3.2 m
+# woodchip-free concrete gap south of ROAD 3's south edge (z = -15.5). The factory floor is
+# extended south (W_Z1 = 90) so the whole round pile fits inside with room to spare.
 # 90° head transfer chute / lengthwise feeder belt at the top exit of every conveyor (Option 1):
 # turns the arriving woodchips +90° so they ride +X along the road axis (rear -> front over the bed).
 const CHUTE_START_DX: float = 1.05
@@ -126,15 +141,15 @@ const CHUTE_LEN: float = 2.1
 const CHUTE_TILT: float = 0.17453293
 const CHUTE_START_Y: float = 10.95
 # --- Fixed Cyclone Vacuum System (고정 진공흡입기) between the woodchip pile and the hoppers
-const CYCLONE_POS := Vector3(30.0, 0.0, 16.0)
-const CYCLONE_INTAKE := Vector3(26.8, 6.6, 16.0)
+const CYCLONE_POS := Vector3(36.0, 0.0, 28.0)
+const CYCLONE_INTAKE := Vector3(32.8, 6.6, 28.0)
 const CYCLONE_SPOUT_Y: float = 2.5
 const HOSE_MAX_LEN: float = 80.0
 # --- Motorized steel hose reel (전동 호스 감개) standing on the flat concrete right beside the cyclone
 #     tank. Drum axle runs along X; the flexible hose leaves the drum bottom and passes the pile-side
 #     fairlead feed exit `HOSE_REEL_EXIT`; the rigid connector pipe rises from the +X hub end straight
-#     into the cyclone's raw-chip intake flange (CYCLONE_INTAKE at 26.6, 6.6, 16.0).
-const HOSE_REEL_POS := Vector3(25.3, 0.0, 16.0)
+#     into the cyclone's raw-chip intake flange (CYCLONE_INTAKE at 32.8, 6.6, 28.0).
+const HOSE_REEL_POS := Vector3(31.3, 0.0, 28.0)
 const HOSE_REEL_AXLE_H: float = 1.55
 const HOSE_REEL_CORE_R: float = 0.30      # bare drum core radius
 const HOSE_REEL_FULL_R: float = 0.93     # fully wound coil outer radius (inside the 1.14 flange discs)
@@ -142,7 +157,7 @@ const HOSE_REEL_FLANGE_R: float = 1.14
 const HOSE_REEL_WIDTH: float = 1.20
 const HOSE_REEL_COIL_D: float = 0.20     # stored hose coil diameter used for the constant-volume winding
 const HOSE_REEL_PACK: float = 0.86        # coil packing factor
-const HOSE_REEL_EXIT := Vector3(24.15, 0.56, 16.0)   # flexible hose feed exit (fairlead) on the pile side
+const HOSE_REEL_EXIT := Vector3(30.15, 0.56, 28.0)   # flexible hose feed exit (fairlead) on the pile side
 # Single continuous smooth extruded hose tube (ONE ArrayMesh, 1 draw call): 60 spline stations x 12
 # radial sides, built with a parallel-transport (Bishop) frame along the tangent -> zero twists,
 # zero gaps, zero floating domino cylinders. The hose leaves the hand, droops straight down to the
@@ -160,49 +175,50 @@ const HOSE_HAND_LOCAL := Vector3(0.17, -0.11, -0.145)
 const HAND_LOAD_MAX_DIST: float = 8.0
 # --- Fixed flat-concrete waiting slots for the autonomous tracked carriers around the pile foot
 #     (>= 2.6 m apart, dedicated non-overlapping direct lanes to each carrier's own hopper)
-const CARRIER_SLOTS := [Vector3(16.0, 0.0, 36.0), Vector3(28.0, 0.0, 30.0), Vector3(34.0, 0.0, 24.0)]
-# --- GIANT wall-mounted 2x2 4-channel CCTV Jumbotron (田) filling the empty upper EAST back wall
-#     above the 3 exit shutters: ~84 m x ~30 m total, 2x2 quadrants of 40.5 m x 13.5 m (3:1). Flush on the
-#     inner east wall face (x = 99.6), facing -X straight toward the woodchip mountain. Each quadrant
-#     shows a live 1536x512 SubViewport (1:1 with the 3:1 quad -> zero stretching, zero mirroring,
-#     512 px per channel -> razor sharp on the 84 m wall monitor).
-const CCTV_JUM_X: float = 99.26     # wall mount plane (front face ~x = 99.02, cabinet back flush at 99.6)
-const CCTV_JUM_Z: float = -30.0     # covers z = -71.9 .. +11.9 above the 3 shutters (z = -58 / -40 / -22)
-const CCTV_JUM_Y: float = 29.0      # covers y = 14.1 .. 43.9 (above gate tops 11.85, below roof truss 50.9)
-const CCTV_QUAD_W: float = 40.5
-const CCTV_QUAD_H: float = 13.5
-const CCTV_QUAD_GAP: float = 0.6
+const CARRIER_SLOTS := [Vector3(16.0, 0.0, 68.0), Vector3(28.0, 0.0, 62.0), Vector3(34.0, 0.0, 56.0)]
+# --- GIANT wall-mounted 2x2 4-channel CCTV Jumbotron (田) filling almost the ENTIRE upper NORTH wall
+#     edge-to-edge: 188 m x 35.3 m outer bezel (x = -92 .. +96, y = 13.35 .. 48.65), flush on the
+#     inner north wall face (z = W_Z0 + 0.74 = -77.26), facing +Z straight SOUTH toward the pile &
+#     player spawn. Each 92.5 m x 16.15 m quadrant (5.728:1) shows a live 1536x268 SubViewport
+#     (exact same aspect -> zero stretching, zero mirroring; razor sharp full-wall monitor).
+const CCTV_JUM_X: float = 2.0          # centered: x spans W_X0 + 4 = -92 .. W_X1 - 4 = +96 (188 m)
+const CCTV_JUM_Z: float = W_Z0 + 0.74  # flush on the NORTH wall inner face (-77.6), facing +Z SOUTH
+const CCTV_JUM_Y: float = 31.0         # y = 13.35 .. 48.65: above the road clearance line, below the truss
+const CCTV_OUT_W: float = 188.0        # outer bezel width (4 m margin from each side wall)
+const CCTV_OUT_H: float = 35.3         # outer bezel height (bottom 13.35, top 48.65 -> bezel rim 48.90 < truss 49.29)
+const CCTV_QUAD_W: float = 92.5        # (188 - 2*1.1 bezel - 0.8 gap) / 2
+const CCTV_QUAD_H: float = 16.15       # (35.3 - 2*1.1 bezel - 0.8 gap) / 2 -> 92.5/16.15 = 5.7276:1
+const CCTV_QUAD_GAP: float = 0.8
 const CCTV_BEZEL: float = 1.1
-const CCTV_VP_SIZE := Vector2i(1536, 512)
+const CCTV_VP_SIZE := Vector2i(1536, 268)   # 1536/268 = 5.7313:1 -> exact match with the wall quad
 const CCTV_SPECS := [
-	# CH1 (top-left): top-down factory layout plan (orthographic, -Z UP) matching the user's hand-drawn
-	# sketch: the 3 horizontal truck roads run left-right across the TOP (z = -58 / -40 / -22), the 3
-	# staggered vertical conveyors (`ㅣㅣㅣ`, x = 48 / 66 / 84) rise through the MIDDLE — #1 (left,
-	# longest) reaches the top road, #2 (middle) stops at the middle road, #3 (right, shortest) stops at
-	# the bottom road — and the 44 m woodchip mountain fills the BOTTOM. The ortho camera sits above the
-	# roof (y = 62; the CeilingRig roof/trusses/LEDs are on layer 4 so this channel alone never sees
-	# them) and ortho = 128.0 covers z = -69 .. +59, x = 40 +- 192 (aspect 3:1 -> 384 m wide): roads
-	# z = -58..-22, hoppers z = 34..38 and the pile south slope z = 44.3 all sit inside the frame.
+	# CH1 (top-left): top-down factory layout plan (orthographic, -Z UP): the 3 horizontal truck roads
+	# run left-right across the TOP (z = -58 / -40 / -22), the 3 staggered vertical conveyors (`ㅣㅣㅣ`,
+	# x = 48 / 66 / 84) rise through the MIDDLE — #1 (left, longest) reaches the top road, #2 (middle)
+	# stops at the middle road, #3 (right, shortest) stops at the bottom road — and the FULL round 44 m
+	# woodchip mountain (no cut, no wall!) fills the BOTTOM centered at (-18, 32). The ortho camera
+	# sits above the roof (y = 62; CeilingRig is on layer 9 so this channel never sees it) with
+	# ortho = 160 covering z = -74 .. +86 cleanly (x = 12 +- 460 = 920 m wide at 5.73:1).
 	{"name": "CH1", "ko": "CH1 · 공장 전체 배치도", "en": "CH1 · Factory Layout",
-		"cap_ko": "위: 가로 도로 3줄 · 가운데: 계단식 컨베이어 3줄 · 아래: 44m 우드칩 산", "cap_en": "Top: 3 horizontal roads · Middle: 3 staggered conveyors · Bottom: 44 m woodchip mountain",
-		"pos": Vector3(40.0, 62.0, -5.0), "look": Vector3(40.0, 0.0, -5.0), "up": Vector3(0.0, 0.0, -1.0),
-		"fov": 80.0, "ortho": 128.0, "rot": 90.0, "dyn": ""},
+		"cap_ko": "위: 가로 도로 3줄 · 가운데: 계단식 컨베이어 3줄 · 아래: 온전한 44m 우드칩 산", "cap_en": "Top: 3 horizontal roads · Middle: 3 staggered conveyors · Bottom: full 44 m woodchip mountain",
+		"pos": Vector3(12.0, 62.0, 6.0), "look": Vector3(12.0, 0.0, 6.0), "up": Vector3(0.0, 0.0, -1.0),
+		"fov": 80.0, "ortho": 160.0, "rot": 90.0, "dyn": ""},
 	# CH2 (top-right): close-up side view of the truck bed loading under lane 1's 90° head chute.
 	{"name": "CH2", "ko": "CH2 · 트럭 적재함 클로즈업", "en": "CH2 · Truck Bed Close-up",
 		"cap_ko": "트럭 위 측면 — 벨트 배출구에서 우드칩 쏟아지며 차오르는 높이 확인", "cap_en": "Side view — watch woodchips pour in from the chute and fill the bed",
 		"pos": Vector3(50.0, 6.5, -44.0), "look": Vector3(50.0, 5.0, -58.0), "up": Vector3.UP,
-		"fov": 40.0, "ortho": 0.0, "rot": 0.0, "dyn": "bed"},
+		"fov": 20.0, "ortho": 0.0, "rot": 0.0, "dyn": "bed"},
 	# CH3 (bottom-left): exit shutter gate view — full trucks pulling straight out through the east shutters.
 	{"name": "CH3", "ko": "CH3 · 출하 게이트 출발 화면", "en": "CH3 · Exit Gate Dispatch",
 		"cap_ko": "출구 게이트 앞쪽 — 만차 트럭이 오른쪽 셔터로 출발하는 장면", "cap_en": "In front of the exit gates — loaded trucks pull straight out east",
 		"pos": Vector3(76.0, 8.0, -40.0), "look": Vector3(100.0, 3.4, -40.0), "up": Vector3.UP,
-		"fov": 46.0, "ortho": 0.0, "rot": 0.0, "dyn": ""},
-	# CH4 (bottom-right): woodchip mountain full overview — 44 m pile + player working + smooth continuous
-	# 80 m hose + fixed cyclone tank.
+		"fov": 22.0, "ortho": 0.0, "rot": 0.0, "dyn": ""},
+	# CH4 (bottom-right): full round 44 m woodchip mountain overview — pile + player working + smooth
+	# continuous 80 m hose + fixed cyclone tank + hose reel beside the east side of the pile.
 	{"name": "CH4", "ko": "CH4 · 우드칩 산 전체 뷰 (신규 확정!)", "en": "CH4 · Woodchip Mountain Overview",
-		"cap_ko": "높은 대각선 — 44m 산 전체 + 작업자 + 매끈한 80m 연속 호스 + 싸이클론", "cap_en": "High diagonal — 44 m pile + worker + smooth 80 m hose + cyclone",
-		"pos": Vector3(56.0, 30.0, 58.0), "look": Vector3(-12.0, 12.0, 6.0), "up": Vector3.UP,
-		"fov": 52.0, "ortho": 0.0, "rot": 0.0, "dyn": "", "cull": 10}   # 2 | 8: also sees the ceiling rig (layer 4)
+		"cap_ko": "높은 대각선 — 온전한 44m 산 전체 + 작업자 + 매끈한 80m 연속 호스 + 싸이클론", "cap_en": "High diagonal — full 44 m pile + worker + smooth 80 m hose + cyclone",
+		"pos": Vector3(62.0, 38.0, 88.0), "look": Vector3(-12.0, 13.0, 34.0), "up": Vector3.UP,
+		"fov": 30.0, "ortho": 0.0, "rot": 0.0, "dyn": "", "cull": 10}   # 2 | 8: also sees the ceiling rig (layer 8)
 ]
 const DT_Z: float = 4.5
 const TRUCK_BAY_Z: float = -58.0
@@ -307,9 +323,9 @@ var collected_pickups: Array = []
 var all_upgs: Array = []
 
 # Runtime state
-var player_pos := Vector3(0.0, 2.3, 32.5)
+var player_pos := SPAWN_POS
 var yaw: float = 0.0
-var pitch: float = 0.14
+var pitch: float = SPAWN_PITCH
 var cam: Camera3D
 var heights := PackedFloat32Array()
 var cur_vol: float = 1.0
@@ -396,7 +412,7 @@ var hb_arm: Node3D
 var hb_bucket: Node3D
 var hb_sand: MeshInstance3D
 var hb_beacon: MeshInstance3D
-var hb_mound_pos := Vector3(21.5, 0.0, 12.5)
+var hb_mound_pos := Vector3(21.5, 0.0, 44.5)
 var hb_hopper_pos := Vector3(48.0 - 2.7, 0.0, HOPPER_CENTER_Z - 0.6)
 
 # viewmodel (SubViewport layer so tools are never buried inside woodchips)
@@ -1369,7 +1385,7 @@ func _setup_lights() -> void:
 	sun.shadow_blur = 1.5
 	sun.layers = 1
 	add_child(sun)
-	sun.look_at_from_position(Vector3(70.0, 36.0, 64.0), Vector3(0.0, 6.0, 0.0), Vector3.UP)
+	sun.look_at_from_position(Vector3(70.0, 36.0, 84.0), Vector3(0.0, 6.0, 20.0), Vector3.UP)
 	# CCTV-only sun twin: same direction/colour, NO shadows, visible only to the CCTV monitor cameras
 	# (render layer 2). The real shadow-casting sun lives on layer 1 only, so the 4 CCTV SubViewports
 	# get bright sunlight without re-rendering any shadow maps.
@@ -1382,11 +1398,11 @@ func _setup_lights() -> void:
 	sun_cctv.shadow_enabled = false
 	sun_cctv.layers = 2
 	add_child(sun_cctv)
-	sun_cctv.look_at_from_position(Vector3(70.0, 36.0, 64.0), Vector3(0.0, 6.0, 0.0), Vector3.UP)
+	sun_cctv.look_at_from_position(Vector3(70.0, 36.0, 84.0), Vector3(0.0, 6.0, 20.0), Vector3.UP)
 
 	# High-bay LED lighting — bright, even daytime factory illumination with soft SSAO grounding.
 	var bay_x: Array = [-56.0, -14.0, 22.0, 48.0, 66.0, 84.0]
-	var bay_z: Array = [-54.0, -18.0, 16.0, 44.0]
+	var bay_z: Array = [-54.0, -18.0, 16.0, 44.0, 72.0]
 	for bz in bay_z:
 		for bx in bay_x:
 			var sl := SpotLight3D.new()
@@ -1428,19 +1444,20 @@ func _setup_lights() -> void:
 	intake_l.light_volumetric_fog_energy = 0.12
 	add_child(intake_l)
 
-	# --- 10) Subtle volumetric light shafts only at the open roll-up shutter gates
-	# Warm sunlight streaming in through the open south gates
-	_add_light_shaft(Vector3(48.0, 8.4, 75.5), Vector3(44.0, 0.8, 36.0), Color(1.0, 0.94, 0.84), 10.0, 19.0, 16.0, 72.0)
-	_add_light_shaft(Vector3(66.0, 8.4, 75.5), Vector3(62.0, 0.8, 38.0), Color(1.0, 0.94, 0.84), 9.0, 19.0, 15.0, 72.0)
-	_add_light_shaft(Vector3(84.0, 8.4, 75.5), Vector3(80.0, 0.8, 38.0), Color(1.0, 0.93, 0.83), 9.0, 19.0, 15.0, 72.0)
-	# Cool sky-bounce shafts through the 3 east horizontal-road roll-up gates
+	# --- 10) Subtle volumetric light shafts only at the 6 open roll-up shutters (3 WEST entrances,
+	#     3 EAST exits; there are no north/south shutters anymore)
+	# Warm sunlight streaming in through the 3 WEST entrance gates
 	for li_sha in range(LANE_ROAD_Z.size()):
-		var rz_s: float = float(LANE_ROAD_Z[li_sha])
+		var rz_w: float = float(LANE_ROAD_Z[li_sha])
+		_add_light_shaft(Vector3(W_X0 + 1.5, 8.4, rz_w), Vector3(W_X0 + 36.0, 0.8, rz_w), Color(1.0, 0.94, 0.84), 6.0, 19.0, 14.0, 72.0)
+	# Cool sky-bounce shafts through the 3 EAST horizontal-road exit gates
+	for li_sha2 in range(LANE_ROAD_Z.size()):
+		var rz_s: float = float(LANE_ROAD_Z[li_sha2])
 		_add_light_shaft(Vector3(W_X1 - 1.5, 8.4, rz_s), Vector3(W_X1 - 36.0, 0.8, rz_s), Color(0.84, 0.91, 1.0), 6.0, 19.0, 13.0, 72.0)
 
 
 # ---------------------------------------------------------------------------
-#  MEGA WOODCHIP FACTORY WAREHOUSE (196m x 156m x 52m)
+#  MEGA WOODCHIP FACTORY WAREHOUSE (196m x 168m x 52m — floor extended south to W_Z1 = 90)
 # ---------------------------------------------------------------------------
 
 func _wall_segment(width: float, cx: float, cz: float, ry: float) -> void:
@@ -1506,41 +1523,12 @@ func _build_warehouse() -> void:
 		if w_rest > 0.1:
 			_wall_segment(w_rest, wx, w_cur_z + w_rest * 0.5, PI * 0.5)
 
-	# --- North & South walls split around the truck gates.
-	# South wall: 3 symmetric roll-up gates at the lane x (x = 48 / 66 / 84).
-	# North wall (the loading-bay / drive-out side): each lane gets a wider gate covering both its
-	# queue column (x = lane_x) and its departure column (x = lane_x + LANE_DEP_OFF), so a full truck can
-	# drive out -Z past the waiting queue without clipping it.
+	# --- North & South walls are FULL SOLID WALLS: ZERO shutters / gates on them. Trucks only enter
+	#     through the 3 WEST entrance shutters and leave through the 3 EAST exit shutters along the 3
+	#     horizontal roads (ㅡ / ㅡ / ㅡ); there are no vertical roads or north/south doors anywhere.
+	#     The upper NORTH wall carries the giant 2x2 CCTV Jumbotron (田) from y = 13 up to y = 49.
 	for wz_v in [W_Z0, W_Z1]:
-		var wz: float = wz_v
-		var is_north: bool = wz_v < 0.0
-		var cur_x: float = W_X0
-		for li2 in range(CONVEYOR_LANES.size()):
-			var lane: Dictionary = CONVEYOR_LANES[li2]
-			var gx: float = lane["x"]
-			var gate_x0: float = gx - GATE_HALF
-			var gate_x1: float = gx + GATE_HALF
-			if is_north and li2 < GATE_NORTH.size():
-				gate_x0 = float(GATE_NORTH[li2][0])
-				gate_x1 = float(GATE_NORTH[li2][1])
-			var gcx: float = (gate_x0 + gate_x1) * 0.5
-			var ghalf: float = (gate_x1 - gate_x0) * 0.5
-			var seg: float = gate_x0 - cur_x
-			if seg > 0.1:
-				_wall_segment(seg, cur_x + seg * 0.5, wz, 0.0)
-			var gtop: float = GATE_TOP_NORTH if is_north else GATE_TOP
-			var hdr_h: float = W_H - gtop
-			_add_box(self, Vector3(ghalf * 2.0 + 0.4, hdr_h, 0.8), Vector3(gcx, gtop + hdr_h * 0.5, wz), _wall_up_mat)
-			_add_box(self, Vector3(0.75, gtop, 1.15), Vector3(gate_x0, gtop * 0.5, wz), _shutter_mat)
-			_add_box(self, Vector3(0.75, gtop, 1.15), Vector3(gate_x1, gtop * 0.5, wz), _shutter_mat)
-			_add_box(self, Vector3(ghalf * 2.0 + 0.85, 0.85, 1.15), Vector3(gcx, gtop, wz), _shutter_mat)
-			_add_cyl(self, 0.65, 0.65, ghalf * 2.0, 16, Vector3(gcx, gtop - 0.6, wz), _slat_mat, Vector3(0.0, 0.0, PI * 0.5))
-			# rolled shutter slats tucked under the drum
-			_add_box(self, Vector3(ghalf * 2.0 - 0.5, 0.9, 0.5), Vector3(gcx, gtop - 1.35, wz), _slat_mat)
-			cur_x = gate_x1
-		var r_len: float = W_X1 - cur_x
-		if r_len > 0.1:
-			_wall_segment(r_len, cur_x + r_len * 0.5, wz, 0.0)
+		_wall_segment(len_x, mid_x, float(wz_v), 0.0)
 
 	# --- 3 independent HORIZONTAL TRUCK ROADS (straight along X), each with its own asphalt lane on the
 	#     concrete floor, yellow safety edge stripes and a dashed white centre line leading out through
@@ -1575,19 +1563,16 @@ func _build_warehouse() -> void:
 			for cz_o in [rz_o - ROAD_HALF_W - 0.45, rz_o + ROAD_HALF_W + 0.45]:
 				_add_box(self, Vector3(ext_len_x, 0.32, 1.0), Vector3(ext_cx, 0.16, cz_o), _mat_concrete_prop)
 
-	# --- Vertical structural H-beam columns along inside of North & South walls
+	# --- Vertical structural H-beam columns along the inside of the SOUTH wall only: the NORTH wall
+	#     face is filled edge-to-edge by the giant 2x2 CCTV Jumbotron (田), so no pillar may stand in
+	#     front of it.
 	var col_x: float = W_X0
 	while col_x <= W_X1:
-		for cz in [W_Z0 + 0.55, W_Z1 - 0.55]:
-			var near_gate: bool = false
-			for lane in CONVEYOR_LANES:
-				if absf(col_x - float(lane["x"])) < 5.2:
-					near_gate = true
-			if not near_gate:
-				_add_box(self, Vector3(0.9, W_H, 0.9), Vector3(col_x, W_H * 0.5, cz), _beam_mat)
-				_add_box(self, Vector3(1.4, 0.35, 1.4), Vector3(col_x, 0.175, cz), _beam_mat)
-				# 4) contact AO blob grounding every pillar base on the concrete slab
-				_add_blob(Vector2(2.8, 2.8), Vector3(col_x, 0.022, cz), 0.6)
+		var cz: float = W_Z1 - 0.55
+		_add_box(self, Vector3(0.9, W_H, 0.9), Vector3(col_x, W_H * 0.5, cz), _beam_mat)
+		_add_box(self, Vector3(1.4, 0.35, 1.4), Vector3(col_x, 0.175, cz), _beam_mat)
+		# 4) contact AO blob grounding every pillar base on the concrete slab
+		_add_blob(Vector2(2.8, 2.8), Vector3(col_x, 0.022, cz), 0.6)
 		col_x += 18.0
 
 	# --- Roof ceiling + overhead steel trusses + glowing high-bay LED fixtures
@@ -1598,8 +1583,8 @@ func _build_warehouse() -> void:
 	ceil_rig.set_meta("no_cctv_top", true)
 	_add_box(ceil_rig, Vector3(len_x, 0.4, len_z), Vector3(mid_x, W_H + 0.2, mid_z), _roof_mat)
 	var fix_x: Array = [-64.0, -32.0, 0.0, 22.0, 48.0, 66.0, 84.0]
-	var tz: float = -60.0
-	while tz <= 60.0:
+	var tz: float = -66.0
+	while tz <= 84.0:
 		_add_box(ceil_rig, Vector3(len_x, 1.5, 1.1), Vector3(mid_x, W_H - 1.1, tz), _beam_mat)
 		_add_box(ceil_rig, Vector3(len_x, 0.22, 0.22), Vector3(mid_x, W_H - 2.6, tz), _beam_mat)
 		for fx in fix_x:
@@ -1608,75 +1593,29 @@ func _build_warehouse() -> void:
 			_add_box(ceil_rig, Vector3(0.08, 0.8, 0.08), Vector3(fx - 2.6, W_H - 1.25, tz), _beam_mat)
 			_add_box(ceil_rig, Vector3(0.08, 0.8, 0.08), Vector3(fx + 2.6, W_H - 1.25, tz), _beam_mat)
 		tz += 24.0
-	_build_retaining_walls()
-
-
-func _build_retaining_walls() -> void:
-	# Clean zero-rust concrete retaining wall (옹벽) holding back the woodchip pile along the road cut.
-	# The pile is cut at z = CUT_EDGE_Z (-4.5) for the one-way drive-through roads + the 11 m flat
-	# apron south of road #3; the wall at z = RETAIN_WALL_Z (-4.55) covers the cut face flush with
-	# the pile so it reads as a real industrial woodchip-yard cut.
-	var wall_mat: Material = _mat_concrete_prop
-	var cap_mat: Material = _mat_steel_bare
-	var xw0: float = -64.0
-	var xw1: float = 30.0
-	var seg_w: float = 3.0
-	var seg_i: int = 0
-	var x: float = xw0
-	while x < xw1:
-		var cx: float = x + seg_w * 0.5
-		var hmax: float = 0.0
-		for sx in [-0.5, 0.0, 0.5]:
-			for sz in [0.3, 1.2, 2.2]:
-				hmax = maxf(hmax, _get_height_at(cx + sx * seg_w, RETAIN_WALL_Z + RETAIN_WALL_T * 0.5 + sz))
-		if hmax > 0.35:
-			var top: float = hmax + 0.7
-			var wn := _node(self, "RetainingWall%d" % seg_i, Vector3(cx, 0.0, RETAIN_WALL_Z))
-			_add_box(wn, Vector3(seg_w + 0.02, top, RETAIN_WALL_T), Vector3(0.0, top * 0.5, 0.0), wall_mat)
-			_add_box(wn, Vector3(seg_w + 0.06, 0.32, RETAIN_WALL_T), Vector3(0.0, top - 0.16, 0.0), wall_mat)
-			if seg_i % 2 == 0:
-				# buttress pilaster on the pile side (south of the wall, never into the road)
-				_add_box(wn, Vector3(0.6, top + 0.12, 0.40), Vector3(0.0, (top + 0.12) * 0.5, RETAIN_WALL_T * 0.5 + 0.18), wall_mat)
-				_add_box(wn, Vector3(0.9, 0.14, 0.54), Vector3(0.0, top + 0.07, RETAIN_WALL_T * 0.5 + 0.18), cap_mat)
-		seg_i += 1
-		x += seg_w
+	# NOTE: NO retaining wall (옹벽) — the full round pile is shifted south and never touches a road.
 
 
 # ---------------------------------------------------------------------------
-#  TERRAIN (128 x 128 m pile, 129 x 129 height grid, max 44 m)
+#  TERRAIN — FULL round 44.3 m woodchip pile centered at (-18, +32), grid 129 x 177 (X -64..64, Z -64..112)
 # ---------------------------------------------------------------------------
 func _init_mountain_heights() -> void:
-	for gz in range(STRIDE):
-		var z: float = -64.0 + gz
+	# Full, natural, ROUND 44 m woodchip mountain: d = 0.96 * dist from PILE_CENTER (-18, +32),
+	# core = 1 - d / 42.5 -> skirt edge at dist = 42.5 / 0.96 = 44.27 m (z = -12.27 .. +76.27,
+	# x = -62.27 .. +26.27). NO road cut, NO retaining wall: the north slope is restored 100% round.
+	heights.resize(STRIDE * ROWS)
+	for gz in range(ROWS):
+		var z: float = GRID_Z0 + float(gz)
+		var dz: float = (z - PILE_CENTER.y) * 0.96
 		for gx in range(STRIDE):
-			var x: float = -64.0 + gx
-			var d: float = sqrt(pow((x + 18.0) * 0.96, 2.0) + pow(z * 0.96, 2.0))
+			var x: float = GRID_X0 + float(gx)
+			var dx: float = (x - PILE_CENTER.x) * 0.96
+			var d: float = sqrt(dx * dx + dz * dz)
 			var core: float = maxf(0.0, 1.0 - d / 42.5)
 			var h: float = pow(core, 1.32) * 44.0
 			if h > 0.05:
 				h += (sin(x * 0.2 + z * 0.12) * 0.95 + cos(z * 0.24 - x * 0.15) * 0.82) * minf(1.0, core * 1.8)
 			heights[gz * STRIDE + gx] = -0.02 if h <= 0.04 else h
-	_carve_road_corridors()
-
-
-func _carve_road_corridors() -> bool:
-	# ONE-WAY DRIVE-THROUGH ROAD CUT (Option A): everything north of CUT_EDGE_Z (-4.5) is cleared
-	# down to the concrete slab so the three horizontal truck roads (z = -58 / -40 / -22) run straight
-	# from the WEST entrance gates to the EAST exit gates, and road #3 (south edge z = -15.5) gets a
-	# generous flat 11.0 m concrete apron up to the retaining wall at RETAIN_WALL_Z (-4.55). The 44 m
-	# peak, south slope, player spawn, workbench and heavy excavator positions (all z > 0) are
-	# untouched. Also applied to saved heightmaps in _init_or_load_heights() so existing saves get the
-	# same clean cut.
-	var changed: bool = false
-	for gz in range(STRIDE):
-		var wz: float = -64.0 + float(gz)
-		if wz < CUT_EDGE_Z:
-			var base: int = gz * STRIDE
-			for gx in range(STRIDE):
-				if heights[base + gx] > -0.02:
-					heights[base + gx] = -0.02
-					changed = true
-	return changed
 
 
 func _setup_terrain() -> void:
@@ -1691,18 +1630,18 @@ func _setup_terrain() -> void:
 	_terrain_mi.name = "WoodchipPile"
 	_terrain_mi.material_override = _terrain_mat
 	add_child(_terrain_mi)
-	_terrain_verts.resize(STRIDE * STRIDE)
-	_terrain_normals.resize(STRIDE * STRIDE)
-	for gz in range(STRIDE):
-		var wz: float = -64.0 + gz
+	_terrain_verts.resize(STRIDE * ROWS)
+	_terrain_normals.resize(STRIDE * ROWS)
+	for gz in range(ROWS):
+		var wz: float = GRID_Z0 + float(gz)
 		for gx in range(STRIDE):
 			var i: int = gz * STRIDE + gx
-			_terrain_verts[i] = Vector3(-64.0 + gx, heights[i], wz)
+			_terrain_verts[i] = Vector3(GRID_X0 + float(gx), heights[i], wz)
 			_terrain_normals[i] = Vector3.UP
-	_terrain_indices.resize(M_SEG * M_SEG * 6)
+	_terrain_indices.resize(M_SEG_X * M_SEG_Z * 6)
 	var k: int = 0
-	for gz in range(M_SEG):
-		for gx in range(M_SEG):
+	for gz in range(M_SEG_Z):
+		for gx in range(M_SEG_X):
 			var i00: int = gz * STRIDE + gx
 			var i10: int = i00 + 1
 			var i01: int = i00 + STRIDE
@@ -1715,38 +1654,38 @@ func _setup_terrain() -> void:
 			_terrain_indices[k + 5] = i01
 			k += 6
 	_terrain_mesh = ArrayMesh.new()
-	_sync_terrain_region(0, M_SEG, 0, M_SEG)
+	_sync_terrain_region(0, M_SEG_X, 0, M_SEG_Z)
 
 
 func _sync_terrain_region(gx0: int, gx1: int, gz0: int, gz1: int) -> void:
-	gx0 = clampi(gx0, 0, M_SEG)
-	gx1 = clampi(gx1, 0, M_SEG)
-	gz0 = clampi(gz0, 0, M_SEG)
-	gz1 = clampi(gz1, 0, M_SEG)
+	gx0 = clampi(gx0, 0, M_SEG_X)
+	gx1 = clampi(gx1, 0, M_SEG_X)
+	gz0 = clampi(gz0, 0, M_SEG_Z)
+	gz1 = clampi(gz1, 0, M_SEG_Z)
 	for gz in range(gz0, gz1 + 1):
 		var base: int = gz * STRIDE
-		var wz: float = -64.0 + gz
+		var wz: float = GRID_Z0 + float(gz)
 		for gx in range(gx0, gx1 + 1):
 			var i: int = base + gx
-			_terrain_verts[i] = Vector3(-64.0 + gx, heights[i], wz)
+			_terrain_verts[i] = Vector3(GRID_X0 + float(gx), heights[i], wz)
 	var n0x: int = maxi(0, gx0 - 1)
-	var n1x: int = mini(M_SEG, gx1 + 1)
+	var n1x: int = mini(M_SEG_X, gx1 + 1)
 	var n0z: int = maxi(0, gz0 - 1)
-	var n1z: int = mini(M_SEG, gz1 + 1)
+	var n1z: int = mini(M_SEG_Z, gz1 + 1)
 	for gz in range(n0z, n1z + 1):
 		var base2: int = gz * STRIDE
 		for gx in range(n0x, n1x + 1):
 			var i2: int = base2 + gx
 			var hx_div: float = 2.0
-			if gx == 0 or gx == M_SEG:
+			if gx == 0 or gx == M_SEG_X:
 				hx_div = 1.0
 			var hz_div: float = 2.0
-			if gz == 0 or gz == M_SEG:
+			if gz == 0 or gz == M_SEG_Z:
 				hz_div = 1.0
 			var hl: float = heights[base2 + maxi(gx - 1, 0)]
-			var hr: float = heights[base2 + mini(gx + 1, M_SEG)]
+			var hr: float = heights[base2 + mini(gx + 1, M_SEG_X)]
 			var hu: float = heights[maxi(gz - 1, 0) * STRIDE + gx]
-			var hd: float = heights[mini(gz + 1, M_SEG) * STRIDE + gx]
+			var hd: float = heights[mini(gz + 1, M_SEG_Z) * STRIDE + gx]
 			var dhdx: float = (hr - hl) / hx_div
 			var dhdz: float = (hd - hu) / hz_div
 			_terrain_normals[i2] = Vector3(-dhdx, 1.0, -dhdz).normalized()
@@ -1761,14 +1700,14 @@ func _sync_terrain_region(gx0: int, gx1: int, gz0: int, gz1: int) -> void:
 
 
 func _get_height_at(x: float, z: float) -> float:
-	if absf(x) > M_SIZE * 0.5 or absf(z) > M_SIZE * 0.5:
+	if x < GRID_X0 or x > GRID_X1 or z < GRID_Z0 or z > GRID_Z1:
 		return 0.0
-	var fx: float = clampf((x + M_SIZE * 0.5) / M_SIZE * M_SEG, 0.0, float(M_SEG) - 0.000001)
-	var fz: float = clampf((z + M_SIZE * 0.5) / M_SIZE * M_SEG, 0.0, float(M_SEG) - 0.000001)
+	var fx: float = clampf((x - GRID_X0) / (GRID_X1 - GRID_X0) * float(M_SEG_X), 0.0, float(M_SEG_X) - 0.000001)
+	var fz: float = clampf((z - GRID_Z0) / (GRID_Z1 - GRID_Z0) * float(M_SEG_Z), 0.0, float(M_SEG_Z) - 0.000001)
 	var x0: int = int(fx)
 	var z0: int = int(fz)
-	var x1: int = mini(M_SEG, x0 + 1)
-	var z1: int = mini(M_SEG, z0 + 1)
+	var x1: int = mini(M_SEG_X, x0 + 1)
+	var z1: int = mini(M_SEG_Z, z0 + 1)
 	var tx: float = fx - x0
 	var tz: float = fz - z0
 	var h00: float = maxf(0.0, heights[z0 * STRIDE + x0])
@@ -1798,47 +1737,49 @@ func _build_props() -> void:
 	for cz in [-73.9, -67.1]:
 		_add_box(self, Vector3(11.8, 0.35, 0.5), Vector3(-76.0, 0.175, cz), chock)
 
-	# --- Wall-mounted industrial woodchip shredder entering high through the North wall at x=-18, y=46.5
+	# --- Wall-mounted industrial woodchip shredder entering high through the SOUTH wall at x=-18,
+	#     y=46.5 (moved from the north wall so the full-width NORTH-wall CCTV Jumbotron (田) is 100%
+	#     unobstructed). Its discharge chute now drops straight onto the new pile peak at (-18, 32).
 	var ch_x: float = -18.0
-	var ch_wall_z: float = -77.6
+	var ch_wall_z: float = W_Z1 - 0.4
 	var ch_body_mat: Material = _mat_painted_blue
 	var ch_duct_mat: Material = _mat_steel_bare
 	var ch_seal_mat: Material = _mat_painted_dark
 	_add_box(self, Vector3(15.6, 10.2, 1.1), Vector3(ch_x, 46.5, ch_wall_z), _beam_mat)
 	_add_box(self, Vector3(11.6, 6.8, 1.25), Vector3(ch_x, 46.5, ch_wall_z), ch_seal_mat)
-	_add_box(self, Vector3(16.2, 0.9, 1.4), Vector3(ch_x, 51.4, ch_wall_z + 0.15), _shutter_mat)
-	_add_box(self, Vector3(16.2, 0.9, 1.4), Vector3(ch_x, 41.6, ch_wall_z + 0.15), _shutter_mat)
+	_add_box(self, Vector3(16.2, 0.9, 1.4), Vector3(ch_x, 51.4, ch_wall_z - 0.15), _shutter_mat)
+	_add_box(self, Vector3(16.2, 0.9, 1.4), Vector3(ch_x, 41.6, ch_wall_z - 0.15), _shutter_mat)
 	# blue shredder housing
-	_add_box(self, Vector3(10.8, 5.8, 6.4), Vector3(ch_x, 46.5, ch_wall_z + 3.2), ch_body_mat)
-	_add_box(self, Vector3(7.6, 0.6, 5.2), Vector3(ch_x, 49.6, ch_wall_z + 3.0), ch_duct_mat)
-	_add_box(self, Vector3(3.6, 2.2, 1.0), Vector3(ch_x, 47.0, ch_wall_z + 6.5), ch_seal_mat)
+	_add_box(self, Vector3(10.8, 5.8, 6.4), Vector3(ch_x, 46.5, ch_wall_z - 3.2), ch_body_mat)
+	_add_box(self, Vector3(7.6, 0.6, 5.2), Vector3(ch_x, 49.6, ch_wall_z - 3.0), ch_duct_mat)
+	_add_box(self, Vector3(3.6, 2.2, 1.0), Vector3(ch_x, 47.0, ch_wall_z - 6.5), ch_seal_mat)
 	# hazard chevron plates on the housing front
 	for hx in [-3.4, -1.1, 1.1, 3.4]:
-		_add_box(self, Vector3(1.5, 0.7, 0.16), Vector3(ch_x + hx, 43.9, ch_wall_z + 6.5), _shutter_mat)
-	# continuous discharge chute from the housing to the 44m pile top
-	var chute_len: float = 74.0
-	_add_box(self, Vector3(4.2, 3.0, chute_len), Vector3(ch_x, 44.8, ch_wall_z + 6.0 + chute_len * 0.5), ch_duct_mat, Vector3(0.055, 0.0, 0.0))
+		_add_box(self, Vector3(1.5, 0.7, 0.16), Vector3(ch_x + hx, 43.9, ch_wall_z - 6.5), _shutter_mat)
+	# continuous discharge chute from the housing to the 44 m pile top (south wall -> z = 33.6)
+	var chute_len: float = 50.0
+	_add_box(self, Vector3(4.2, 3.0, chute_len), Vector3(ch_x, 44.8, ch_wall_z - 6.0 - chute_len * 0.5), ch_duct_mat, Vector3(-0.055, 0.0, 0.0))
 	for ox in [-2.4, 2.4]:
-		_add_box(self, Vector3(0.38, 3.4, 0.7), Vector3(ch_x + ox, 45.1, -42.0), _shutter_mat)
-		_add_box(self, Vector3(0.34, 8.2, 0.34), Vector3(ch_x + ox, 48.2, -52.0), _beam_mat)
-		_add_box(self, Vector3(0.34, 8.6, 0.34), Vector3(ch_x + ox, 48.0, -24.0), _beam_mat)
-	_add_box(self, Vector3(4.6, 1.8, 3.2), Vector3(ch_x, 42.6, -1.6), _shutter_mat, Vector3(0.42, 0.0, 0.0))
-	# support trestle under the far end of the chute
+		_add_box(self, Vector3(0.38, 3.4, 0.7), Vector3(ch_x + ox, 45.1, 54.0), _shutter_mat)
+		_add_box(self, Vector3(0.34, 8.2, 0.34), Vector3(ch_x + ox, 48.2, 66.0), _beam_mat)
+		_add_box(self, Vector3(0.34, 8.6, 0.34), Vector3(ch_x + ox, 48.0, 44.0), _beam_mat)
+	_add_box(self, Vector3(4.6, 1.8, 3.2), Vector3(ch_x, 42.6, 34.0), _shutter_mat, Vector3(-0.42, 0.0, 0.0))
+	# support trestle under the chute near the south wall (clear concrete south of the pile skirt)
 	var trestle: Material = _mat_steel_bare
-	_add_box(self, Vector3(0.4, 41.0, 0.4), Vector3(ch_x - 2.2, 20.5, -6.0), trestle)
-	_add_box(self, Vector3(0.4, 41.0, 0.4), Vector3(ch_x + 2.2, 20.5, -6.0), trestle)
-	_add_box(self, Vector3(5.2, 0.4, 0.4), Vector3(ch_x, 40.7, -6.0), trestle)
+	_add_box(self, Vector3(0.4, 41.0, 0.4), Vector3(ch_x - 2.2, 20.5, 82.0), trestle)
+	_add_box(self, Vector3(0.4, 41.0, 0.4), Vector3(ch_x + 2.2, 20.5, 82.0), trestle)
+	_add_box(self, Vector3(5.2, 0.4, 0.4), Vector3(ch_x, 40.7, 82.0), trestle)
 
-	# --- Jersey barriers along the outer yard edge (outside the south gates area)
+	# --- Jersey barriers along the south wall (clear concrete south of the full round pile, behind spawn)
 	var barrier: Material = _mat_concrete_prop
-	for bx in [-34.0, -26.0, -18.0, 18.0, 26.0, 34.0]:
-		_add_box(self, Vector3(4.2, 0.95, 0.65), Vector3(bx, 0.475, 44.0), barrier)
+	for bx in [-80.0, -68.0, -56.0, -44.0, -32.0, 40.0, 52.0, 64.0, 76.0, 88.0]:
+		_add_box(self, Vector3(4.2, 0.95, 0.65), Vector3(bx, 0.475, 88.6), barrier)
 
 	# --- Orange construction safety cones with white reflective collars
 	var cone_mat: Material = _painted(Color(0.92, 0.30, 0.08), 0.05, 0.40, 1.1, true)   # clean traffic orange
 	var collar_mat := _std(Color(0.92, 0.94, 0.96), 0.0, 0.38)
 	var dark_steel: Material = _mat_painted_dark
-	var cone_pos: Array = [Vector2(25.8, 14.2), Vector2(25.8, 19.8), Vector2(32.8, 12.8), Vector2(32.8, 20.2), Vector2(54.2, 4.8), Vector2(54.2, 30.2)]
+	var cone_pos: Array = [Vector2(31.4, 22.6), Vector2(40.8, 22.6), Vector2(31.4, 34.0), Vector2(40.8, 34.0), Vector2(33.4, 39.0), Vector2(43.0, 28.0)]
 	for cp in cone_pos:
 		var cn := _node(self, "Cone", Vector3(cp.x, 0.0, cp.y))
 		_add_box(cn, Vector3(0.52, 0.08, 0.52), Vector3(0.0, 0.04, 0.0), dark_steel)
@@ -3392,8 +3333,8 @@ func _place_nail(seed_val: int) -> void:
 	for _k in range(40):
 		var a: float = rng.next() * TAU
 		var r: float = 1.5 + rng.next() * 9.5
-		var nx: float = cos(a) * r
-		var nz: float = -2.0 + sin(a) * r
+		var nx: float = PILE_CENTER.x + cos(a) * r
+		var nz: float = PILE_CENTER.y + sin(a) * r
 		var surf: float = _get_height_at(nx, nz)
 		if surf >= 6.0:
 			nail_pos = Vector3(nx, 0.22 + rng.next() * 0.65, nz)
@@ -3417,18 +3358,42 @@ func _scatter_buried_coins(seed_val: int) -> void:
 		found_set[int(fc)] = true
 	var base_seed: int = seed_val if seed_val > 0 else 123456
 	var rng := LCG.new(base_seed + 777)
+	# Stratified hex-grid scatter over the FULL round 44.3 m woodchip pile (disk R = 39.4 m centered at
+	# PILE_CENTER = (-18, +32)): evenly covers all 360° / 4 quadrants with NO clumps (guaranteed minimum
+	# horizontal spacing ~1.9 m for every coin, vs the old dense 21.5 m core clump). Jitter stays tiny
+	# so the minimum spacing is preserved. Every coin sits on the pile (height > 1 m) and far away
+	# from the 3 horizontal roads (pile north skirt z = -12.3 is already south of ROAD 3 z = -15.5).
+	var disc_r: float = 39.4
+	var cell_s: float = 2.25
+	var row_h: float = cell_s * 0.8660254
+	var spots: Array = []
+	var row_i: int = 0
+	var zz: float = -disc_r
+	while zz <= disc_r:
+		var offx: float = (cell_s * 0.5) if (row_i % 2 == 1) else 0.0
+		var xx: float = -disc_r + offx
+		while xx <= disc_r:
+			var jx: float = (rng.next() - 0.5) * cell_s * 0.16
+			var jz: float = (rng.next() - 0.5) * cell_s * 0.16
+			var px: float = clampf(xx + jx, -disc_r, disc_r)
+			var pz: float = clampf(zz + jz, -disc_r, disc_r)
+			if px * px + pz * pz <= disc_r * disc_r:
+				spots.append(Vector2(px, pz))
+			xx += cell_s
+		zz += row_h
+		row_i += 1
+	# deterministic Fisher-Yates shuffle (same seed -> same positions) so the 1080 picked spots cover
+	# the whole disk evenly instead of only the first rows
+	for si in range(spots.size() - 1, 0, -1):
+		var sj: int = int(floor(rng.next() * float(si + 1)))
+		var tmp_s: Vector2 = spots[si]
+		spots[si] = spots[sj]
+		spots[sj] = tmp_s
 	for i in range(1080):
-		var cx: float = 0.0
-		var cz: float = -2.0
-		var surf: float = 0.0
-		for _t in range(20):
-			var a: float = rng.next() * TAU
-			var r: float = sqrt(rng.next()) * 21.5
-			cx = cos(a) * r
-			cz = -2.0 + sin(a) * r
-			surf = _get_height_at(cx, cz)
-			if surf >= 0.42:
-				break
+		var sp: Vector2 = spots[i % spots.size()]
+		var cx: float = PILE_CENTER.x + sp.x
+		var cz: float = PILE_CENTER.y + sp.y
+		var surf: float = _get_height_at(cx, cz)
 		var cy: float = 0.0
 		if i < 64:
 			cy = maxf(0.08, surf - 0.015 - rng.next() * 0.16)
@@ -3527,11 +3492,33 @@ func _spawn_round_pickups(seed_val: int) -> void:
 		var tmp: String = kind_pool[i]
 		kind_pool[i] = kind_pool[j]
 		kind_pool[j] = tmp
+	# Spread the 18 special pickups (자동 운반기 / 폭탄 / stream / dual / rage) EVENLY across the FULL
+	# round 44.3 m woodchip pile in 360°: one point per 20° angular sector, radius 5..38.5 m, with
+	# Poisson-style rejection against a 6.0 m minimum horizontal spacing -> never clumped in one zone.
+	# Pile skirt z = -12.3 is already south of ROAD 3 (z = -15.5) so no pickup can land on a road.
+	var chosen_pts: Array = []
 	for i in range(18):
-		var a: float = rng.next() * TAU
-		var r: float = 3.2 + rng.next() * 21.5
-		var cx: float = cos(a) * r
-		var cz: float = -2.0 + sin(a) * r
+		var base_a: float = TAU * float(i) / 18.0
+		var pick := Vector2(PILE_CENTER.x + cos(base_a) * 20.0, PILE_CENTER.y + sin(base_a) * 20.0)
+		for _att in range(80):
+			var a: float = base_a + (rng.next() - 0.5) * (TAU / 18.0) * 0.92
+			var r: float = 5.0 + rng.next() * 33.5
+			var qx: float = PILE_CENTER.x + cos(a) * r
+			var qz: float = PILE_CENTER.y + sin(a) * r
+			if _get_height_at(qx, qz) < 1.2:
+				continue
+			var good: bool = true
+			for q in chosen_pts:
+				var qv: Vector2 = q
+				if Vector2(qx - qv.x, qz - qv.y).length() < 6.0:
+					good = false
+					break
+			if good:
+				pick = Vector2(qx, qz)
+				break
+		chosen_pts.append(pick)
+		var cx: float = pick.x
+		var cz: float = pick.y
 		var base_surf: float = _get_height_at(cx, cz)
 		var depth_frac: float = 0.08 + rng.next() * 0.42
 		var cy: float = maxf(0.45, base_surf * (1.0 - depth_frac))
@@ -4857,7 +4844,7 @@ func _update_shuttle(dt: float) -> void:
 				sh["spawned"] = true
 				sh["home_ready"] = true
 				sh["home"] = home_v
-				sh["yaw"] = atan2(-18.0 - side.x, 0.0 - side.z)
+				sh["yaw"] = atan2(PILE_CENTER.x - side.x, PILE_CENTER.y - side.z)
 				sn.position = home_v
 				snap_now = true
 			else:
@@ -4867,7 +4854,7 @@ func _update_shuttle(dt: float) -> void:
 					_drive_carrier(sh, home_v.x, home_v.z, 3.2, dt, 0.28)
 				else:
 					# resting carrier: face the woodchip pile calmly (pivot in place only)
-					sh["yaw"] = lerp_angle(float(sh["yaw"]), atan2(-18.0 - sn.position.x, 0.0 - sn.position.z), 1.0 - exp(-1.5 * dt))
+					sh["yaw"] = lerp_angle(float(sh["yaw"]), atan2(PILE_CENTER.x - sn.position.x, PILE_CENTER.y - sn.position.z), 1.0 - exp(-1.5 * dt))
 		elif state == "to_hopper":
 			# natural tracked drive: turn smoothly toward the hopper FIRST, then pull forward along heading
 			var dtgt: Vector3 = sh["drop_target"]
@@ -5107,9 +5094,9 @@ func _setup_machines() -> void:
 			(old as Node).queue_free()
 	machines.clear()
 	var defs: Array = [
-		{"idx": 3, "kind": "excavator", "nm": "MiniExcavatorMachine", "base": Vector3(14.0, 0.0, 26.0), "scale": 6.6, "reach": 3.3, "rad": 1.9, "depth": 0.55, "tap": 800.0, "hl": 1.45, "hw": 1.15},
-		{"idx": 4, "kind": "grapple", "nm": "GrappleExcavatorMachine", "base": Vector3(20.5, 0.0, 12.5), "scale": 7.2, "reach": 3.9, "rad": 2.15, "depth": 0.62, "tap": 1200.0, "hl": 1.75, "hw": 1.35},
-		{"idx": 5, "kind": "loader", "nm": "WheelLoaderMachine", "base": Vector3(18.6, 0.0, 29.0), "scale": 7.6, "reach": 6.0, "rad": 2.4, "depth": 0.72, "tap": 2000.0, "hl": 2.35, "hw": 1.35},
+		{"idx": 3, "kind": "excavator", "nm": "MiniExcavatorMachine", "base": Vector3(14.0, 0.0, 58.0), "scale": 6.6, "reach": 3.3, "rad": 1.9, "depth": 0.55, "tap": 800.0, "hl": 1.45, "hw": 1.15},
+		{"idx": 4, "kind": "grapple", "nm": "GrappleExcavatorMachine", "base": Vector3(20.5, 0.0, 44.5), "scale": 7.2, "reach": 3.9, "rad": 2.15, "depth": 0.62, "tap": 1200.0, "hl": 1.75, "hw": 1.35},
+		{"idx": 5, "kind": "loader", "nm": "WheelLoaderMachine", "base": Vector3(18.6, 0.0, 61.0), "scale": 7.6, "reach": 6.0, "rad": 2.4, "depth": 0.72, "tap": 2000.0, "hl": 2.35, "hw": 1.35},
 	]
 	for d in defs:
 		var node := Node3D.new()
@@ -5203,7 +5190,7 @@ func _update_excavator(mm: Dictionary, lane: int, dt: float, can_work: bool) -> 
 	var grapple: bool = str(mm["kind"]) == "grapple"
 	var sc: float = float(mm["scale"])
 	if not bool(mm.get("placed", false)):
-		var to_pile := Vector3(-18.0 - base.x, 0.0, 0.0 - base.z)
+		var to_pile := Vector3(PILE_CENTER.x - base.x, 0.0, PILE_CENTER.y - base.z)
 		mm["yaw"] = atan2(to_pile.x, to_pile.z)
 		var hp0: Vector3 = _machine_hopper_center(lane)
 		var to_hop := Vector3(hp0.x - base.x, 0.0, hp0.z - base.z)
@@ -6623,16 +6610,16 @@ func _deform_at(wx: float, wz: float, rad: float, depth: float) -> float:
 	var weighted: float = 0.0
 	var max_weighted: float = 0.0
 	var r2: float = rad * rad
-	var gx0: int = clampi(int(floor(wx + 64.0 - rad)), 0, M_SEG)
-	var gx1: int = clampi(int(ceil(wx + 64.0 + rad)), 0, M_SEG)
-	var gz0: int = clampi(int(floor(wz + 64.0 - rad)), 0, M_SEG)
-	var gz1: int = clampi(int(ceil(wz + 64.0 + rad)), 0, M_SEG)
+	var gx0: int = clampi(int(floor(wx - GRID_X0 - rad)), 0, M_SEG_X)
+	var gx1: int = clampi(int(ceil(wx - GRID_X0 + rad)), 0, M_SEG_X)
+	var gz0: int = clampi(int(floor(wz - GRID_Z0 - rad)), 0, M_SEG_Z)
+	var gz1: int = clampi(int(ceil(wz - GRID_Z0 + rad)), 0, M_SEG_Z)
 	for gz in range(gz0, gz1 + 1):
-		var vz: float = -64.0 + gz
+		var vz: float = GRID_Z0 + float(gz)
 		var base: int = gz * STRIDE
 		var dz: float = vz - wz
 		for gx in range(gx0, gx1 + 1):
-			var vx: float = -64.0 + gx
+			var vx: float = GRID_X0 + float(gx)
 			var dx: float = vx - wx
 			var d2: float = dx * dx + dz * dz
 			if d2 < r2:
@@ -6673,10 +6660,10 @@ func _queue_slow_slump(wx: float, wz: float, rad: float) -> void:
 
 
 func _slow_slump_step(wx: float, wz: float, rad: float) -> bool:
-	var g_min_x: int = maxi(1, int(floor(wx + 64.0 - rad)))
-	var g_max_x: int = mini(M_SEG - 1, int(ceil(wx + 64.0 + rad)))
-	var g_min_z: int = maxi(1, int(floor(wz + 64.0 - rad)))
-	var g_max_z: int = mini(M_SEG - 1, int(ceil(wz + 64.0 + rad)))
+	var g_min_x: int = maxi(1, int(floor(wx - GRID_X0 - rad)))
+	var g_max_x: int = mini(M_SEG_X - 1, int(ceil(wx - GRID_X0 + rad)))
+	var g_min_z: int = maxi(1, int(floor(wz - GRID_Z0 - rad)))
+	var g_max_z: int = mini(M_SEG_Z - 1, int(ceil(wz - GRID_Z0 + rad)))
 	var changed: bool = false
 	var total_move: float = 0.0
 	var best_move: float = 0.0
@@ -6747,8 +6734,8 @@ func _slow_slump_step(wx: float, wz: float, rad: float) -> bool:
 		_schedule_terrain_save()
 		# 4) tumbling / sliding woodchip slope particles wherever height actually moved downhill
 		if best_move > 0.008 and total_move > 0.0 and _slump_fx_cd <= 0.0:
-			var fx_x: float = -64.0 + float(best_gx) + 0.5 + float(best_dx) * 0.5
-			var fx_z: float = -64.0 + float(best_gz) + 0.5 + float(best_dz) * 0.5
+			var fx_x: float = GRID_X0 + float(best_gx) + 0.5 + float(best_dx) * 0.5
+			var fx_z: float = GRID_Z0 + float(best_gz) + 0.5 + float(best_dz) * 0.5
 			var fx_y: float = _get_height_at(fx_x, fx_z)
 			var steep: float = clampf(best_move * 14.0, 0.15, 1.3)
 			var down_dir: Vector3 = Vector3(float(best_dx), -(1.0 + steep), float(best_dz))
@@ -6845,7 +6832,7 @@ func _raycast_terrain(origin: Vector3, dir: Vector3, max_dist: float) -> Vector3
 	var hit_t: float = -1.0
 	while t <= max_dist:
 		var p: Vector3 = origin + dir * t
-		if absf(p.x) <= 64.0 and absf(p.z) <= 64.0:
+		if p.x >= GRID_X0 and p.x <= GRID_X1 and p.z >= GRID_Z0 and p.z <= GRID_Z1:
 			if p.y <= _get_height_at(p.x, p.z):
 				hit_t = t
 				break
@@ -7381,7 +7368,7 @@ func _start_round_keeping_dex() -> void:
 	popped_coins.clear()
 	_init_mountain_heights()
 	cur_vol = 1.0
-	_sync_terrain_region(0, M_SEG, 0, M_SEG)
+	_sync_terrain_region(0, M_SEG_X, 0, M_SEG_Z)
 	pit_arrived = 0.0
 	trucks_shipped = 0
 	for d in departing_trucks:
@@ -7420,9 +7407,9 @@ func _start_round_keeping_dex() -> void:
 	_sync_machines()
 	_vm_rebuild_tool()
 	_vm_rebuild_container()
-	player_pos = Vector3(0.0, 2.3, 32.5)
-	yaw = 0.0
-	pitch = 0.14
+	player_pos = SPAWN_POS
+	yaw = SPAWN_YAW
+	pitch = SPAWN_PITCH
 	_terrain_dirty = true
 	_terrain_b64 = ""
 	_refresh_static_lang()
@@ -7489,10 +7476,10 @@ func _convert_mobile_save(src: Dictionary) -> Dictionary:
 	if pp_v is Dictionary:
 		pp = pp_v as Dictionary
 	d["playerPos"] = {
-		"x": clampf(float(pp.get("x", 0.0)), -92.0, 94.0),
-		"z": clampf(float(pp.get("z", 32.5)), -74.0, 74.0),
-		"yaw": snappedf(float(pp.get("yaw", 0.0)), 0.001),
-		"pitch": clampf(float(pp.get("pitch", 0.14)), -1.3, 1.3),
+		"x": clampf(float(pp.get("x", SPAWN_POS.x)), PLAYER_MIN_X, PLAYER_MAX_X),
+		"z": clampf(float(pp.get("z", SPAWN_POS.z)), PLAYER_MIN_Z, PLAYER_MAX_Z),
+		"yaw": snappedf(float(pp.get("yaw", SPAWN_YAW)), 0.001),
+		"pitch": clampf(float(pp.get("pitch", SPAWN_PITCH)), -1.3, 1.3),
 	}
 	d["trucksShipped"] = int(float(src.get("trucksShipped", 0)))
 	d["collectedPickups"] = _json_int_list(src.get("collectedPickups", []))
@@ -7507,11 +7494,12 @@ func _convert_mobile_save(src: Dictionary) -> Dictionary:
 			lv = int(float((upg_v as Dictionary).get(uid, 0)))
 		upg_out[uid] = clampi(lv, 0, int(u["max"]))
 	d["upg"] = upg_out
-	d["mtn_ver"] = str(src.get("mtn_ver", "mega44"))
+	d["mtn_ver"] = "fullpile44"
+	d["terrainVer"] = TERRAIN_VER
 	var terr_v: Variant = src.get("terrain", null)
 	if terr_v is String and str(terr_v) != "":
 		var bytes: PackedByteArray = Marshalls.base64_to_raw(str(terr_v))
-		if bytes.size() == STRIDE * STRIDE * 2:
+		if bytes.size() == STRIDE * ROWS * 2:
 			d["terrain"] = str(terr_v)
 	return d
 
@@ -7585,24 +7573,25 @@ func _load_save() -> Dictionary:
 
 
 func _init_or_load_heights(save: Dictionary) -> void:
-	heights.resize(STRIDE * STRIDE)
+	heights.resize(STRIDE * ROWS)
 	var loaded: bool = false
-	if save.has("terrain"):
+	# Save migration safety: ONLY load a saved heightmap that was written for THIS exact terrain
+	# layout (TERRAIN_VER = full round pile centered at (-18, +32), grid 129 x 177). Any older save
+	# (old 129 x 129 grid, old pile center or the half-cut retaining-wall pile) is discarded and the
+	# fresh FULL round 44 m pile is generated instead -> a half-cut zombie pile can never come back.
+	if save.has("terrain") and str(save.get("terrainVer", "")) == TERRAIN_VER:
 		var b64: String = str(save["terrain"])
 		var bytes: PackedByteArray = Marshalls.base64_to_raw(b64)
-		if bytes.size() == STRIDE * STRIDE * 2:
-			for i in range(STRIDE * STRIDE):
+		if bytes.size() == STRIDE * ROWS * 2:
+			for i in range(STRIDE * ROWS):
 				heights[i] = H_MIN + (float(bytes.decode_u16(i * 2)) / 65535.0) * H_SPAN
 			loaded = true
 			_terrain_b64 = b64
 	if not loaded:
 		_init_mountain_heights()
-	else:
-		# save migration: apply the one-way drive-through road cut to existing saved heightmaps too
-		if _carve_road_corridors():
-			_terrain_b64 = ""
+		_terrain_b64 = ""
 	var sum: float = 0.0
-	for i in range(STRIDE * STRIDE):
+	for i in range(STRIDE * ROWS):
 		sum += maxf(0.0, heights[i])
 	cur_vol = maxf(1.0, sum)
 
@@ -7667,9 +7656,17 @@ func _apply_loaded_state(save: Dictionary) -> void:
 					upg[k] = int(upg_v[k])
 		var pp_v: Variant = save.get("playerPos", null)
 		if pp_v is Dictionary:
-			player_pos = Vector3(clampf(float(pp_v.get("x", 0.0)), -92.0, 94.0), 2.3, clampf(float(pp_v.get("z", 32.5)), -74.0, 74.0))
-			yaw = float(pp_v.get("yaw", 0.0))
-			pitch = clampf(float(pp_v.get("pitch", 0.14)), -1.3, 1.3)
+			# load migration: player positions saved for the OLD pile layout (north half of the floor)
+			# would now sit inside/behind the shifted full round pile -> fall back to the new spawn.
+			var pz_old: float = float(pp_v.get("z", SPAWN_POS.z))
+			if pz_old < -8.0 or pz_old > 82.0:
+				player_pos = SPAWN_POS
+				yaw = SPAWN_YAW
+				pitch = SPAWN_PITCH
+			else:
+				player_pos = Vector3(clampf(float(pp_v.get("x", SPAWN_POS.x)), PLAYER_MIN_X, PLAYER_MAX_X), 2.3, clampf(pz_old, PLAYER_MIN_Z, PLAYER_MAX_Z))
+				yaw = float(pp_v.get("yaw", SPAWN_YAW))
+				pitch = clampf(float(pp_v.get("pitch", SPAWN_PITCH)), -1.3, 1.3)
 		var saved_loads: Variant = save.get("laneLoads", [])
 		for i in range(lanes.size()):
 			var lv: float = 0.0
@@ -7709,8 +7706,8 @@ func _schedule_terrain_save() -> void:
 func _collect_save_dict(with_terrain: bool) -> Dictionary:
 	if with_terrain:
 		var bytes := PackedByteArray()
-		bytes.resize(STRIDE * STRIDE * 2)
-		for i in range(STRIDE * STRIDE):
+		bytes.resize(STRIDE * ROWS * 2)
+		for i in range(STRIDE * ROWS):
 			var norm: float = clampf((heights[i] - H_MIN) / H_SPAN, 0.0, 1.0)
 			bytes.encode_u16(i * 2, int(round(norm * 65535.0)))
 		_terrain_b64 = Marshalls.raw_to_base64(bytes)
@@ -7753,7 +7750,8 @@ func _collect_save_dict(with_terrain: bool) -> Dictionary:
 		"trucksShipped": trucks_shipped,
 		"collectedPickups": collected_pickups,
 		"upg": upg.duplicate(),
-		"mtn_ver": "mega44",
+		"mtn_ver": "fullpile44",
+		"terrainVer": TERRAIN_VER,
 	}
 	if _terrain_b64 != "":
 		d["terrain"] = _terrain_b64
@@ -7935,7 +7933,7 @@ func _process(delta: float) -> void:
 	if charge_timer > 0.0:
 		charge_timer = maxf(0.0, charge_timer - dt)
 		var spd_c: float = 38.0 * dt
-		_move_with_cliff_barrier(-sin(yaw) * spd_c, -cos(yaw) * spd_c, -92.0, 94.0, -74.0, 74.0)
+		_move_with_cliff_barrier(-sin(yaw) * spd_c, -cos(yaw) * spd_c, PLAYER_MIN_X, PLAYER_MAX_X, PLAYER_MIN_Z, PLAYER_MAX_Z)
 		var ch_rad: float = 2.0 + float(upg.get("charge_cd", 0)) * 0.25
 		if not _is_carry_full() and not _autonomous_dig_blocked() and not _hand_tool_dig_blocked() and _deform_at(player_pos.x, player_pos.z, ch_rad, 0.42) > 0.0:
 			_add_grains_removed(roundf(500000.0 * dt / 0.48))
@@ -7949,7 +7947,7 @@ func _process(delta: float) -> void:
 		var spd: float = 8.6 * dt
 		var sn: float = sin(yaw)
 		var cs: float = cos(yaw)
-		_move_with_cliff_barrier((mx * cs + mz * sn) * spd, (mz * cs - mx * sn) * spd, -92.0, 94.0, -74.0, 74.0)
+		_move_with_cliff_barrier((mx * cs + mz * sn) * spd, (mz * cs - mx * sn) * spd, PLAYER_MIN_X, PLAYER_MAX_X, PLAYER_MIN_Z, PLAYER_MAX_Z)
 
 	# --- Camera eye height + anti-clipping cushion against the woodchip slope
 	var ground_y: float = _get_height_at(player_pos.x, player_pos.z)
@@ -8547,7 +8545,7 @@ func _process(delta: float) -> void:
 
 
 # ---------------------------------------------------------------------------
-#  GIANT WALL-MOUNTED 2x2 4-CHANNEL CCTV JUMBOTRON (田) — EAST BACK WALL
+#  GIANT WALL-MOUNTED 2x2 4-CHANNEL CCTV JUMBOTRON (田) — FULL UPPER NORTH WALL
 # ---------------------------------------------------------------------------
 func _apply_cctv_cam_spec(cam: Camera3D, spec: Dictionary) -> void:
 	var cpos: Vector3 = spec["pos"]
@@ -8566,13 +8564,15 @@ func _apply_cctv_cam_spec(cam: Camera3D, spec: Dictionary) -> void:
 
 
 func _setup_cctv() -> void:
-	# GIANT stadium-style 2x2 4-channel CCTV Jumbotron (田) mounted flush on the empty upper EAST back
-	# wall (x = 99.26, right above the 3 exit shutters), facing straight -X toward the woodchip
-	# mountain. Total screen ~82.2 m x ~28.2 m (outer bezel ~84.4 m x ~30.4 m). Every 40.5 m x 13.5 m
-	# quadrant (3:1) shows a live crisp 1536x512 SubViewport (1:1 aspect -> no stretching, no mirroring)
-	# with a lightweight environment and a camera on render layer 2 (CH4 also layer 4 = CeilingRig): the
-	# shadow-casting sun is layer 1 only, so CCTV renders cast ZERO shadows. Updates stay staggered
-	# (1 channel per frame while trucks move, every 2nd frame idle).
+	# GIANT stadium-style 2x2 4-channel CCTV Jumbotron (田) filling almost the ENTIRE upper NORTH wall
+	# edge-to-edge: mounted flush at z = W_Z0 + 0.74 (-77.26), centered x = 2.0 (x = -92 .. +96, 4 m
+	# margin from each side wall), y = 13 .. 49 (right above the road clearance line up to the ceiling
+	# truss), facing +Z straight SOUTH toward the full round woodchip pile & the player. Total screen
+	# 185.8 m x 33.1 m (outer bezel 188 m x 35.3 m). Every 92.5 m x 16.15 m quadrant (5.728:1) shows a
+	# live crisp 1536x268 SubViewport (exact same aspect -> zero stretching, zero mirroring; UI overlays
+	# scale by viewport HEIGHT: ui_s = vh / 192). Lightweight environment, camera on render layer 2
+	# (CH4 also layer 8 = CeilingRig); the shadow-casting sun is layer 1 only -> CCTV renders cast ZERO
+	# shadows. Updates stay staggered (1 channel/frame while trucks move, every 2nd frame idle).
 	_cctv_env = Environment.new()
 	_cctv_env.background_mode = Environment.BG_COLOR
 	_cctv_env.background_color = Color(0.04, 0.05, 0.07)
@@ -8598,9 +8598,9 @@ func _setup_cctv() -> void:
 	var mon := Node3D.new()
 	mon.name = "CCTVJumbotron"
 	mon.position = Vector3(CCTV_JUM_X, CCTV_JUM_Y, CCTV_JUM_Z)
-	# local +Z -> world -X (faces the woodchip pile); local +X -> world +Z = screen right seen from the
-	# pile (NOT mirrored); local +Y = world +Y (NOT upside-down).
-	mon.rotation.y = -PI * 0.5
+	# local +Z -> world +Z SOUTH (faces the woodchip pile & spawn); local +X -> world +X = screen right
+	# seen from the pile looking north (NOT mirrored); local +Y = world +Y (NOT upside-down).
+	mon.rotation.y = 0.0
 	add_child(mon)
 	# dark back cabinet flush on the wall + dark faceplate behind the screens
 	_add_box(mon, Vector3(out_w, out_h, 0.42), Vector3(0.0, 0.0, -0.06), frame_dark)
@@ -8623,9 +8623,10 @@ func _setup_cctv() -> void:
 	theme_ui.default_font = _ui_font()
 	var vw: float = float(CCTV_VP_SIZE.x)
 	var vh: float = float(CCTV_VP_SIZE.y)
-	# HD feed scale: every embedded 2D overlay graphic grows with the viewport (576x192 -> 1536x512
-	# = x2.667) so titles, REC dot and captions stay razor sharp on the giant wall monitor.
-	var ui_s: float = vw / 576.0
+	# HD feed scale: every embedded 2D overlay graphic scales with the viewport HEIGHT (192 -> 274
+	# = x1.427) so titles, REC dot and captions stay razor sharp on the giant wall monitor without
+	# eating into the ultra-wide 5.606:1 feed.
+	var ui_s: float = vh / 192.0
 	theme_ui.default_font_size = int(round(14.0 * ui_s))
 	for i in range(CCTV_SPECS.size()):
 		var spec: Dictionary = CCTV_SPECS[i]
@@ -8934,7 +8935,7 @@ func _build_hose_reel() -> void:
 	_add_cyl(base, 0.11, 0.11, 0.36, 16, Vector3(ex_loc.x, ex_loc.y + 0.17, 0.0), steel, Vector3(PI * 0.5, 0.0, 0.0))
 	# --- rigid steel connector pipe: +X drum hub -> straight up into the cyclone raw-chip intake flange
 	var hub_w: Vector3 = HOSE_REEL_POS + Vector3(1.04, ah, 0.0)
-	var top_w: Vector3 = Vector3(26.62, 6.6, CYCLONE_POS.z)
+	var top_w: Vector3 = Vector3(CYCLONE_POS.x - 3.38, 6.6, CYCLONE_POS.z)
 	var pipe_h: float = hub_w.distance_to(top_w)
 	var pipe_mid: Vector3 = (hub_w + top_w) * 0.5 - HOSE_REEL_POS
 	var tilt_z: float = -atan2(top_w.x - hub_w.x, top_w.y - hub_w.y)
@@ -9523,7 +9524,7 @@ func _setup_reflection_probe() -> void:
 
 func _build_grounding_ao() -> void:
 	# 4) big soft contact-AO halo under the 44 m woodchip pile (grounds it on the slab)
-	_add_blob(Vector2(142.0, 142.0), Vector3(-18.0, 0.019, 0.0), 0.38)
+	_add_blob(Vector2(124.0, 118.0), Vector3(PILE_CENTER.x, 0.019, PILE_CENTER.y), 0.38)
 
 
 func _make_dust_mote_material() -> StandardMaterial3D:
@@ -9750,8 +9751,8 @@ func _setup_gpu_particles() -> void:
 	#      woodchip chunks bounce and scatter on the floor instead of vanishing through it.
 	_chip_col_box = GPUParticlesCollisionBox3D.new()
 	_chip_col_box.name = "ChipFloorCollisionBox"
-	_chip_col_box.size = Vector3(196.0, 1.0, 156.0)
-	_chip_col_box.position = Vector3(2.0, -0.5, 0.0)
+	_chip_col_box.size = Vector3(196.0, 1.0, W_Z1 - W_Z0)
+	_chip_col_box.position = Vector3(2.0, -0.5, (W_Z0 + W_Z1) * 0.5)
 	add_child(_chip_col_box)
 
 	# ---- Opaque 3D woodchip chunk meshes + end-of-life shrink curve (scale -> 0 instead of alpha fade)
