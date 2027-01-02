@@ -13,19 +13,32 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Export Godot 4.3 Windows EXE
+      - name: Setup Godot 4.3.0 with Windows export templates
         uses: chickensoft-games/setup-godot@v2
         with:
           version: 4.3.0
           use-dotnet: false
+          include-templates: true
 
-      - name: Install Windows export templates & export
+      - name: Verify Godot version
+        run: godot --version
+
+      - name: Import project resources (textures -> Godot .import)
+        run: godot --headless --path steam-godot --import
+
+      - name: Export Godot 4.3 Windows EXE
         run: |
           mkdir -p steam-godot/build
-          godot --headless --path steam-godot --export-release "Windows Desktop" build/OneBillionSandGrains.exe
+          godot --headless --path steam-godot --export-release "Windows Desktop" "$GITHUB_WORKSPACE/steam-godot/build/OneBillionWoodchips.exe"
+
+      - name: Show build output
+        run: ls -la steam-godot/build
 
       - name: Upload Windows EXE artifact
         uses: actions/upload-artifact@v4
         with:
-          name: OneBillionSandGrains-Windows
-          path: steam-godot/build/OneBillionSandGrains.exe
+          name: OneBillionWoodchips-Windows
+          path: |
+            steam-godot/build/OneBillionWoodchips.exe
+            steam-godot/build/*.pck
+          if-no-files-found: error

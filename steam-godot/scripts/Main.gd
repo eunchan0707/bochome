@@ -1,409 +1,4774 @@
 extends Node3D
+## 10억 톤 우드칩빼서 클립찾기 — Godot 4.3 Forward+ Steam Build
+## Ported 1:1 (constants, economy, digging, slumping, trucks, skill tree) from
+## beach-500-3d/index.html (version 20270102-1434, commit 32a4244) with
+## photorealistic PBR materials, triplanar world-space woodchips and
+## Forward+ GI/reflection lighting.
 
-# One Billion Sand Grains: The Lost Clip — Godot 4.3 Forward+ Steam Build
-const TOTAL_GRAINS: float = 1_000_000_000.0
-const M_SIZE: float = 68.0
-const M_SEG: int = 96
-const PIT_POS := Vector3(63.0, 0.0, 16.0)
-const PIT_SIZE: float = 22.0
-const PIT_DEPTH: float = 6.0
-const INTAKE_POS := Vector3(29.0, 0.85, 16.0)
-const EXIT_POS := Vector3(53.0, 9.6, 16.0)
-
+# ---------------------------------------------------------------------------
+#  EXACT GAME CONSTANTS (from web index.html — do not change values)
+# ---------------------------------------------------------------------------
+const TOTAL_GRAINS: float = 1000000000000.0  # kg = 10억 톤
+const TRUCKS := [
+	{"idx": 0, "emo": "🛻", "name": "1톤 트럭", "en": "1t Truck", "cap": 1000.0, "pay": 5, "cost": 0, "scale": 0.62, "sub": "기본 · 1t ($5/차)", "sub_en": "Default · 1t ($5)"},
+	{"idx": 1, "emo": "🚚", "name": "5톤 트럭", "en": "5t Truck", "cap": 5000.0, "pay": 25, "cost": 35, "scale": 0.78, "sub": "5t ($25/차)", "sub_en": "5t ($25/load)"},
+	{"idx": 2, "emo": "🚛", "name": "15톤 덤프", "en": "15t Dump", "cap": 15000.0, "pay": 75, "cost": 160, "scale": 0.90, "sub": "15t ($75/차)", "sub_en": "15t ($75/load)"},
+	{"idx": 3, "emo": "🚛", "name": "25톤 덤프", "en": "25t Dump", "cap": 25000.0, "pay": 125, "cost": 650, "scale": 1.00, "sub": "25t ($125/차)", "sub_en": "25t ($125/load)"},
+]
+const CONVEYOR_LANES := [
+	{"idx": 0, "x": 56.8, "emo": "🏗️", "name": "1호기 컨베이어", "en": "Conveyor #1", "sub": "기본 상차 레인", "sub_en": "Default loading bay", "cost": 0},
+	{"idx": 1, "x": 71.0, "emo": "🏗️", "name": "2호기 컨베이어", "en": "Conveyor #2", "sub": "2레인 동시 상차·출하!", "sub_en": "2-lane simultaneous ship!", "cost": 100},
+	{"idx": 2, "x": 85.2, "emo": "🏗️", "name": "3호기 컨베이어", "en": "Conveyor #3", "sub": "3레인 풀가동 동시 출하!", "sub_en": "3-lane full convoy!", "cost": 450},
+]
 const CONTAINERS := [
-	{"name": "바케스", "en": "Bucket", "cap": 500, "cost": 0},
-	{"name": "구루마", "en": "Wheelbarrow", "cap": 10000, "cost": 35},
-	{"name": "미니 캐리어", "en": "Mini Carrier", "cap": 1000000, "cost": 180},
+	{"idx": 0, "emo": "🪣", "name": "10L 바케스", "en": "10L Bucket", "cap": 20.0, "cost": 0, "sub": "기본 · 20kg", "sub_en": "Default · 20kg"},
+	{"idx": 1, "emo": "🛒", "name": "외바퀴 구루마", "en": "Wheelbarrow", "cap": 150.0, "cost": 45, "sub": "150kg 적재", "sub_en": "150kg cap"},
+	{"idx": 2, "emo": "🚜", "name": "이륜 미니 캐리어", "en": "Mini Carrier", "cap": 500.0, "cost": 120, "sub": "500kg 적재", "sub_en": "500kg cap"},
+	{"idx": 3, "emo": "🚛", "name": "전동 덤프 카트", "en": "Electric Dump Cart", "cap": 3000.0, "cost": 1200, "sub": "3.0t 적재", "sub_en": "3.0t cap"},
 ]
-const TOOLS := [
-	{"name": "핀셋", "en": "Tweezers", "g": 1, "rad": 0.55, "dep": 0.012, "reach": 3.8, "cost": 0},
-	{"name": "숟가락", "en": "Spoon", "g": 10, "rad": 0.72, "dep": 0.025, "reach": 4.2, "cost": 8},
-	{"name": "모종삽", "en": "Trowel", "g": 50, "rad": 0.95, "dep": 0.045, "reach": 4.6, "cost": 22},
-	{"name": "그냥 삽", "en": "Shovel", "g": 100, "rad": 1.25, "dep": 0.075, "reach": 5.0, "cost": 55},
-	{"name": "대형 각삽", "en": "Flat Spade", "g": 500, "rad": 1.75, "dep": 0.13, "reach": 5.6, "cost": 140},
-	{"name": "공기 송풍기", "en": "Air Blower", "g": 3000, "rad": 2.4, "dep": 0.22, "reach": 6.8, "cost": 320},
-	{"name": "미니 굴삭기", "en": "Mini Excavator", "g": 25000, "rad": 3.4, "dep": 0.42, "reach": 8.0, "cost": 680},
+const CLIP_TIERS := [
+	{"idx": 0, "emo": "🪵", "name": "나무 클립", "en": "Wood Clip", "bonus_txt": "입문 티어", "bonus_en": "Starter Tier", "coin_bonus": 0.0, "dig_mult": 1.0, "col": Color(0.63, 0.38, 0.03), "metal": 0.08, "rough": 0.88, "emis": Color(0.17, 0.09, 0.0), "ring_col": Color(0.85, 0.47, 0.02)},
+	{"idx": 1, "emo": "📎", "name": "철제 클립", "en": "Steel Clip", "bonus_txt": "영구 동전 +30%", "bonus_en": "Perm Coins +30%", "coin_bonus": 0.3, "dig_mult": 1.0, "col": Color(0.89, 0.91, 0.94), "metal": 0.92, "rough": 0.22, "emis": Color(0.12, 0.16, 0.23), "ring_col": Color(0.58, 0.64, 0.71)},
+	{"idx": 2, "emo": "🥈", "name": "은 클립", "en": "Silver Clip", "bonus_txt": "영구 동전 +60%", "bonus_en": "Perm Coins +60%", "coin_bonus": 0.6, "dig_mult": 1.0, "col": Color(0.97, 0.98, 0.99), "metal": 0.96, "rough": 0.14, "emis": Color(0.2, 0.25, 0.33), "ring_col": Color(0.89, 0.91, 0.94)},
+	{"idx": 3, "emo": "🥇", "name": "금 클립", "en": "Gold Clip", "bonus_txt": "영구 동전 +100%", "bonus_en": "Perm Coins +100%", "coin_bonus": 1.0, "dig_mult": 1.0, "col": Color(0.98, 0.75, 0.14), "metal": 0.94, "rough": 0.16, "emis": Color(0.29, 0.19, 0.0), "ring_col": Color(0.99, 0.88, 0.28)},
+	{"idx": 4, "emo": "💎", "name": "다이아 클립", "en": "Diamond Clip", "bonus_txt": "영구 파기 ×1.5", "bonus_en": "Perm Dig ×1.5", "coin_bonus": 0.0, "dig_mult": 1.5, "col": Color(0.22, 0.74, 0.97), "metal": 0.88, "rough": 0.08, "emis": Color(0.05, 0.29, 0.43), "ring_col": Color(0.49, 0.83, 0.99)},
+	{"idx": 5, "emo": "👑", "name": "전설의 왕클립", "en": "King Clip", "bonus_txt": "도감 올클리어!", "bonus_en": "All Cleared!", "coin_bonus": 1.0, "dig_mult": 1.5, "col": Color(0.99, 0.88, 0.28), "metal": 0.95, "rough": 0.12, "emis": Color(0.44, 0.25, 0.07), "ring_col": Color(0.96, 0.45, 0.71)},
+]
+const WEAPONS := [
+	{"idx": 0, "emo": "⛏️", "name": "대형 각삽", "en": "Big Spade", "desc": "한 번에 15kg씩 크게", "cost": 10, "gps": 60.0, "tap": 15.0, "rad": 0.92, "depth": 0.16, "reach": 4.6, "col": Color(0.28, 0.33, 0.40)},
+	{"idx": 1, "emo": "🥄", "name": "양손 스쿠프", "en": "2-Hand Scoop", "desc": "한 번에 60kg씩 퍼내기", "cost": 45, "gps": 240.0, "tap": 60.0, "rad": 1.25, "depth": 0.28, "reach": 5.0, "col": Color(0.85, 0.47, 0.02)},
+	{"idx": 2, "emo": "💨", "name": "공기 흡입기", "en": "Air Vacuum", "desc": "한 번에 400kg씩 빨아내기", "cost": 350, "gps": 1600.0, "tap": 400.0, "rad": 1.65, "depth": 0.45, "reach": 6.2, "col": Color(0.01, 0.52, 0.78)},
+	{"idx": 3, "emo": "🚧", "name": "미니 굴삭기", "en": "Mini Excavator", "desc": "한 번에 2.5톤씩 굴착", "cost": 2500, "gps": 10000.0, "tap": 2500.0, "rad": 2.25, "depth": 0.72, "reach": 7.5, "col": Color(0.96, 0.62, 0.04)},
+	{"idx": 4, "emo": "🦾", "name": "집게 굴착기", "en": "Grapple Excavator", "desc": "한 번에 12톤씩 집어 상차", "cost": 15000, "gps": 48000.0, "tap": 12000.0, "rad": 3.10, "depth": 1.15, "reach": 9.0, "col": Color(0.92, 0.70, 0.05)},
+]
+const HAND_UPG := [
+	{"id": "holdPick", "emo": "⚡", "name": "연속 작업 속도", "en": "Hold Speed", "desc": "꾹 누르기·자동 속도 +10% (최대 5단계)", "sub": "속도 +0%", "sub_en": "Speed +10%/lv", "base": 20, "mult": 1.55, "max": 5},
+	{"id": "autoToggle", "emo": "🔁", "name": "자동 파기 토글", "en": "Auto Dig Toggle", "desc": "손 떼고 있어도 알아서 계속 파기!", "sub": "자동 ON/OFF", "sub_en": "Auto ON/OFF", "base": 35, "mult": 1.0, "max": 1},
+	{"id": "dualWield", "emo": "🤲", "name": "쌍수 장착 (영구)", "en": "Dual Wield (Perm)", "desc": "양손에 도구 착용! 효율 영구 ×2배!", "sub": "효율 ×2", "sub_en": "Efficiency ×2", "base": 400, "mult": 1.0, "max": 1},
+	{"id": "biggerArea", "emo": "⭕", "name": "범위·효율 확장", "en": "Wide Reach", "desc": "도구 반경 +12%, 초당 제거량 +25%", "sub": "반경+12%·효율+25%", "sub_en": "Rad+12%·Eff+25%", "base": 25, "mult": 1.58, "max": 10},
+]
+const ANIMALS := [
+	{"idx": 0, "emo": "🤖", "name": "미니 로더 드론", "en": "Mini Loader Drone", "desc": "투입 시 주변 우드칩을 깎아 파쇄 (18kg)", "cost": 35, "eat_gps": 8000.0, "boom": 18000.0, "rad": 1.7, "col": Color(0.96, 0.62, 0.04), "sc": 0.78},
+	{"idx": 1, "emo": "🚜", "name": "스키드로더", "en": "Skid Loader", "desc": "더 넓고 깊게 밀어내며 파쇄 (55kg)", "cost": 110, "eat_gps": 18000.0, "boom": 55000.0, "rad": 2.3, "col": Color(0.92, 0.70, 0.05), "sc": 1.00},
+	{"idx": 2, "emo": "💥", "name": "유압 브레이커 포", "en": "Hydraulic Breaker", "desc": "대형 충격파로 대량 붕괴 (160kg)", "cost": 260, "eat_gps": 42000.0, "boom": 160000.0, "rad": 3.1, "col": Color(0.28, 0.33, 0.40), "sc": 1.28},
+]
+const ANIMAL_UPG := [
+	{"id": "animal_cd", "emo": "⏱️", "name": "가동률 증설", "en": "Cycle Boost", "desc": "장비 투입 쿨타임 -15%", "sub": "쿨타임 -15%", "sub_en": "CD -15%", "base": 45, "mult": 1.65, "max": 4},
+	{"id": "animal_multi", "emo": "🎯", "name": "동시 투입", "en": "Multi Deploy", "desc": "한 번에 추가 장비 +1기 투입", "sub": "동시 +1기", "sub_en": "+1 unit", "base": 75, "mult": 1.85, "max": 3},
+	{"id": "animal_boom", "emo": "💥", "name": "파쇄 출력", "en": "Crush Power", "desc": "파쇄 반경·제거량 +25%", "sub": "폭발 +25%", "sub_en": "Blast +25%", "base": 60, "mult": 1.65, "max": 5},
+	{"id": "animal_red", "emo": "🔥", "name": "터보 과부하", "en": "Turbo Overdrive", "desc": "2%(강화 시 +2%) 확률 3배 출력 과부하!", "sub": "2%+ 거대 3배", "sub_en": "2% 3x power", "base": 90, "mult": 1.9, "max": 3},
+]
+const SPECIAL_UPG := [
+	{"id": "charge", "emo": "⚡", "name": "불도저 돌진", "en": "Dozer Dash", "desc": "전방 최대 20m 관통! 최대 500kg 급속 제거", "sub": "20m·500kg", "sub_en": "20m · 500kg", "base": 45, "mult": 1.0, "max": 1},
+	{"id": "charge_cd", "emo": "🔧", "name": "유압 부스터", "en": "Hydro Booster", "desc": "돌진 쿨타임 -18% & 작업 폭 확장", "sub": "쿨타임 -18%", "sub_en": "CD -18%", "base": 55, "mult": 1.65, "max": 4},
+	{"id": "aura", "emo": "🌀", "name": "집진 흡입기", "en": "Dust Vacuum", "desc": "5초마다 내 주변 잔여 우드칩 자동 흡입", "sub": "5초 자동 흡입", "sub_en": "Auto suck 5s", "base": 90, "mult": 1.75, "max": 5},
+	{"id": "detector", "emo": "📡", "name": "금속탐지기", "en": "Metal Detector", "desc": "클립과 금속 아이템에 삐삐 반응!", "sub": "클립·금속 반응", "sub_en": "Beep near metal", "base": 80, "mult": 1.0, "max": 1},
+	{"id": "golden", "emo": "🪙", "name": "동전 회수 숙련", "en": "Coin Recovery", "desc": "우드칩 속 동전 보상 +30%", "sub": "동전 +30%", "sub_en": "Coins +30%", "base": 30, "mult": 1.62, "max": 10},
+	{"id": "crate_rate", "emo": "📦", "name": "현장 보급 수색", "en": "Supply Search", "desc": "우드칩 속 드랍 아이템 탐색 보너스", "sub": "탐색 보너스", "sub_en": "Drop bonus", "base": 50, "mult": 1.7, "max": 6},
+	{"id": "crate_dur", "emo": "⏳", "name": "장비 내구성 강화", "en": "Durability", "desc": "버프 지속시간 +20% (기본 30초)", "sub": "버프 +20%", "sub_en": "Buff +20%", "base": 65, "mult": 1.75, "max": 5},
 ]
 
-var grains_removed: float = 0.0
-var pit_arrived: float = 0.0
-var carried_sand: float = 0.0
-var poured_total: float = 0.0
+# Terrain / world layout (exact from web)
+const M_SIZE: float = 128.0
+const M_SEG: int = 128
+const STRIDE: int = 129
+const H_MIN: float = -0.5
+const H_SPAN: float = 52.0
+const W_X0: float = -96.0
+const W_X1: float = 100.0
+const W_Z0: float = -78.0
+const W_Z1: float = 78.0
+const W_H: float = 52.0
+const W_LOWER_H: float = 8.0
+const GATE_HALF: float = 4.6
+const GATE_TOP: float = 9.2
+const BELT_INTAKE := Vector3(29.0, 0.85, 16.0)
+const BELT_EXIT := Vector3(53.0, 9.6, 16.0)
+const DT_Z: float = 16.0
+const TRUCK_QUEUE_COUNT: int = 4
+const SLUMP_MAX_DIFF: float = 1.05
+const SLUMP_RATE: float = 0.045
+const SLUMP_MAX_STEP: float = 0.055
+const SLUMP_INTERVAL: float = 0.125
+const HUMAN_MAX_STEP_UP: float = 1.65
+const FREE_STEP_H: float = 0.85
+const HUMAN_MAX_SLOPE: float = 1.85
+const BED_W: float = 4.2
+const BED_L: float = 9.4
+const BED_H: float = 2.6
+const BED_BASE_Y: float = 1.75
+const MAX_BELT_SEGS: int = 8
+const SAVE_PATH: String = "user://save.json"
+
+# ---------------------------------------------------------------------------
+#  PERSISTENT STATE
+# ---------------------------------------------------------------------------
 var money: int = 0
+var total_coins: int = 0
+var dig_count: int = 0
+var grains_removed: float = 0.0
+var weapon_idx: int = -1
 var container_idx: int = 0
-var tool_idx: int = 0
+var truck_idx: int = 0
+var conveyor_lanes: int = 1
+var animal_idx: int = -1
+var auto_on: bool = false
+var sound_on: bool = true
+var won: bool = false
+var start_ms: float = 0.0
+var upg: Dictionary = {}
+var nail_seed_val: int = 0
+var found_coins: Array = []
+var tier_idx: int = 0
+var collected_clips: Array = []
 var lang_en: bool = false
+var carried: float = 0.0
+var poured_total: float = 0.0
+var pit_arrived: float = 0.0
+var pending_belt: float = 0.0
+var trucks_shipped: int = 0
+var collected_pickups: Array = []
+var all_upgs: Array = []
 
-var heights := PackedFloat32Array()
-var sand_mesh_inst: MeshInstance3D
-var sand_mat: StandardMaterial3D
-var dump_fill: MeshInstance3D
-var dump_cone: MeshInstance3D
-var player: CharacterBody3D
-var cam: Camera3D
+# Runtime state
+var player_pos := Vector3(0.0, 2.3, 32.5)
 var yaw: float = 0.0
-var pitch: float = 0.12
-var dig_cd: float = 0.0
+var pitch: float = 0.14
+var cam: Camera3D
+var heights := PackedFloat32Array()
+var cur_vol: float = 1.0
+var last_deform_ratio: float = 1.0
+var _terrain_mesh: ArrayMesh
+var _terrain_mi: MeshInstance3D
+var _terrain_verts := PackedVector3Array()
+var _terrain_normals := PackedVector3Array()
+var _terrain_indices := PackedInt32Array()
+var _terrain_mat: StandardMaterial3D
+var _woodchip_albedo: Texture2D
+var _woodchip_normal: Texture2D
+var _woodchip_rough: Texture2D
+var _terrain_dirty: bool = false
+var _terrain_save_timer: float = 0.0
+var _meta_save_timer: float = 0.0
 
-var hud_label: Label
-var carry_label: Label
-var hint_label: Label
-var belt_packets: Array = []
+# dig / camera
+var hold_dig: bool = false
+var dig_accum: float = 0.0
+var last_hit_valid: bool = false
+var last_hit := Vector3.ZERO
+var swing_anim: float = 0.0
+var shake_amt: float = 0.0
+var model_t: float = 0.0
+var dig_belt_kick: float = 0.0
+var slump_timer: float = 0.0
+var slump_acc: float = 0.0
+var slump_x: float = 0.0
+var slump_z: float = 0.0
+var slump_r: float = 5.0
+
+# buffs & cooldowns
+var buff_stream: float = 0.0
+var buff_dual: float = 0.0
+var buff_rage: float = 0.0
+var buff_gold: float = 0.0
+var cannon_cd: float = 0.0
+var charge_cd: float = 0.0
+var charge_timer: float = 0.0
+var aura_timer: float = 5.0
+var beep_acc: float = 0.0
+var _full_toast_cd: float = 0.0
+var _restore_cd: float = 0.0
+
+# belt
+var belt_len: float = 25.545
 var conv_node: Node3D
-var belt_len: float = 25.0
+var belt_packets: Array = []
+var last_belt_spawn: float = -10.0
+var belt_scroll_uv: float = 0.0
+var _belt_surface_mat: StandardMaterial3D
+var _belt_segs: Array = []
+var _belt_pool: Array = []
 
+# lanes / trucks
+var lanes: Array = []
+var departing_trucks: Array = []
+var _truck_mats: Dictionary = {}
+
+# clip / coins / crates / projectiles / particles
+var nail_node: Node3D
+var _clip_mat: StandardMaterial3D
+var _clip_glint_mat: StandardMaterial3D
+var nail_pos := Vector3(0.0, 0.4, -2.0)
+var nail_exposed: bool = false
+var _clip_ring: MeshInstance3D
+var _beacon_ring: MeshInstance3D
+var buried_coins: Array = []
+var popped_coins: Array = []
+var crates: Array = []
+var projectiles: Array = []
+var particles: Array = []
+var _coin_geo: CylinderMesh
+var _coin_mats: Dictionary = {}
+var _clod_mat_a: StandardMaterial3D
+var _clod_mat_b: StandardMaterial3D
+var _fire_mat: StandardMaterial3D
+var _particle_geo: SphereMesh
+
+# auto haul loader
+var haul_bot_node: Node3D
+var haul_bot_remaining: float = 0.0
+var haul_bot_phase: float = 0.0
+var haul_bot_scoop_tick: int = 0
+var hb_arm: Node3D
+var hb_bucket: Node3D
+var hb_sand: MeshInstance3D
+var hb_beacon: MeshInstance3D
+var hb_mound_pos := Vector3(21.5, 0.0, 12.5)
+var hb_hopper_pos := Vector3(BELT_INTAKE.x - 2.6, 0.0, BELT_INTAKE.z)
+
+# viewmodel (SubViewport layer so tools are never buried inside woodchips)
+var vm_viewport: SubViewport
+var vm_root: Node3D
+var vm_cam: Camera3D
+var vm_tool_pivot: Node3D
+var vm_cont_pivot: Node3D
+var vm_fill_mesh: MeshInstance3D
+var vm_fill_base_y: float = -0.14
+var vm_fill_max_h: float = 0.26
+var vm_spinners: Array = []
+var vm_wheels: Array = []
+var vm_cont_idx_built: int = -99
+var vm_weapon_idx_built: int = -99
+var vm_fill_frac_prev: float = 0.0
+var _vm_rect: TextureRect
+var _vm_tex_mat: StandardMaterial3D
+
+# UI
+var _ui_root: Control
+var _hud_layer: CanvasLayer
+var _font: SystemFont
+var _lbl_remain: Label
+var _lbl_pct: Label
+var _bar: ProgressBar
+var _lbl_money: Label
+var _lbl_dps: Label
+var _lbl_clipstat: Label
+var _buff_box: HBoxContainer
+var _buff_sig: String = ""
+var _lbl_toast: Label
+var _toast_timer: float = 0.0
+var _crosshair: CrosshairControl
+var _btn_ship: Button
+var _btn_pour: Button
+var _btn_nail: Button
+var _btn_auto: Button
+var _btn_charge: Button
+var _btn_cannon: Button
+var _lbl_hint: Label
+var _btn_lang: Button
+var _btn_sound: Button
+var _btn_dex: Button
+var _btn_skill: Button
+var _btn_reset: Button
+var _modal_skill: Control
+var _skill_money: Label
+var _skill_stats: Label
+var _skill_grid: HBoxContainer
+var _skill_open: bool = false
+var _modal_dex: Control
+var _dex_grid: GridContainer
+var _dex_summary: Label
+var _dex_head: Label
+var _dex_open: bool = false
+var _modal_reset: Control
+var _modal_win: Control
+var _win_desc: Label
+var _win_restart: Button
+var _modal_any_open: bool = false
+var _hud_controls_box: Control
+
+# audio
+var _audio_streams: Dictionary = {}
+var _audio_pool: Array = []
+var _audio_next: int = 0
+
+# misc
+var _box_mesh_cache: Dictionary = {}
+var _cyl_mesh_cache: Dictionary = {}
+var _white_tex: ImageTexture
+
+# world materials / runtime accumulators
+var _wall_low_mat: StandardMaterial3D
+var _wall_up_mat: StandardMaterial3D
+var _roof_mat: StandardMaterial3D
+var _beam_mat: StandardMaterial3D
+var _shutter_mat: StandardMaterial3D
+var _slat_mat: StandardMaterial3D
+var _led_mat: StandardMaterial3D
+var _yellow_line_mat: StandardMaterial3D
+var _white_line_mat: StandardMaterial3D
+var _hopper_ring_mat: StandardMaterial3D
+var _roller_mat: StandardMaterial3D
+var _motor_mat: StandardMaterial3D
+var _chip_mat_a: StandardMaterial3D
+var _chip_mat_b: StandardMaterial3D
+var _terrain_b64: String = ""
+var _hud_acc: float = 0.0
+var _crosshair_hit_prev: bool = false
+
+
+class CrosshairControl extends Control:
+	var hit: bool = false
+
+	func _draw() -> void:
+		var c: Vector2 = size * 0.5
+		var col: Color = Color(1.0, 0.78, 0.2, 0.95) if hit else Color(1.0, 1.0, 1.0, 0.72)
+		draw_arc(c, 8.0 if hit else 7.0, 0.0, TAU, 28, col, 2.2, true)
+		draw_circle(c, 1.9, Color(1.0, 1.0, 1.0, 1.0))
+		draw_arc(c, 9.5 if hit else 8.5, 0.0, TAU, 28, Color(0.0, 0.0, 0.0, 0.45), 1.4, true)
+
+
+class HazardStripe extends Control:
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.06, 0.08))
+		var w: float = 26.0
+		var x: float = -size.y
+		while x < size.x + size.y:
+			var poly := PackedVector2Array([
+				Vector2(x, 0.0), Vector2(x + w * 0.5, 0.0),
+				Vector2(x + w * 0.5 + size.y, size.y), Vector2(x + size.y, size.y)
+			])
+			draw_colored_polygon(poly, Color(0.96, 0.72, 0.05))
+			x += w
+
+
+class LCG:
+	var s: int
+
+	func _init(seed_val: int) -> void:
+		s = seed_val
+
+	func next() -> float:
+		s = (s * 16807) % 2147483647
+		return float(s - 1) / 2147483646.0
+
+
+class Rng32:
+	var s: int
+
+	func _init(seed_val: int) -> void:
+		s = seed_val & 0xFFFFFFFF
+
+	func next() -> float:
+		s = (s * 1664525 + 1013904223) & 0xFFFFFFFF
+		return float(s) / 4294967296.0
+
+
+# ---------------------------------------------------------------------------
+#  LIFECYCLE
+# ---------------------------------------------------------------------------
 func _ready() -> void:
+	all_upgs = []
+	all_upgs.append_array(HAND_UPG)
+	all_upgs.append_array(ANIMAL_UPG)
+	all_upgs.append_array(SPECIAL_UPG)
+	for u in all_upgs:
+		upg[u["id"]] = 0
+	start_ms = Time.get_unix_time_from_system() * 1000.0
+	var save: Dictionary = _load_save()
+	_init_or_load_heights(save)
 	_setup_environment()
 	_setup_lights()
-	_setup_warehouse()
-	_setup_pit()
-	_setup_conveyor_and_cctv()
-	_setup_sand_mountain()
+	_build_warehouse()
+	_setup_terrain()
+	_build_props()
+	_build_conveyor()
+	_build_hopper()
+	_build_lanes()
+	_setup_clip_and_coins(save)
+	_setup_haul_bot()
+	_setup_particle_assets()
 	_setup_player()
-	_setup_hud()
+	_setup_vm()
+	_setup_audio()
+	_build_ui()
+	_apply_loaded_state(save)
+	get_viewport().size_changed.connect(_on_viewport_resized)
+	_on_viewport_resized()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_refresh_hud()
+	if grains_removed > 0.0 or money > 0 or trucks_shipped > 0:
+		_show_toast(_t("💾 저장 기록 불러옴! ($%s · %s 제거)" % [_fmt_int(money), _fmt_mass(grains_removed)], "💾 Progress restored ($%s · %s removed)" % [_fmt_int(money), _fmt_mass(grains_removed)]), "")
 
-func _setup_environment() -> void:
-	var we := WorldEnvironment.new()
-	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
-	var sky := Sky.new()
-	var smat := PanoramaSkyMaterial.new()
-	smat.panorama = load("res://textures/site-sky.jpg")
-	sky.sky_material = smat
-	env.sky = sky
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.12
-	env.ssao_enabled = true
-	env.ssao_radius = 1.8
-	env.ssao_intensity = 2.2
-	env.sdfgi_enabled = true
-	env.sdfgi_use_occlusion = true
-	env.glow_enabled = true
-	env.glow_intensity = 0.25
-	env.fog_enabled = true
-	env.fog_density = 0.0022
-	env.fog_light_color = Color(0.68, 0.74, 0.80)
-	we.environment = env
-	add_child(we)
 
-func _setup_lights() -> void:
-	var sun := DirectionalLight3D.new()
-	sun.light_color = Color(1.0, 0.94, 0.84)
-	sun.light_energy = 2.1
-	sun.shadow_enabled = true
-	sun.rotation_degrees = Vector3(-42, 38, 0)
-	add_child(sun)
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_save_all_now()
+		get_tree().quit()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_save_all_now()
 
-func _make_box(sz: Vector3, pos: Vector3, mat: Material, parent: Node = self) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
+
+func _exit_tree() -> void:
+	_save_all_now()
+
+# ---------------------------------------------------------------------------
+#  FORMAT HELPERS
+# ---------------------------------------------------------------------------
+func _t(ko: String, en: String) -> String:
+	return en if lang_en else ko
+
+
+func _fmt_int(n: int) -> String:
+	var neg: bool = n < 0
+	var s: String = str(absi(n))
+	var out: String = ""
+	var cnt: int = 0
+	for i in range(s.length() - 1, -1, -1):
+		out = s[i] + out
+		cnt += 1
+		if cnt % 3 == 0 and i > 0:
+			out = "," + out
+	return ("-" + out) if neg else out
+
+
+func _fmt_money(n: float) -> String:
+	return "$" + _fmt_int(int(floor(n)))
+
+
+func _fmt_mass(kg: float) -> String:
+	var v: float = maxf(0.0, kg)
+	if v < 1000.0:
+		return _fmt_int(roundi(v)) + "kg"
+	var tons: float = v / 1000.0
+	if tons < 100.0:
+		return "%.2ft" % tons
+	if tons < 10000.0:
+		return "%.1ft" % tons
+	return _fmt_int(roundi(tons)) + "t"
+
+
+# ---------------------------------------------------------------------------
+#  MATERIAL + MESH HELPERS
+# ---------------------------------------------------------------------------
+func _std(color: Color, metallic: float, roughness: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.metallic = metallic
+	m.roughness = roughness
+	return m
+
+
+func _emissive(color: Color, emission: Color, energy: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.emission_enabled = true
+	m.emission = emission
+	m.emission_energy_multiplier = energy
+	m.roughness = 0.4
+	return m
+
+
+func _unshaded(color: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = color
+	return m
+
+
+func _unshaded_alpha(color: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = color
+	return m
+
+
+func _pbr(alb_path: String, nrm_path: String, rgh_path: String, tri: float, world: bool, tint: Color, metallic: float, nrm_scale: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load(alb_path)
+	m.albedo_color = tint
+	m.metallic = metallic
+	m.roughness = 1.0 if rgh_path != "" else 0.85
+	m.metallic_specular = 0.42
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = world
+	m.uv1_triplanar_sharpness = 8.0
+	m.uv1_scale = Vector3(tri, tri, tri)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if nrm_path != "":
+		m.normal_enabled = true
+		m.normal_texture = load(nrm_path)
+		m.normal_scale = nrm_scale
+	if rgh_path != "":
+		m.roughness_texture = load(rgh_path)
+		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	return m
+
+
+func _woodchip_mat(tri: float, world: bool, nrm_scale: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = _woodchip_albedo
+	m.albedo_color = Color(1.0, 0.98, 0.95)
+	m.metallic = 0.0
+	m.metallic_specular = 0.28
+	m.roughness = 1.0
+	m.roughness_texture = _woodchip_rough
+	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	m.normal_enabled = true
+	m.normal_texture = _woodchip_normal
+	m.normal_scale = nrm_scale
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = world
+	m.uv1_triplanar_sharpness = 8.0
+	m.uv1_scale = Vector3(tri, tri, tri)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return m
+
+
+func _box_mesh(sz: Vector3) -> BoxMesh:
+	var k: String = "%.3f_%.3f_%.3f" % [sz.x, sz.y, sz.z]
+	if _box_mesh_cache.has(k):
+		return _box_mesh_cache[k]
 	var bm := BoxMesh.new()
 	bm.size = sz
-	mi.mesh = bm
+	_box_mesh_cache[k] = bm
+	return bm
+
+
+func _add_box(parent: Node3D, sz: Vector3, pos: Vector3, mat: Material, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _box_mesh(sz)
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation = rot
+	parent.add_child(mi)
+	return mi
+
+
+func _add_cyl(parent: Node3D, r_top: float, r_bot: float, h: float, segs: int, pos: Vector3, mat: Material, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var k: String = "%.3f_%.3f_%.3f_%d" % [r_top, r_bot, h, segs]
+	var cm: CylinderMesh
+	if _cyl_mesh_cache.has(k):
+		cm = _cyl_mesh_cache[k]
+	else:
+		cm = CylinderMesh.new()
+		cm.top_radius = r_top
+		cm.bottom_radius = r_bot
+		cm.height = h
+		cm.radial_segments = segs
+		cm.rings = 1
+		_cyl_mesh_cache[k] = cm
+	var mi := MeshInstance3D.new()
+	mi.mesh = cm
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation = rot
+	parent.add_child(mi)
+	return mi
+
+
+func _add_plane(parent: Node3D, w: float, d: float, pos: Vector3, mat: Material, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(w, d)
+	var mi := MeshInstance3D.new()
+	mi.mesh = pm
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation = rot
+	parent.add_child(mi)
+	return mi
+
+
+func _add_quad(parent: Node3D, w: float, h: float, pos: Vector3, mat: Material, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var qm := QuadMesh.new()
+	qm.size = Vector2(w, h)
+	var mi := MeshInstance3D.new()
+	mi.mesh = qm
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation = rot
+	parent.add_child(mi)
+	return mi
+
+
+func _add_torus(parent: Node3D, inner_r: float, outer_r: float, pos: Vector3, mat: Material, rot: Vector3 = Vector3.ZERO, rings: int = 32, ring_segs: int = 12) -> MeshInstance3D:
+	var tm := TorusMesh.new()
+	tm.inner_radius = inner_r
+	tm.outer_radius = outer_r
+	tm.rings = rings
+	tm.ring_segments = ring_segs
+	var mi := MeshInstance3D.new()
+	mi.mesh = tm
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation = rot
+	parent.add_child(mi)
+	return mi
+
+
+func _add_sphere(parent: Node3D, radius: float, pos: Vector3, mat: Material, segs: int = 12) -> MeshInstance3D:
+	var sm := SphereMesh.new()
+	sm.radius = radius
+	sm.height = radius * 2.0
+	sm.radial_segments = segs
+	sm.rings = maxi(4, int(segs / 2))
+	var mi := MeshInstance3D.new()
+	mi.mesh = sm
 	mi.material_override = mat
 	mi.position = pos
 	parent.add_child(mi)
 	return mi
 
-func _setup_warehouse() -> void:
-	var conc_mat := StandardMaterial3D.new()
-	conc_mat.albedo_texture = load("res://textures/concrete_albedo.png")
-	conc_mat.uv1_scale = Vector3(12, 12, 1)
-	conc_mat.roughness = 0.92
 
-	# Concrete floor with carved 22x22m pit hole using 4 slabs around (63,16)
-	_make_box(Vector3(101, 0.4, 98), Vector3(1.5, -0.2, 0), conc_mat)      # West of pit (x: -49..52)
-	_make_box(Vector3(8, 0.4, 98), Vector3(78, -0.2, 0), conc_mat)         # East of pit (x: 74..82)
-	_make_box(Vector3(22, 0.4, 54), Vector3(63, -0.2, -22), conc_mat)      # North of pit (z: -49..5)
-	_make_box(Vector3(22, 0.4, 22), Vector3(63, -0.2, 38), conc_mat)       # South of pit (z: 27..49)
+func _node(parent: Node3D, nm: String, pos: Vector3 = Vector3.ZERO) -> Node3D:
+	var n := Node3D.new()
+	n.name = nm
+	n.position = pos
+	parent.add_child(n)
+	return n
 
-	var wall_low := StandardMaterial3D.new()
-	wall_low.albedo_color = Color(0.52, 0.54, 0.56)
-	wall_low.roughness = 0.94
-	var wall_up := StandardMaterial3D.new()
-	wall_up.albedo_color = Color(0.28, 0.33, 0.40)
-	wall_up.metallic = 0.42
-	wall_up.roughness = 0.65
-	var beam_mat := StandardMaterial3D.new()
-	beam_mat.albedo_color = Color(0.18, 0.22, 0.28)
-	beam_mat.metallic = 0.78
-	beam_mat.roughness = 0.36
-	var frame_mat := StandardMaterial3D.new()
-	frame_mat.albedo_color = Color(0.95, 0.66, 0.08)
-	frame_mat.roughness = 0.45
 
-	# North, South, West walls
-	for w in [[Vector3(96, 5.5, 0.8), Vector3(0, 2.75, -48)], [Vector3(96, 20.5, 0.8), Vector3(0, 15.75, -48)],
-		[Vector3(96, 5.5, 0.8), Vector3(0, 2.75, 48)], [Vector3(96, 20.5, 0.8), Vector3(0, 15.75, 48)],
-		[Vector3(0.8, 5.5, 96), Vector3(-48, 2.75, 0)], [Vector3(0.8, 20.5, 96), Vector3(-48, 15.75, 0)]]:
-		_make_box(w[0], w[1], wall_low if w[0].y < 10 else wall_up)
+# ---------------------------------------------------------------------------
+#  ENVIRONMENT (Forward+ ACES + SDFGI + SSAO + SSIL + subtle volumetric fog)
+# ---------------------------------------------------------------------------
+func _setup_environment() -> void:
+	var we := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var sm := PanoramaSkyMaterial.new()
+	sm.panorama = load("res://textures/sky_airy.jpg")
+	sm.energy_multiplier = 1.0
+	sky.sky_material = sm
+	sky.radiance_size = Sky.RADIANCE_SIZE_256
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 1.0
+	env.ambient_light_energy = 0.42
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.08
+	env.tonemap_white = 6.0
+	env.ssao_enabled = true
+	env.ssao_radius = 2.2
+	env.ssao_intensity = 2.6
+	env.ssao_power = 1.7
+	env.ssao_detail = 0.6
+	env.ssil_enabled = true
+	env.ssil_radius = 6.0
+	env.ssil_intensity = 1.4
+	env.ssil_normal_rejection = 1.0
+	env.sdfgi_enabled = true
+	env.sdfgi_use_occlusion = true
+	env.sdfgi_read_sky_light = true
+	env.sdfgi_cascades = 4
+	env.sdfgi_min_cell_size = 0.4
+	env.sdfgi_max_distance = 320.0
+	env.sdfgi_cascade0_distance = 26.0
+	env.sdfgi_energy = 1.05
+	env.sdfgi_bounce_feedback = 0.55
+	env.glow_enabled = true
+	env.glow_intensity = 0.32
+	env.glow_strength = 1.0
+	env.glow_bloom = 0.04
+	env.glow_hdr_threshold = 1.15
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_density = 0.0022
+	env.volumetric_fog_albedo = Color(0.86, 0.9, 0.95)
+	env.volumetric_fog_length = 180.0
+	env.volumetric_fog_detail_spread = 1.4
+	env.volumetric_fog_gi_inject = 0.4
+	env.volumetric_fog_anisotropy = 0.55
+	env.volumetric_fog_ambient_inject = 0.3
+	env.volumetric_fog_temporal_reprojection_enabled = true
+	env.fog_enabled = true
+	env.fog_density = 0.0008
+	env.fog_light_color = Color(0.72, 0.82, 0.94)
+	env.fog_sky_affect = 0.0
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.05
+	env.adjustment_saturation = 1.04
+	env.adjustment_brightness = 1.0
+	we.environment = env
+	add_child(we)
 
-	# East wall split around conveyor portal at z=16 (width 8.4m, height 10.8m)
-	_make_box(Vector3(0.8, 26, 59.8), Vector3(48, 13, -18.1), wall_up)
-	_make_box(Vector3(0.8, 26, 27.8), Vector3(48, 13, 34.1), wall_up)
-	_make_box(Vector3(0.8, 15.2, 8.8), Vector3(48, 18.4, 16), wall_up)
-	_make_box(Vector3(1.2, 10.8, 0.65), Vector3(48, 5.4, 11.8), frame_mat)
-	_make_box(Vector3(1.2, 10.8, 0.65), Vector3(48, 5.4, 20.2), frame_mat)
-	_make_box(Vector3(1.2, 0.75, 9.1), Vector3(48, 10.8, 16), frame_mat)
 
-	# Ceiling + steel roof trusses + glowing high-bay LED fixtures
-	var led_mat := StandardMaterial3D.new()
-	led_mat.albedo_color = Color(1, 1, 1)
-	led_mat.emission_enabled = true
-	led_mat.emission = Color(0.95, 0.98, 1.0)
-	led_mat.emission_energy_multiplier = 3.2
-	_make_box(Vector3(96, 0.5, 96), Vector3(0, 26.25, 0), beam_mat)
-	for z in [-32, -16, 0, 16, 32]:
-		_make_box(Vector3(96, 1.0, 0.8), Vector3(0, 25.2, z), beam_mat)
-		for lx in [-24, 0, 24]:
-			_make_box(Vector3(5.2, 0.25, 1.4), Vector3(lx, 24.6, z), led_mat)
+func _setup_lights() -> void:
+	# Sun — warm afternoon key light entering through the big gate openings
+	var sun := DirectionalLight3D.new()
+	sun.light_color = Color(1.0, 0.94, 0.84)
+	sun.light_energy = 2.4
+	sun.light_angular_distance = 0.5
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = 260.0
+	sun.shadow_bias = 0.06
+	sun.shadow_normal_bias = 2.0
+	sun.shadow_blur = 1.2
+	add_child(sun)
+	sun.look_at_from_position(Vector3(36.0, 38.0, 28.0), Vector3.ZERO, Vector3.UP)
 
-func _setup_pit() -> void:
-	var dark_wall := StandardMaterial3D.new()
-	dark_wall.albedo_color = Color(0.06, 0.09, 0.14)
-	dark_wall.roughness = 0.96
-	var dark_floor := StandardMaterial3D.new()
-	dark_floor.albedo_color = Color(0.04, 0.07, 0.12)
-	dark_floor.roughness = 0.98
+	# High-bay ceiling lights (every LED fixture bay gets a real SpotLight3D)
+	var fix_x: Array = [-64.0, -32.0, 0.0, 28.0, 56.8, 71.0, 85.2]
+	var truss_z: Array = [-60.0, -36.0, -12.0, 12.0, 36.0, 60.0]
+	for z in truss_z:
+		for x in fix_x:
+			var sl := SpotLight3D.new()
+			sl.position = Vector3(x, W_H - 2.2, z)
+			sl.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+			var is_lane: bool = x > 50.0
+			sl.light_color = Color(0.88, 0.94, 1.0) if is_lane else Color(1.0, 0.95, 0.87)
+			sl.light_energy = 30.0
+			sl.light_specular = 0.55
+			sl.spot_range = 85.0
+			sl.spot_angle = 60.0
+			sl.spot_angle_attenuation = 1.35
+			sl.spot_attenuation = 0.9
+			var shadow_here: bool = (z == 12.0 and (x == -32.0 or x == 28.0 or x == 56.8))
+			sl.shadow_enabled = shadow_here
+			if shadow_here:
+				sl.shadow_bias = 0.08
+				sl.shadow_normal_bias = 2.5
+				sl.shadow_blur = 1.5
+				sl.shadow_opacity = 0.85
+			add_child(sl)
 
-	_make_box(Vector3(PIT_SIZE, 0.4, PIT_SIZE), PIT_POS + Vector3(0, -PIT_DEPTH - 0.2, 0), dark_floor)
-	_make_box(Vector3(PIT_SIZE, PIT_DEPTH, 0.5), PIT_POS + Vector3(0, -PIT_DEPTH / 2, -PIT_SIZE / 2), dark_wall)
-	_make_box(Vector3(PIT_SIZE, PIT_DEPTH, 0.5), PIT_POS + Vector3(0, -PIT_DEPTH / 2, PIT_SIZE / 2), dark_wall)
-	_make_box(Vector3(0.5, PIT_DEPTH, PIT_SIZE), PIT_POS + Vector3(-PIT_SIZE / 2, -PIT_DEPTH / 2, 0), dark_wall)
-	_make_box(Vector3(0.5, PIT_DEPTH, PIT_SIZE), PIT_POS + Vector3(PIT_SIZE / 2, -PIT_DEPTH / 2, 0), dark_wall)
+	# Warm industrial fill lights over the loading bays and intake hopper
+	for lx in [56.8, 71.0, 85.2]:
+		var ol := OmniLight3D.new()
+		ol.position = Vector3(lx, 13.0, DT_Z)
+		ol.light_color = Color(1.0, 0.88, 0.72)
+		ol.light_energy = 6.0
+		ol.omni_range = 30.0
+		ol.omni_attenuation = 1.2
+		ol.shadow_enabled = (lx == 56.8)
+		if ol.shadow_enabled:
+			ol.shadow_bias = 0.08
+			ol.shadow_normal_bias = 2.5
+		add_child(ol)
+	var intake_l := OmniLight3D.new()
+	intake_l.position = Vector3(BELT_INTAKE.x - 1.0, 6.0, BELT_INTAKE.z)
+	intake_l.light_color = Color(1.0, 0.9, 0.78)
+	intake_l.light_energy = 5.0
+	intake_l.omni_range = 22.0
+	intake_l.omni_attenuation = 1.2
+	add_child(intake_l)
 
-	var sm := StandardMaterial3D.new()
-	sm.albedo_texture = load("res://textures/sand_albedo.png")
-	sm.normal_enabled = true
-	sm.normal_texture = load("res://textures/sand_normal.png")
-	sm.roughness_texture = load("res://textures/sand_roughness.png")
-	sm.uv1_scale = Vector3(8, 8, 1)
 
-	dump_fill = _make_box(Vector3(PIT_SIZE - 0.4, 0.1, PIT_SIZE - 0.4), PIT_POS + Vector3(0, -PIT_DEPTH + 0.08, 0), sm)
-	dump_fill.visible = false
-	dump_cone = MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.2
-	cm.bottom_radius = 7.5
-	cm.height = 4.8
-	dump_cone.mesh = cm
-	dump_cone.material_override = sm
-	dump_cone.position = PIT_POS + Vector3(-2.0, -PIT_DEPTH, 0)
-	dump_cone.visible = false
-	add_child(dump_cone)
+# ---------------------------------------------------------------------------
+#  MEGA WOODCHIP FACTORY WAREHOUSE (196m x 156m x 52m)
+# ---------------------------------------------------------------------------
 
-func _setup_conveyor_and_cctv() -> void:
-	var vec := EXIT_POS - INTAKE_POS
-	belt_len = vec.length()
-	conv_node = Node3D.new()
-	conv_node.position = (INTAKE_POS + EXIT_POS) * 0.5
-	conv_node.look_at(EXIT_POS, Vector3.UP)
-	add_child(conv_node)
+func _wall_segment(width: float, cx: float, cz: float, ry: float) -> void:
+	if width <= 0.1:
+		return
+	_add_box(self, Vector3(width, W_LOWER_H, 0.8), Vector3(cx, W_LOWER_H * 0.5, cz), _wall_low_mat, Vector3(0.0, ry, 0.0))
+	_add_box(self, Vector3(width, W_H - W_LOWER_H, 0.8), Vector3(cx, W_LOWER_H + (W_H - W_LOWER_H) * 0.5, cz), _wall_up_mat, Vector3(0.0, ry, 0.0))
 
-	var steel := StandardMaterial3D.new()
-	steel.albedo_color = Color(0.22, 0.27, 0.34)
-	steel.metallic = 0.75
-	steel.roughness = 0.35
-	var rubber := StandardMaterial3D.new()
-	rubber.albedo_color = Color(0.11, 0.12, 0.14)
-	rubber.roughness = 0.88
-	var yellow := StandardMaterial3D.new()
-	yellow.albedo_color = Color(0.95, 0.70, 0.08)
-	yellow.roughness = 0.45
 
-	_make_box(Vector3(2.05, 0.32, belt_len), Vector3.ZERO, steel, conv_node)
-	_make_box(Vector3(1.56, 0.06, belt_len), Vector3(0, 0.18, 0), rubber, conv_node)
-	_make_box(Vector3(0.15, 0.50, belt_len), Vector3(-0.92, 0.28, 0), yellow, conv_node)
-	_make_box(Vector3(0.15, 0.50, belt_len), Vector3(0.92, 0.28, 0), yellow, conv_node)
+func _build_warehouse() -> void:
+	var concrete := _pbr("res://textures/concrete_albedo.png", "res://textures/concrete_normal.png", "res://textures/concrete_roughness.png", 0.22, true, Color(1.0, 1.0, 1.0), 0.0, 1.25)
+	_wall_low_mat = concrete
+	_wall_up_mat = _pbr("res://textures/corrugated_albedo.png", "res://textures/corrugated_normal.png", "", 0.24, true, Color(0.94, 1.0, 1.1), 0.32, 1.15)
+	_roof_mat = _pbr("res://textures/corrugated_albedo.png", "res://textures/corrugated_normal.png", "", 0.18, true, Color(0.5, 0.55, 0.62), 0.3, 1.2)
+	_beam_mat = _std(Color(0.2, 0.25, 0.32), 0.78, 0.42)
+	_shutter_mat = _std(Color(0.96, 0.62, 0.05), 0.35, 0.42)
+	_slat_mat = _std(Color(0.58, 0.64, 0.7), 0.55, 0.55)
+	_led_mat = _emissive(Color(1.0, 0.99, 0.96), Color(1.0, 0.97, 0.92), 4.0)
+	_yellow_line_mat = _std(Color(0.98, 0.8, 0.08), 0.05, 0.72)
+	_white_line_mat = _std(Color(0.88, 0.9, 0.93), 0.0, 0.75)
 
-	# Hopper at intake
-	_make_box(Vector3(3.2, 1.3, 3.2), Vector3(INTAKE_POS.x, 0.85, INTAKE_POS.z), yellow)
+	var asphalt := _pbr("res://textures/asphalt_albedo.png", "res://textures/asphalt_normal.png", "res://textures/asphalt_roughness.png", 0.28, true, Color(1.0, 1.0, 1.0), 0.0, 1.1)
+	var gravel := _pbr("res://textures/gravel_albedo.png", "", "", 0.14, true, Color(1.0, 1.0, 1.0), 0.0, 1.0)
 
-	# Upright 1440x1080 Live SubViewport CCTV Monitor facing straight -X toward player!
-	var vp := SubViewport.new()
-	vp.size = Vector2i(1440, 1080)
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	add_child(vp)
+	var len_x: float = W_X1 - W_X0
+	var mid_x: float = (W_X0 + W_X1) * 0.5
+	var len_z: float = W_Z1 - W_Z0
+	var mid_z: float = (W_Z0 + W_Z1) * 0.5
 
-	var pit_cam := Camera3D.new()
-	pit_cam.fov = 46.0
-	pit_cam.position = Vector3(57.5, 29.0, 26.0)
-	pit_cam.look_at(Vector3(62.5, -2.5, 16.0), Vector3.UP)
-	vp.add_child(pit_cam)
+	# --- Concrete mega floor slab (top at y = 0, carved pile rests on it)
+	_add_box(self, Vector3(len_x, 0.4, len_z), Vector3(mid_x, -0.2, mid_z), concrete)
+	# --- Exterior crushed-gravel yard far beyond the walls
+	_add_plane(self, 720.0, 720.0, Vector3(2.0, -0.06, 0.0), gravel)
 
-	var cctv := Node3D.new()
-	cctv.position = Vector3(INTAKE_POS.x + 0.5, 0, INTAKE_POS.z + 3.0)
-	cctv.rotation = Vector3(0, -PI * 0.5, 0)
-	add_child(cctv)
-	_make_box(Vector3(0.32, 4.1, 0.32), Vector3(0, 2.05, 0), steel, cctv)
-	_make_box(Vector3(4.80, 3.60, 0.30), Vector3(0, 3.95, 0), steel, cctv)
-	var scr := MeshInstance3D.new()
-	var pm := QuadMesh.new()
-	pm.size = Vector2(4.42, 3.31)
-	scr.mesh = pm
-	var smat := StandardMaterial3D.new()
-	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	smat.albedo_texture = vp.get_texture()
-	scr.material_override = smat
-	scr.position = Vector3(0, 3.95, 0.17)
-	cctv.add_child(scr)
+	# --- West & East full walls
+	_wall_segment(len_z, W_X0, mid_z, PI * 0.5)
+	_wall_segment(len_z, W_X1, mid_z, PI * 0.5)
 
-func _setup_sand_mountain() -> void:
-	sand_mat = StandardMaterial3D.new()
-	sand_mat.albedo_texture = load("res://textures/sand_albedo.png")
-	sand_mat.normal_enabled = true
-	sand_mat.normal_texture = load("res://textures/sand_normal.png")
-	sand_mat.normal_scale = 1.15
-	sand_mat.roughness_texture = load("res://textures/sand_roughness.png")
-	sand_mat.uv1_scale = Vector3(22, 22, 1)
+	# --- North & South walls split around 3 drive-through roll-up truck gates
+	for wz_v in [W_Z0, W_Z1]:
+		var wz: float = wz_v
+		var cur_x: float = W_X0
+		for lane in CONVEYOR_LANES:
+			var gx: float = lane["x"]
+			var seg: float = (gx - GATE_HALF) - cur_x
+			if seg > 0.1:
+				_wall_segment(seg, cur_x + seg * 0.5, wz, 0.0)
+			var hdr_h: float = W_H - GATE_TOP
+			_add_box(self, Vector3(GATE_HALF * 2.0 + 0.4, hdr_h, 0.8), Vector3(gx, GATE_TOP + hdr_h * 0.5, wz), _wall_up_mat)
+			_add_box(self, Vector3(0.75, GATE_TOP, 1.15), Vector3(gx - GATE_HALF, GATE_TOP * 0.5, wz), _shutter_mat)
+			_add_box(self, Vector3(0.75, GATE_TOP, 1.15), Vector3(gx + GATE_HALF, GATE_TOP * 0.5, wz), _shutter_mat)
+			_add_box(self, Vector3(GATE_HALF * 2.0 + 0.85, 0.85, 1.15), Vector3(gx, GATE_TOP, wz), _shutter_mat)
+			_add_cyl(self, 0.65, 0.65, GATE_HALF * 2.0, 16, Vector3(gx, GATE_TOP - 0.6, wz), _slat_mat, Vector3(0.0, 0.0, PI * 0.5))
+			# rolled shutter slats tucked under the drum
+			_add_box(self, Vector3(GATE_HALF * 2.0 - 0.5, 0.9, 0.5), Vector3(gx, GATE_TOP - 1.35, wz), _slat_mat)
+			cur_x = gx + GATE_HALF
+		var r_len: float = W_X1 - cur_x
+		if r_len > 0.1:
+			_wall_segment(r_len, cur_x + r_len * 0.5, wz, 0.0)
 
-	heights.resize((M_SEG + 1) * (M_SEG + 1))
-	for gz in range(M_SEG + 1):
-		for gx in range(M_SEG + 1):
-			var x := -M_SIZE * 0.5 + (float(gx) / M_SEG) * M_SIZE
-			var z := -M_SIZE * 0.5 + (float(gz) / M_SEG) * M_SIZE
-			var d := Vector2(x * 0.9, (z + 2.0) * 1.05).length()
-			var core := maxf(0.0, 1.0 - d / 31.5)
-			var h := pow(core, 1.38) * 22.0
+	# --- Yellow safety lane stripes guiding every truck lane from North gate to South gate
+	for lane in CONVEYOR_LANES:
+		var gx2: float = lane["x"]
+		for off in [-3.6, 3.6]:
+			_add_plane(self, 0.32, len_z - 1.2, Vector3(gx2 + off, 0.03, mid_z), _yellow_line_mat)
+
+	# --- Exterior 3-lane asphalt roads outside North & South gates
+	var road_w: float = 46.0
+	var road_x: float = 71.0
+	var ext_len: float = 162.0
+	for rz_v in [-(78.0 + ext_len * 0.5 + 0.1), 78.0 + ext_len * 0.5 + 0.1]:
+		var rz: float = rz_v
+		_add_plane(self, road_w, ext_len, Vector3(road_x, 0.02, rz), asphalt)
+		for ex in [road_x - road_w * 0.5 + 1.4, road_x + road_w * 0.5 - 1.4]:
+			_add_plane(self, 0.32, ext_len, Vector3(ex, 0.035, rz), _yellow_line_mat)
+		for cx in [road_x - road_w * 0.5 - 0.55, road_x + road_w * 0.5 + 0.55]:
+			_add_box(self, Vector3(1.1, 0.32, ext_len), Vector3(cx, 0.16, rz), _std(Color(0.58, 0.64, 0.71), 0.05, 0.88))
+		var z_start: float = rz - ext_len * 0.5 + 4.0
+		var z_end: float = rz + ext_len * 0.5 - 4.0
+		var dz: float = z_start
+		while dz <= z_end:
+			for lx in [63.9, 78.1]:
+				_add_plane(self, 0.28, 4.4, Vector3(lx, 0.036, dz), _white_line_mat)
+			dz += 9.0
+
+	# --- Vertical structural H-beam columns along inside of North & South walls
+	var col_x: float = W_X0
+	while col_x <= W_X1:
+		for cz in [W_Z0 + 0.55, W_Z1 - 0.55]:
+			var near_gate: bool = false
+			for lane in CONVEYOR_LANES:
+				if absf(col_x - float(lane["x"])) < 5.2:
+					near_gate = true
+			if not near_gate:
+				_add_box(self, Vector3(0.9, W_H, 0.9), Vector3(col_x, W_H * 0.5, cz), _beam_mat)
+				_add_box(self, Vector3(1.4, 0.35, 1.4), Vector3(col_x, 0.175, cz), _beam_mat)
+		col_x += 18.0
+
+	# --- Roof ceiling + overhead steel trusses + glowing high-bay LED fixtures
+	_add_box(self, Vector3(len_x, 0.4, len_z), Vector3(mid_x, W_H + 0.2, mid_z), _roof_mat)
+	var fix_x: Array = [-64.0, -32.0, 0.0, 28.0, 56.8, 71.0, 85.2]
+	var tz: float = -60.0
+	while tz <= 60.0:
+		_add_box(self, Vector3(len_x, 1.5, 1.1), Vector3(mid_x, W_H - 1.1, tz), _beam_mat)
+		_add_box(self, Vector3(len_x, 0.22, 0.22), Vector3(mid_x, W_H - 2.6, tz), _beam_mat)
+		for fx in fix_x:
+			_add_box(self, Vector3(6.8, 0.3, 1.8), Vector3(fx, W_H - 1.8, tz), _led_mat)
+			# suspension rods
+			_add_box(self, Vector3(0.08, 0.8, 0.08), Vector3(fx - 2.6, W_H - 1.25, tz), _beam_mat)
+			_add_box(self, Vector3(0.08, 0.8, 0.08), Vector3(fx + 2.6, W_H - 1.25, tz), _beam_mat)
+		tz += 24.0
+
+
+# ---------------------------------------------------------------------------
+#  TERRAIN (128 x 128 m pile, 129 x 129 height grid, max 44 m)
+# ---------------------------------------------------------------------------
+func _init_mountain_heights() -> void:
+	for gz in range(STRIDE):
+		var z: float = -64.0 + gz
+		for gx in range(STRIDE):
+			var x: float = -64.0 + gx
+			var d: float = sqrt(pow((x + 18.0) * 0.96, 2.0) + pow(z * 0.96, 2.0))
+			var core: float = maxf(0.0, 1.0 - d / 42.5)
+			var h: float = pow(core, 1.32) * 44.0
 			if h > 0.05:
-				h += (sin(x * 0.24 + z * 0.12) * 0.55 + cos(z * 0.28 - x * 0.16) * 0.45) * minf(1.0, core * 1.8)
-			heights[gz * (M_SEG + 1) + gx] = -0.35 if h <= 0.04 else h
+				h += (sin(x * 0.2 + z * 0.12) * 0.95 + cos(z * 0.24 - x * 0.15) * 0.82) * minf(1.0, core * 1.8)
+			heights[gz * STRIDE + gx] = -0.02 if h <= 0.04 else h
 
-	sand_mesh_inst = MeshInstance3D.new()
-	sand_mesh_inst.material_override = sand_mat
-	add_child(sand_mesh_inst)
-	_rebuild_sand_mesh()
 
-func _rebuild_sand_mesh() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var stride := M_SEG + 1
+func _setup_terrain() -> void:
+	_woodchip_albedo = load("res://textures/woodchip_albedo.png")
+	_woodchip_normal = load("res://textures/woodchip_normal.png")
+	_woodchip_rough = load("res://textures/woodchip_roughness.png")
+	_terrain_mat = _woodchip_mat(0.85, true, 1.75)
+	_terrain_mi = MeshInstance3D.new()
+	_terrain_mi.name = "WoodchipPile"
+	_terrain_mi.material_override = _terrain_mat
+	add_child(_terrain_mi)
+	_terrain_verts.resize(STRIDE * STRIDE)
+	_terrain_normals.resize(STRIDE * STRIDE)
+	for gz in range(STRIDE):
+		var wz: float = -64.0 + gz
+		for gx in range(STRIDE):
+			var i: int = gz * STRIDE + gx
+			_terrain_verts[i] = Vector3(-64.0 + gx, heights[i], wz)
+			_terrain_normals[i] = Vector3.UP
+	_terrain_indices.resize(M_SEG * M_SEG * 6)
+	var k: int = 0
 	for gz in range(M_SEG):
 		for gx in range(M_SEG):
-			var x0 := -M_SIZE * 0.5 + (float(gx) / M_SEG) * M_SIZE
-			var x1 := -M_SIZE * 0.5 + (float(gx + 1) / M_SEG) * M_SIZE
-			var z0 := -M_SIZE * 0.5 + (float(gz) / M_SEG) * M_SIZE
-			var z1 := -M_SIZE * 0.5 + (float(gz + 1) / M_SEG) * M_SIZE
-			var v00 := Vector3(x0, heights[gz * stride + gx], z0)
-			var v10 := Vector3(x1, heights[gz * stride + gx + 1], z0)
-			var v01 := Vector3(x0, heights[(gz + 1) * stride + gx], z1)
-			var v11 := Vector3(x1, heights[(gz + 1) * stride + gx + 1], z1)
-			var u0 := float(gx) / M_SEG
-			var u1 := float(gx + 1) / M_SEG
-			var w0 := float(gz) / M_SEG
-			var w1 := float(gz + 1) / M_SEG
-			st.set_uv(Vector2(u0, w0)); st.add_vertex(v00)
-			st.set_uv(Vector2(u1, w0)); st.add_vertex(v10)
-			st.set_uv(Vector2(u0, w1)); st.add_vertex(v01)
-			st.set_uv(Vector2(u1, w0)); st.add_vertex(v10)
-			st.set_uv(Vector2(u1, w1)); st.add_vertex(v11)
-			st.set_uv(Vector2(u0, w1)); st.add_vertex(v01)
-	st.generate_normals()
-	sand_mesh_inst.mesh = st.commit()
+			var i00: int = gz * STRIDE + gx
+			var i10: int = i00 + 1
+			var i01: int = i00 + STRIDE
+			var i11: int = i01 + 1
+			_terrain_indices[k] = i00
+			_terrain_indices[k + 1] = i10
+			_terrain_indices[k + 2] = i01
+			_terrain_indices[k + 3] = i10
+			_terrain_indices[k + 4] = i11
+			_terrain_indices[k + 5] = i01
+			k += 6
+	_terrain_mesh = ArrayMesh.new()
+	_sync_terrain_region(0, M_SEG, 0, M_SEG)
+
+
+func _sync_terrain_region(gx0: int, gx1: int, gz0: int, gz1: int) -> void:
+	gx0 = clampi(gx0, 0, M_SEG)
+	gx1 = clampi(gx1, 0, M_SEG)
+	gz0 = clampi(gz0, 0, M_SEG)
+	gz1 = clampi(gz1, 0, M_SEG)
+	for gz in range(gz0, gz1 + 1):
+		var base: int = gz * STRIDE
+		var wz: float = -64.0 + gz
+		for gx in range(gx0, gx1 + 1):
+			var i: int = base + gx
+			_terrain_verts[i] = Vector3(-64.0 + gx, heights[i], wz)
+	var n0x: int = maxi(0, gx0 - 1)
+	var n1x: int = mini(M_SEG, gx1 + 1)
+	var n0z: int = maxi(0, gz0 - 1)
+	var n1z: int = mini(M_SEG, gz1 + 1)
+	for gz in range(n0z, n1z + 1):
+		var base2: int = gz * STRIDE
+		for gx in range(n0x, n1x + 1):
+			var i2: int = base2 + gx
+			var hx_div: float = 2.0
+			if gx == 0 or gx == M_SEG:
+				hx_div = 1.0
+			var hz_div: float = 2.0
+			if gz == 0 or gz == M_SEG:
+				hz_div = 1.0
+			var hl: float = heights[base2 + maxi(gx - 1, 0)]
+			var hr: float = heights[base2 + mini(gx + 1, M_SEG)]
+			var hu: float = heights[maxi(gz - 1, 0) * STRIDE + gx]
+			var hd: float = heights[mini(gz + 1, M_SEG) * STRIDE + gx]
+			var dhdx: float = (hr - hl) / hx_div
+			var dhdz: float = (hd - hu) / hz_div
+			_terrain_normals[i2] = Vector3(-dhdx, 1.0, -dhdz).normalized()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = _terrain_verts
+	arrays[Mesh.ARRAY_NORMAL] = _terrain_normals
+	arrays[Mesh.ARRAY_INDEX] = _terrain_indices
+	_terrain_mesh.clear_surfaces()
+	_terrain_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_terrain_mi.mesh = _terrain_mesh
+
 
 func _get_height_at(x: float, z: float) -> float:
 	if absf(x) > M_SIZE * 0.5 or absf(z) > M_SIZE * 0.5:
 		return 0.0
-	var fx := clampf((x + M_SIZE * 0.5) / M_SIZE * M_SEG, 0.0, float(M_SEG) - 0.001)
-	var fz := clampf((z + M_SIZE * 0.5) / M_SIZE * M_SEG, 0.0, float(M_SEG) - 0.001)
-	var x0 := int(fx)
-	var z0 := int(fz)
-	var tx := fx - x0
-	var tz := fz - z0
-	var stride := M_SEG + 1
-	var h00 := maxf(0.0, heights[z0 * stride + x0])
-	var h10 := maxf(0.0, heights[z0 * stride + x0 + 1])
-	var h01 := maxf(0.0, heights[(z0 + 1) * stride + x0])
-	var h11 := maxf(0.0, heights[(z0 + 1) * stride + x0 + 1])
-	return lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), tz)
+	var fx: float = clampf((x + M_SIZE * 0.5) / M_SIZE * M_SEG, 0.0, float(M_SEG) - 0.000001)
+	var fz: float = clampf((z + M_SIZE * 0.5) / M_SIZE * M_SEG, 0.0, float(M_SEG) - 0.000001)
+	var x0: int = int(fx)
+	var z0: int = int(fz)
+	var x1: int = mini(M_SEG, x0 + 1)
+	var z1: int = mini(M_SEG, z0 + 1)
+	var tx: float = fx - x0
+	var tz: float = fz - z0
+	var h00: float = maxf(0.0, heights[z0 * STRIDE + x0])
+	var h10: float = maxf(0.0, heights[z0 * STRIDE + x1])
+	var h01: float = maxf(0.0, heights[z1 * STRIDE + x0])
+	var h11: float = maxf(0.0, heights[z1 * STRIDE + x1])
+	return (h00 * (1.0 - tx) + h10 * tx) * (1.0 - tz) + (h01 * (1.0 - tx) + h11 * tx) * tz
 
+
+# ---------------------------------------------------------------------------
+#  PROPS: timber log stack, wall-mounted shredder chute, workbench, cones
+# ---------------------------------------------------------------------------
+func _build_props() -> void:
+	# --- Raw timber log stack against the west side
+	var bark := _std(Color(0.36, 0.24, 0.14), 0.02, 0.92)
+	var cut_end := _std(Color(0.89, 0.75, 0.53), 0.0, 0.82)
+	for row in range(3):
+		var count: int = 4 - row
+		for k in range(count):
+			var lz: float = -46.0 + (float(k) - float(count - 1) * 0.5) * 1.62
+			var ly: float = 0.78 + row * 1.28
+			_add_cyl(self, 0.75, 0.82, 11.5, 16, Vector3(-76.0, ly, lz), bark, Vector3(0.0, 0.0, PI * 0.5))
+			_add_cyl(self, 0.76, 0.76, 0.10, 16, Vector3(-76.0 - 5.75, ly, lz), cut_end, Vector3(0.0, 0.0, PI * 0.5))
+			_add_cyl(self, 0.75, 0.75, 0.10, 16, Vector3(-76.0 + 5.75, ly, lz), cut_end, Vector3(0.0, 0.0, PI * 0.5))
+	# log stack steel chocks
+	var chock := _std(Color(0.24, 0.28, 0.34), 0.7, 0.45)
+	for cz in [-49.4, -42.6]:
+		_add_box(self, Vector3(11.8, 0.35, 0.5), Vector3(-76.0, 0.175, cz), chock)
+
+	# --- Wall-mounted industrial woodchip shredder entering high through the North wall at x=-18, y=46.5
+	var ch_x: float = -18.0
+	var ch_wall_z: float = -77.6
+	var ch_body_mat := _std(Color(0.12, 0.23, 0.37), 0.55, 0.48)
+	var ch_duct_mat := _std(Color(0.28, 0.33, 0.4), 0.65, 0.42)
+	var ch_seal_mat := _std(Color(0.06, 0.09, 0.16), 0.25, 0.82)
+	_add_box(self, Vector3(15.6, 10.2, 1.1), Vector3(ch_x, 46.5, ch_wall_z), _beam_mat)
+	_add_box(self, Vector3(11.6, 6.8, 1.25), Vector3(ch_x, 46.5, ch_wall_z), ch_seal_mat)
+	_add_box(self, Vector3(16.2, 0.9, 1.4), Vector3(ch_x, 51.4, ch_wall_z + 0.15), _shutter_mat)
+	_add_box(self, Vector3(16.2, 0.9, 1.4), Vector3(ch_x, 41.6, ch_wall_z + 0.15), _shutter_mat)
+	# blue shredder housing
+	_add_box(self, Vector3(10.8, 5.8, 6.4), Vector3(ch_x, 46.5, ch_wall_z + 3.2), ch_body_mat)
+	_add_box(self, Vector3(7.6, 0.6, 5.2), Vector3(ch_x, 49.6, ch_wall_z + 3.0), ch_duct_mat)
+	_add_box(self, Vector3(3.6, 2.2, 1.0), Vector3(ch_x, 47.0, ch_wall_z + 6.5), ch_seal_mat)
+	# hazard chevron plates on the housing front
+	for hx in [-3.4, -1.1, 1.1, 3.4]:
+		_add_box(self, Vector3(1.5, 0.7, 0.16), Vector3(ch_x + hx, 43.9, ch_wall_z + 6.5), _shutter_mat)
+	# continuous discharge chute from the housing to the 44m pile top
+	var chute_len: float = 74.0
+	_add_box(self, Vector3(4.2, 3.0, chute_len), Vector3(ch_x, 44.8, ch_wall_z + 6.0 + chute_len * 0.5), ch_duct_mat, Vector3(0.055, 0.0, 0.0))
+	for ox in [-2.4, 2.4]:
+		_add_box(self, Vector3(0.38, 3.4, 0.7), Vector3(ch_x + ox, 45.1, -42.0), _shutter_mat)
+		_add_box(self, Vector3(0.34, 8.2, 0.34), Vector3(ch_x + ox, 48.2, -52.0), _beam_mat)
+		_add_box(self, Vector3(0.34, 8.6, 0.34), Vector3(ch_x + ox, 48.0, -24.0), _beam_mat)
+	_add_box(self, Vector3(4.6, 1.8, 3.2), Vector3(ch_x, 42.6, -1.6), _shutter_mat, Vector3(0.42, 0.0, 0.0))
+	# support trestle under the far end of the chute
+	var trestle := _std(Color(0.25, 0.3, 0.37), 0.7, 0.45)
+	_add_box(self, Vector3(0.4, 41.0, 0.4), Vector3(ch_x - 2.2, 20.5, -6.0), trestle)
+	_add_box(self, Vector3(0.4, 41.0, 0.4), Vector3(ch_x + 2.2, 20.5, -6.0), trestle)
+	_add_box(self, Vector3(5.2, 0.4, 0.4), Vector3(ch_x, 40.7, -6.0), trestle)
+
+	# --- Workbench prop behind the spawn
+	var bench := _node(self, "Workbench", Vector3(0.0, 0.0, 35.5))
+	var wood := _std(Color(0.6, 0.42, 0.24), 0.0, 0.9)
+	_add_box(bench, Vector3(3.4, 0.16, 1.5), Vector3(0.0, 1.05, 0.0), wood)
+	for lx in [-1.5, 1.5]:
+		for lz in [-0.6, 0.6]:
+			_add_box(bench, Vector3(0.12, 1.0, 0.12), Vector3(lx, 0.5, lz), _beam_mat)
+	_add_box(bench, Vector3(1.1, 0.72, 0.9), Vector3(-0.7, 1.49, 0.0), _std(Color(0.92, 0.35, 0.05), 0.1, 0.65))
+	_add_box(bench, Vector3(1.3, 0.85, 0.12), Vector3(0.8, 1.55, 0.0), _std(Color(0.95, 0.96, 0.97), 0.0, 0.7))
+
+	# --- Jersey barriers along the outer yard edge (outside the south gates area)
+	var barrier := _std(Color(0.55, 0.57, 0.6), 0.04, 0.92)
+	for bx in [-34.0, -26.0, -18.0, 18.0, 26.0, 34.0]:
+		_add_box(self, Vector3(4.2, 0.95, 0.65), Vector3(bx, 0.475, 44.0), barrier)
+
+	# --- Orange construction safety cones with white reflective collars
+	var cone_mat := _std(Color(0.92, 0.35, 0.05), 0.05, 0.45)
+	var collar_mat := _std(Color(0.95, 0.96, 0.98), 0.1, 0.35)
+	var dark_steel := _std(Color(0.2, 0.25, 0.32), 0.65, 0.6)
+	var cone_pos: Array = [Vector2(25.8, 14.2), Vector2(25.8, 19.8), Vector2(32.8, 12.8), Vector2(32.8, 20.2), Vector2(51.2, 4.8), Vector2(51.2, 27.2)]
+	for cp in cone_pos:
+		var cn := _node(self, "Cone", Vector3(cp.x, 0.0, cp.y))
+		_add_box(cn, Vector3(0.52, 0.08, 0.52), Vector3(0.0, 0.04, 0.0), dark_steel)
+		_add_cyl(cn, 0.05, 0.2, 0.72, 14, Vector3(0.0, 0.42, 0.0), cone_mat)
+		_add_cyl(cn, 0.115, 0.15, 0.14, 14, Vector3(0.0, 0.48, 0.0), collar_mat)
+
+# ---------------------------------------------------------------------------
+#  INCLINED CONVEYOR BELT + SUPPORTS + U-SHAPED INTAKE HOPPER
+# ---------------------------------------------------------------------------
+
+func _build_conveyor() -> void:
+	var vec: Vector3 = BELT_EXIT - BELT_INTAKE
+	belt_len = vec.length()
+	conv_node = Node3D.new()
+	conv_node.name = "Conveyor"
+	conv_node.position = (BELT_INTAKE + BELT_EXIT) * 0.5
+	add_child(conv_node)
+	conv_node.look_at(BELT_EXIT, Vector3.UP)
+	# NOTE: after look_at(), local -Z points at BELT_EXIT (u=1), +Z is the intake (u=0)
+
+	var frame_steel := _std(Color(0.2, 0.25, 0.32), 0.72, 0.36)
+	var roller := _std(Color(0.58, 0.64, 0.7), 0.85, 0.25)
+	_roller_mat = roller
+	var safety_yellow := _std(Color(0.92, 0.7, 0.03), 0.22, 0.48)
+	var motor := _std(Color(0.12, 0.23, 0.37), 0.65, 0.38)
+	_motor_mat = motor
+	var leg_mat := _std(Color(0.28, 0.33, 0.4), 0.72, 0.38)
+	var pad_mat := _std(Color(0.58, 0.64, 0.7), 0.0, 0.92)
+
+	_add_box(conv_node, Vector3(2.05, 0.32, belt_len), Vector3.ZERO, frame_steel)
+	# chevron rubber belt surface
+	_belt_surface_mat = StandardMaterial3D.new()
+	_belt_surface_mat.albedo_texture = load("res://textures/belt_albedo.png")
+	_belt_surface_mat.normal_enabled = true
+	_belt_surface_mat.normal_texture = load("res://textures/belt_normal.png")
+	_belt_surface_mat.normal_scale = 1.0
+	_belt_surface_mat.roughness = 0.86
+	_belt_surface_mat.metallic = 0.05
+	_belt_surface_mat.uv1_scale = Vector3(1.0, 10.0, 1.0)
+	_belt_surface_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_add_plane(conv_node, 1.56, belt_len - 0.15, Vector3(0.0, 0.175, 0.0), _belt_surface_mat)
+	_add_box(conv_node, Vector3(0.14, 0.48, belt_len), Vector3(-0.92, 0.26, 0.0), safety_yellow)
+	_add_box(conv_node, Vector3(0.14, 0.48, belt_len), Vector3(0.92, 0.26, 0.0), safety_yellow)
+	_add_box(conv_node, Vector3(0.08, 0.08, belt_len), Vector3(-0.96, 0.78, 0.0), frame_steel)
+	_add_box(conv_node, Vector3(0.08, 0.08, belt_len), Vector3(0.96, 0.78, 0.0), frame_steel)
+
+	var z: float = -belt_len * 0.5 + 1.2
+	while z <= belt_len * 0.5 - 1.2:
+		_add_cyl(conv_node, 0.12, 0.12, 1.98, 14, Vector3(0.0, -0.14, z), roller, Vector3(0.0, 0.0, PI * 0.5))
+		_add_box(conv_node, Vector3(0.07, 0.56, 0.07), Vector3(-0.96, 0.5, z), frame_steel)
+		_add_box(conv_node, Vector3(0.07, 0.56, 0.07), Vector3(0.96, 0.5, z), frame_steel)
+		z += 2.4
+	for ez in [-belt_len * 0.5, belt_len * 0.5]:
+		_add_cyl(conv_node, 0.28, 0.28, 1.92, 18, Vector3(0.0, -0.02, ez), roller, Vector3(0.0, 0.0, PI * 0.5))
+	_add_box(conv_node, Vector3(0.62, 0.58, 0.88), Vector3(1.32, 0.05, -belt_len * 0.5 + 0.35), motor)
+	_add_box(conv_node, Vector3(1.78, 0.95, 1.15), Vector3(0.0, -0.45, -belt_len * 0.5 - 0.35), frame_steel, Vector3(0.42, 0.0, 0.0))
+
+	# Heavy-duty A-frame support legs with concrete footings & cross braces
+	for u in [0.24, 0.52, 0.80]:
+		var p: Vector3 = BELT_INTAKE.lerp(BELT_EXIT, u)
+		for zo in [-0.86, 0.86]:
+			_add_box(self, Vector3(0.24, p.y, 0.24), Vector3(p.x, p.y * 0.5, p.z + zo), leg_mat)
+			_add_box(self, Vector3(0.58, 0.24, 0.58), Vector3(p.x, 0.12, p.z + zo), pad_mat)
+		_add_box(self, Vector3(0.18, 0.18, 1.72), Vector3(p.x, p.y * 0.48, p.z), leg_mat)
+		var diag_len: float = sqrt(1.72 * 1.72 + pow(p.y * 0.46, 2.0))
+		_add_box(self, Vector3(0.11, diag_len, 0.11), Vector3(p.x, p.y * 0.72, p.z), safety_yellow, Vector3(atan2(1.72, p.y * 0.46), 0.0, 0.0))
+
+	# Moving woodchip carpet segments on the belt (up to MAX_BELT_SEGS disjoint [tail, head] spans)
+	var belt_chip_mat := _woodchip_mat(1.35, false, 1.55)
+	_belt_segs.clear()
+	_belt_pool.clear()
+	for i in range(MAX_BELT_SEGS):
+		var seg := MeshInstance3D.new()
+		seg.name = "BeltSeg%d" % i
+		seg.mesh = _box_mesh(Vector3(1.74, 0.09, 1.0))
+		seg.material_override = belt_chip_mat
+		seg.visible = false
+		seg.position = Vector3(0.0, 0.23, 0.0)
+		conv_node.add_child(seg)
+		_belt_segs.append(seg)
+
+
+func _build_hopper() -> void:
+	var hopper := _node(self, "IntakeHopper", Vector3(BELT_INTAKE.x - 0.15, 0.0, BELT_INTAKE.z))
+	var hopper_mat := _std(Color(0.85, 0.47, 0.02), 0.4, 0.52)
+	var slat := _std(Color(0.2, 0.25, 0.32), 0.0, 0.86)
+	var dark := _std(Color(0.09, 0.12, 0.18), 0.0, 0.92)
+	# Open-mouth U-shaped intake chute: back/left/right flared walls, NO blocking crossbar
+	_add_box(hopper, Vector3(0.16, 1.05, 2.25), Vector3(-1.32, 0.72, 0.0), hopper_mat)
+	_add_box(hopper, Vector3(2.15, 0.92, 0.16), Vector3(-0.28, 0.66, -1.06), hopper_mat)
+	_add_box(hopper, Vector3(2.15, 0.92, 0.16), Vector3(-0.28, 0.66, 1.06), hopper_mat)
+	_add_box(hopper, Vector3(2.4, 0.18, 2.04), Vector3(-0.25, 0.34, 0.0), dark)
+	_add_box(hopper, Vector3(2.5, 0.3, 2.26), Vector3(-0.25, 0.15, 0.0), slat)
+	# hazard stripes on the hopper lip
+	for hz in [-1.06, 1.06]:
+		for hx in [-1.1, -0.5, 0.1, 0.7]:
+			_add_box(hopper, Vector3(0.34, 0.12, 0.05), Vector3(hx, 1.08, hz + (0.085 if hz > 0.0 else -0.085)), _shutter_mat)
+	_hopper_ring_mat = _unshaded_alpha(Color(0.98, 0.75, 0.14, 0.66))
+	_add_torus(hopper, 2.15, 2.48, Vector3(-0.25, 0.05, 0.0), _hopper_ring_mat, Vector3.ZERO, 40, 8)
+
+
+# ---------------------------------------------------------------------------
+#  TRUCKS, 3-LANE CONVOY QUEUES, GANTRIES, FALLING CHUTE CHIPS
+# ---------------------------------------------------------------------------
+func _init_truck_materials() -> void:
+	_truck_mats["chassis"] = _std(Color(0.12, 0.16, 0.23), 0.6, 0.45)
+	_truck_mats["cab"] = _std(Color(0.97, 0.98, 0.99), 0.35, 0.32)
+	_truck_mats["bed"] = _std(Color(0.07, 0.09, 0.13), 0.32, 0.72)
+	_truck_mats["bed_in"] = _std(Color(0.04, 0.06, 0.09), 0.2, 0.88)
+	_truck_mats["tire"] = _std(Color(0.07, 0.07, 0.08), 0.0, 0.95)
+	_truck_mats["rim"] = _std(Color(0.8, 0.84, 0.89), 0.85, 0.25)
+	_truck_mats["glass"] = _std(Color(0.06, 0.09, 0.15), 0.8, 0.12)
+	_truck_mats["beacon"] = _emissive(Color(1.0, 0.62, 0.05), Color(1.0, 0.55, 0.05), 2.2)
+	_truck_mats["chip"] = _woodchip_mat(1.0, false, 1.7)
+	_chip_mat_a = _woodchip_mat(1.35, false, 1.55)
+	_chip_mat_b = _woodchip_mat(1.35, false, 1.55)
+	_chip_mat_b.albedo_color = Color(0.78, 0.72, 0.64)
+
+
+func _build_truck_entity() -> Dictionary:
+	var chassis: Material = _truck_mats["chassis"]
+	var cab: Material = _truck_mats["cab"]
+	var bed: Material = _truck_mats["bed"]
+	var bed_in: Material = _truck_mats["bed_in"]
+	var tire: Material = _truck_mats["tire"]
+	var rim: Material = _truck_mats["rim"]
+	var glass: Material = _truck_mats["glass"]
+	var chip: Material = _truck_mats["chip"]
+	var g := Node3D.new()
+	g.name = "Truck"
+	add_child(g)
+	var wheels: Array = []
+	_add_box(g, Vector3(3.2, 0.7, 13.6), Vector3(0.0, 1.35, 1.6), chassis)
+	for wz in [6.6, -0.8, -3.1]:
+		for wx in [-1.65, 1.65]:
+			var wg := _node(g, "Wheel", Vector3(wx, 0.95, wz))
+			var tw: float = 1.05 if wz < 0.0 else 0.62
+			_add_cyl(wg, 0.95, 0.95, tw, 18, Vector3.ZERO, tire, Vector3(0.0, 0.0, PI * 0.5))
+			_add_cyl(wg, 0.48, 0.48, tw + 0.04, 14, Vector3.ZERO, rim, Vector3(0.0, 0.0, PI * 0.5))
+			wheels.append(wg)
+	_add_box(g, Vector3(3.5, 3.0, 2.9), Vector3(0.0, 3.2, 6.7), cab)
+	_add_quad(g, 3.1, 1.25, Vector3(0.0, 3.65, 8.17), glass)
+	_add_quad(g, 1.2, 0.8, Vector3(1.76, 3.6, 6.9), glass, Vector3(0.0, PI * 0.5, 0.0))
+	_add_quad(g, 1.2, 0.8, Vector3(-1.76, 3.6, 6.9), glass, Vector3(0.0, -PI * 0.5, 0.0))
+	_add_box(g, Vector3(2.4, 1.1, 0.15), Vector3(0.0, 2.35, 8.16), chassis)
+	_add_box(g, Vector3(3.9, 0.35, 0.4), Vector3(0.0, 1.45, 8.25), chassis)
+	_add_cyl(g, 0.09, 0.09, 2.2, 8, Vector3(-1.55, 3.6, 5.0), rim)
+	_add_cyl(g, 0.09, 0.09, 2.2, 8, Vector3(1.55, 3.6, 5.0), rim)
+	var beacon := _add_cyl(g, 0.18, 0.22, 0.28, 10, Vector3(0.0, 4.86, 6.6), _truck_mats["beacon"])
+	# bed
+	_add_box(g, Vector3(BED_W, 0.22, BED_L), Vector3(0.0, BED_BASE_Y, -0.2), bed_in)
+	_add_box(g, Vector3(0.22, BED_H, BED_L), Vector3(-BED_W * 0.5, BED_BASE_Y + BED_H * 0.5, -0.2), bed)
+	_add_box(g, Vector3(0.22, BED_H, BED_L), Vector3(BED_W * 0.5, BED_BASE_Y + BED_H * 0.5, -0.2), bed)
+	_add_box(g, Vector3(BED_W, BED_H + 0.5, 0.22), Vector3(0.0, BED_BASE_Y + (BED_H + 0.5) * 0.5, 4.5), bed)
+	_add_box(g, Vector3(BED_W, BED_H, 0.22), Vector3(0.0, BED_BASE_Y + BED_H * 0.5, -4.9), bed)
+	# reinforcing top lip rails + vertical ribs
+	for sx in [-1.0, 1.0]:
+		_add_box(g, Vector3(0.3, 0.16, BED_L + 0.12), Vector3(sx * BED_W * 0.5, BED_BASE_Y + BED_H + 0.06, -0.2), chassis)
+		for rz in [-3.6, -1.2, 1.2, 3.6]:
+			_add_box(g, Vector3(0.1, BED_H, 0.24), Vector3(sx * (BED_W * 0.5 + 0.12), BED_BASE_Y + BED_H * 0.5, rz), chassis)
+	_add_cyl(g, 0.16, 0.16, 2.6, 10, Vector3(0.0, 1.5, 2.4), rim, Vector3(PI * 0.32, 0.0, 0.0))
+	var fill := _add_box(g, Vector3(BED_W - 0.55, 1.0, BED_L - 0.55), Vector3(0.0, BED_BASE_Y + 0.15, -0.2), chip)
+	fill.visible = false
+	var peak := _add_cyl(g, 0.02, 2.05, 1.65, 18, Vector3(0.0, BED_BASE_Y + 0.85, -0.2), chip)
+	peak.visible = false
+	var sc: float = float(TRUCKS[clampi(truck_idx, 0, TRUCKS.size() - 1)]["scale"])
+	g.scale = Vector3(sc, sc, sc)
+	g.position = Vector3(float(CONVEYOR_LANES[0]["x"]), 0.0, DT_Z)
+	return {"group": g, "wheels": wheels, "beacon": beacon, "fill": fill, "peak": peak, "speed": 0.0}
+
+
+func _cur_truck() -> Dictionary:
+	return TRUCKS[clampi(truck_idx, 0, TRUCKS.size() - 1)]
+
+
+func _cur_container() -> Dictionary:
+	return CONTAINERS[clampi(container_idx, 0, CONTAINERS.size() - 1)]
+
+
+func _cur_tier() -> Dictionary:
+	return CLIP_TIERS[clampi(tier_idx, 0, CLIP_TIERS.size() - 1)]
+
+
+func _cur_weapon() -> Variant:
+	if weapon_idx >= 0 and weapon_idx < WEAPONS.size():
+		return WEAPONS[weapon_idx]
+	return null
+
+
+func _cur_animal() -> Variant:
+	if animal_idx >= 0 and animal_idx < ANIMALS.size():
+		return ANIMALS[animal_idx]
+	return null
+
+
+func _truck_slot_gap() -> float:
+	return roundf((13.6 * float(_cur_truck()["scale"]) + 4.8) * 10.0) / 10.0
+
+
+func _build_lanes() -> void:
+	_init_truck_materials()
+	var bridge_mat := _std(Color(0.2, 0.25, 0.32), 0.65, 0.5)
+	var chute_mat := _std(Color(0.96, 0.62, 0.05), 0.35, 0.42)
+	var lev_steel := _std(Color(0.2, 0.25, 0.32), 0.72, 0.38)
+	var lev_yellow := _std(Color(0.96, 0.62, 0.05), 0.25, 0.42)
+	var lev_blade := _std(Color(0.06, 0.09, 0.15), 0.65, 0.45)
+	var chip_box := _box_mesh(Vector3(0.2, 0.09, 0.28))
+	lanes.clear()
+	for def in CONVEYOR_LANES:
+		var l_idx: int = int(def["idx"])
+		var lx: float = float(def["x"])
+		var q: Array = []
+		var gap: float = _truck_slot_gap()
+		for i in range(TRUCK_QUEUE_COUNT):
+			var tr: Dictionary = _build_truck_entity()
+			var tz: float = DT_Z
+			if i == 1:
+				tz = DT_Z - gap
+			elif i >= 2:
+				tz = minf(-68.0 - float(i - 2) * gap, DT_Z - float(i) * gap)
+			tr["group"].position = Vector3(lx, 0.0, tz)
+			q.append(tr)
+		# overhead distribution bridge for lanes 2 & 3
+		var bridge: Node3D = null
+		if l_idx > 0:
+			bridge = Node3D.new()
+			bridge.name = "LaneBridge%d" % l_idx
+			add_child(bridge)
+			var prev_x: float = float(CONVEYOR_LANES[l_idx - 1]["x"])
+			var span: float = lx - prev_x
+			_add_box(bridge, Vector3(span, 0.75, 2.2), Vector3((prev_x + lx) * 0.5, 9.85, DT_Z), bridge_mat)
+			_add_box(bridge, Vector3(2.2, 1.8, 2.2), Vector3(lx, 8.9, DT_Z), chute_mat)
+			_add_box(bridge, Vector3(0.65, 9.5, 0.65), Vector3(lx + 5.1, 4.75, DT_Z), bridge_mat)
+		# overhead one-shot leveling scraper gantry
+		var lg := _node(self, "Leveler%d" % l_idx, Vector3(lx, 0.0, DT_Z))
+		var r_len: float = 9.2
+		var r_y: float = 5.6
+		var r_off: float = 2.85
+		for ox in [-r_off, r_off]:
+			_add_box(lg, Vector3(0.18, 0.22, r_len), Vector3(ox, r_y, 0.0), lev_steel)
+			for oz in [-r_len * 0.5 + 0.2, r_len * 0.5 - 0.2]:
+				_add_box(lg, Vector3(0.18, r_y, 0.18), Vector3(ox, r_y * 0.5, oz), lev_steel)
+		var carriage := _node(lg, "Carriage", Vector3(0.0, 0.0, -3.8))
+		_add_box(carriage, Vector3(r_off * 2.0 + 0.3, 0.24, 0.32), Vector3(0.0, r_y + 0.18, 0.0), lev_yellow)
+		var blade_wrap := _node(carriage, "BladeWrap", Vector3(0.0, r_y - 1.6, 0.0))
+		for ax in [-1.4, 1.4]:
+			_add_box(blade_wrap, Vector3(0.12, 2.2, 0.12), Vector3(ax, 1.1, 0.0), lev_steel)
+		_add_box(blade_wrap, Vector3(BED_W - 0.65, 0.42, 0.14), Vector3(0.0, 0.08, 0.0), lev_blade)
+		_add_box(blade_wrap, Vector3(BED_W - 0.62, 0.09, 0.17), Vector3(0.0, -0.10, 0.0), lev_yellow)
+		# falling woodchip cascade chips (18 per lane)
+		var chips: Array = []
+		for ci in range(18):
+			var cm := MeshInstance3D.new()
+			cm.mesh = chip_box
+			cm.material_override = _chip_mat_a if ci % 2 == 0 else _chip_mat_b
+			cm.visible = false
+			add_child(cm)
+			chips.append({"mesh": cm, "p": randf(), "ox": (randf() - 0.5) * 0.75, "oz": (randf() - 0.5) * 0.95, "spd": 1.45 + randf() * 0.65})
+		var saved_loads: Array = []
+		lanes.append({
+			"idx": l_idx, "x": lx, "queue": q, "bridge": bridge,
+			"load_kg": 0.0, "visual_load_kg": 0.0, "pour_stream_timer": 0.0, "full_notified": false,
+			"chute_chips": chips, "level_sweep": -1.0, "level_done": false, "flatness": 0.0,
+			"gantry": lg, "carriage": carriage, "blade": blade_wrap,
+		})
+	_sync_truck_scale()
+	_sync_lane_visibility()
+	_sync_dump_pile()
+
+
+func _unlocked_lanes() -> int:
+	return clampi(conveyor_lanes, 1, 3)
+
+
+func _lane_arrived(ln: Dictionary) -> bool:
+	var q: Array = ln["queue"]
+	return q.size() > 0 and absf(q[0]["group"].position.z - DT_Z) < 0.35
+
+
+func _full_ready_lanes() -> Array:
+	var cap: float = float(_cur_truck()["cap"])
+	var out: Array = []
+	for i in range(_unlocked_lanes()):
+		var ln: Dictionary = lanes[i]
+		if _lane_arrived(ln) and float(ln["load_kg"]) >= cap - 0.01:
+			out.append(ln)
+	return out
+
+
+func _active_truck_arrived() -> bool:
+	return _lane_arrived(lanes[0])
+
+
+func _pick_target_lane() -> Variant:
+	var cap: float = float(_cur_truck()["cap"])
+	var best: Variant = null
+	for i in range(_unlocked_lanes()):
+		var ln: Dictionary = lanes[i]
+		if float(ln["load_kg"]) < cap - 0.01:
+			if best == null or float(ln["load_kg"]) < float(best["load_kg"]):
+				best = ln
+	return best
+
+
+func _sync_lane_visibility() -> void:
+	var cnt: int = _unlocked_lanes()
+	for ln in lanes:
+		var show: bool = int(ln["idx"]) < cnt
+		for tr in ln["queue"]:
+			tr["group"].visible = show
+			tr["fill"].visible = tr["fill"].visible and show
+		if ln["bridge"] != null:
+			ln["bridge"].visible = show
+		ln["gantry"].visible = show
+		if not show:
+			for cc in ln["chute_chips"]:
+				cc["mesh"].visible = false
+
+
+func _sync_truck_scale() -> void:
+	var sc: float = float(_cur_truck()["scale"])
+	for ln in lanes:
+		for i in range(ln["queue"].size()):
+			var tr: Dictionary = ln["queue"][i]
+			var g: Node3D = tr["group"]
+			g.scale = Vector3(sc, sc, sc)
+			g.position.x = float(ln["x"])
+			g.position.y = 0.0
+			if i == 0 and absf(g.position.z - DT_Z) < 0.5:
+				g.position.z = DT_Z
+	_sync_lane_visibility()
+	_sync_dump_pile()
+
+
+func _apply_truck_load_visual(tr: Dictionary, frac: float, flatness: float) -> void:
+	if frac <= 0.001:
+		tr["fill"].visible = false
+		tr["peak"].visible = false
+		return
+	var h: float = maxf(0.08, frac * (BED_H - 0.2))
+	tr["fill"].visible = true
+	tr["fill"].scale = Vector3(1.0, h, 1.0)
+	tr["fill"].position.y = BED_BASE_Y + 0.11 + h * 0.5
+	tr["peak"].visible = frac > 0.06 and flatness < 0.99
+	var ps: float = clampf(frac * 1.15, 0.15, 1.05)
+	var peak_y: float = ps * (0.95 * (1.0 - flatness) + 0.06 * flatness)
+	tr["peak"].scale = Vector3(ps * (1.05 + flatness * 0.12), maxf(0.02, peak_y), ps * (1.65 + flatness * 0.35))
+	tr["peak"].position.y = BED_BASE_Y + 0.11 + h + (1.65 * maxf(0.02, peak_y)) * 0.32
+
+
+func _sync_dump_pile() -> void:
+	if lanes.is_empty():
+		return
+	var cap: float = float(_cur_truck()["cap"])
+	for ln in lanes:
+		var q: Array = ln["queue"]
+		if q.is_empty():
+			continue
+		var frac: float = clampf(float(ln["visual_load_kg"]) / cap, 0.0, 1.0)
+		_apply_truck_load_visual(q[0], frac, float(ln["flatness"]))
+
+# ---------------------------------------------------------------------------
+#  BURIED CLIP (6-tier), PHYSICAL COINS, RANDOM PICKUPS, PARTICLES
+# ---------------------------------------------------------------------------
+func _setup_clip_and_coins(_save: Dictionary) -> void:
+	_clip_mat = StandardMaterial3D.new()
+	_clip_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_clip_mat.metallic = 0.92
+	_clip_mat.roughness = 0.2
+	_clip_mat.metallic_specular = 0.65
+	_clip_mat.emission_enabled = true
+	_clip_mat.emission_energy_multiplier = 0.6
+	_clip_glint_mat = _unshaded_alpha(Color(1.0, 0.89, 0.36, 0.7))
+	nail_node = Node3D.new()
+	nail_node.name = "BuriedClip"
+	add_child(nail_node)
+	var pts: Array = [
+		Vector2(-0.07, -0.22), Vector2(-0.07, 0.22), Vector2(0.0, 0.30), Vector2(0.08, 0.22),
+		Vector2(0.08, -0.20), Vector2(0.02, -0.27), Vector2(-0.03, -0.20), Vector2(-0.03, 0.14),
+		Vector2(0.01, 0.19), Vector2(0.04, 0.14), Vector2(0.04, -0.10),
+	]
+	var tube := MeshInstance3D.new()
+	tube.mesh = _build_tube(pts, 0.022, 10)
+	tube.material_override = _clip_mat
+	nail_node.add_child(tube)
+	_add_torus(nail_node, 0.18, 0.28, Vector3(0.0, 0.02, 0.0), _clip_glint_mat, Vector3.ZERO, 24, 6)
+	nail_node.rotation = Vector3(PI * 0.5 - 0.18, 0.7, 0.35)
+	_sync_clip_material()
+	_beacon_ring = _add_torus(self, 1.1, 1.55, Vector3.ZERO, _unshaded_alpha(Color(0.99, 0.88, 0.28, 0.7)), Vector3.ZERO, 32, 6)
+	_beacon_ring.visible = false
+
+	# coin assets
+	_coin_geo = CylinderMesh.new()
+	_coin_geo.top_radius = 0.16
+	_coin_geo.bottom_radius = 0.16
+	_coin_geo.height = 0.04
+	_coin_geo.radial_segments = 18
+	var m1 := StandardMaterial3D.new()
+	m1.albedo_color = Color(0.85, 0.47, 0.02)
+	m1.metallic = 0.78
+	m1.roughness = 0.28
+	m1.emission_enabled = true
+	m1.emission = Color(0.17, 0.07, 0.0)
+	m1.emission_energy_multiplier = 0.4
+	var m5 := StandardMaterial3D.new()
+	m5.albedo_color = Color(0.89, 0.91, 0.94)
+	m5.metallic = 0.85
+	m5.roughness = 0.22
+	m5.emission_enabled = true
+	m5.emission = Color(0.12, 0.16, 0.23)
+	m5.emission_energy_multiplier = 0.4
+	var m25 := StandardMaterial3D.new()
+	m25.albedo_color = Color(0.98, 0.8, 0.08)
+	m25.metallic = 0.9
+	m25.roughness = 0.18
+	m25.emission_enabled = true
+	m25.emission = Color(0.26, 0.13, 0.02)
+	m25.emission_energy_multiplier = 0.5
+	_coin_mats[1] = m1
+	_coin_mats[5] = m5
+	_coin_mats[25] = m25
+
+
+func _sync_clip_material() -> void:
+	var t_info: Dictionary = _cur_tier()
+	_clip_mat.albedo_color = t_info["col"]
+	_clip_mat.metallic = float(t_info["metal"])
+	_clip_mat.roughness = float(t_info["rough"])
+	_clip_mat.emission = t_info["emis"]
+	_clip_glint_mat.albedo_color = Color(t_info["ring_col"], 0.7)
+
+
+func _build_tube(pts: Array, radius: float, sides: int = 10) -> ArrayMesh:
+	var samples: Array = []
+	var n: int = pts.size()
+	for i in range(n - 1):
+		var p0: Vector2 = pts[maxi(i - 1, 0)]
+		var p1: Vector2 = pts[i]
+		var p2: Vector2 = pts[i + 1]
+		var p3: Vector2 = pts[mini(i + 2, n - 1)]
+		for k in range(4):
+			var tt: float = float(k) / 4.0
+			var q: Vector2 = 0.5 * ((2.0 * p1) + (-p0 + p2) * tt + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * tt * tt + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * tt * tt * tt)
+			samples.append(q)
+	samples.append(pts[n - 1])
+	var cnt: int = samples.size()
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var idx := PackedInt32Array()
+	var n1 := Vector3(0.0, 0.0, 1.0)
+	for i in range(cnt):
+		var q2: Vector2 = samples[i]
+		var prev_q: Vector2 = samples[maxi(i - 1, 0)]
+		var next_q: Vector2 = samples[mini(i + 1, cnt - 1)]
+		var tang := Vector3(next_q.x - prev_q.x, next_q.y - prev_q.y, 0.0).normalized()
+		var n2: Vector3 = tang.cross(n1).normalized()
+		for s in range(sides):
+			var ang: float = TAU * float(s) / float(sides)
+			var dir: Vector3 = n1 * cos(ang) + n2 * sin(ang)
+			verts.append(Vector3(q2.x, q2.y, 0.0) + dir * radius)
+			norms.append(dir)
+	for i in range(cnt - 1):
+		for s in range(sides):
+			var a: int = i * sides + s
+			var b: int = i * sides + (s + 1) % sides
+			var c: int = (i + 1) * sides + s
+			var d: int = (i + 1) * sides + (s + 1) % sides
+			idx.append(a)
+			idx.append(c)
+			idx.append(b)
+			idx.append(b)
+			idx.append(c)
+			idx.append(d)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return m
+
+
+func _remaining() -> float:
+	return maxf(0.0, round(TOTAL_GRAINS - grains_removed))
+
+
+func _place_nail(seed_val: int) -> void:
+	var s: int = seed_val
+	if s <= 0:
+		s = (randi() % 999999) + 1
+	nail_seed_val = s
+	var rng := LCG.new(s)
+	for _k in range(40):
+		var a: float = rng.next() * TAU
+		var r: float = 1.5 + rng.next() * 9.5
+		var nx: float = cos(a) * r
+		var nz: float = -2.0 + sin(a) * r
+		var surf: float = _get_height_at(nx, nz)
+		if surf >= 6.0:
+			nail_pos = Vector3(nx, 0.22 + rng.next() * 0.65, nz)
+			break
+	nail_node.position = nail_pos
+	nail_exposed = false
+	_check_nail_exposed()
+
+
+func _check_nail_exposed() -> void:
+	var surf: float = _get_height_at(nail_pos.x, nail_pos.z)
+	if surf <= nail_pos.y + 0.14 or _remaining() <= 0.0:
+		nail_exposed = true
+	nail_node.visible = nail_exposed and not won
+
+
+func _scatter_buried_coins(seed_val: int) -> void:
+	buried_coins.clear()
+	var found_set: Dictionary = {}
+	for fc in found_coins:
+		found_set[int(fc)] = true
+	var base_seed: int = seed_val if seed_val > 0 else 123456
+	var rng := LCG.new(base_seed + 777)
+	for i in range(1080):
+		var cx: float = 0.0
+		var cz: float = -2.0
+		var surf: float = 0.0
+		for _t in range(20):
+			var a: float = rng.next() * TAU
+			var r: float = sqrt(rng.next()) * 21.5
+			cx = cos(a) * r
+			cz = -2.0 + sin(a) * r
+			surf = _get_height_at(cx, cz)
+			if surf >= 0.42:
+				break
+		var cy: float = 0.0
+		if i < 64:
+			cy = maxf(0.08, surf - 0.015 - rng.next() * 0.16)
+		else:
+			cy = maxf(0.12, rng.next() * maxf(0.2, surf - 0.18))
+		var val: int = 1
+		if i < 15:
+			val = 25
+		elif i < 135:
+			val = 5
+		buried_coins.append({"id": i, "x": cx, "y": cy, "z": cz, "val": val, "found": found_set.has(i)})
+
+
+func _check_buried_coins(wx: float, wz: float, rad: float) -> void:
+	var found_any: bool = false
+	var pad: float = rad + 0.5
+	for c in buried_coins:
+		if c["found"]:
+			continue
+		if absf(float(c["x"]) - wx) > pad or absf(float(c["z"]) - wz) > pad:
+			continue
+		var surf: float = _get_height_at(float(c["x"]), float(c["z"]))
+		if surf <= float(c["y"]) + 0.09:
+			c["found"] = true
+			found_any = true
+			if not found_coins.has(int(c["id"])):
+				found_coins.append(int(c["id"]))
+			var gain: int = roundi(float(c["val"]) * _coin_mult())
+			money += gain
+			total_coins += gain
+			var m := MeshInstance3D.new()
+			m.mesh = _coin_geo
+			m.material_override = _coin_mats.get(int(c["val"]), _coin_mats[1])
+			m.position = Vector3(float(c["x"]), maxf(surf, float(c["y"])) + 0.12, float(c["z"]))
+			m.rotation.z = PI * 0.5
+			add_child(m)
+			popped_coins.append({"node": m, "vy": 4.8 + randf() * 1.6, "life": 0.95})
+			if int(c["val"]) >= 25:
+				_play_sfx("coin_big", -4.0)
+				_spawn_grain_pop(gain, _t("✨금화 +", "✨Gold +"), Color(0.99, 0.88, 0.28))
+				_show_toast(_t("✨ 우드칩 속 금화 발굴! +", "✨ Gold Coin Found! +") + _fmt_money(gain), "rare")
+			elif int(c["val"]) >= 5:
+				_play_sfx("coin", -6.0)
+				_spawn_grain_pop(gain, _t("🪙은화 +", "🪙Silver +"), Color(0.89, 0.91, 0.94))
+			else:
+				_play_sfx("coin", -8.0)
+				_spawn_grain_pop(gain, _t("🪙동전 +", "🪙Coin +"), Color(0.98, 0.75, 0.14))
+	if found_any:
+		_mark_meta_dirty()
+		_refresh_hud()
+
+
+func _build_pickup_shape(kind: String) -> Node3D:
+	var g := Node3D.new()
+	g.name = "Pickup_" + kind
+	var dark := _std(Color(0.12, 0.16, 0.23), 0.6, 0.55)
+	var chrome := _std(Color(0.89, 0.91, 0.94), 0.92, 0.18)
+	if kind == "haul_bot":
+		var y_mat := _std(Color(0.96, 0.62, 0.04), 0.35, 0.38)
+		var glow := _emissive(Color(1.0, 0.94, 0.54), Color(0.96, 0.62, 0.04), 1.2)
+		_add_box(g, Vector3(0.68, 0.36, 0.52), Vector3(0.0, 0.08, 0.0), y_mat)
+		_add_box(g, Vector3(0.36, 0.26, 0.42), Vector3(-0.08, 0.34, 0.0), dark)
+		_add_cyl(g, 0.08, 0.09, 0.14, 10, Vector3(-0.08, 0.52, 0.0), glow)
+		_add_box(g, Vector3(0.34, 0.24, 0.56), Vector3(0.46, 0.04, 0.0), dark, Vector3(0.0, 0.0, 0.32))
+	elif kind == "bomb":
+		_add_sphere(g, 0.42, Vector3.ZERO, _std(Color(0.12, 0.16, 0.23), 0.85, 0.35), 18)
+		_add_cyl(g, 0.14, 0.16, 0.16, 10, Vector3(0.0, 0.4, 0.0), _std(Color(0.28, 0.33, 0.4), 0.8, 0.4))
+		_add_cyl(g, 0.03, 0.03, 0.24, 6, Vector3(0.06, 0.56, 0.0), _std(Color(0.57, 0.25, 0.05), 0.0, 0.9), Vector3(0.0, 0.0, -0.35))
+		_add_sphere(g, 0.085, Vector3(0.12, 0.68, 0.0), _emissive(Color(1.0, 0.94, 0.54), Color(0.94, 0.27, 0.27), 1.6), 10)
+	elif kind == "stream":
+		var outer := _emissive(Color(0.98, 0.45, 0.09), Color(0.92, 0.35, 0.05), 0.85)
+		var core := _emissive(Color(1.0, 0.94, 0.54), Color(0.98, 0.8, 0.08), 1.15)
+		_add_cyl(g, 0.02, 0.36, 0.88, 10, Vector3(0.0, 0.12, 0.0), outer)
+		_add_cyl(g, 0.02, 0.20, 0.58, 10, Vector3(0.0, 0.04, 0.0), core)
+	elif kind == "dual":
+		_add_box(g, Vector3(0.12, 0.82, 0.05), Vector3.ZERO, chrome, Vector3(0.0, 0.0, 0.65))
+		_add_box(g, Vector3(0.12, 0.82, 0.05), Vector3.ZERO, chrome, Vector3(0.0, 0.0, -0.65))
+		_add_torus(g, 0.30, 0.43, Vector3.ZERO, _emissive(Color(0.22, 0.74, 0.97), Color(0.01, 0.52, 0.78), 0.7), Vector3.ZERO, 24, 8)
+	else:
+		var mat := _emissive(Color(0.99, 0.88, 0.28), Color(0.96, 0.62, 0.04), 0.9)
+		_add_cyl(g, 0.02, 0.24, 0.56, 4, Vector3(0.06, 0.22, 0.0), mat, Vector3(0.0, 0.0, -0.28))
+		_add_cyl(g, 0.02, 0.22, 0.56, 4, Vector3(-0.06, -0.20, 0.0), mat, Vector3(0.0, 0.0, PI - 0.28))
+	return g
+
+
+func _spawn_round_pickups(seed_val: int) -> void:
+	for c in crates:
+		if is_instance_valid(c["node"]):
+			c["node"].queue_free()
+	crates.clear()
+	var base_seed: int = seed_val if seed_val > 0 else 123456
+	var rng := Rng32.new((base_seed ^ 0x5bd1e995) & 0xFFFFFFFF)
+	var kind_pool: Array = ["haul_bot", "haul_bot", "haul_bot", "haul_bot", "bomb", "bomb", "bomb", "bomb", "stream", "stream", "stream", "dual", "dual", "dual", "rage", "rage", "rage", "bomb"]
+	for i in range(kind_pool.size() - 1, 0, -1):
+		var j: int = int(floor(rng.next() * float(i + 1)))
+		var tmp: String = kind_pool[i]
+		kind_pool[i] = kind_pool[j]
+		kind_pool[j] = tmp
+	for i in range(18):
+		var a: float = rng.next() * TAU
+		var r: float = 3.2 + rng.next() * 21.5
+		var cx: float = cos(a) * r
+		var cz: float = -2.0 + sin(a) * r
+		var base_surf: float = _get_height_at(cx, cz)
+		var depth_frac: float = 0.08 + rng.next() * 0.42
+		var cy: float = maxf(0.45, base_surf * (1.0 - depth_frac))
+		if collected_pickups.has(i):
+			continue
+		var kind: String = kind_pool[i % kind_pool.size()]
+		var node: Node3D = _build_pickup_shape(kind)
+		node.position = Vector3(cx, cy + 0.25, cz)
+		var vis: bool = _get_height_at(cx, cz) <= cy + 0.55
+		node.visible = vis
+		add_child(node)
+		crates.append({"slot": i, "x": cx, "z": cz, "y": cy, "node": node, "kind": kind, "phase": rng.next() * 6.0, "exposed": vis})
+
+
+func _setup_particle_assets() -> void:
+	_particle_geo = SphereMesh.new()
+	_particle_geo.radius = 0.022
+	_particle_geo.height = 0.044
+	_particle_geo.radial_segments = 6
+	_particle_geo.rings = 3
+	_clod_mat_a = StandardMaterial3D.new()
+	_clod_mat_a.albedo_texture = _woodchip_albedo
+	_clod_mat_a.albedo_color = Color(0.88, 0.78, 0.62)
+	_clod_mat_a.roughness = 0.94
+	_clod_mat_b = StandardMaterial3D.new()
+	_clod_mat_b.albedo_texture = _woodchip_albedo
+	_clod_mat_b.albedo_color = Color(0.6, 0.48, 0.34)
+	_clod_mat_b.roughness = 0.95
+	_fire_mat = _unshaded(Color(0.98, 0.45, 0.09))
+
+
+func _spawn_burst(x: float, y: float, z: float, n: int, fiery: bool) -> void:
+	if fiery:
+		dig_belt_kick = minf(1.5, dig_belt_kick + 0.5)
+	var cnt: int = mini(10, maxi(3, roundi(float(n) * 0.6))) if fiery else 1
+	for _i in range(cnt):
+		var m := MeshInstance3D.new()
+		m.mesh = _particle_geo
+		if fiery:
+			m.material_override = _fire_mat
+		else:
+			m.material_override = _clod_mat_b if randf() < 0.35 else _clod_mat_a
+		var sc: float = (1.4 + randf() * 1.1) if fiery else (0.78 + randf() * 0.42)
+		m.scale = Vector3(sc * 1.1, sc * 0.52, sc * 0.9)
+		m.position = Vector3(x + (randf() - 0.5) * 0.14, y + 0.04, z + (randf() - 0.5) * 0.14)
+		add_child(m)
+		particles.append({
+			"node": m,
+			"vx": (randf() - 0.5) * (6.5 if fiery else 1.1),
+			"vy": (2.4 if fiery else 1.25) + randf() * (4.5 if fiery else 0.7),
+			"vz": (randf() - 0.5) * (6.5 if fiery else 1.1),
+			"rx": (randf() - 0.5) * 6.0,
+			"ry": (randf() - 0.5) * 6.0,
+			"life": 0.58 if fiery else 0.42,
+		})
+
+
+# ---------------------------------------------------------------------------
+#  AUTOMATIC MINI LOADER (haul bot pickup: 5 trips x 2.5t = 12.5t)
+# ---------------------------------------------------------------------------
+func _setup_haul_bot() -> void:
+	haul_bot_node = Node3D.new()
+	haul_bot_node.name = "HaulBot"
+	haul_bot_node.visible = false
+	add_child(haul_bot_node)
+	var yellow := _std(Color(0.96, 0.62, 0.04), 0.32, 0.36)
+	var dark := _std(Color(0.12, 0.16, 0.23), 0.58, 0.62)
+	var steel := _std(Color(0.58, 0.64, 0.7), 0.85, 0.32)
+	var glass := _std(Color(0.22, 0.74, 0.97), 0.5, 0.15)
+	var beac_m := _emissive(Color(1.0, 0.94, 0.54), Color(0.96, 0.62, 0.04), 1.5)
+	for tz in [-0.95, 0.95]:
+		_add_box(haul_bot_node, Vector3(2.55, 0.62, 0.52), Vector3(0.0, 0.31, tz), dark)
+		for wx in [-0.92, 0.0, 0.92]:
+			_add_cyl(haul_bot_node, 0.28, 0.28, 0.56, 12, Vector3(wx, 0.31, tz), steel, Vector3(PI * 0.5, 0.0, 0.0))
+	_add_box(haul_bot_node, Vector3(2.2, 1.05, 1.5), Vector3(0.0, 0.98, 0.0), yellow)
+	_add_box(haul_bot_node, Vector3(1.1, 0.95, 1.25), Vector3(-0.35, 1.85, 0.0), dark)
+	_add_box(haul_bot_node, Vector3(0.95, 0.58, 1.3), Vector3(-0.32, 1.92, 0.0), glass)
+	hb_beacon = _add_cyl(haul_bot_node, 0.16, 0.18, 0.28, 12, Vector3(-0.35, 2.48, 0.0), beac_m)
+	hb_arm = _node(haul_bot_node, "ArmPivot", Vector3(0.75, 1.25, 0.0))
+	_add_box(hb_arm, Vector3(1.95, 0.26, 0.32), Vector3(0.92, 0.05, -0.55), yellow)
+	_add_box(hb_arm, Vector3(1.95, 0.26, 0.32), Vector3(0.92, 0.05, 0.55), yellow)
+	hb_bucket = _node(hb_arm, "BucketPivot", Vector3(1.88, 0.05, 0.0))
+	_add_box(hb_bucket, Vector3(0.16, 0.75, 1.55), Vector3(0.0, 0.12, 0.0), steel)
+	_add_box(hb_bucket, Vector3(0.98, 0.14, 1.55), Vector3(0.45, -0.22, 0.0), steel)
+	hb_sand = _add_cyl(hb_bucket, 0.02, 0.62, 0.72, 12, Vector3(0.45, 0.15, 0.0), _truck_mats["chip"])
+	hb_sand.scale = Vector3(0.85, 0.85, 1.15)
+	hb_sand.visible = false
+
+
+# ---------------------------------------------------------------------------
+#  PLAYER CAMERA + FIRST-PERSON VIEWMODEL (SubViewport layer)
+# ---------------------------------------------------------------------------
 func _setup_player() -> void:
-	player = CharacterBody3D.new()
-	player.position = Vector3(0, 2.3, 32.5)
-	add_child(player)
 	cam = Camera3D.new()
+	cam.name = "PlayerCam"
 	cam.fov = 66.0
-	player.add_child(cam)
+	cam.near = 0.08
+	cam.far = 900.0
+	add_child(cam)
+	cam.current = true
+	cam.position = player_pos
+	cam.rotation = Vector3(pitch, yaw, 0.0)
 
-func _setup_hud() -> void:
-	var cl := CanvasLayer.new()
-	add_child(cl)
-	hud_label = Label.new()
-	hud_label.position = Vector2(24, 20)
-	hud_label.add_theme_font_size_override("font_size", 28)
-	cl.add_child(hud_label)
-	carry_label = Label.new()
-	carry_label.position = Vector2(24, 62)
-	carry_label.add_theme_font_size_override("font_size", 22)
-	cl.add_child(carry_label)
-	hint_label = Label.new()
-	hint_label.position = Vector2(24, 1020)
-	hint_label.add_theme_font_size_override("font_size", 18)
-	hint_label.text = "WASD: Move | Click/Hold: Dig | E: Pour at Hopper | ESC: Mouse"
-	cl.add_child(hint_label)
+
+func _setup_vm() -> void:
+	vm_viewport = SubViewport.new()
+	vm_viewport.name = "ViewModelViewport"
+	vm_viewport.size = Vector2i(1920, 1080)
+	vm_viewport.transparent_bg = true
+	vm_viewport.own_world_3d = true
+	vm_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vm_viewport.msaa_3d = Viewport.MSAA_2X
+	vm_viewport.handle_input_locally = false
+	vm_viewport.gui_disable_input = true
+	add_child(vm_viewport)
+	vm_root = Node3D.new()
+	vm_root.name = "VMWorld"
+	vm_viewport.add_child(vm_root)
+	var vm_we := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.82, 0.88, 1.0)
+	env.ambient_light_energy = 1.15
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.1
+	vm_we.environment = env
+	vm_root.add_child(vm_we)
+	vm_cam = Camera3D.new()
+	vm_cam.name = "VMCam"
+	vm_cam.fov = 66.0
+	vm_cam.near = 0.05
+	vm_cam.far = 12.0
+	vm_cam.current = true
+	vm_root.add_child(vm_cam)
+	var key := DirectionalLight3D.new()
+	key.light_color = Color(1.0, 0.96, 0.88)
+	key.light_energy = 1.5
+	key.rotation_degrees = Vector3(-40.0, 35.0, 0.0)
+	vm_root.add_child(key)
+	var fill := DirectionalLight3D.new()
+	fill.light_color = Color(0.86, 0.92, 1.0)
+	fill.light_energy = 0.5
+	fill.rotation_degrees = Vector3(-10.0, -120.0, 0.0)
+	vm_root.add_child(fill)
+	vm_tool_pivot = _node(vm_cam, "ToolPivot", Vector3(0.46, -0.38, -0.74))
+	vm_cont_pivot = _node(vm_cam, "ContPivot", Vector3(-0.42, -0.42, -0.76))
+	_vm_tex_mat = _woodchip_mat(1.6, false, 1.6)
+	_vm_rebuild_tool()
+	_vm_rebuild_container()
+
+
+func _vm_clear(node: Node3D) -> void:
+	for c in node.get_children():
+		node.remove_child(c)
+		c.queue_free()
+
+
+func _vm_rebuild_tool() -> void:
+	_vm_clear(vm_tool_pivot)
+	vm_spinners.clear()
+	vm_weapon_idx_built = weapon_idx
+	var g: Node3D = _build_tool_model(weapon_idx)
+	vm_tool_pivot.add_child(g)
+
+
+func _build_tool_model(w_idx: int) -> Node3D:
+	var g := Node3D.new()
+	g.name = "ToolModel"
+	var dark_metal := _std(Color(0.2, 0.25, 0.32), 0.72, 0.32)
+	var chrome := _std(Color(0.86, 0.89, 0.94), 0.92, 0.16)
+	var steel := _std(Color(0.58, 0.64, 0.7), 0.85, 0.28)
+	var wood := _std(Color(0.55, 0.37, 0.2), 0.0, 0.84)
+	var grip := _std(Color(0.12, 0.16, 0.23), 0.0, 0.9)
+	if w_idx < 0:
+		# basic curved construction shovel (기본 막삽, 1kg)
+		_add_cyl(g, 0.026, 0.028, 0.78, 10, Vector3(0.0, 0.0, 0.04), wood, Vector3(PI * 0.5, 0.0, 0.0))
+		_add_cyl(g, 0.032, 0.028, 0.16, 10, Vector3(0.0, 0.0, -0.34), dark_metal, Vector3(PI * 0.5, 0.0, 0.0))
+		_add_box(g, Vector3(0.3, 0.024, 0.36), Vector3(0.0, -0.02, -0.54), steel)
+		_add_box(g, Vector3(0.3, 0.05, 0.05), Vector3(0.0, 0.0, -0.72), chrome)
+		_add_cyl(g, 0.03, 0.03, 0.14, 8, Vector3(0.0, 0.03, 0.44), grip, Vector3(PI * 0.5, 0.0, 0.0))
+		return g
+	var w: Dictionary = WEAPONS[clampi(w_idx, 0, WEAPONS.size() - 1)]
+	var body_mat := _std(w["col"], 0.35, 0.38)
+	if w_idx == 0:
+		_add_cyl(g, 0.028, 0.03, 0.8, 10, Vector3(0.0, 0.0, 0.04), wood, Vector3(PI * 0.5, 0.0, 0.0))
+		_add_cyl(g, 0.034, 0.03, 0.16, 10, Vector3(0.0, 0.0, -0.34), dark_metal, Vector3(PI * 0.5, 0.0, 0.0))
+		_add_box(g, Vector3(0.3, 0.024, 0.36), Vector3(0.0, -0.02, -0.54), steel)
+		_add_box(g, Vector3(0.024, 0.055, 0.36), Vector3(-0.145, 0.01, -0.54), steel)
+		_add_box(g, Vector3(0.024, 0.055, 0.36), Vector3(0.145, 0.01, -0.54), steel)
+		_add_box(g, Vector3(0.31, 0.06, 0.024), Vector3(0.0, 0.01, -0.37), dark_metal)
+		_add_box(g, Vector3(0.02, 0.04, 0.03), Vector3(0.0, 0.03, -0.2), chrome)
+	elif w_idx == 1:
+		_add_cyl(g, 0.03, 0.034, 0.42, 10, Vector3(0.0, 0.0, 0.14), wood, Vector3(PI * 0.5, 0.0, 0.0))
+		_add_cyl(g, 0.022, 0.022, 0.24, 8, Vector3(0.0, 0.0, 0.32), dark_metal, Vector3(0.0, 0.0, PI * 0.5))
+		_add_cyl(g, 0.026, 0.028, 0.14, 10, Vector3(0.0, 0.0, -0.1), dark_metal, Vector3(PI * 0.5, 0.0, 0.0))
+		_add_box(g, Vector3(0.36, 0.02, 0.42), Vector3(0.0, -0.04, -0.36), chrome)
+		_add_box(g, Vector3(0.36, 0.1, 0.02), Vector3(0.0, 0.0, -0.57), chrome)
+		_add_box(g, Vector3(0.34, 0.12, 0.028), Vector3(0.0, 0.01, -0.16), body_mat)
+	elif w_idx == 2:
+		_add_cyl(g, 0.11, 0.13, 0.44, 16, Vector3(0.0, -0.01, 0.06), body_mat, Vector3(PI * 0.5, 0.0, 0.0))
+		_add_box(g, Vector3(0.08, 0.18, 0.12), Vector3(0.0, -0.14, 0.16), grip)
+		_add_cyl(g, 0.075, 0.095, 0.5, 14, Vector3(0.0, -0.01, -0.38), dark_metal, Vector3(PI * 0.5, 0.0, 0.0))
+		_add_cyl(g, 0.13, 0.075, 0.16, 14, Vector3(0.0, -0.01, -0.68), chrome, Vector3(PI * 0.5, 0.0, 0.0))
+		_add_torus(g, 0.08, 0.11, Vector3(0.0, -0.01, -0.76), chrome, Vector3(PI * 0.5, 0.0, 0.0), 20, 8)
+	elif w_idx == 3:
+		_add_box(g, Vector3(0.32, 0.28, 0.54), Vector3.ZERO, body_mat)
+		_add_box(g, Vector3(0.36, 0.06, 0.12), Vector3(0.0, 0.16, -0.06), grip)
+		_add_box(g, Vector3(0.24, 0.24, 0.16), Vector3(0.0, 0.0, 0.36), dark_metal)
+		var head := _node(g, "AugerHead", Vector3(0.0, 0.0, -0.52))
+		_add_cyl(head, 0.14, 0.04, 0.44, 12, Vector3.ZERO, chrome, Vector3(PI * 0.5, 0.0, 0.0))
+		for i in range(4):
+			_add_box(head, Vector3(0.34, 0.04, 0.09), Vector3(0.0, 0.0, -0.06 + i * 0.07), dark_metal, Vector3(0.0, 0.0, float(i) * PI * 0.25))
+		vm_spinners.append(head)
+	else:
+		_add_box(g, Vector3(0.18, 0.22, 0.68), Vector3(0.0, 0.02, -0.06), body_mat)
+		_add_cyl(g, 0.04, 0.04, 0.52, 10, Vector3(0.0, 0.14, -0.18), chrome, Vector3(PI * 0.5, 0.0, 0.0))
+		var hd := _node(g, "GrappleHead", Vector3(0.0, -0.02, -0.46))
+		_add_cyl(hd, 0.1, 0.1, 0.26, 12, Vector3.ZERO, dark_metal, Vector3(0.0, 0.0, PI * 0.5))
+		for xo in [-0.1, 0.1]:
+			_add_box(hd, Vector3(0.045, 0.06, 0.34), Vector3(xo, 0.1, -0.16), dark_metal, Vector3(0.42, 0.0, 0.0))
+			_add_box(hd, Vector3(0.045, 0.06, 0.34), Vector3(xo, -0.1, -0.16), dark_metal, Vector3(-0.42, 0.0, 0.0))
+			_add_box(hd, Vector3(0.04, 0.05, 0.16), Vector3(xo, 0.02, -0.34), chrome, Vector3(1.05, 0.0, 0.0))
+			_add_box(hd, Vector3(0.04, 0.05, 0.16), Vector3(xo, -0.02, -0.34), chrome, Vector3(-1.05, 0.0, 0.0))
+		vm_spinners.append(hd)
+	return g
+
+
+func _vm_rebuild_container() -> void:
+	_vm_clear(vm_cont_pivot)
+	vm_wheels.clear()
+	vm_fill_mesh = null
+	vm_cont_idx_built = container_idx
+	var g: Node3D = _build_container_model(container_idx)
+	vm_cont_pivot.add_child(g)
+
+
+func _build_container_model(c_idx: int) -> Node3D:
+	var g := Node3D.new()
+	g.name = "ContainerModel"
+	var fill_mat: Material = _vm_tex_mat
+	var dark_metal := _std(Color(0.2, 0.25, 0.32), 0.78, 0.32)
+	var chrome := _std(Color(0.82, 0.84, 0.87), 0.9, 0.22)
+	var tire := _std(Color(0.09, 0.09, 0.11), 0.05, 0.92)
+	var grip := _std(Color(0.12, 0.16, 0.23), 0.0, 0.75)
+	if c_idx == 0:
+		# orange construction bucket (left hand)
+		var bucket_mat := _std(Color(0.92, 0.35, 0.05), 0.12, 0.48)
+		_add_cyl(g, 0.19, 0.145, 0.32, 22, Vector3.ZERO, bucket_mat)
+		_add_torus(g, 0.175, 0.205, Vector3(0.0, 0.155, 0.0), bucket_mat, Vector3.ZERO, 24, 8)
+		_add_torus(g, 0.16, 0.18, Vector3(0.0, 0.06, 0.0), _std(Color(0.76, 0.25, 0.05), 0.0, 0.5), Vector3.ZERO, 22, 6)
+		_add_torus(g, 0.18, 0.2, Vector3(0.0, 0.15, 0.0), chrome, Vector3(0.55, 0.0, 0.0), 20, 6)
+		vm_fill_mesh = _add_cyl(g, 0.172, 0.138, 0.28, 20, Vector3(0.0, -0.14, 0.0), fill_mat)
+		vm_fill_base_y = -0.14
+		vm_fill_max_h = 0.26
+		g.rotation = Vector3(0.28, 0.22, -0.06)
+	elif c_idx == 1:
+		# first-person pushed wheelbarrow (hollow steel tray, front tire, wooden handles)
+		var tray_mat := _std(Color(0.12, 0.23, 0.37), 0.65, 0.36)
+		var inner_mat := _std(Color(0.06, 0.15, 0.25), 0.55, 0.48)
+		var wood_mat := _std(Color(0.55, 0.37, 0.2), 0.0, 0.85)
+		var tray := _node(g, "Tray")
+		_add_box(tray, Vector3(0.56, 0.02, 0.68), Vector3(0.0, -0.12, 0.0), inner_mat)
+		_add_box(tray, Vector3(0.62, 0.24, 0.025), Vector3(0.0, 0.0, 0.36), tray_mat, Vector3(0.22, 0.0, 0.0))
+		_add_box(tray, Vector3(0.62, 0.26, 0.025), Vector3(0.0, 0.0, -0.37), tray_mat, Vector3(-0.32, 0.0, 0.0))
+		_add_box(tray, Vector3(0.025, 0.24, 0.72), Vector3(-0.31, 0.0, -0.01), tray_mat, Vector3(0.0, 0.0, 0.2))
+		_add_box(tray, Vector3(0.025, 0.24, 0.72), Vector3(0.31, 0.0, -0.01), tray_mat, Vector3(0.0, 0.0, -0.2))
+		_add_box(tray, Vector3(0.68, 0.026, 0.032), Vector3(0.0, 0.115, 0.385), chrome)
+		_add_box(tray, Vector3(0.68, 0.026, 0.032), Vector3(0.0, 0.115, -0.41), chrome)
+		_add_box(tray, Vector3(0.032, 0.026, 0.8), Vector3(-0.335, 0.115, -0.01), chrome)
+		_add_box(tray, Vector3(0.032, 0.026, 0.8), Vector3(0.335, 0.115, -0.01), chrome)
+		var wheel_g := _node(g, "Wheel", Vector3(0.0, -0.18, -0.52))
+		_add_torus(wheel_g, 0.1, 0.182, Vector3.ZERO, tire, Vector3(0.0, 0.0, PI * 0.5), 24, 10)
+		_add_cyl(wheel_g, 0.09, 0.09, 0.06, 14, Vector3.ZERO, chrome, Vector3(0.0, 0.0, PI * 0.5))
+		vm_wheels.append(wheel_g)
+		for xo in [-0.24, 0.24]:
+			_add_cyl(g, 0.02, 0.02, 0.92, 10, Vector3(xo, -0.195, 0.30), wood_mat, Vector3(PI * 0.5 - 0.1, 0.0, 0.0))
+			_add_cyl(g, 0.024, 0.024, 0.16, 10, Vector3(xo, -0.15, 0.74), grip, Vector3(PI * 0.5 - 0.1, 0.0, 0.0))
+			_add_box(g, Vector3(0.028, 0.22, 0.028), Vector3(xo, -0.22, 0.22), dark_metal)
+		vm_fill_mesh = _add_box(g, Vector3(0.54, 0.22, 0.64), Vector3(0.0, -0.105, 0.0), fill_mat)
+		vm_fill_base_y = -0.105
+		vm_fill_max_h = 0.22
+		g.rotation = Vector3(0.24, 0.0, 0.0)
+	else:
+		# industrial mini carrier / electric dump cart (yellow hopper, push bar, heavy wheels)
+		var is_cart: bool = c_idx == 3
+		var cart_mat := _std(Color(0.92, 0.7, 0.03) if not is_cart else Color(0.85, 0.42, 0.05), 0.28, 0.42)
+		var inner_mat := _std(Color(0.71, 0.33, 0.04), 0.18, 0.6)
+		_add_box(g, Vector3(0.76, 0.03, 0.68), Vector3(0.0, -0.16, 0.0), inner_mat)
+		_add_box(g, Vector3(0.8, 0.3, 0.035), Vector3(0.0, -0.01, 0.34), cart_mat)
+		_add_box(g, Vector3(0.8, 0.3, 0.035), Vector3(0.0, -0.01, -0.34), cart_mat)
+		_add_box(g, Vector3(0.035, 0.3, 0.7), Vector3(-0.39, -0.01, 0.0), cart_mat)
+		_add_box(g, Vector3(0.035, 0.3, 0.7), Vector3(0.39, -0.01, 0.0), cart_mat)
+		_add_box(g, Vector3(0.84, 0.035, 0.045), Vector3(0.0, 0.145, 0.345), dark_metal)
+		_add_box(g, Vector3(0.84, 0.035, 0.045), Vector3(0.0, 0.145, -0.345), dark_metal)
+		_add_box(g, Vector3(0.045, 0.035, 0.73), Vector3(-0.395, 0.145, 0.0), dark_metal)
+		_add_box(g, Vector3(0.045, 0.035, 0.73), Vector3(0.395, 0.145, 0.0), dark_metal)
+		_add_cyl(g, 0.018, 0.018, 0.3, 8, Vector3(-0.3, 0.08, 0.48), dark_metal, Vector3(0.55, 0.0, 0.0))
+		_add_cyl(g, 0.018, 0.018, 0.3, 8, Vector3(0.3, 0.08, 0.48), dark_metal, Vector3(0.55, 0.0, 0.0))
+		_add_cyl(g, 0.022, 0.022, 0.66, 10, Vector3(0.0, 0.19, 0.56), grip, Vector3(0.0, 0.0, PI * 0.5))
+		for xo in [-0.32, 0.32]:
+			var wg2 := _node(g, "Wheel", Vector3(xo, -0.22, -0.28))
+			_add_cyl(wg2, 0.13, 0.13, 0.09, 16, Vector3.ZERO, tire, Vector3(0.0, 0.0, PI * 0.5))
+			_add_cyl(wg2, 0.065, 0.065, 0.098, 12, Vector3.ZERO, chrome, Vector3(0.0, 0.0, PI * 0.5))
+			vm_wheels.append(wg2)
+		if is_cart:
+			_add_box(g, Vector3(0.66, 0.22, 0.5), Vector3(0.0, 0.42, 0.0), dark_metal)
+			_add_box(g, Vector3(0.74, 0.05, 0.58), Vector3(0.0, 0.54, 0.0), _emissive(Color(0.2, 0.8, 0.4), Color(0.1, 0.7, 0.3), 0.8))
+		vm_fill_mesh = _add_box(g, Vector3(0.72, 0.28, 0.62), Vector3(0.0, -0.14, 0.0), fill_mat)
+		vm_fill_base_y = -0.14
+		vm_fill_max_h = 0.28
+		g.rotation = Vector3(0.22, 0.0, 0.0)
+	return g
+
+
+# ---------------------------------------------------------------------------
+#  PROCEDURAL AUDIO (AudioStreamWAV synth — no external assets needed)
+# ---------------------------------------------------------------------------
+func _make_wav(samples: PackedFloat32Array, rate: int = 22050) -> AudioStreamWAV:
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.stereo = false
+	var bytes := PackedByteArray()
+	bytes.resize(samples.size() * 2)
+	for i in range(samples.size()):
+		bytes.encode_s16(i * 2, int(clampf(samples[i], -1.0, 1.0) * 31000.0))
+	wav.data = bytes
+	return wav
+
+
+func _synth_notes(freqs: Array, spacing: float, dur: float, gain: float, wave_type: String) -> AudioStreamWAV:
+	var rate: int = 22050
+	var total: float = spacing * float(freqs.size() - 1) + dur
+	var n: int = int(total * rate)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	for i in range(n):
+		buf[i] = 0.0
+	for fi in range(freqs.size()):
+		var f: float = freqs[fi]
+		var start: int = int(float(fi) * spacing * rate)
+		var cnt: int = int(dur * rate)
+		for i in range(cnt):
+			var idx: int = start + i
+			if idx >= n:
+				break
+			var tt: float = float(i) / float(rate)
+			var ph: float = TAU * f * tt
+			var v: float = 0.0
+			if wave_type == "triangle":
+				v = 2.0 / PI * asin(sin(ph))
+			else:
+				v = sin(ph)
+			var env: float = exp(-tt / (dur * 0.35))
+			buf[idx] += v * env * gain
+	return _make_wav(buf, rate)
+
+
+func _setup_audio() -> void:
+	var rate: int = 22050
+	var rng := LCG.new(99173)
+	# three filtered-noise dig variants
+	for variant in range(3):
+		var dur: float = 0.12 if variant != 0 else 0.085
+		var n: int = int(dur * rate)
+		var buf := PackedFloat32Array()
+		buf.resize(n)
+		var lp: float = 0.0
+		var a: float = 0.35 + variant * 0.25
+		for i in range(n):
+			var noise: float = rng.next() * 2.0 - 1.0
+			lp += (noise - lp) * a
+			var band: float = noise - lp
+			var env: float = exp(-float(i) / float(n) * 5.0)
+			buf[i] = band * env * (0.16 + variant * 0.05)
+		_audio_streams["dig%d" % variant] = _make_wav(buf, rate)
+	_audio_streams["coin"] = _synth_notes([659.0, 880.0], 0.045, 0.15, 0.16, "sine")
+	_audio_streams["coin_big"] = _synth_notes([784.0, 1046.0, 1318.0], 0.045, 0.16, 0.16, "sine")
+	_audio_streams["win"] = _synth_notes([523.0, 659.0, 784.0, 1046.0], 0.1, 0.36, 0.2, "triangle")
+	_audio_streams["beep_hi"] = _synth_notes([1080.0], 0.0, 0.065, 0.1, "sine")
+	_audio_streams["beep_lo"] = _synth_notes([740.0], 0.0, 0.065, 0.1, "sine")
+	# boom: saw sweep + low-passed noise
+	var bn: int = int(0.38 * rate)
+	var bbuf := PackedFloat32Array()
+	bbuf.resize(bn)
+	var ph: float = 0.0
+	var nl: float = 0.0
+	for i in range(bn):
+		var tt: float = float(i) / float(rate)
+		var f: float = 105.0 * pow(22.0 / 105.0, tt / 0.34)
+		ph += TAU * f / float(rate)
+		var saw: float = fmod(ph / PI, 2.0) - 1.0
+		var env: float = exp(-tt / 0.1)
+		var noise2: float = rng.next() * 2.0 - 1.0
+		nl += (noise2 - nl) * 0.08
+		bbuf[i] = saw * env * 0.32 + nl * env * 0.5
+	_audio_streams["boom"] = _make_wav(bbuf, rate)
+	# truck horn: two low saws through a one-pole low-pass
+	var hn: int = int(0.65 * rate)
+	var hbuf := PackedFloat32Array()
+	hbuf.resize(hn)
+	var lp1: float = 0.0
+	var lp2: float = 0.0
+	for i in range(hn):
+		var tt2: float = float(i) / float(rate)
+		var s1: float = fmod(155.0 * tt2, 1.0) * 2.0 - 1.0
+		var s2: float = fmod(196.0 * tt2, 1.0) * 2.0 - 1.0
+		lp1 += ((s1 + s2) * 0.5 - lp1) * 0.18
+		lp2 += (lp1 - lp2) * 0.5
+		var env2: float = 1.0
+		if tt2 < 0.06:
+			env2 = tt2 / 0.06
+		elif tt2 > 0.42:
+			env2 = maxf(0.0, 1.0 - (tt2 - 0.42) / 0.23)
+		hbuf[i] = lp2 * env2 * 0.32
+	_audio_streams["horn"] = _make_wav(hbuf, rate)
+
+	for _i in range(10):
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		_audio_pool.append(p)
+
+
+func _play_sfx(key: String, vol_db: float = 0.0) -> void:
+	if not sound_on:
+		return
+	if not _audio_streams.has(key):
+		return
+	if _audio_pool.is_empty():
+		return
+	var p: AudioStreamPlayer = _audio_pool[_audio_next]
+	_audio_next = (_audio_next + 1) % _audio_pool.size()
+	p.stream = _audio_streams[key]
+	p.volume_db = vol_db
+	p.play()
+
+# ---------------------------------------------------------------------------
+#  UI (CanvasLayer HUD + industrial skill tree / dex / reset / win modals)
+# ---------------------------------------------------------------------------
+func _sb(bg: Color, border: Color, bw: int, radius: int) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(bw)
+	sb.set_corner_radius_all(radius)
+	return sb
+
+
+func _style_btn(b: Button, bg: Color, fg: Color, border: Color, font_size: int) -> void:
+	var n := _sb(bg, border, 2, 14)
+	n.content_margin_left = 16.0
+	n.content_margin_right = 16.0
+	n.content_margin_top = 8.0
+	n.content_margin_bottom = 8.0
+	var hv: StyleBoxFlat = n.duplicate() as StyleBoxFlat
+	hv.bg_color = bg.lightened(0.14)
+	var pr: StyleBoxFlat = n.duplicate() as StyleBoxFlat
+	pr.bg_color = bg.darkened(0.22)
+	var ds: StyleBoxFlat = n.duplicate() as StyleBoxFlat
+	ds.bg_color = Color(0.16, 0.19, 0.24)
+	ds.border_color = Color(0.28, 0.32, 0.38)
+	b.add_theme_stylebox_override("normal", n)
+	b.add_theme_stylebox_override("hover", hv)
+	b.add_theme_stylebox_override("pressed", pr)
+	b.add_theme_stylebox_override("disabled", ds)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.add_theme_font_size_override("font_size", font_size)
+	b.add_theme_color_override("font_color", fg)
+	b.add_theme_color_override("font_hover_color", fg)
+	b.add_theme_color_override("font_pressed_color", fg)
+	b.add_theme_color_override("font_disabled_color", Color(0.62, 0.67, 0.74))
+
+
+func _mk_label(parent: Control, text: String, font_size: int, color: Color, outline: bool = false) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_color", color)
+	if outline:
+		l.add_theme_constant_override("outline_size", 5)
+		l.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.8))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(l)
+	return l
+
+
+func _mk_button(parent: Control, text: String, font_size: int) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	parent.add_child(b)
+	return b
+
+
+func _build_ui() -> void:
+	_font = SystemFont.new()
+	_font.font_names = PackedStringArray(["Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "NanumGothic", "Noto Sans CJK KR", "Arial Unicode MS", "DejaVu Sans"])
+	_font.allow_system_fallback = true
+	var ui_theme := Theme.new()
+	ui_theme.default_font = _font
+	ui_theme.default_font_size = 18
+
+	# --- Viewmodel layer (behind HUD, in front of the 3D world)
+	var vm_layer := CanvasLayer.new()
+	vm_layer.layer = 0
+	add_child(vm_layer)
+	_vm_rect = TextureRect.new()
+	_vm_rect.name = "ViewModelLayer"
+	_vm_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_vm_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	_vm_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vm_layer.add_child(_vm_rect)
+	_vm_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_vm_rect.texture = vm_viewport.get_texture()
+
+	# --- HUD layer
+	_hud_layer = CanvasLayer.new()
+	_hud_layer.layer = 2
+	add_child(_hud_layer)
+	_ui_root = Control.new()
+	_ui_root.name = "UIRoot"
+	_ui_root.theme = ui_theme
+	_ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_layer.add_child(_ui_root)
+	_ui_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	# --- Top-left stat card
+	var card := PanelContainer.new()
+	var card_sb := _sb(Color(0.06, 0.09, 0.15, 0.78), Color(1.0, 1.0, 1.0, 0.16), 1, 16)
+	card_sb.content_margin_left = 16.0
+	card_sb.content_margin_right = 16.0
+	card_sb.content_margin_top = 10.0
+	card_sb.content_margin_bottom = 12.0
+	card.add_theme_stylebox_override("panel", card_sb)
+	card.position = Vector2(20.0, 16.0)
+	card.custom_minimum_size = Vector2(500.0, 0.0)
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui_root.add_child(card)
+	var card_v := VBoxContainer.new()
+	card_v.add_theme_constant_override("separation", 6)
+	card.add_child(card_v)
+	var remain_row := HBoxContainer.new()
+	remain_row.add_theme_constant_override("separation", 12)
+	card_v.add_child(remain_row)
+	_lbl_remain = _mk_label(remain_row, "1,000,000,000kg", 34, Color(1.0, 1.0, 1.0))
+	_lbl_pct = _mk_label(remain_row, "0%", 22, Color(0.98, 0.75, 0.14))
+	_lbl_pct.size_flags_vertical = Control.SIZE_SHRINK_END
+	_bar = ProgressBar.new()
+	_bar.custom_minimum_size = Vector2(0.0, 14.0)
+	_bar.show_percentage = false
+	_bar.min_value = 0.0
+	_bar.max_value = 100.0
+	_bar.value = 0.0
+	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bar_bg := _sb(Color(1.0, 1.0, 1.0, 0.14), Color(0.0, 0.0, 0.0, 0.0), 0, 7)
+	var bar_fg := _sb(Color(0.98, 0.68, 0.12), Color(0.0, 0.0, 0.0, 0.0), 0, 7)
+	_bar.add_theme_stylebox_override("background", bar_bg)
+	_bar.add_theme_stylebox_override("fill", bar_fg)
+	card_v.add_child(_bar)
+	var sub_row := HBoxContainer.new()
+	sub_row.add_theme_constant_override("separation", 18)
+	card_v.add_child(sub_row)
+	_lbl_money = _mk_label(sub_row, "💰 $0", 19, Color(0.99, 0.9, 0.63))
+	_lbl_dps = _mk_label(sub_row, "🪏 1kg", 19, Color(0.8, 0.86, 0.94))
+	_lbl_clipstat = _mk_label(sub_row, "📎 나무 클립", 19, Color(0.49, 0.83, 0.99))
+
+	# buff / lane pills
+	_buff_box = HBoxContainer.new()
+	_buff_box.position = Vector2(22.0, 136.0)
+	_buff_box.add_theme_constant_override("separation", 6)
+	_buff_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui_root.add_child(_buff_box)
+
+	# --- Top-right buttons
+	var top_right := HBoxContainer.new()
+	top_right.add_theme_constant_override("separation", 8)
+	top_right.alignment = BoxContainer.ALIGNMENT_END
+	_ui_root.add_child(top_right)
+	top_right.anchor_left = 1.0
+	top_right.anchor_right = 1.0
+	top_right.offset_left = -760.0
+	top_right.offset_right = -20.0
+	top_right.offset_top = 16.0
+	top_right.offset_bottom = 62.0
+	_btn_lang = _mk_button(top_right, "EN", 17)
+	_style_btn(_btn_lang, Color(0.08, 0.11, 0.18, 0.85), Color.WHITE, Color(1.0, 1.0, 1.0, 0.25), 17)
+	_btn_lang.pressed.connect(_on_toggle_lang)
+	_btn_sound = _mk_button(top_right, "🔊", 17)
+	_style_btn(_btn_sound, Color(0.08, 0.11, 0.18, 0.85), Color.WHITE, Color(1.0, 1.0, 1.0, 0.25), 17)
+	_btn_sound.pressed.connect(_on_toggle_sound)
+	_btn_dex = _mk_button(top_right, "📚 도감 0/6", 17)
+	_style_btn(_btn_dex, Color(0.02, 0.42, 0.65), Color.WHITE, Color(0.73, 0.9, 0.99, 0.5), 17)
+	_btn_dex.pressed.connect(_open_dex)
+	_btn_skill = _mk_button(top_right, "🛠️ 스킬트리", 17)
+	_style_btn(_btn_skill, Color(0.85, 0.45, 0.04), Color.WHITE, Color(1.0, 0.86, 0.6, 0.5), 17)
+	_btn_skill.pressed.connect(_open_skill_tree)
+	_btn_reset = _mk_button(top_right, "↻", 18)
+	_style_btn(_btn_reset, Color(0.08, 0.11, 0.18, 0.85), Color.WHITE, Color(1.0, 1.0, 1.0, 0.25), 18)
+	_btn_reset.pressed.connect(_open_reset_confirm)
+
+	# --- Crosshair
+	_crosshair = CrosshairControl.new()
+	_crosshair.custom_minimum_size = Vector2(26.0, 26.0)
+	_crosshair.size = Vector2(26.0, 26.0)
+	_crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui_root.add_child(_crosshair)
+	_crosshair.anchor_left = 0.5
+	_crosshair.anchor_right = 0.5
+	_crosshair.anchor_top = 0.5
+	_crosshair.anchor_bottom = 0.5
+	_crosshair.offset_left = -13.0
+	_crosshair.offset_right = 13.0
+	_crosshair.offset_top = -13.0
+	_crosshair.offset_bottom = 13.0
+
+	# --- Toast
+	var toast_panel := PanelContainer.new()
+	toast_panel.name = "ToastPanel"
+	var toast_sb := _sb(Color(0.06, 0.09, 0.15, 0.92), Color(1.0, 1.0, 1.0, 0.25), 2, 20)
+	toast_sb.content_margin_left = 20.0
+	toast_sb.content_margin_right = 20.0
+	toast_sb.content_margin_top = 8.0
+	toast_sb.content_margin_bottom = 8.0
+	toast_panel.add_theme_stylebox_override("panel", toast_sb)
+	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast_panel.anchor_left = 0.5
+	toast_panel.anchor_right = 0.5
+	toast_panel.offset_left = -470.0
+	toast_panel.offset_right = 470.0
+	toast_panel.offset_top = 138.0
+	toast_panel.offset_bottom = 186.0
+	_ui_root.add_child(toast_panel)
+	_lbl_toast = _mk_label(toast_panel, "", 20, Color.WHITE)
+	_lbl_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_toast.clip_text = true
+	toast_panel.modulate.a = 0.0
+	_lbl_toast.set_meta("panel", toast_panel)
+
+	# --- Bottom center action buttons (clip CTA / dispatch / pour)
+	_btn_nail = _mk_button(_ui_root, "📎 클립 줍기!!", 26)
+	_style_btn(_btn_nail, Color(0.09, 0.6, 0.24), Color.WHITE, Color(0.73, 0.97, 0.82), 26)
+	_btn_nail.anchor_left = 0.5
+	_btn_nail.anchor_right = 0.5
+	_btn_nail.anchor_top = 1.0
+	_btn_nail.anchor_bottom = 1.0
+	_btn_nail.offset_left = -180.0
+	_btn_nail.offset_right = 180.0
+	_btn_nail.offset_top = -262.0
+	_btn_nail.offset_bottom = -202.0
+	_btn_nail.visible = false
+	_btn_nail.pressed.connect(_pick_up_nail)
+
+	_btn_ship = _mk_button(_ui_root, "🚚 출하하기!", 24)
+	_style_btn(_btn_ship, Color(0.09, 0.6, 0.24), Color.WHITE, Color(0.73, 0.97, 0.82), 24)
+	_btn_ship.anchor_left = 0.5
+	_btn_ship.anchor_right = 0.5
+	_btn_ship.anchor_top = 1.0
+	_btn_ship.anchor_bottom = 1.0
+	_btn_ship.offset_left = -260.0
+	_btn_ship.offset_right = 260.0
+	_btn_ship.offset_top = -196.0
+	_btn_ship.offset_bottom = -136.0
+	_btn_ship.visible = false
+	_btn_ship.pressed.connect(_dispatch_truck)
+
+	_btn_pour = _mk_button(_ui_root, "🪣 투입구에 쏟기!", 24)
+	_style_btn(_btn_pour, Color(0.92, 0.55, 0.04), Color.WHITE, Color(0.99, 0.9, 0.6), 24)
+	_btn_pour.anchor_left = 0.5
+	_btn_pour.anchor_right = 0.5
+	_btn_pour.anchor_top = 1.0
+	_btn_pour.anchor_bottom = 1.0
+	_btn_pour.offset_left = -230.0
+	_btn_pour.offset_right = 230.0
+	_btn_pour.offset_top = -196.0
+	_btn_pour.offset_bottom = -136.0
+	_btn_pour.visible = false
+	_btn_pour.pressed.connect(_pour_carried)
+
+	# --- Right-side skill action row (auto / charge / cannon)
+	_hud_controls_box = HBoxContainer.new()
+	_hud_controls_box.add_theme_constant_override("separation", 8)
+	_hud_controls_box.alignment = BoxContainer.ALIGNMENT_END
+	_ui_root.add_child(_hud_controls_box)
+	_hud_controls_box.anchor_left = 1.0
+	_hud_controls_box.anchor_right = 1.0
+	_hud_controls_box.anchor_top = 1.0
+	_hud_controls_box.anchor_bottom = 1.0
+	_hud_controls_box.offset_left = -640.0
+	_hud_controls_box.offset_right = -24.0
+	_hud_controls_box.offset_top = -112.0
+	_hud_controls_box.offset_bottom = -62.0
+	_btn_auto = _mk_button(_hud_controls_box, "AUTO", 18)
+	_style_btn(_btn_auto, Color(0.08, 0.11, 0.18, 0.88), Color.WHITE, Color(1.0, 1.0, 1.0, 0.3), 18)
+	_btn_auto.visible = false
+	_btn_auto.pressed.connect(_on_auto_pressed)
+	_btn_charge = _mk_button(_hud_controls_box, "⚡ 돌진", 18)
+	_style_btn(_btn_charge, Color(0.42, 0.18, 0.72), Color.WHITE, Color(0.85, 0.75, 1.0, 0.5), 18)
+	_btn_charge.visible = false
+	_btn_charge.pressed.connect(_on_charge_pressed)
+	_btn_cannon = _mk_button(_hud_controls_box, "🤖 투입", 18)
+	_style_btn(_btn_cannon, Color(0.78, 0.12, 0.12), Color.WHITE, Color(1.0, 0.75, 0.75, 0.5), 18)
+	_btn_cannon.visible = false
+	_btn_cannon.pressed.connect(_on_cannon_pressed)
+
+	# --- Bottom key hint
+	_lbl_hint = _mk_label(_ui_root, "", 16, Color(0.89, 0.91, 0.94), true)
+	_lbl_hint.anchor_left = 0.0
+	_lbl_hint.anchor_right = 1.0
+	_lbl_hint.anchor_top = 1.0
+	_lbl_hint.anchor_bottom = 1.0
+	_lbl_hint.offset_left = 0.0
+	_lbl_hint.offset_right = 0.0
+	_lbl_hint.offset_top = -44.0
+	_lbl_hint.offset_bottom = -14.0
+	_lbl_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_hint.text = "WASD 이동 · 클릭 시점고정(ESC 해제) · 좌클릭 파기 · Tab/E/B 스킬트리 · 1 투입 · 2 돌진 · 3 자동 · R 쏟기 · F 줍기 · G 출하 · L 언어"
+
+	_build_skill_modal()
+	_build_dex_modal()
+	_build_reset_modal()
+	_build_win_modal()
+
+
+func _build_skill_modal() -> void:
+	_modal_skill = Control.new()
+	_modal_skill.name = "SkillModal"
+	_modal_skill.mouse_filter = Control.MOUSE_FILTER_STOP
+	_ui_root.add_child(_modal_skill)
+	_modal_skill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_modal_skill.visible = false
+	var dim := ColorRect.new()
+	dim.color = Color(0.01, 0.03, 0.09, 0.82)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_modal_skill.add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var cc := CenterContainer.new()
+	_modal_skill.add_child(cc)
+	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(1460.0, 880.0)
+	panel.add_theme_stylebox_override("panel", _sb(Color(0.07, 0.09, 0.13), Color(0.55, 0.62, 0.72, 0.55), 2, 20))
+	cc.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	panel.add_child(v)
+
+	# header
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 14)
+	v.add_child(head)
+	var title := _mk_label(head, "🛠️ 우드칩 공장 스킬 트리", 28, Color(0.96, 0.97, 0.99))
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_skill_money = _mk_label(head, "$0", 26, Color(0.99, 0.8, 0.2))
+	var close_b := _mk_button(head, "  ✕  ", 22)
+	_style_btn(close_b, Color(0.24, 0.28, 0.34), Color.WHITE, Color(1.0, 1.0, 1.0, 0.25), 22)
+	close_b.pressed.connect(_close_modals)
+
+	# yellow / black industrial safety stripe banner
+	var stripe := HazardStripe.new()
+	stripe.custom_minimum_size = Vector2(0.0, 16.0)
+	stripe.clip_contents = true
+	v.add_child(stripe)
+
+	_skill_stats = _mk_label(v, "", 17, Color(0.78, 0.84, 0.92))
+	_skill_stats.autowrap_mode = TextServer.AUTOWRAP_OFF
+
+	_skill_grid = HBoxContainer.new()
+	_skill_grid.add_theme_constant_override("separation", 10)
+	_skill_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(_skill_grid)
+
+
+func _skill_column(parent: HBoxContainer, title: String) -> VBoxContainer:
+	var sc := ScrollContainer.new()
+	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.custom_minimum_size = Vector2(0.0, 660.0)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	parent.add_child(sc)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 6)
+	sc.add_child(col)
+	var head_panel := PanelContainer.new()
+	var hsb := _sb(Color(0.13, 0.17, 0.24), Color(0.3, 0.4, 0.52, 0.6), 1, 10)
+	hsb.content_margin_left = 8.0
+	hsb.content_margin_right = 8.0
+	hsb.content_margin_top = 6.0
+	hsb.content_margin_bottom = 6.0
+	head_panel.add_theme_stylebox_override("panel", hsb)
+	col.add_child(head_panel)
+	var hl := _mk_label(head_panel, title, 19, Color(0.49, 0.83, 0.99))
+	hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return col
+
+
+func _skill_arrow(parent: VBoxContainer) -> void:
+	var l := _mk_label(parent, "▼", 12, Color(0.98, 0.75, 0.14, 0.55))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+func _skill_card(parent: VBoxContainer, emoji: String, nm: String, lv_text: String, sub: String, btn_text: String, state: String, cb: Callable) -> void:
+	var bg := Color(0.06, 0.08, 0.12)
+	var border := Color(1.0, 1.0, 1.0, 0.12)
+	if state == "can":
+		bg = Color(0.28, 0.17, 0.03)
+		border = Color(0.98, 0.75, 0.14)
+	elif state == "owned":
+		bg = Color(0.06, 0.2, 0.11)
+		border = Color(0.13, 0.77, 0.37, 0.65)
+	var pc := PanelContainer.new()
+	var sb := _sb(bg, border, 2, 11)
+	sb.content_margin_left = 8.0
+	sb.content_margin_right = 8.0
+	sb.content_margin_top = 6.0
+	sb.content_margin_bottom = 7.0
+	pc.add_theme_stylebox_override("panel", sb)
+	if state == "locked":
+		pc.modulate.a = 0.6
+	parent.add_child(pc)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 2)
+	pc.add_child(vb)
+	var e_lbl := _mk_label(vb, emoji, 26, Color.WHITE)
+	e_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var n_lbl := _mk_label(vb, nm, 17, Color(0.97, 0.98, 0.99))
+	n_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	n_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if lv_text != "":
+		var lv := _mk_label(vb, lv_text, 15, Color(0.49, 0.83, 0.99))
+		lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if sub != "":
+		var s_lbl := _mk_label(vb, sub, 14, Color(0.62, 0.68, 0.76))
+		s_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		s_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var b := Button.new()
+	b.text = btn_text
+	b.focus_mode = Control.FOCUS_NONE
+	b.disabled = state != "can"
+	if state == "owned":
+		_style_btn(b, Color(0.08, 0.42, 0.2), Color(0.78, 0.97, 0.85), Color(0.2, 0.65, 0.35, 0.6), 17)
+	elif state == "can":
+		_style_btn(b, Color(0.95, 0.6, 0.06), Color(0.08, 0.1, 0.14), Color(1.0, 0.86, 0.5), 17)
+	else:
+		_style_btn(b, Color(0.2, 0.24, 0.3), Color(0.62, 0.68, 0.76), Color(0.3, 0.34, 0.4), 17)
+	if state == "can":
+		b.pressed.connect(cb)
+	vb.add_child(b)
+
+
+func _upg_cost(u: Dictionary) -> int:
+	var lv: int = int(upg.get(u["id"], 0))
+	return int(floor(float(u["base"]) * pow(float(u["mult"]), float(lv))))
+
+
+func _upg_sub(u: Dictionary) -> String:
+	var lv: int = int(upg.get(u["id"], 0))
+	var id: String = u["id"]
+	if lang_en:
+		return str(u.get("sub_en", u["desc"]))
+	if id == "holdPick":
+		return "속도 +%d%%" % (lv * 10)
+	return str(u["sub"])
+
+
+func _rebuild_skill_tree() -> void:
+	if _skill_grid == null:
+		return
+	for c in _skill_grid.get_children():
+		_skill_grid.remove_child(c)
+		c.queue_free()
+	_skill_money.text = _fmt_money(float(money))
+	var pct: float = (grains_removed / TOTAL_GRAINS) * 100.0
+	_skill_stats.text = "%s %s    ·    %s %s    ·    %s %s%s    ·    %s %s" % [
+		_t("남음", "Left"), _fmt_mass(_remaining()),
+		_t("진행", "Done"), ("%.5f%%" % pct) if grains_removed < TOTAL_GRAINS * 0.01 else ("%.2f%%" % pct),
+		_t("삽질", "Digs"), _fmt_int(dig_count), "" if lang_en else "회",
+		_t("누적 동전", "Earned"), _fmt_money(float(total_coins)),
+	]
+
+	# --- Column 1: Tools + hand upgrades
+	var c1 := _skill_column(_skill_grid, _t("🛠️ 도구", "🛠️ Tools"))
+	for wi in range(WEAPONS.size()):
+		var w: Dictionary = WEAPONS[wi]
+		if wi > 0:
+			_skill_arrow(c1)
+		var owned: bool = wi <= weapon_idx
+		var next: bool = wi == weapon_idx + 1
+		var state: String = "owned" if owned else ("can" if (next and money >= int(w["cost"])) else "locked")
+		var btn_text: String = (_t("보유", "Owned") if owned else _fmt_money(float(w["cost"])))
+		_skill_card(c1, str(w["emo"]), _t(str(w["name"]), str(w["en"])), "", _fmt_mass(float(w["tap"])) + _t("/회", "/dig"), btn_text, state, _buy_weapon.bind(wi))
+	for u in HAND_UPG:
+		_skill_arrow(c1)
+		var lv: int = int(upg.get(u["id"], 0))
+		var maxed: bool = lv >= int(u["max"])
+		var cost: int = _upg_cost(u)
+		var st2: String = "owned" if maxed else ("can" if money >= cost else "locked")
+		var lv_txt: String = ("Lv.%d/%d" % [lv, int(u["max"])]) if int(u["max"]) > 1 else ""
+		var bt: String = (("MAX" if int(u["max"]) > 1 else _t("보유", "Owned")) if maxed else _fmt_money(float(cost)))
+		_skill_card(c1, str(u["emo"]), _t(str(u["name"]), str(u["en"])), lv_txt, _upg_sub(u), bt, st2, _buy_upg.bind(str(u["id"])))
+
+	# --- Column 2: Conveyors, trucks, containers, loader equipment
+	var c2 := _skill_column(_skill_grid, _t("🚚 출하·투입 장비", "🚚 Trucks & Equip"))
+	var cur_l: int = _unlocked_lanes()
+	for li in range(1, CONVEYOR_LANES.size()):
+		var cl: Dictionary = CONVEYOR_LANES[li]
+		var owned2: bool = li + 1 <= cur_l
+		var next2: bool = li == cur_l
+		var st3: String = "owned" if owned2 else ("can" if (next2 and money >= int(cl["cost"])) else "locked")
+		var bt2: String = _t("가동 중", "Running") if owned2 else _fmt_money(float(cl["cost"]))
+		_skill_card(c2, str(cl["emo"]), _t(str(cl["name"]), str(cl["en"])), "", _t(str(cl["sub"]), str(cl["sub_en"])), bt2, st3, _buy_conveyor.bind(li))
+	for ti in range(TRUCKS.size()):
+		_skill_arrow(c2)
+		var t: Dictionary = TRUCKS[ti]
+		var owned3: bool = ti <= truck_idx
+		var next3: bool = ti == truck_idx + 1
+		var st4: String = "owned" if owned3 else ("can" if (next3 and money >= int(t["cost"])) else "locked")
+		var bt3: String = (_t("운행 중", "Active") if ti == truck_idx else _t("보유", "Owned")) if owned3 else _fmt_money(float(t["cost"]))
+		_skill_card(c2, str(t["emo"]), _t(str(t["name"]), str(t["en"])), "", _t(str(t["sub"]), str(t["sub_en"])), bt3, st4, _buy_truck.bind(ti))
+	for ci in range(CONTAINERS.size()):
+		_skill_arrow(c2)
+		var cdef: Dictionary = CONTAINERS[ci]
+		var owned4: bool = ci <= container_idx
+		var next4: bool = ci == container_idx + 1
+		var st5: String = "owned" if owned4 else ("can" if (next4 and money >= int(cdef["cost"])) else "locked")
+		var bt4: String = (_t("장착 중", "Equipped") if ci == container_idx else _t("보유", "Owned")) if owned4 else _fmt_money(float(cdef["cost"]))
+		_skill_card(c2, str(cdef["emo"]), _t(str(cdef["name"]), str(cdef["en"])), "", _t(str(cdef["sub"]), str(cdef["sub_en"])), bt4, st5, _buy_container.bind(ci))
+	for ai in range(ANIMALS.size()):
+		_skill_arrow(c2)
+		var a: Dictionary = ANIMALS[ai]
+		var owned5: bool = ai <= animal_idx
+		var next5: bool = ai == animal_idx + 1
+		var st6: String = "owned" if owned5 else ("can" if (next5 and money >= int(a["cost"])) else "locked")
+		var bt5: String = _t("보유", "Owned") if owned5 else _fmt_money(float(a["cost"]))
+		_skill_card(c2, str(a["emo"]), _t(str(a["name"]), str(a["en"])), "", _t("폭발 ", "Boom ") + str(roundi(float(a["boom"]) / 1000.0)) + "k", bt5, st6, _buy_animal.bind(ai))
+	for u2 in ANIMAL_UPG:
+		_skill_arrow(c2)
+		var lv2: int = int(upg.get(u2["id"], 0))
+		var maxed2: bool = lv2 >= int(u2["max"])
+		var cost2: int = _upg_cost(u2)
+		var st7: String = "owned" if maxed2 else ("can" if money >= cost2 else "locked")
+		var bt6: String = "MAX" if maxed2 else _fmt_money(float(cost2))
+		_skill_card(c2, str(u2["emo"]), _t(str(u2["name"]), str(u2["en"])), "Lv.%d/%d" % [lv2, int(u2["max"])], _upg_sub(u2), bt6, st7, _buy_upg.bind(str(u2["id"])))
+
+	# --- Column 3: Special utilities
+	var c3 := _skill_column(_skill_grid, _t("⚡ 특수·유틸", "⚡ Special"))
+	for idx2 in range(SPECIAL_UPG.size()):
+		var u3: Dictionary = SPECIAL_UPG[idx2]
+		if idx2 > 0:
+			_skill_arrow(c3)
+		var lv3: int = int(upg.get(u3["id"], 0))
+		var maxed3: bool = lv3 >= int(u3["max"])
+		var cost3: int = _upg_cost(u3)
+		var st8: String = "owned" if maxed3 else ("can" if money >= cost3 else "locked")
+		var lv_txt3: String = ("Lv.%d/%d" % [lv3, int(u3["max"])]) if int(u3["max"]) > 1 else ""
+		var bt7: String = (("MAX" if int(u3["max"]) > 1 else _t("보유", "Owned")) if maxed3 else _fmt_money(float(cost3)))
+		_skill_card(c3, str(u3["emo"]), _t(str(u3["name"]), str(u3["en"])), lv_txt3, _upg_sub(u3), bt7, st8, _buy_upg.bind(str(u3["id"])))
+
+
+func _build_dex_modal() -> void:
+	_modal_dex = Control.new()
+	_modal_dex.name = "DexModal"
+	_modal_dex.mouse_filter = Control.MOUSE_FILTER_STOP
+	_ui_root.add_child(_modal_dex)
+	_modal_dex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_modal_dex.visible = false
+	var dim := ColorRect.new()
+	dim.color = Color(0.01, 0.03, 0.09, 0.8)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_modal_dex.add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var cc := CenterContainer.new()
+	_modal_dex.add_child(cc)
+	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(1020.0, 760.0)
+	panel.add_theme_stylebox_override("panel", _sb(Color(0.07, 0.09, 0.15), Color(1.0, 1.0, 1.0, 0.2), 2, 20))
+	cc.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	panel.add_child(v)
+	var head := HBoxContainer.new()
+	v.add_child(head)
+	var title := _mk_label(head, "📚 클립 컬렉션 도감", 28, Color(0.96, 0.97, 0.99))
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_dex_head = _mk_label(head, "", 20, Color(0.99, 0.8, 0.2))
+	var close_b := _mk_button(head, "  ✕  ", 22)
+	_style_btn(close_b, Color(0.24, 0.28, 0.34), Color.WHITE, Color(1.0, 1.0, 1.0, 0.25), 22)
+	close_b.pressed.connect(_close_modals)
+	var stripe := HazardStripe.new()
+	stripe.custom_minimum_size = Vector2(0.0, 14.0)
+	stripe.clip_contents = true
+	v.add_child(stripe)
+	_dex_summary = _mk_label(v, "", 19, Color(0.8, 0.86, 0.94))
+	_dex_grid = GridContainer.new()
+	_dex_grid.columns = 3
+	_dex_grid.add_theme_constant_override("h_separation", 10)
+	_dex_grid.add_theme_constant_override("v_separation", 10)
+	v.add_child(_dex_grid)
+
+
+func _rebuild_dex() -> void:
+	for c in _dex_grid.get_children():
+		_dex_grid.remove_child(c)
+		c.queue_free()
+	var cb: int = roundi(_perm_coin_bonus() * 100.0)
+	var dm: float = _perm_dig_mult()
+	var dm_txt: String = ("%.2f" % dm)
+	if dm_txt.ends_with(".00"):
+		dm_txt = dm_txt.substr(0, dm_txt.length() - 3)
+	_dex_head.text = _t("동전 +%d%% · 파기 ×%s" % [cb, dm_txt], "Coins +%d%% · Dig ×%s" % [cb, dm_txt])
+	_dex_summary.text = _t("수집 %d / %d종    ·    현재 도전 %s %s    ·    영구 동전 +%d%% · 영구 파기 ×%s" % [collected_clips.size(), CLIP_TIERS.size(), str(_cur_tier()["emo"]), str(_cur_tier()["name"]), cb, dm_txt], "Collected %d / %d    ·    Current %s %s    ·    Perm Coins +%d%% · Perm Dig ×%s" % [collected_clips.size(), CLIP_TIERS.size(), str(_cur_tier()["emo"]), str(_cur_tier()["en"]), cb, dm_txt])
+	for t in CLIP_TIERS:
+		var tidx: int = int(t["idx"])
+		var got: bool = collected_clips.has(tidx)
+		var active: bool = tier_idx == tidx
+		var status: String = _t("🔥 도전 중", "🔥 In Progress") if active else (_t("✅ 수집 완료", "✅ Collected") if got else _t("미수집", "Not yet"))
+		var b := Button.new()
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(316.0, 190.0)
+		b.text = "%s\n%s\n%s\n%s" % [str(t["emo"]), _t(str(t["name"]), str(t["en"])), _t(str(t["bonus_txt"]), str(t["bonus_en"])), status]
+		var bg := Color(0.11, 0.16, 0.24, 0.88)
+		var border := Color(1.0, 1.0, 1.0, 0.15)
+		if got:
+			bg = Color(0.07, 0.3, 0.16, 0.85)
+			border = Color(0.13, 0.77, 0.37)
+		if active:
+			border = Color(0.98, 0.75, 0.14)
+		_style_btn(b, bg, Color(0.96, 0.97, 0.99), border, 19)
+		b.pressed.connect(_select_tier.bind(tidx))
+		_dex_grid.add_child(b)
+
+
+func _build_reset_modal() -> void:
+	_modal_reset = Control.new()
+	_modal_reset.mouse_filter = Control.MOUSE_FILTER_STOP
+	_ui_root.add_child(_modal_reset)
+	_modal_reset.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_modal_reset.visible = false
+	var dim := ColorRect.new()
+	dim.color = Color(0.0, 0.0, 0.0, 0.68)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_modal_reset.add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var cc := CenterContainer.new()
+	_modal_reset.add_child(cc)
+	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(560.0, 0.0)
+	var sb := _sb(Color(0.11, 0.16, 0.24), Color(1.0, 1.0, 1.0, 0.2), 2, 20)
+	sb.content_margin_left = 26.0
+	sb.content_margin_right = 26.0
+	sb.content_margin_top = 22.0
+	sb.content_margin_bottom = 22.0
+	panel.add_theme_stylebox_override("panel", sb)
+	cc.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	panel.add_child(v)
+	var title := _mk_label(v, "처음부터 다시 숨길까요?", 26, Color(0.96, 0.97, 0.99))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var desc := _mk_label(v, "10억 톤 우드칩 더미와 모든 업그레이드·출하 기록이 초기화되고,\n새 위치에 클립 1개가 다시 묻힙니다.", 18, Color(0.78, 0.84, 0.92))
+	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	v.add_child(row)
+	var cancel := _mk_button(row, _t("취소", "Cancel"), 21)
+	cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(cancel, Color(0.28, 0.33, 0.4), Color.WHITE, Color(1.0, 1.0, 1.0, 0.2), 21)
+	cancel.pressed.connect(_close_modals)
+	var ok := _mk_button(row, _t("초기화", "Reset"), 21)
+	ok.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(ok, Color(0.92, 0.35, 0.05), Color.WHITE, Color(1.0, 0.8, 0.6, 0.5), 21)
+	ok.pressed.connect(_confirm_full_reset)
+
+
+func _build_win_modal() -> void:
+	_modal_win = Control.new()
+	_modal_win.mouse_filter = Control.MOUSE_FILTER_STOP
+	_ui_root.add_child(_modal_win)
+	_modal_win.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_modal_win.visible = false
+	var dim := ColorRect.new()
+	dim.color = Color(0.0, 0.0, 0.0, 0.68)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_modal_win.add_child(dim)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var cc := CenterContainer.new()
+	_modal_win.add_child(cc)
+	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(600.0, 0.0)
+	var sb := _sb(Color(0.11, 0.16, 0.24), Color(0.98, 0.75, 0.14, 0.7), 2, 20)
+	sb.content_margin_left = 28.0
+	sb.content_margin_right = 28.0
+	sb.content_margin_top = 24.0
+	sb.content_margin_bottom = 24.0
+	panel.add_theme_stylebox_override("panel", sb)
+	cc.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	panel.add_child(v)
+	var title := _mk_label(v, "🎉 클립 발견!!", 30, Color(0.99, 0.88, 0.28))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_win_desc = _mk_label(v, "", 20, Color(0.9, 0.93, 0.97))
+	_win_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	v.add_child(row)
+	var keep := _mk_button(row, _t("더 파기", "Keep Digging"), 21)
+	keep.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(keep, Color(0.28, 0.33, 0.4), Color.WHITE, Color(1.0, 1.0, 1.0, 0.2), 21)
+	keep.pressed.connect(_close_modals)
+	_win_restart = _mk_button(row, _t("새 우드칩 더미 도전", "New Woodchip Pile"), 21)
+	_win_restart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_btn(_win_restart, Color(0.09, 0.6, 0.24), Color.WHITE, Color(0.73, 0.97, 0.82), 21)
+	_win_restart.pressed.connect(_on_win_restart)
+
+
+func _set_modals_open(open: bool) -> void:
+	_modal_any_open = open
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if open else Input.MOUSE_MODE_CAPTURED
+	if open:
+		hold_dig = false
+
+
+func _close_modals() -> void:
+	_modal_skill.visible = false
+	_modal_dex.visible = false
+	_modal_reset.visible = false
+	_modal_win.visible = false
+	_skill_open = false
+	_dex_open = false
+	_set_modals_open(false)
+
+
+func _open_skill_tree() -> void:
+	_close_modals()
+	_rebuild_skill_tree()
+	_modal_skill.visible = true
+	_skill_open = true
+	_set_modals_open(true)
+
+
+func _open_dex() -> void:
+	_close_modals()
+	_rebuild_dex()
+	_modal_dex.visible = true
+	_dex_open = true
+	_set_modals_open(true)
+
+
+func _open_reset_confirm() -> void:
+	_close_modals()
+	_modal_reset.visible = true
+	_set_modals_open(true)
+
+
+func _show_win_modal() -> void:
+	_close_modals()
+	_modal_win.visible = true
+	_set_modals_open(true)
+
+
+func _show_toast(msg: String, kind: String = "") -> void:
+	_lbl_toast.text = msg
+	var panel: PanelContainer = _lbl_toast.get_meta("panel")
+	var sb: StyleBoxFlat = panel.get_theme_stylebox("panel")
+	if kind == "rare":
+		sb.border_color = Color(0.98, 0.75, 0.14)
+		_lbl_toast.add_theme_color_override("font_color", Color(0.99, 0.94, 0.54))
+	else:
+		sb.border_color = Color(1.0, 1.0, 1.0, 0.25)
+		_lbl_toast.add_theme_color_override("font_color", Color.WHITE)
+	panel.modulate.a = 1.0
+	_toast_timer = 2.1
+
+
+func _spawn_grain_pop(n: float, label: String, color: Color) -> void:
+	var l := Label.new()
+	l.text = (label + " " if label != "" else "-") + _fmt_mass(n)
+	l.add_theme_font_size_override("font_size", 24)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_constant_override("outline_size", 6)
+	l.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.8))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui_root.add_child(l)
+	l.position = Vector2(960.0 + randf_range(-90.0, 90.0) - 60.0, 470.0)
+	l.size = Vector2(240.0, 30.0)
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(l, "position:y", 470.0 - 96.0, 0.62).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "modulate:a", 0.0, 0.62).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(l.queue_free)
+
+
+func _on_toggle_lang() -> void:
+	lang_en = not lang_en
+	_refresh_static_lang()
+	_refresh_hud()
+	if _skill_open:
+		_rebuild_skill_tree()
+	if _dex_open:
+		_rebuild_dex()
+	_mark_meta_dirty()
+
+
+func _on_toggle_sound() -> void:
+	sound_on = not sound_on
+	_btn_sound.text = "🔊" if sound_on else "🔇"
+	_mark_meta_dirty()
+
+
+func _refresh_static_lang() -> void:
+	_btn_lang.text = "KO" if lang_en else "EN"
+	_btn_sound.text = "🔊" if sound_on else "🔇"
+	_btn_dex.text = _t("📚 도감 ", "📚 Dex ") + "%d/%d" % [collected_clips.size(), CLIP_TIERS.size()]
+	_btn_skill.text = _t("🛠️ 스킬트리", "🛠️ Skills")
+	if lang_en:
+		_lbl_hint.text = "WASD Move · Click Lock Mouse (ESC unlock) · LMB Dig · Tab/E/B Skills · 1 Cannon · 2 Dash · 3 Auto · R Pour · F Pick · G Dispatch · L Lang"
+	else:
+		_lbl_hint.text = "WASD 이동 · 클릭 시점고정(ESC 해제) · 좌클릭 파기 · Tab/E/B 스킬트리 · 1 투입 · 2 돌진 · 3 자동 · R 쏟기 · F 줍기 · G 출하 · L 언어"
+
+
+func _refresh_hud() -> void:
+	if _lbl_remain == null:
+		return
+	var rem: float = _remaining()
+	var pct: float = minf(100.0, (grains_removed / TOTAL_GRAINS) * 100.0)
+	_lbl_remain.text = _fmt_mass(rem)
+	_bar.value = pct
+	var pct_str: String = "0%"
+	if pct > 0.0:
+		if pct < 0.0001:
+			pct_str = "%.7f%%" % pct
+		elif pct < 0.01:
+			pct_str = "%.5f%%" % pct
+		elif pct < 1.0:
+			pct_str = "%.3f%%" % pct
+		else:
+			pct_str = "%.1f%%" % pct
+	_lbl_pct.text = pct_str
+	_lbl_money.text = "💰 " + _fmt_money(float(money))
+	var w: Variant = _cur_weapon()
+	var t_info: Dictionary = _cur_tier()
+	if w != null:
+		_lbl_dps.text = str(w["emo"]) + " " + _fmt_mass(float(w["gps"]) * _eff_mult()) + _t("/초", "/s")
+	else:
+		_lbl_dps.text = "🪏 " + _fmt_mass(_single_tap())
+	if won:
+		_lbl_clipstat.text = str(t_info["emo"]) + _t(" 회수!", " Claimed!")
+	elif nail_exposed:
+		_lbl_clipstat.text = str(t_info["emo"]) + _t(" 발견!", " Found!")
+	else:
+		_lbl_clipstat.text = str(t_info["emo"]) + " " + _t(str(t_info["name"]), str(t_info["en"]))
+	_btn_dex.text = _t("📚 도감 ", "📚 Dex ") + "%d/%d" % [collected_clips.size(), CLIP_TIERS.size()]
+
+	# --- action buttons (clip CTA has priority over ship/pour)
+	var ready_lanes: Array = _full_ready_lanes()
+	var truck_ready: bool = ready_lanes.size() > 0
+	var nail_dist: float = Vector2(nail_pos.x - player_pos.x, nail_pos.z - player_pos.z).length()
+	var nail_cta_on: bool = nail_exposed and not won and nail_dist < 5.5
+	_btn_nail.visible = nail_cta_on
+	_btn_ship.visible = truck_ready and not nail_cta_on
+	if _btn_ship.visible:
+		var est_pay: int = roundi(float(_cur_truck()["pay"]) * _coin_mult()) * ready_lanes.size()
+		if ready_lanes.size() > 1:
+			_btn_ship.text = _t("🚚 %d대 동시 출하 (+" % ready_lanes.size(), "🚚 Dispatch %d trucks (+" % ready_lanes.size()) + _fmt_money(float(est_pay)) + ")"
+		else:
+			_btn_ship.text = _t("🚚 %s 출하하기 (+" % str(_cur_truck()["name"]), "🚚 Dispatch %s (+" % str(_cur_truck()["en"])) + _fmt_money(float(est_pay)) + ")"
+	var near_hop: bool = _facing_hopper()
+	_btn_pour.visible = (not truck_ready) and carried > 0.0 and near_hop and not nail_cta_on
+	if carried > 0.0:
+		_btn_pour.text = _t("🪣 투입구에 쏟기! (", "🪣 Pour into Hopper! (") + _fmt_mass(carried) + ")"
+
+	# --- right-side skill action buttons
+	_btn_auto.visible = int(upg.get("autoToggle", 0)) > 0
+	_btn_auto.text = "AUTO ON" if auto_on else "AUTO"
+	_btn_charge.visible = int(upg.get("charge", 0)) > 0
+	_btn_charge.disabled = charge_cd > 0.0
+	_btn_charge.text = ("⚡ %ds" % int(ceil(charge_cd))) if charge_cd > 0.0 else _t("⚡ 돌진", "⚡ Dash")
+	_btn_cannon.visible = _cur_animal() != null
+	if _cur_animal() != null:
+		var an: Dictionary = _cur_animal()
+		_btn_cannon.disabled = cannon_cd > 0.0
+		_btn_cannon.text = (str(an["emo"]) + " %ds" % int(ceil(cannon_cd))) if cannon_cd > 0.0 else (str(an["emo"]) + _t(" 투입", " Deploy"))
+
+	# --- buff / lane pills (rebuild only when the text signature changes)
+	var parts: Array = []
+	var c: Dictionary = _cur_container()
+	var full: bool = carried >= float(c["cap"])
+	parts.append("%s %s %s/%s%s" % [str(c["emo"]), _t(str(c["name"]), str(c["en"])), _fmt_mass(carried), _fmt_mass(float(c["cap"])), _t(" (가득!)", " (FULL!)") if full else ""])
+	var u_lanes: int = _unlocked_lanes()
+	var cap_t: float = float(_cur_truck()["cap"]) / 1000.0
+	if u_lanes <= 1:
+		var s1: String = "%s %s %.2f/%.1ft" % [str(_cur_truck()["emo"]), _t(str(_cur_truck()["name"]), str(_cur_truck()["en"])), float(lanes[0]["load_kg"]) / 1000.0, cap_t]
+		if trucks_shipped > 0:
+			s1 += " · %d%s" % [trucks_shipped, _t("차", " sent")]
+		parts.append(s1)
+	else:
+		var lane_strs := PackedStringArray()
+		for li in range(u_lanes):
+			lane_strs.append("%d호 %.2f/%.1ft" % [li + 1, float(lanes[li]["load_kg"]) / 1000.0, cap_t])
+		var s2: String = str(_cur_truck()["emo"]) + " " + " · ".join(lane_strs)
+		if trucks_shipped > 0:
+			s2 += (" (%d차)" % trucks_shipped) if not lang_en else (" (%d sent)" % trucks_shipped)
+		parts.append(s2)
+	if haul_bot_remaining > 0.0:
+		parts.append("🤖 " + _t("자동 운반기 ", "Loader ") + _fmt_mass(haul_bot_remaining) + _t(" 남음", " left"))
+	if buff_stream > 0.0:
+		parts.append("🔥 5갈래 %ds" % int(ceil(buff_stream)))
+	if buff_dual > 0.0:
+		parts.append("🤲 쌍수 %ds" % int(ceil(buff_dual)))
+	if buff_rage > 0.0:
+		parts.append("⚡ 광란 %ds" % int(ceil(buff_rage)))
+	if buff_gold > 0.0:
+		parts.append("🪙 2배 %ds" % int(ceil(buff_gold)))
+	var sig: String = "|".join(PackedStringArray(parts))
+	if sig != _buff_sig:
+		_buff_sig = sig
+		for ch in _buff_box.get_children():
+			_buff_box.remove_child(ch)
+			ch.queue_free()
+		for pi in range(parts.size()):
+			var pill := PanelContainer.new()
+			var col_bg := Color(0.6, 0.22, 0.04, 0.9)
+			if pi > 0:
+				col_bg = Color(0.08, 0.2, 0.42, 0.88)
+			var psb := _sb(col_bg, Color(1.0, 1.0, 1.0, 0.3), 1, 14)
+			psb.content_margin_left = 12.0
+			psb.content_margin_right = 12.0
+			psb.content_margin_top = 5.0
+			psb.content_margin_bottom = 5.0
+			pill.add_theme_stylebox_override("panel", psb)
+			pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_buff_box.add_child(pill)
+			var pl := _mk_label(pill, parts[pi], 17, Color.WHITE)
+			pl.add_theme_constant_override("outline_size", 3)
+			pl.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.5))
+
+# ---------------------------------------------------------------------------
+#  ECONOMY FORMULAS (exact web formulas)
+# ---------------------------------------------------------------------------
+func _perm_coin_bonus() -> float:
+	var sum: float = 0.0
+	for t in CLIP_TIERS:
+		if collected_clips.has(int(t["idx"])):
+			sum += float(t["coin_bonus"])
+	return sum
+
+
+func _perm_dig_mult() -> float:
+	var m: float = 1.0
+	for t in CLIP_TIERS:
+		if collected_clips.has(int(t["idx"])):
+			m *= float(t["dig_mult"])
+	return m
+
+
+func _is_dual_active() -> bool:
+	return int(upg.get("dualWield", 0)) > 0 or buff_dual > 0.0
+
+
+func _coin_mult() -> float:
+	return (1.0 + float(upg.get("golden", 0)) * 0.3 + _perm_coin_bonus()) * (2.0 if buff_gold > 0.0 else 1.0)
+
+
+func _area_mult() -> float:
+	return 1.0 + float(upg.get("biggerArea", 0)) * 0.12
+
+
+func _eff_mult() -> float:
+	return (1.0 + float(upg.get("biggerArea", 0)) * 0.25) * _perm_dig_mult() * (2.0 if _is_dual_active() else 1.0) * (4.0 if buff_stream > 0.0 else 1.0)
+
+
+func _carry_cap() -> float:
+	return float(_cur_container()["cap"])
+
+
+func _is_carry_full() -> bool:
+	return carried >= _carry_cap()
+
+
+func _single_tap() -> float:
+	var w: Variant = _cur_weapon()
+	if w == null:
+		return 1.0 * (4.0 if buff_stream > 0.0 else 1.0) * (2.0 if _is_dual_active() else 1.0)
+	return roundf(float(w["tap"]) * _eff_mult())
+
+
+func _hold_interval() -> float:
+	return maxf(0.07, 0.14 * pow(0.90, float(upg.get("holdPick", 0))))
+
+
+func _hold_gps() -> float:
+	var w: Variant = _cur_weapon()
+	if w != null or int(upg.get("holdPick", 0)) > 0:
+		return roundf(_single_tap() / _hold_interval())
+	return 0.0
+
+
+func _radius() -> float:
+	var w: Variant = _cur_weapon()
+	return (float(w["rad"]) if w != null else 0.48) * _area_mult()
+
+
+func _depth() -> float:
+	var w: Variant = _cur_weapon()
+	return (float(w["depth"]) if w != null else 0.08) * (1.0 + float(upg.get("biggerArea", 0)) * 0.08)
+
+
+func _reach() -> float:
+	var w: Variant = _cur_weapon()
+	return float(w["reach"]) if w != null else 4.2
+
+
+func _buff_dur() -> float:
+	return roundf(30.0 * (1.0 + float(upg.get("crate_dur", 0)) * 0.2))
+
+
+func _facing_hopper() -> bool:
+	var dist: float = sqrt(pow(BELT_INTAKE.x - player_pos.x, 2.0) + pow(BELT_INTAKE.z - player_pos.z, 2.0))
+	if dist >= 6.0:
+		return false
+	if cam == null:
+		return false
+	var fwd: Vector3 = -cam.global_transform.basis.z
+	fwd.y = 0.0
+	if fwd.length_squared() < 0.000001:
+		return false
+	fwd = fwd.normalized()
+	var to_hop := Vector3(BELT_INTAKE.x - player_pos.x, 0.0, BELT_INTAKE.z - player_pos.z).normalized()
+	return fwd.dot(to_hop) > 0.55
+
+
+# ---------------------------------------------------------------------------
+#  DIGGING / DEFORM / SLOW SLUMP
+# ---------------------------------------------------------------------------
+func _deform_at(wx: float, wz: float, rad: float, depth: float) -> float:
+	var removed: float = 0.0
+	var weighted: float = 0.0
+	var max_weighted: float = 0.0
+	var r2: float = rad * rad
+	var gx0: int = clampi(int(floor(wx + 64.0 - rad)), 0, M_SEG)
+	var gx1: int = clampi(int(ceil(wx + 64.0 + rad)), 0, M_SEG)
+	var gz0: int = clampi(int(floor(wz + 64.0 - rad)), 0, M_SEG)
+	var gz1: int = clampi(int(ceil(wz + 64.0 + rad)), 0, M_SEG)
+	for gz in range(gz0, gz1 + 1):
+		var vz: float = -64.0 + gz
+		var base: int = gz * STRIDE
+		var dz: float = vz - wz
+		for gx in range(gx0, gx1 + 1):
+			var vx: float = -64.0 + gx
+			var dx: float = vx - wx
+			var d2: float = dx * dx + dz * dz
+			if d2 < r2:
+				var fall: float = 1.0 - sqrt(d2) / rad
+				max_weighted += fall
+				var i: int = base + gx
+				var cur: float = heights[i]
+				if cur <= 0.0:
+					continue
+				var raw_next: float = cur - depth * fall
+				var next_y: float = -0.02 if raw_next <= 0.08 else raw_next
+				var delta: float = maxf(0.0, cur - maxf(0.0, raw_next))
+				if delta > 0.0001:
+					heights[i] = next_y
+					removed += delta
+					var depth_ratio: float = minf(1.0, delta / maxf(0.0001, depth * fall))
+					var thick_ratio: float = minf(1.0, cur / 0.25)
+					weighted += fall * depth_ratio * thick_ratio
+	var raw_ratio: float = 0.0
+	if max_weighted > 0.0:
+		raw_ratio = clampf(weighted / max_weighted, 0.0, 1.0)
+	last_deform_ratio = minf(1.0, raw_ratio / 0.45)
+	if removed > 0.0:
+		cur_vol = maxf(0.0, cur_vol - removed)
+		_sync_terrain_region(gx0, gx1, gz0, gz1)
+		_check_nail_exposed()
+		_check_buried_coins(wx, wz, rad)
+		_queue_slow_slump(wx, wz, rad)
+		_schedule_terrain_save()
+	return removed
+
+
+func _queue_slow_slump(wx: float, wz: float, rad: float) -> void:
+	slump_x = wx
+	slump_z = wz
+	slump_r = clampf(rad + 3.2, 4.0, 10.0)
+	slump_timer = 3.6
+
+
+func _slow_slump_step(wx: float, wz: float, rad: float) -> bool:
+	var g_min_x: int = maxi(1, int(floor(wx + 64.0 - rad)))
+	var g_max_x: int = mini(M_SEG - 1, int(ceil(wx + 64.0 + rad)))
+	var g_min_z: int = maxi(1, int(floor(wz + 64.0 - rad)))
+	var g_max_z: int = mini(M_SEG - 1, int(ceil(wz + 64.0 + rad)))
+	var changed: bool = false
+	for gz in range(g_min_z, g_max_z + 1):
+		var base: int = gz * STRIDE
+		for gx in range(g_min_x, g_max_x + 1):
+			var i: int = base + gx
+			var h: float = heights[i]
+			if h <= 0.12:
+				continue
+			var max_excess: float = 0.0
+			var low_i: int = -1
+			var j: int = i + 1
+			var nh: float = maxf(0.0, heights[j])
+			var ex: float = (h - nh) - SLUMP_MAX_DIFF
+			if ex > max_excess:
+				max_excess = ex
+				low_i = j
+			j = i - 1
+			nh = maxf(0.0, heights[j])
+			ex = (h - nh) - SLUMP_MAX_DIFF
+			if ex > max_excess:
+				max_excess = ex
+				low_i = j
+			j = i + STRIDE
+			nh = maxf(0.0, heights[j])
+			ex = (h - nh) - SLUMP_MAX_DIFF
+			if ex > max_excess:
+				max_excess = ex
+				low_i = j
+			j = i - STRIDE
+			nh = maxf(0.0, heights[j])
+			ex = (h - nh) - SLUMP_MAX_DIFF
+			if ex > max_excess:
+				max_excess = ex
+				low_i = j
+			if low_i >= 0 and max_excess > 0.02:
+				var move: float = minf(SLUMP_MAX_STEP, max_excess * SLUMP_RATE)
+				var next_hi: float = h - move
+				var next_lo: float = maxf(0.0, heights[low_i]) + move
+				heights[i] = -0.02 if next_hi <= 0.04 else next_hi
+				heights[low_i] = -0.02 if next_lo <= 0.04 else next_lo
+				changed = true
+	if changed:
+		_sync_terrain_region(g_min_x - 1, g_max_x + 1, g_min_z - 1, g_max_z + 1)
+		_schedule_terrain_save()
+	return changed
+
+
+func _add_grains_removed(n: float, bypass_cap: bool = false) -> void:
+	var add: int = maxi(0, roundi(n))
+	if not bypass_cap:
+		var space: int = maxi(0, roundi(_carry_cap() - carried))
+		if space <= 0:
+			return
+		add = mini(add, space)
+	grains_removed = minf(TOTAL_GRAINS, grains_removed + float(add))
+	if add > 0:
+		carried = minf(_carry_cap(), carried + float(add))
+		_mark_meta_dirty()
+	if grains_removed >= TOTAL_GRAINS and not nail_exposed:
+		nail_exposed = true
+		_check_nail_exposed()
+		_show_toast("📎 10억 톤 우드칩을 모두 빼고 마지막 클립을 찾았어요!!", "rare")
+
+
+func _notify_carry_full() -> void:
+	if _full_toast_cd > 0.0:
+		return
+	_full_toast_cd = 1.5
+	var c: Dictionary = _cur_container()
+	_show_toast(str(c["emo"]) + " " + _t(str(c["name"]) + " 가득 참! (%s/%s) 투입구로 가세요!" % [_fmt_mass(carried), _fmt_mass(float(c["cap"]))], str(c["en"]) + " FULL! (%s/%s) Pour at hopper!" % [_fmt_mass(carried), _fmt_mass(float(c["cap"]))]), "rare")
+
+
+func _play_dig_sfx() -> void:
+	if weapon_idx < 0:
+		_play_sfx("dig0", -8.0)
+	elif weapon_idx == 0:
+		_play_sfx("dig1", -5.0)
+	elif weapon_idx == 1:
+		_play_sfx("dig1", -3.0)
+	elif weapon_idx == 2:
+		_play_sfx("dig0", -2.0)
+	elif weapon_idx == 3:
+		_play_sfx("dig2", -4.0)
+	else:
+		_play_sfx("dig2", -2.0)
+
+
+func _perform_dig(wx: float, wz: float, wy: float, mult: float, show_pop: bool) -> void:
+	if won or wy <= 0.03:
+		return
+	if _is_carry_full():
+		_notify_carry_full()
+		return
+	var removed: float = _deform_at(wx, wz, _radius(), _depth() * minf(2.0, mult))
+	if removed <= 0.0:
+		return
+	dig_count += 1
+	var ratio: float = maxf(0.02, last_deform_ratio)
+	var g: float = maxf(1.0, roundf(_single_tap() * mult * ratio))
+	var space: float = maxf(0.0, float(roundi(_carry_cap() - carried)))
+	if space <= 0.0:
+		return
+	g = minf(g, space)
+	_add_grains_removed(g)
+	if show_pop:
+		_spawn_grain_pop(g, "", Color(1.0, 0.96, 0.82))
+	_spawn_burst(wx, wy, wz, 12 if buff_stream > 0.0 else 7, buff_stream > 0.0)
+	swing_anim = 1.0
+	shake_amt = minf(0.11, shake_amt + (0.045 if weapon_idx >= 3 else 0.022))
+	_play_dig_sfx()
+	_check_crates_hit(wx, wz, _radius())
+	if nail_exposed and not won:
+		_show_toast("📎 앗!! 우드칩 속에서 클립이 튀어나왔어요!!", "rare")
+	_mark_meta_dirty()
+	_refresh_hud()
+
+
+func _raycast_terrain(origin: Vector3, dir: Vector3, max_dist: float) -> Vector3:
+	var step: float = 0.12
+	var t: float = 0.25
+	var prev_t: float = 0.0
+	var hit_t: float = -1.0
+	while t <= max_dist:
+		var p: Vector3 = origin + dir * t
+		if absf(p.x) <= 64.0 and absf(p.z) <= 64.0:
+			if p.y <= _get_height_at(p.x, p.z):
+				hit_t = t
+				break
+		prev_t = t
+		t += step
+	if hit_t < 0.0:
+		return Vector3(0.0, -1.0, 0.0)
+	var lo: float = prev_t
+	var hi: float = hit_t
+	for _i in range(10):
+		var mid: float = (lo + hi) * 0.5
+		var pm: Vector3 = origin + dir * mid
+		if pm.y <= _get_height_at(pm.x, pm.z):
+			hi = mid
+		else:
+			lo = mid
+	var pf: Vector3 = origin + dir * hi
+	pf.y = _get_height_at(pf.x, pf.z)
+	return pf
+
+
+func _can_step_to(from_x: float, from_z: float, to_x: float, to_z: float) -> bool:
+	var cur_h: float = _get_height_at(from_x, from_z)
+	var next_h: float = _get_height_at(to_x, to_z)
+	var dx: float = to_x - from_x
+	var dz: float = to_z - from_z
+	var dist: float = sqrt(dx * dx + dz * dz)
+	if dist < 0.00001:
+		return true
+	var dh: float = next_h - cur_h
+	if dh > HUMAN_MAX_STEP_UP:
+		return false
+	if dh > FREE_STEP_H and (dh / dist) > HUMAN_MAX_SLOPE:
+		return false
+	var dir_x: float = dx / dist
+	var dir_z: float = dz / dist
+	var probe_h: float = _get_height_at(to_x + dir_x * 0.55, to_z + dir_z * 0.55)
+	if probe_h - cur_h > HUMAN_MAX_STEP_UP and probe_h > next_h + 0.12:
+		return false
+	return true
+
+
+func _move_with_cliff_barrier(dx: float, dz: float, min_x: float, max_x: float, min_z: float, max_z: float) -> void:
+	var cx: float = player_pos.x
+	var cz: float = player_pos.z
+	var nx: float = clampf(cx + dx, min_x, max_x)
+	var nz: float = clampf(cz + dz, min_z, max_z)
+	if _can_step_to(cx, cz, nx, nz):
+		player_pos.x = nx
+		player_pos.z = nz
+	elif _can_step_to(cx, cz, nx, cz):
+		player_pos.x = nx
+	elif _can_step_to(cx, cz, cx, nz):
+		player_pos.z = nz
+
+
+# ---------------------------------------------------------------------------
+#  CONVEYOR / POUR / DISPATCH / CLIP / PICKUPS / ANIMAL CANNON
+# ---------------------------------------------------------------------------
+func _belt_span_half(kg: float) -> float:
+	var k: float = maxf(1.0, kg)
+	return minf(0.22, maxf(0.012, 0.009 + sqrt(k) * 0.0042))
+
+
+func _spawn_belt_packet(grains: float) -> void:
+	if belt_packets.size() >= 36:
+		return
+	belt_packets.append({"u": 0.0, "amt": grains})
+
+
+func _pour_carried() -> void:
+	if _modal_any_open:
+		return
+	if carried <= 0.0:
+		return
+	if not _facing_hopper():
+		_show_toast(_t("🪣 컨베이어 투입구 앞에서 쏟아 주세요!", "🪣 Get close to the intake hopper and face it!"), "")
+		return
+	if not _active_truck_arrived():
+		_show_toast(_t("🚚 다음 빈 트럭이 진입 중이에요! 잠시만요.", "🚚 Next empty truck is pulling in! Wait a second."), "")
+		return
+	if _pick_target_lane() == null:
+		_show_toast(_t("🚚 열린 레인 트럭이 전부 가득 찼어요! [동시 출하] 눌러 주세요!", "🚚 All unlocked trucks are FULL! Tap Dispatch!"), "rare")
+		return
+	var amt: float = float(roundi(carried))
+	carried = 0.0
+	poured_total += amt
+	pending_belt += amt
+	dig_belt_kick = 1.2
+	_play_dig_sfx()
+	_spawn_grain_pop(amt, _t("🪣 상차!", "🪣 Loaded!"), Color(0.99, 0.88, 0.28))
+	var cap: float = float(_cur_truck()["cap"])
+	var est_pct: float = minf(100.0, ((float(lanes[0]["load_kg"]) + amt) / cap) * 100.0)
+	if lang_en:
+		_show_toast("🪣 Loaded %s onto belt! Truck ~%.1f%%" % [_fmt_mass(amt), est_pct], "")
+	else:
+		_show_toast("🪣 %s 컨베이어 투입! (덤프 약 %.1f%%)" % [_fmt_mass(amt), est_pct], "")
+	_mark_meta_dirty()
+	_refresh_hud()
+
+
+func _spawn_text_pop(txt: String, color: Color, start_y: float = 430.0) -> void:
+	var l := Label.new()
+	l.text = txt
+	l.add_theme_font_size_override("font_size", 28)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_constant_override("outline_size", 7)
+	l.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.85))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui_root.add_child(l)
+	l.position = Vector2(700.0, start_y)
+	l.size = Vector2(520.0, 36.0)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(l, "position:y", start_y - 80.0, 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "modulate:a", 0.0, 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(l.queue_free)
+
+
+func _dispatch_truck() -> void:
+	if _modal_any_open:
+		return
+	var ready: Array = _full_ready_lanes()
+	if ready.is_empty():
+		return
+	var unit_pay: int = roundi(float(_cur_truck()["pay"]) * _coin_mult())
+	var total_pay: int = unit_pay * ready.size()
+	trucks_shipped += ready.size()
+	money += total_pay
+	total_coins += total_pay
+	_play_sfx("horn", -3.0)
+	var gap: float = _truck_slot_gap()
+	for ln in ready:
+		ln["full_notified"] = false
+		var q: Array = ln["queue"]
+		var leaving: Dictionary = q.pop_front()
+		leaving["speed"] = 1.8
+		departing_trucks.append(leaving)
+		ln["load_kg"] = 0.0
+		ln["visual_load_kg"] = 0.0
+		ln["pour_stream_timer"] = 0.0
+		ln["level_sweep"] = -1.0
+		ln["level_done"] = false
+		ln["flatness"] = 0.0
+		var back_z: float = -48.0
+		if q.size() > 0:
+			back_z = q[q.size() - 1]["group"].position.z
+		var spawn_z: float = minf(-92.0, back_z - gap)
+		var fresh: Dictionary = _build_truck_entity()
+		fresh["group"].position = Vector3(float(ln["x"]), 0.0, spawn_z)
+		q.append(fresh)
+	_sync_truck_scale()
+	_sync_dump_pile()
+	var tr: Dictionary = _cur_truck()
+	if lang_en:
+		_spawn_text_pop("🚚 ×%d Shipped! +%s" % [ready.size(), _fmt_money(float(total_pay))], Color(0.29, 0.87, 0.5))
+		if ready.size() > 1:
+			_show_toast("%s %d trucks departing! +%s" % [str(tr["emo"]), ready.size(), _fmt_money(float(total_pay))], "rare")
+		else:
+			_show_toast("%s %s Departing! +%s (next truck pulling in)" % [str(tr["emo"]), str(tr["en"]), _fmt_money(float(total_pay))], "rare")
+	else:
+		_spawn_text_pop("🚚 %d대 출하! +%s" % [ready.size(), _fmt_money(float(total_pay))], Color(0.29, 0.87, 0.5))
+		if ready.size() > 1:
+			_show_toast("%s %d대 동시 출하 출발! (+%s)" % [str(tr["emo"]), ready.size(), _fmt_money(float(total_pay))], "rare")
+		else:
+			_show_toast("%s %s 출하 출발! 다음 트럭 진입 중 (+%s)" % [str(tr["emo"]), str(tr["name"]), _fmt_money(float(total_pay))], "rare")
+	_mark_meta_dirty()
+	_refresh_hud()
+
+
+func _pick_up_nail() -> void:
+	if _modal_any_open:
+		return
+	if not nail_exposed or won:
+		return
+	won = true
+	var t_info: Dictionary = _cur_tier()
+	if not collected_clips.has(int(t_info["idx"])):
+		collected_clips.append(int(t_info["idx"]))
+	_play_sfx("win", -2.0)
+	var sec: int = maxi(1, roundi((Time.get_unix_time_from_system() * 1000.0 - start_ms) / 1000.0))
+	var cleared: float = (grains_removed / TOTAL_GRAINS) * 100.0
+	var cleared_txt: String = ("%.4f%%" % cleared) if grains_removed < TOTAL_GRAINS * 0.01 else ("%.2f%%" % cleared)
+	var has_next: bool = int(t_info["idx"]) + 1 < CLIP_TIERS.size()
+	if lang_en:
+		_win_desc.text = "%s %s registered in the collection! (%d/%d)\nPermanent effect: %s\n\nWoodchip pile removed: %s\nTime: %d min %d sec\nTotal earned: %s" % [
+			str(t_info["emo"]), str(t_info["en"]), collected_clips.size(), CLIP_TIERS.size(), str(t_info["bonus_en"]),
+			cleared_txt, int(sec / 60), sec % 60, _fmt_money(float(total_coins)),
+		]
+	else:
+		_win_desc.text = "%s %s 도감 등록 완료! (%d/%d)\n영구 효과: %s\n\n깎아낸 우드칩 산: %s\n소요 시간: %d분 %d초\n총 획득 동전: %s" % [
+			str(t_info["emo"]), str(t_info["name"]), collected_clips.size(), CLIP_TIERS.size(), str(t_info["bonus_txt"]),
+			cleared_txt, int(sec / 60), sec % 60, _fmt_money(float(total_coins)),
+		]
+	if has_next:
+		var nt: Dictionary = CLIP_TIERS[int(t_info["idx"]) + 1]
+		_win_restart.text = str(nt["emo"]) + " " + _t(str(nt["name"]), str(nt["en"])) + _t(" 도전!", " Challenge!")
+	else:
+		_win_restart.text = _t("👑 새 우드칩 더미 자유 도전", "👑 Free New Woodchip Pile")
+	_show_win_modal()
+	_mark_meta_dirty()
+	_refresh_hud()
+
+
+func _trigger_crate(c: Dictionary, wx: float, wz: float) -> void:
+	if is_instance_valid(c["node"]):
+		c["node"].queue_free()
+	var slot: int = int(c["slot"])
+	if not collected_pickups.has(slot):
+		collected_pickups.append(slot)
+		_mark_meta_dirty()
+	var dur: float = _buff_dur()
+	var kind: String = str(c["kind"])
+	if kind == "haul_bot":
+		haul_bot_remaining += 12500.0
+		haul_bot_node.visible = true
+		_play_sfx("coin_big", -4.0)
+		_show_toast(_t("🤖 자동 운반기 투입! 12.5t 자동 상차 시작!", "🤖 Auto-Loader deployed! Hauling 12.5t!"), "rare")
+	elif kind == "bomb":
+		_deform_at(wx, wz, _radius() * 2.2, _depth() * 2.8)
+		var g: float = float(roundi(maxf(12000.0, _single_tap() * 14.0)))
+		_add_grains_removed(g)
+		_spawn_burst(wx, _get_height_at(wx, wz) + 0.3, wz, 14, true)
+		var bonus: int = roundi(8.0 * _coin_mult())
+		money += bonus
+		total_coins += bonus
+		_play_sfx("boom", -2.0)
+		shake_amt = 0.18
+		_spawn_grain_pop(g, "💣", Color(0.99, 0.88, 0.28))
+		_show_toast(_t("💣 폭탄 발견! 대폭발 + ", "💣 Bomb Pickup! BOOM + ") + _fmt_money(float(bonus)), "rare")
+	elif kind == "stream":
+		buff_stream = dur
+		_play_sfx("coin_big", -4.0)
+		_show_toast(_t("🔥 5갈래 폭주! %d초간 도구 ×4배!" % int(dur), "🔥 5-Way Flame! %ds ×4 power!" % int(dur)), "rare")
+	elif kind == "dual":
+		buff_dual = dur
+		_play_sfx("coin_big", -4.0)
+		_show_toast(_t("🤲 쌍수 체험! %d초간 양손 장착!" % int(dur), "🤲 Dual Wield! %ds!" % int(dur)), "rare")
+	else:
+		buff_rage = dur
+		_play_sfx("coin_big", -4.0)
+		_show_toast(_t("⚡ 광란의 돌진! %d초간 쿨타임 초단축!" % int(dur), "⚡ Lightning Rush! %ds fast CD!" % int(dur)), "rare")
+	_refresh_hud()
+
+
+func _check_crates_hit(wx: float, wz: float, rad: float) -> void:
+	for i in range(crates.size() - 1, -1, -1):
+		var c: Dictionary = crates[i]
+		if not c["exposed"]:
+			if _get_height_at(float(c["x"]), float(c["z"])) <= float(c["y"]) + 0.65:
+				c["exposed"] = true
+				c["node"].visible = true
+			else:
+				continue
+		if Vector2(float(c["x"]) - wx, float(c["z"]) - wz).length() < rad + 1.05:
+			_trigger_crate(c, wx, wz)
+			crates.remove_at(i)
+
+
+func _spawn_animal_projectile(angle_offset: float) -> void:
+	var a: Variant = _cur_animal()
+	if a == null:
+		return
+	var red_lv: int = int(upg.get("animal_red", 0))
+	var red_chance: float = 0.02 + float(red_lv) * 0.02
+	var is_red: bool = red_lv > 0 and randf() < red_chance
+	var sc: float = float(a["sc"]) * (1.9 if is_red else 1.0)
+	var g := Node3D.new()
+	g.name = "AnimalProjectile"
+	add_child(g)
+	var body_mat := _std(Color(0.94, 0.27, 0.27) if is_red else a["col"], 0.35, 0.42)
+	if is_red:
+		body_mat.emission_enabled = true
+		body_mat.emission = Color(0.5, 0.11, 0.11)
+		body_mat.emission_energy_multiplier = 0.9
+	var dark := _std(Color(0.12, 0.16, 0.23), 0.5, 0.65)
+	_add_box(g, Vector3(0.86 * sc, 0.42 * sc, 1.05 * sc), Vector3.ZERO, body_mat)
+	_add_box(g, Vector3(0.62 * sc, 0.3 * sc, 0.52 * sc), Vector3(0.0, 0.32 * sc, 0.08 * sc), dark)
+	_add_box(g, Vector3(0.98 * sc, 0.26 * sc, 0.16 * sc), Vector3(0.0, -0.06 * sc, -0.58 * sc), dark)
+	_add_box(g, Vector3(0.18 * sc, 0.22 * sc, 1.02 * sc), Vector3(-0.42 * sc, -0.22 * sc, 0.0), dark)
+	_add_box(g, Vector3(0.18 * sc, 0.22 * sc, 1.02 * sc), Vector3(0.42 * sc, -0.22 * sc, 0.0), dark)
+	var bcol := Color(1.0, 0.3, 0.3) if is_red else Color(1.0, 0.75, 0.14)
+	_add_cyl(g, 0.07 * sc, 0.08 * sc, 0.12 * sc, 8, Vector3(0.0, 0.52 * sc, 0.08 * sc), _emissive(bcol, bcol, 2.0))
+	var pyaw: float = yaw + angle_offset
+	g.position = Vector3(player_pos.x - sin(pyaw) * 1.4, maxf(0.4, player_pos.y - 0.5), player_pos.z - cos(pyaw) * 1.4)
+	g.rotation.y = pyaw
+	projectiles.append({"node": g, "yaw": pyaw, "life": 3.4, "nib": 0.0, "is_red": is_red, "animal": a})
+
+
+# ---------------------------------------------------------------------------
+#  PURCHASES (skill tree)
+# ---------------------------------------------------------------------------
+func _buy_weapon(idx: int) -> void:
+	if idx != weapon_idx + 1 or idx < 0 or idx >= WEAPONS.size():
+		return
+	var w: Dictionary = WEAPONS[idx]
+	var cost: int = int(w["cost"])
+	if money < cost:
+		return
+	money -= cost
+	weapon_idx = idx
+	_vm_rebuild_tool()
+	_play_sfx("coin_big", -4.0)
+	_show_toast(str(w["emo"]) + " " + _t(str(w["name"]), str(w["en"])) + _t(" 장착!", " equipped!"))
+	_mark_meta_dirty()
+	_refresh_hud()
+	_rebuild_skill_tree()
+
+
+func _buy_container(idx: int) -> void:
+	if idx != container_idx + 1 or idx < 0 or idx >= CONTAINERS.size():
+		return
+	var c: Dictionary = CONTAINERS[idx]
+	var cost: int = int(c["cost"])
+	if money < cost:
+		return
+	money -= cost
+	container_idx = idx
+	if carried > _carry_cap():
+		carried = _carry_cap()
+	_vm_rebuild_container()
+	_play_sfx("coin_big", -4.0)
+	_show_toast(str(c["emo"]) + " " + _t(str(c["name"]) + " 업그레이드! (" + _fmt_mass(float(c["cap"])) + ")", str(c["en"]) + " upgraded! (" + _fmt_mass(float(c["cap"])) + ")"))
+	_mark_meta_dirty()
+	_refresh_hud()
+	_rebuild_skill_tree()
+
+
+func _buy_conveyor(idx: int) -> void:
+	if idx != _unlocked_lanes() or idx < 1 or idx >= CONVEYOR_LANES.size():
+		return
+	var cl: Dictionary = CONVEYOR_LANES[idx]
+	var cost: int = int(cl["cost"])
+	if money < cost:
+		return
+	money -= cost
+	conveyor_lanes = idx + 1
+	_sync_truck_scale()
+	_sync_dump_pile()
+	_play_sfx("horn", -3.0)
+	_show_toast(str(cl["emo"]) + " " + _t(str(cl["name"]) + " 증설 완료! 동시 상차 가동!", str(cl["en"]) + " OPEN! Simultaneous loading!"), "rare")
+	_mark_meta_dirty()
+	_refresh_hud()
+	_rebuild_skill_tree()
+
+
+func _buy_truck(idx: int) -> void:
+	if idx != truck_idx + 1 or idx < 0 or idx >= TRUCKS.size():
+		return
+	var t: Dictionary = TRUCKS[idx]
+	var cost: int = int(t["cost"])
+	if money < cost:
+		return
+	money -= cost
+	truck_idx = idx
+	_sync_truck_scale()
+	_sync_dump_pile()
+	_play_sfx("horn", -3.0)
+	_show_toast(str(t["emo"]) + " " + _t(str(t["name"]) + " 업그레이드! (" + str(t["sub"]) + ")", str(t["en"]) + " unlocked! (" + str(t["sub_en"]) + ")"), "rare")
+	_mark_meta_dirty()
+	_refresh_hud()
+	_rebuild_skill_tree()
+
+
+func _buy_animal(idx: int) -> void:
+	if idx != animal_idx + 1 or idx < 0 or idx >= ANIMALS.size():
+		return
+	var a: Dictionary = ANIMALS[idx]
+	var cost: int = int(a["cost"])
+	if money < cost:
+		return
+	money -= cost
+	animal_idx = idx
+	_play_sfx("coin_big", -4.0)
+	_show_toast(str(a["emo"]) + " " + _t(str(a["name"]) + " 해금! 우측 버튼으로 발사!", str(a["en"]) + " unlocked! Fire with the button!"))
+	_mark_meta_dirty()
+	_refresh_hud()
+	_rebuild_skill_tree()
+
+
+func _buy_upg(uid: String) -> void:
+	var found: Dictionary = {}
+	for u in all_upgs:
+		if str(u["id"]) == uid:
+			found = u
+			break
+	if found.is_empty():
+		return
+	var lv: int = int(upg.get(uid, 0))
+	if lv >= int(found["max"]):
+		return
+	var cost: int = _upg_cost(found)
+	if money < cost:
+		return
+	money -= cost
+	upg[uid] = lv + 1
+	_play_sfx("coin_big", -4.0)
+	_show_toast(str(found["emo"]) + " " + _t(str(found["name"]), str(found["en"])) + _t(" 완료!", " upgraded!"))
+	if uid == "charge":
+		charge_cd = 0.0
+	_mark_meta_dirty()
+	_refresh_hud()
+	_rebuild_skill_tree()
+
+
+# ---------------------------------------------------------------------------
+#  SKILL BUTTONS / ROUND MANAGEMENT
+# ---------------------------------------------------------------------------
+func _on_auto_pressed() -> void:
+	if _modal_any_open:
+		return
+	if int(upg.get("autoToggle", 0)) <= 0:
+		return
+	auto_on = not auto_on
+	_mark_meta_dirty()
+	_refresh_hud()
+	_show_toast(_t("🔁 자동 파기 ON!", "🔁 Auto Dig ON!") if auto_on else _t("⏸️ 자동 파기 OFF", "⏸️ Auto Dig OFF"))
+
+
+func _on_cannon_pressed() -> void:
+	if _modal_any_open:
+		return
+	if _cur_animal() == null or cannon_cd > 0.0:
+		return
+	var count: int = 1 + int(upg.get("animal_multi", 0))
+	for i in range(count):
+		var off: float = 0.0
+		if count > 1:
+			off = ((float(i) / float(count - 1)) - 0.5) * 0.42
+		_spawn_animal_projectile(off)
+	cannon_cd = maxf(2.5, 9.5 * pow(0.85, float(upg.get("animal_cd", 0))))
+	var an: Dictionary = _cur_animal()
+	_show_toast(str(an["emo"]) + " " + _t(str(an["name"]) + " %d기 투입!" % count, str(an["en"]) + " x%d deployed!" % count), "")
+	_refresh_hud()
+
+
+func _on_charge_pressed() -> void:
+	if _modal_any_open:
+		return
+	if int(upg.get("charge", 0)) <= 0 or charge_cd > 0.0:
+		return
+	charge_timer = 0.48
+	var base_cd: float = maxf(2.2, 8.0 * pow(0.82, float(upg.get("charge_cd", 0))))
+	charge_cd = maxf(0.8, base_cd / 4.0) if buff_rage > 0.0 else base_cd
+	_show_toast(_t("⚡ 돌진!! 최대 50만 kg 관통!", "⚡ DASH!! Up to 500t punch-through!"), "rare")
+	_refresh_hud()
+
+
+func _select_tier(tidx: int) -> void:
+	if tidx == tier_idx:
+		return
+	tier_idx = tidx
+	_start_round_keeping_dex()
+	_close_modals()
+
+
+func _on_win_restart() -> void:
+	if tier_idx + 1 < CLIP_TIERS.size():
+		tier_idx += 1
+	_start_round_keeping_dex()
+	_close_modals()
+
+
+func _confirm_full_reset() -> void:
+	tier_idx = 0
+	collected_clips.clear()
+	_start_round_keeping_dex()
+	_close_modals()
+	_show_toast(_t("전체 초기화 완료! 나무 클립부터 다시 시작해요.", "Full reset done! Starting again from the Wood Clip."))
+
+
+func _start_round_keeping_dex() -> void:
+	money = 0
+	total_coins = 0
+	dig_count = 0
+	grains_removed = 0.0
+	weapon_idx = -1
+	container_idx = 0
+	truck_idx = 0
+	animal_idx = -1
+	auto_on = false
+	won = false
+	start_ms = Time.get_unix_time_from_system() * 1000.0
+	carried = 0.0
+	pending_belt = 0.0
+	belt_packets.clear()
+	collected_pickups = []
+	haul_bot_remaining = 0.0
+	haul_bot_node.visible = false
+	found_coins = []
+	buff_stream = 0.0
+	buff_dual = 0.0
+	buff_rage = 0.0
+	buff_gold = 0.0
+	for u in all_upgs:
+		upg[u["id"]] = 0
+	for p in projectiles:
+		if is_instance_valid(p["node"]):
+			p["node"].queue_free()
+	projectiles.clear()
+	for c in crates:
+		if is_instance_valid(c["node"]):
+			c["node"].queue_free()
+	crates.clear()
+	for pc in popped_coins:
+		if is_instance_valid(pc["node"]):
+			pc["node"].queue_free()
+	popped_coins.clear()
+	_init_mountain_heights()
+	cur_vol = 1.0
+	_sync_terrain_region(0, M_SEG, 0, M_SEG)
+	pit_arrived = 0.0
+	trucks_shipped = 0
+	for d in departing_trucks:
+		if is_instance_valid(d["group"]):
+			d["group"].queue_free()
+	departing_trucks.clear()
+	var rg: float = _truck_slot_gap()
+	for ln in lanes:
+		ln["load_kg"] = 0.0
+		ln["visual_load_kg"] = 0.0
+		ln["pour_stream_timer"] = 0.0
+		ln["full_notified"] = false
+		ln["level_sweep"] = -1.0
+		ln["level_done"] = false
+		ln["flatness"] = 0.0
+		for i in range(ln["queue"].size()):
+			var tr: Dictionary = ln["queue"][i]
+			var tz: float = DT_Z
+			if i == 1:
+				tz = DT_Z - rg
+			elif i >= 2:
+				tz = minf(-68.0 - float(i - 2) * rg, DT_Z - float(i) * rg)
+			tr["group"].position = Vector3(float(ln["x"]), 0.0, tz)
+			tr["speed"] = 0.0
+			_apply_truck_load_visual(tr, 0.0, 0.0)
+		for cc in ln["chute_chips"]:
+			cc["mesh"].visible = false
+	poured_total = 0.0
+	charge_timer = 0.0
+	charge_cd = 0.0
+	cannon_cd = 0.0
+	_sync_truck_scale()
+	_sync_dump_pile()
+	_sync_clip_material()
+	_place_nail(0)
+	_scatter_buried_coins(nail_seed_val)
+	_spawn_round_pickups(nail_seed_val)
+	_vm_rebuild_tool()
+	_vm_rebuild_container()
+	player_pos = Vector3(0.0, 2.3, 32.5)
+	yaw = 0.0
+	pitch = 0.14
+	_terrain_dirty = true
+	_terrain_b64 = ""
+	_refresh_static_lang()
+	_refresh_hud()
+	_save_all_now()
+	_show_toast(str(_cur_tier()["emo"]) + " " + _t(str(_cur_tier()["name"]) + " 도전 시작! (도감 보너스 유지)", str(_cur_tier()["en"]) + " challenge start! (Dex bonus kept)"), "rare")
+
+
+# ---------------------------------------------------------------------------
+#  SAVE / LOAD (user://save.json — JSON + Uint16 base64 terrain like the web)
+# ---------------------------------------------------------------------------
+
+func _load_save() -> Dictionary:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return {}
+	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if f == null:
+		return {}
+	var txt: String = f.get_as_text()
+	f.close()
+	var parsed: Variant = JSON.parse_string(txt)
+	if parsed is Dictionary:
+		return parsed
+	return {}
+
+
+func _init_or_load_heights(save: Dictionary) -> void:
+	heights.resize(STRIDE * STRIDE)
+	var loaded: bool = false
+	if save.has("terrain"):
+		var b64: String = str(save["terrain"])
+		var bytes: PackedByteArray = Marshalls.base64_to_raw(b64)
+		if bytes.size() == STRIDE * STRIDE * 2:
+			for i in range(STRIDE * STRIDE):
+				heights[i] = H_MIN + (float(bytes.decode_u16(i * 2)) / 65535.0) * H_SPAN
+			loaded = true
+			_terrain_b64 = b64
+	if not loaded:
+		_init_mountain_heights()
+	var sum: float = 0.0
+	for i in range(STRIDE * STRIDE):
+		sum += maxf(0.0, heights[i])
+	cur_vol = maxf(1.0, sum)
+
+
+func _apply_loaded_state(save: Dictionary) -> void:
+	if not save.is_empty():
+		money = int(save.get("money", 0))
+		total_coins = int(save.get("totalCoins", 0))
+		dig_count = int(save.get("digCount", 0))
+		grains_removed = float(save.get("grainsRemoved", 0.0))
+		weapon_idx = clampi(int(save.get("weaponIdx", -1)), -1, WEAPONS.size() - 1)
+		container_idx = clampi(int(save.get("containerIdx", 0)), 0, CONTAINERS.size() - 1)
+		truck_idx = clampi(int(save.get("truckIdx", 0)), 0, TRUCKS.size() - 1)
+		conveyor_lanes = clampi(int(save.get("conveyorLanes", 1)), 1, 3)
+		animal_idx = clampi(int(save.get("animalIdx", -1)), -1, ANIMALS.size() - 1)
+		auto_on = bool(save.get("autoOn", false))
+		sound_on = bool(save.get("sound", true))
+		won = bool(save.get("won", false))
+		start_ms = float(save.get("startMs", start_ms))
+		nail_seed_val = int(save.get("nailSeed", 0))
+		found_coins = []
+		var fc_v: Variant = save.get("foundCoins", [])
+		if fc_v is Array:
+			for v in fc_v:
+				found_coins.append(int(v))
+		tier_idx = clampi(int(save.get("tierIdx", 0)), 0, CLIP_TIERS.size() - 1)
+		collected_clips = []
+		var cc_v: Variant = save.get("collectedClips", [])
+		if cc_v is Array:
+			for v in cc_v:
+				collected_clips.append(int(v))
+		lang_en = str(save.get("lang", "ko")) == "en"
+		carried = float(save.get("carriedSand", 0.0))
+		poured_total = float(save.get("pouredTotal", 0.0))
+		pit_arrived = float(save.get("pitArrivedGrains", 0.0))
+		pending_belt = float(save.get("pendingBeltGrains", 0.0))
+		trucks_shipped = int(save.get("trucksShipped", 0))
+		collected_pickups = []
+		var cp_v: Variant = save.get("collectedPickups", [])
+		if cp_v is Array:
+			for v in cp_v:
+				collected_pickups.append(int(v))
+		var upg_v: Variant = save.get("upg", {})
+		if upg_v is Dictionary:
+			for k in (upg_v as Dictionary).keys():
+				if upg.has(k):
+					upg[k] = int(upg_v[k])
+		var pp_v: Variant = save.get("playerPos", null)
+		if pp_v is Dictionary:
+			player_pos = Vector3(clampf(float(pp_v.get("x", 0.0)), -92.0, 94.0), 2.3, clampf(float(pp_v.get("z", 32.5)), -74.0, 74.0))
+			yaw = float(pp_v.get("yaw", 0.0))
+			pitch = clampf(float(pp_v.get("pitch", 0.14)), -1.3, 1.3)
+		var saved_loads: Variant = save.get("laneLoads", [])
+		for i in range(lanes.size()):
+			var lv: float = 0.0
+			if saved_loads is Array and i < (saved_loads as Array).size():
+				var sv: Variant = saved_loads[i]
+				if typeof(sv) == TYPE_INT or typeof(sv) == TYPE_FLOAT:
+					lv = maxf(0.0, float(sv))
+			elif i == 0:
+				lv = maxf(0.0, float(save.get("truckLoadKg", 0.0)))
+			lanes[i]["load_kg"] = lv
+			lanes[i]["visual_load_kg"] = lv
+	if carried > _carry_cap():
+		carried = _carry_cap()
+	_sync_truck_scale()
+	_sync_dump_pile()
+	_sync_clip_material()
+	_place_nail(nail_seed_val)
+	_scatter_buried_coins(nail_seed_val)
+	_spawn_round_pickups(nail_seed_val)
+	_vm_rebuild_tool()
+	_vm_rebuild_container()
+	_refresh_static_lang()
+	_refresh_hud()
+
+
+func _mark_meta_dirty() -> void:
+	_meta_save_timer = 0.8
+
+
+func _schedule_terrain_save() -> void:
+	_terrain_dirty = true
+	if _terrain_save_timer <= 0.0:
+		_terrain_save_timer = 1.2
+
+
+func _collect_save_dict(with_terrain: bool) -> Dictionary:
+	if with_terrain:
+		var bytes := PackedByteArray()
+		bytes.resize(STRIDE * STRIDE * 2)
+		for i in range(STRIDE * STRIDE):
+			var norm: float = clampf((heights[i] - H_MIN) / H_SPAN, 0.0, 1.0)
+			bytes.encode_u16(i * 2, int(round(norm * 65535.0)))
+		_terrain_b64 = Marshalls.raw_to_base64(bytes)
+		_terrain_dirty = false
+	var lane_loads: Array = []
+	for ln in lanes:
+		lane_loads.append(roundi(float(ln["load_kg"])))
+	var d: Dictionary = {
+		"money": money,
+		"totalCoins": total_coins,
+		"digCount": dig_count,
+		"grainsRemoved": roundi(grains_removed),
+		"weaponIdx": weapon_idx,
+		"containerIdx": container_idx,
+		"truckIdx": truck_idx,
+		"conveyorLanes": conveyor_lanes,
+		"animalIdx": animal_idx,
+		"autoOn": auto_on,
+		"sound": sound_on,
+		"won": won,
+		"startMs": start_ms,
+		"nailSeed": nail_seed_val,
+		"foundCoins": found_coins,
+		"tierIdx": tier_idx,
+		"collectedClips": collected_clips,
+		"lang": "en" if lang_en else "ko",
+		"carriedSand": roundi(carried),
+		"pouredTotal": roundi(poured_total),
+		"pitArrivedGrains": roundi(pit_arrived),
+		"pendingBeltGrains": roundi(pending_belt),
+		"truckLoadKg": roundi(float(lanes[0]["load_kg"])) if not lanes.is_empty() else 0,
+		"laneLoads": lane_loads,
+		"playerPos": {"x": snappedf(player_pos.x, 0.01), "z": snappedf(player_pos.z, 0.01), "yaw": snappedf(yaw, 0.001), "pitch": snappedf(pitch, 0.001)},
+		"trucksShipped": trucks_shipped,
+		"collectedPickups": collected_pickups,
+		"upg": upg.duplicate(),
+		"mtn_ver": "mega44",
+	}
+	if _terrain_b64 != "":
+		d["terrain"] = _terrain_b64
+	return d
+
+
+func _write_save(d: Dictionary) -> void:
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify(d))
+	f.close()
+
+
+func _save_meta_now() -> void:
+	_meta_save_timer = 0.0
+	if heights.is_empty():
+		return
+	_write_save(_collect_save_dict(false))
+
+
+func _save_terrain_now() -> void:
+	_terrain_save_timer = 0.0
+	if heights.is_empty():
+		return
+	if not _terrain_dirty:
+		return
+	_write_save(_collect_save_dict(true))
+
+
+func _save_all_now() -> void:
+	if heights.is_empty():
+		return
+	_meta_save_timer = 0.0
+	_terrain_save_timer = 0.0
+	_write_save(_collect_save_dict(true))
+
+# ---------------------------------------------------------------------------
+#  INPUT
+# ---------------------------------------------------------------------------
+
+func _on_viewport_resized() -> void:
+	if vm_viewport == null:
+		return
+	var sz: Vector2 = get_viewport().get_visible_rect().size
+	vm_viewport.size = Vector2i(maxi(64, int(round(sz.x))), maxi(64, int(round(sz.y))))
+
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= event.relative.x * 0.0028
-		pitch = clampf(pitch - event.relative.y * 0.0028, -1.25, 1.25)
-	elif event is InputEventKey and event.pressed:
-		if event.keycode == KEY_ESCAPE:
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
-		elif event.keycode == KEY_E:
-			_try_pour()
+	if event is InputEventMouseMotion:
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not _modal_any_open:
+			var mm: InputEventMouseMotion = event as InputEventMouseMotion
+			yaw -= mm.relative.x * 0.0024
+			pitch = clampf(pitch - mm.relative.y * 0.0022, -1.3, 1.3)
+	elif event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				if _modal_any_open:
+					return
+				if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+					var hovered: Control = get_viewport().gui_get_hovered_control()
+					if hovered != null:
+						return
+					Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+					return
+				hold_dig = true
+				if last_hit_valid:
+					_perform_dig(last_hit.x, last_hit.z, last_hit.y, 1.0, true)
+			else:
+				hold_dig = false
+	elif event is InputEventKey:
+		var k: InputEventKey = event as InputEventKey
+		if not k.pressed or k.echo:
+			return
+		match k.keycode:
+			KEY_ESCAPE:
+				if _modal_any_open:
+					_close_modals()
+				else:
+					if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+						Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+						hold_dig = false
+					else:
+						Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			KEY_TAB, KEY_E, KEY_B:
+				if _modal_any_open:
+					_close_modals()
+				else:
+					_open_skill_tree()
+			KEY_F:
+				_pick_up_nail()
+			KEY_G:
+				_dispatch_truck()
+			KEY_R:
+				_pour_carried()
+			KEY_L:
+				_on_toggle_lang()
+			KEY_1:
+				_on_cannon_pressed()
+			KEY_2:
+				_on_charge_pressed()
+			KEY_3:
+				_on_auto_pressed()
 
-func _try_pour() -> void:
-	if carried_sand <= 0:
-		return
-	var dist := Vector2(player.position.x - INTAKE_POS.x, player.position.z - INTAKE_POS.z).length()
-	if dist > 6.5:
-		return
-	var amt := carried_sand
-	carried_sand = 0.0
-	var prev_earned := int(floor(poured_total / 1000.0))
-	poured_total += amt
-	var now_earned := int(floor(poured_total / 1000.0))
-	money += max(0, now_earned - prev_earned)
-	pit_arrived = minf(TOTAL_GRAINS, pit_arrived + amt)
-	_sync_dump_pit()
 
-func _sync_dump_pit() -> void:
-	var frac := clampf(pit_arrived / TOTAL_GRAINS, 0.0, 1.0)
-	if frac <= 0.0:
-		dump_fill.visible = false
-		dump_cone.visible = false
-		return
-	var fill_frac := maxf(0.0, (frac - 0.01) / 0.99)
-	dump_fill.visible = frac > 0.01
-	dump_fill.position.y = -PIT_DEPTH + 0.08 + fill_frac * (PIT_DEPTH - 0.08)
-	var sc := maxf(0.06, pow(frac, 0.45))
-	dump_cone.visible = true
-	dump_cone.scale = Vector3(sc, sc * 0.9, sc)
-	dump_cone.position.y = -PIT_DEPTH + 0.04 + (fill_frac * (PIT_DEPTH - 0.08) if dump_fill.visible else 0.0) + (4.8 * sc * 0.9) * 0.5
-
+# ---------------------------------------------------------------------------
+#  MAIN LOOP (faithful port of the web animate() loop)
+# ---------------------------------------------------------------------------
 func _process(delta: float) -> void:
-	var mv := Vector3.ZERO
-	if Input.is_key_pressed(KEY_W): mv.z -= 1
-	if Input.is_key_pressed(KEY_S): mv.z += 1
-	if Input.is_key_pressed(KEY_A): mv.x -= 1
-	if Input.is_key_pressed(KEY_D): mv.x += 1
-	if mv.length_squared() > 0:
-		mv = mv.normalized().rotated(Vector3.UP, yaw) * 9.0 * delta
-		player.position.x = clampf(player.position.x + mv.x, -45.0, 45.0)
-		player.position.z = clampf(player.position.z + mv.z, -45.0, 45.0)
-	var target_y := _get_height_at(player.position.x, player.position.z) + 2.3
-	player.position.y = lerpf(player.position.y, target_y, 1.0 - exp(-14.0 * delta))
-	cam.rotation = Vector3(pitch, yaw, 0)
+	var dt: float = minf(0.05, delta)
+	model_t += dt
 
-	dig_cd -= delta
-	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and dig_cd <= 0.0:
-		dig_cd = 0.16
-		var t: Dictionary = TOOLS[tool_idx]
-		var cap: float = float(CONTAINERS[container_idx]["cap"])
-		if carried_sand < cap:
-			var g := float(t["g"])
-			grains_removed = minf(TOTAL_GRAINS, grains_removed + g)
-			carried_sand = minf(cap, carried_sand + g)
+	# toast fade
+	if _toast_timer > 0.0:
+		_toast_timer -= dt
+		var panel: PanelContainer = _lbl_toast.get_meta("panel")
+		panel.modulate.a = clampf(_toast_timer / 0.35, 0.0, 1.0)
+	if _full_toast_cd > 0.0:
+		_full_toast_cd -= dt
 
-	hud_label.text = "%s grains | $%d" % [str(int(TOTAL_GRAINS - grains_removed)), money]
-	carry_label.text = "%s %d / %d" % [CONTAINERS[container_idx]["en"], int(carried_sand), int(CONTAINERS[container_idx]["cap"])]
+	# debounced saves
+	if _meta_save_timer > 0.0:
+		_meta_save_timer -= dt
+		if _meta_save_timer <= 0.0:
+			_save_meta_now()
+	if _terrain_save_timer > 0.0:
+		_terrain_save_timer -= dt
+		if _terrain_save_timer <= 0.0:
+			_save_terrain_now()
+
+	# buff timers
+	if buff_stream > 0.0:
+		buff_stream = maxf(0.0, buff_stream - dt)
+	if buff_dual > 0.0:
+		buff_dual = maxf(0.0, buff_dual - dt)
+	if buff_rage > 0.0:
+		buff_rage = maxf(0.0, buff_rage - dt)
+	if buff_gold > 0.0:
+		buff_gold = maxf(0.0, buff_gold - dt)
+	if cannon_cd > 0.0:
+		cannon_cd = maxf(0.0, cannon_cd - dt)
+	if charge_cd > 0.0:
+		charge_cd = maxf(0.0, charge_cd - dt)
+
+	# slow realistic woodchip slumping
+	if slump_timer > 0.0:
+		slump_timer = maxf(0.0, slump_timer - dt)
+		slump_acc += dt
+		if slump_acc >= SLUMP_INTERVAL:
+			slump_acc = 0.0
+			if not _slow_slump_step(slump_x, slump_z, slump_r):
+				slump_timer = 0.0
+
+	# --- Movement
+	var mx: float = 0.0
+	var mz: float = 0.0
+	if not _modal_any_open:
+		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+			mz -= 1.0
+		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+			mz += 1.0
+		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+			mx -= 1.0
+		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+			mx += 1.0
+	var moving: bool = sqrt(mx * mx + mz * mz) > 0.05
+	if charge_timer > 0.0:
+		charge_timer = maxf(0.0, charge_timer - dt)
+		var spd_c: float = 38.0 * dt
+		_move_with_cliff_barrier(-sin(yaw) * spd_c, -cos(yaw) * spd_c, -92.0, 94.0, -74.0, 74.0)
+		var ch_rad: float = 2.0 + float(upg.get("charge_cd", 0)) * 0.25
+		if not _is_carry_full() and _deform_at(player_pos.x, player_pos.z, ch_rad, 0.42) > 0.0:
+			_add_grains_removed(roundf(500000.0 * dt / 0.48))
+			_spawn_burst(player_pos.x, _get_height_at(player_pos.x, player_pos.z) + 0.5, player_pos.z, 3, true)
+			_check_crates_hit(player_pos.x, player_pos.z, ch_rad)
+		elif _is_carry_full():
+			_notify_carry_full()
+	elif moving:
+		var spd: float = 8.6 * dt
+		var sn: float = sin(yaw)
+		var cs: float = cos(yaw)
+		_move_with_cliff_barrier((mx * cs + mz * sn) * spd, (mz * cs - mx * sn) * spd, -92.0, 94.0, -74.0, 74.0)
+
+	# --- Camera eye height + anti-clipping cushion against the woodchip slope
+	var ground_y: float = _get_height_at(player_pos.x, player_pos.z)
+	var near_low: float = ground_y
+	near_low = maxf(near_low, _get_height_at(player_pos.x + 0.45, player_pos.z))
+	near_low = maxf(near_low, _get_height_at(player_pos.x - 0.45, player_pos.z))
+	near_low = maxf(near_low, _get_height_at(player_pos.x, player_pos.z + 0.45))
+	near_low = maxf(near_low, _get_height_at(player_pos.x, player_pos.z - 0.45))
+	near_low = maxf(near_low, _get_height_at(player_pos.x + 0.7, player_pos.z + 0.7))
+	near_low = maxf(near_low, _get_height_at(player_pos.x - 0.7, player_pos.z + 0.7))
+	near_low = maxf(near_low, _get_height_at(player_pos.x + 0.7, player_pos.z - 0.7))
+	near_low = maxf(near_low, _get_height_at(player_pos.x - 0.7, player_pos.z - 0.7))
+	var target_y: float = minf(ground_y + 3.0, maxf(ground_y + 2.3, near_low + 0.65))
+	player_pos.y += (target_y - player_pos.y) * (1.0 - exp(-16.0 * dt))
+	if shake_amt > 0.001:
+		shake_amt *= pow(0.001, dt)
+	else:
+		shake_amt = 0.0
+	var sx: float = (randf() - 0.5) * shake_amt
+	var sy: float = (randf() - 0.5) * shake_amt
+	cam.position = Vector3(player_pos.x + sx, player_pos.y + sy, player_pos.z)
+	cam.rotation = Vector3(pitch, yaw, 0.0)
+
+	# --- Raycast the woodchip pile (analytic heightfield ray-march)
+	last_hit_valid = false
+	if not _modal_any_open:
+		var fwd: Vector3 = -cam.global_transform.basis.z
+		var origin: Vector3 = cam.global_transform.origin
+		var hit: Vector3 = _raycast_terrain(origin, fwd, _reach())
+		if hit.y > 0.03:
+			last_hit = hit
+			last_hit_valid = true
+	_crosshair.hit = last_hit_valid
+	if _crosshair.hit != _crosshair_hit_prev:
+		_crosshair_hit_prev = _crosshair.hit
+		_crosshair.queue_redraw()
+	if last_hit_valid:
+		var holding: bool = (hold_dig and (int(upg.get("holdPick", 0)) > 0 or _cur_weapon() != null)) or (auto_on and int(upg.get("autoToggle", 0)) > 0)
+		if holding:
+			dig_accum += dt
+			var gps: float = _hold_gps()
+			var hold_iv: float = _hold_interval()
+			if dig_accum >= hold_iv and gps > 0.0:
+				var steps: int = maxi(1, int(floor(dig_accum / hold_iv)))
+				dig_accum -= float(steps) * hold_iv
+				if _is_carry_full():
+					_notify_carry_full()
+				else:
+					var rem: float = _deform_at(last_hit.x, last_hit.z, _radius(), _depth())
+					if rem > 0.0:
+						dig_count += 1
+						var ratio: float = maxf(0.02, last_deform_ratio)
+						var yield_amt: float = maxf(1.0, roundf(_single_tap() * float(mini(3, steps)) * ratio))
+						_add_grains_removed(yield_amt)
+						_spawn_burst(last_hit.x, last_hit.y, last_hit.z, 7 if buff_stream > 0.0 else 3, buff_stream > 0.0)
+						swing_anim = 0.7
+						_play_dig_sfx()
+						_check_crates_hit(last_hit.x, last_hit.z, _radius())
+						_mark_meta_dirty()
+						_refresh_hud()
+
+	# --- Electric dust vacuum aura (every 5s)
+	if int(upg.get("aura", 0)) > 0 and not won:
+		aura_timer -= dt
+		if aura_timer <= 0.0:
+			aura_timer = 5.0
+			var lv_a: int = int(upg.get("aura", 0))
+			var rad_a: float = 2.6 + float(lv_a) * 0.55
+			if not _is_carry_full() and _deform_at(player_pos.x, player_pos.z, rad_a, 0.16 + float(lv_a) * 0.04) > 0.0:
+				var g_a: float = roundf((4500.0 + float(lv_a) * 5000.0) * (1.0 + float(upg.get("biggerArea", 0)) * 0.2))
+				_add_grains_removed(g_a)
+				_spawn_grain_pop(g_a, "⚡", Color(0.49, 0.83, 0.99))
+				_spawn_burst(player_pos.x, _get_height_at(player_pos.x, player_pos.z) + 0.3, player_pos.z, 6, false)
+				_refresh_hud()
+
+	# --- Metal detector (sound only within 5 m)
+	if int(upg.get("detector", 0)) > 0 and not won:
+		var min_d: float = Vector3(nail_pos.x - player_pos.x, nail_pos.y - player_pos.y, nail_pos.z - player_pos.z).length()
+		var near_is_nail: bool = true
+		for c in crates:
+			var cd: float = Vector3(float(c["x"]) - player_pos.x, float(c["y"]) - player_pos.y, float(c["z"]) - player_pos.z).length()
+			if cd < min_d:
+				min_d = cd
+				near_is_nail = false
+		if min_d <= 5.0:
+			beep_acc += dt
+			if beep_acc >= maxf(0.14, min_d * 0.11):
+				beep_acc = 0.0
+				_play_sfx("beep_hi" if near_is_nail else "beep_lo", -6.0)
+		else:
+			beep_acc = 0.0
+
+	# --- Animal breaker projectiles
+	for i in range(projectiles.size() - 1, -1, -1):
+		var p: Dictionary = projectiles[i]
+		p["life"] = float(p["life"]) - dt
+		p["nib"] = float(p["nib"]) + dt
+		var pn: Node3D = p["node"]
+		var pyaw: float = float(p["yaw"])
+		var pspd: float = 6.5 * dt
+		var pp: Vector3 = pn.position
+		pp.x -= sin(pyaw) * pspd
+		pp.z -= cos(pyaw) * pspd
+		pp.y = _get_height_at(pp.x, pp.z) + 0.35
+		pn.position = pp
+		var an: Dictionary = p["animal"]
+		var is_red: bool = bool(p["is_red"])
+		if float(p["nib"]) >= 0.2:
+			p["nib"] = 0.0
+			var r_p: float = _deform_at(pp.x, pp.z, float(an["rad"]) * (1.6 if is_red else 0.72), 0.15)
+			if r_p > 0.0:
+				_add_grains_removed(float(an["eat_gps"]) * 0.2 * (3.0 if is_red else 1.0))
+				_spawn_burst(pp.x, pp.y, pp.z, 3, is_red)
+		if float(p["life"]) <= 0.0 or absf(pp.x) > 30.0 or absf(pp.z) > 30.0:
+			var bx: float = pp.x
+			var bz: float = pp.z
+			var boom_mult: float = (1.0 + float(upg.get("animal_boom", 0)) * 0.25) * (3.0 if is_red else 1.0)
+			_deform_at(bx, bz, float(an["rad"]) * boom_mult * 0.9, 0.38 * (1.8 if is_red else 1.0))
+			var boom_g: float = roundf(float(an["boom"]) * boom_mult)
+			_add_grains_removed(boom_g)
+			_check_crates_hit(bx, bz, float(an["rad"]) * boom_mult)
+			_spawn_burst(bx, _get_height_at(bx, bz) + 0.4, bz, 18 if is_red else 10, true)
+			_play_sfx("boom", -2.0)
+			shake_amt = minf(0.24, shake_amt + (0.2 if is_red else 0.1))
+			_spawn_grain_pop(boom_g, "🔴💥" if is_red else "💥", Color(0.97, 0.44, 0.44) if is_red else Color(0.99, 0.88, 0.28))
+			var c_gain: int = roundi((6.0 if is_red else 2.0) * _coin_mult())
+			money += c_gain
+			total_coins += c_gain
+			pn.queue_free()
+			projectiles.remove_at(i)
+			_mark_meta_dirty()
+			_refresh_hud()
+
+	# --- Buried pickups bob / expose
+	for c in crates:
+		if not c["exposed"]:
+			if _get_height_at(float(c["x"]), float(c["z"])) <= float(c["y"]) + 0.65:
+				c["exposed"] = true
+				c["node"].visible = true
+			else:
+				continue
+		c["phase"] = float(c["phase"]) + dt * 3.0
+		var cn: Node3D = c["node"]
+		cn.rotation.y += dt * 1.4
+		var cpos: Vector3 = cn.position
+		cpos.y = maxf(float(c["y"]), _get_height_at(float(c["x"]), float(c["z"]))) + 0.34 + sin(float(c["phase"])) * 0.1
+		cn.position = cpos
+
+	# --- Popped coins bounce
+	for i in range(popped_coins.size() - 1, -1, -1):
+		var pc: Dictionary = popped_coins[i]
+		pc["life"] = float(pc["life"]) - dt
+		var pcn: MeshInstance3D = pc["node"]
+		if float(pc["life"]) <= 0.0:
+			pcn.queue_free()
+			popped_coins.remove_at(i)
+			continue
+		pc["vy"] = float(pc["vy"]) - 10.0 * dt
+		var pcpos: Vector3 = pcn.position
+		pcpos.y += float(pc["vy"]) * dt
+		pcn.position = pcpos
+		pcn.rotation.y += dt * 11.0
+
+	# --- Woodchip debris particles
+	for i in range(particles.size() - 1, -1, -1):
+		var pt: Dictionary = particles[i]
+		pt["life"] = float(pt["life"]) - dt
+		var pm: MeshInstance3D = pt["node"]
+		if float(pt["life"]) <= 0.0:
+			pm.queue_free()
+			particles.remove_at(i)
+			continue
+		pt["vy"] = float(pt["vy"]) - 11.0 * dt
+		var ppos: Vector3 = pm.position
+		ppos.x += float(pt["vx"]) * dt
+		ppos.y += float(pt["vy"]) * dt
+		ppos.z += float(pt["vz"]) * dt
+		pm.position = ppos
+		pm.rotation.x += float(pt["rx"]) * dt
+		pm.rotation.y += float(pt["ry"]) * dt
+
+	# --- Belt: stops when every unlocked lane is 100% full
+	var open_lane: Variant = _pick_target_lane()
+	var belt_blocked: bool = open_lane == null or not _lane_arrived(open_lane)
+	if dig_belt_kick > 0.0:
+		dig_belt_kick = maxf(0.0, dig_belt_kick - dt * 1.4)
+	if not belt_blocked and pending_belt > 0.0 and model_t - last_belt_spawn >= 0.24:
+		var take: float = maxf(1.0, roundf(minf(pending_belt, maxf(1.0, pending_belt * 0.45))))
+		pending_belt = maxf(0.0, pending_belt - take)
+		_spawn_belt_packet(take)
+		last_belt_spawn = model_t
+	var belt_active: bool = not belt_blocked and (haul_bot_remaining > 0.0 or belt_packets.size() > 0 or dig_belt_kick > 0.05)
+	var belt_speed: float = 0.0
+	if not belt_blocked:
+		belt_speed = (0.95 + dig_belt_kick * 0.35) if belt_active else 0.22
+		var off_v: Vector3 = _belt_surface_mat.uv1_offset
+		off_v.y += dt * belt_speed * 3.8
+		_belt_surface_mat.uv1_offset = off_v
+	_update_belt_visuals()
+	for i in range(belt_packets.size() - 1, -1, -1):
+		var bp: Dictionary = belt_packets[i]
+		if belt_blocked:
+			continue
+		bp["u"] = float(bp["u"]) + dt * belt_speed * 0.42
+		if float(bp["u"]) >= 1.0:
+			var drop_kg: float = maxf(1.0, float(bp["amt"]))
+			var target_ln: Variant = _pick_target_lane()
+			if target_ln == null:
+				bp["u"] = 0.99
+				continue
+			var cap_kg: float = float(_cur_truck()["cap"])
+			var room_kg: float = maxf(0.0, cap_kg - float(target_ln["load_kg"]))
+			var accepted: float = minf(drop_kg, room_kg)
+			var leftover: float = drop_kg - accepted
+			pit_arrived = minf(TOTAL_GRAINS, pit_arrived + accepted)
+			target_ln["load_kg"] = float(target_ln["load_kg"]) + accepted
+			target_ln["pour_stream_timer"] = maxf(float(target_ln["pour_stream_timer"]), 1.45)
+			if leftover > 0.0:
+				pending_belt += leftover
+			if float(target_ln["load_kg"]) >= cap_kg:
+				target_ln["load_kg"] = cap_kg
+				if not target_ln["full_notified"]:
+					target_ln["full_notified"] = true
+					var tr_w: Dictionary = _cur_truck()
+					var rc: int = _full_ready_lanes().size()
+					var wait_total: float = pending_belt
+					for idx2 in range(belt_packets.size()):
+						if idx2 != i:
+							wait_total += float(belt_packets[idx2]["amt"])
+					_play_sfx("coin_big", -4.0)
+					if lang_en:
+						var msg_e: String = str(tr_w["emo"]) + " Lane %d FULL — belt paused!" % (int(target_ln["idx"]) + 1)
+						if wait_total > 0.0:
+							msg_e += " (%s waiting)" % _fmt_mass(wait_total)
+						_show_toast(msg_e, "rare")
+					else:
+						var msg_k: String = str(tr_w["emo"]) + " %d호기 만차! 벨트 정지" % (int(target_ln["idx"]) + 1)
+						if wait_total > 0.0:
+							msg_k += " (남은 %s 대기)" % _fmt_mass(wait_total)
+						else:
+							msg_k += " · %d대 출하 가능" % rc
+						_show_toast(msg_k, "rare")
+			_mark_meta_dirty()
+			belt_packets.remove_at(i)
+			_sync_dump_pile()
+			_refresh_hud()
+	_hopper_ring_mat.albedo_color = Color(0.98, 0.75, 0.14, 0.42 + sin(model_t * 4.0) * 0.28)
+
+	# --- Auto loader bot (5 trips x 2.5t = 12.5t)
+	if haul_bot_remaining > 0.0 and not won and _remaining() > 0.0:
+		haul_bot_node.visible = true
+		hb_beacon.visible = int(floor(model_t * 6.0)) % 2 == 0
+		haul_bot_phase = fmod(haul_bot_phase + dt * 0.46, 1.0)
+		if haul_bot_phase < 0.22:
+			var ph1: float = haul_bot_phase / 0.22
+			haul_bot_node.position = hb_mound_pos
+			haul_bot_node.rotation.y = PI
+			hb_arm.rotation.z = -0.35 + ph1 * 0.18
+			hb_bucket.rotation.z = 0.45 - ph1 * 0.85
+			hb_sand.visible = ph1 > 0.45
+			if ph1 > 0.5 and haul_bot_scoop_tick != 1:
+				haul_bot_scoop_tick = 1
+				_deform_at(hb_mound_pos.x - 3.0, hb_mound_pos.z, 1.8, 0.14)
+				_spawn_burst(hb_mound_pos.x - 2.6, 0.9, hb_mound_pos.z, 8, false)
+		elif haul_bot_phase < 0.52:
+			var ph2: float = (haul_bot_phase - 0.22) / 0.30
+			haul_bot_node.position = hb_mound_pos.lerp(hb_hopper_pos, ph2)
+			haul_bot_node.position.y = sin(model_t * 16.0) * 0.04
+			haul_bot_node.rotation.y = atan2(-(hb_hopper_pos.z - hb_mound_pos.z), hb_hopper_pos.x - hb_mound_pos.x)
+			hb_arm.rotation.z = 0.25
+			hb_bucket.rotation.z = -0.35
+			hb_sand.visible = true
+			haul_bot_scoop_tick = 0
+		elif haul_bot_phase < 0.72:
+			var ph3: float = (haul_bot_phase - 0.52) / 0.20
+			haul_bot_node.position = hb_hopper_pos
+			haul_bot_node.rotation.y = 0.0
+			hb_arm.rotation.z = 0.45 + ph3 * 0.12
+			hb_bucket.rotation.z = -0.35 + ph3 * 1.45
+			hb_sand.visible = ph3 < 0.55
+			if ph3 > 0.45 and haul_bot_scoop_tick != 2:
+				haul_bot_scoop_tick = 2
+				var load_kg: float = minf(haul_bot_remaining, 2500.0)
+				haul_bot_remaining = maxf(0.0, haul_bot_remaining - load_kg)
+				_add_grains_removed(load_kg, true)
+				carried = minf(_carry_cap(), carried)  # haul-bot load goes straight to the belt, not the hand container
+				pending_belt += load_kg
+				poured_total += load_kg
+				_spawn_burst(BELT_INTAKE.x, BELT_INTAKE.y + 1.0, BELT_INTAKE.z, 10, true)
+				_mark_meta_dirty()
+				_refresh_hud()
+		else:
+			var ph4: float = (haul_bot_phase - 0.72) / 0.28
+			haul_bot_node.position = hb_hopper_pos.lerp(hb_mound_pos, ph4)
+			haul_bot_node.position.y = sin(model_t * 16.0) * 0.04
+			haul_bot_node.rotation.y = PI
+			hb_arm.rotation.z = 0.10 * (1.0 - ph4)
+			hb_bucket.rotation.z = 0.55 * (1.0 - ph4)
+			hb_sand.visible = false
+			haul_bot_scoop_tick = 0
+		if haul_bot_remaining <= 0.0:
+			haul_bot_node.visible = false
+			_show_toast(_t("🤖 자동 운반기 12.5t 상차 완료!", "🤖 Auto-Loader finished 12.5t!"), "rare")
+			_refresh_hud()
+	elif haul_bot_node.visible:
+		haul_bot_node.visible = false
+
+	# --- Optional menu blocker (ESC unlocks the mouse)
+	if _modal_any_open:
+		hold_dig = false
+
+	# --- Royal rainbow shimmer for tier 6 clip
+	if tier_idx == 5 and nail_node.visible:
+		var hue: float = fmod(model_t * 0.35, 1.0)
+		_clip_mat.albedo_color = Color.from_hsv(hue, 0.9, 0.62)
+		_clip_glint_mat.albedo_color = Color.from_hsv(fmod(hue + 0.5, 1.0), 0.95, 0.68)
+
+	# --- Convoy trucks
+	var cur_tr: Dictionary = _cur_truck()
+	var wheel_radius: float = maxf(0.4, 0.95 * float(cur_tr["scale"]))
+	for i in range(departing_trucks.size() - 1, -1, -1):
+		var d: Dictionary = departing_trucks[i]
+		d["speed"] = float(d["speed"]) + (11.5 - float(d["speed"])) * (1.0 - exp(-0.52 * dt))
+		var dz: float = float(d["speed"]) * dt
+		var dg: Node3D = d["group"]
+		var dgp: Vector3 = dg.position
+		dgp.z += dz
+		dg.position = dgp
+		d["beacon"].visible = int(floor(model_t * 7.0)) % 2 == 0
+		var rot: float = dz / wheel_radius
+		for wg in d["wheels"]:
+			var wr: Vector3 = wg.rotation
+			wr.x += rot
+			wg.rotation = wr
+		if dg.position.z > DT_Z + 88.0:
+			dg.queue_free()
+			departing_trucks.remove_at(i)
+
+	var gap2: float = _truck_slot_gap()
+	var u_cnt: int = _unlocked_lanes()
+	var any_lane_busy: bool = departing_trucks.size() > 0
+	for li in range(lanes.size()):
+		var ln: Dictionary = lanes[li]
+		if li >= u_cnt:
+			for cc in ln["chute_chips"]:
+				cc["mesh"].visible = false
+			continue
+		var q: Array = ln["queue"]
+		for i in range(q.size()):
+			var tr: Dictionary = q[i]
+			var g: Node3D = tr["group"]
+			var target_z: float = DT_Z - float(i) * gap2
+			var dist: float = target_z - g.position.z
+			if dist > 0.02:
+				var desired: float = minf(6.8, maxf(0.45, dist * 1.45))
+				tr["speed"] = float(tr["speed"]) + (desired - float(tr["speed"])) * (1.0 - exp(-5.0 * dt))
+				var step: float = minf(dist, float(tr["speed"]) * dt)
+				var gp: Vector3 = g.position
+				gp.z += step
+				g.position = gp
+				var rot2: float = step / wheel_radius
+				for wg2 in tr["wheels"]:
+					var wr2: Vector3 = wg2.rotation
+					wr2.x += rot2
+					wg2.rotation = wr2
+				tr["beacon"].visible = int(floor(model_t * 6.0)) % 2 == 0
+				any_lane_busy = true
+			else:
+				var gp2: Vector3 = g.position
+				gp2.z = target_z
+				g.position = gp2
+				tr["speed"] = 0.0
+				if i == 0:
+					var is_full: bool = float(ln["load_kg"]) >= float(cur_tr["cap"])
+					if is_full:
+						tr["beacon"].visible = int(floor(model_t * 6.0)) % 2 == 0
+					else:
+						tr["beacon"].visible = belt_active and int(floor(model_t * 4.0)) % 2 == 0
+				else:
+					tr["beacon"].visible = false
+
+		# smooth rising woodchip pile inside the active truck
+		var l_gap: float = float(ln["load_kg"]) - float(ln["visual_load_kg"])
+		if absf(l_gap) > 0.05:
+			var dlt: float = l_gap * (1.0 - exp(-3.4 * dt))
+			ln["visual_load_kg"] = float(ln["visual_load_kg"]) + dlt
+			if absf(float(ln["load_kg"]) - float(ln["visual_load_kg"])) < 0.15:
+				ln["visual_load_kg"] = ln["load_kg"]
+			if q.size() > 0:
+				_apply_truck_load_visual(q[0], clampf(float(ln["visual_load_kg"]) / float(cur_tr["cap"]), 0.0, 1.0), float(ln["flatness"]))
+		if float(ln["pour_stream_timer"]) > 0.0:
+			ln["pour_stream_timer"] = maxf(0.0, float(ln["pour_stream_timer"]) - dt)
+		var ln_pouring: bool = float(ln["pour_stream_timer"]) > 0.0 or absf(l_gap) > 0.35
+		if ln_pouring:
+			any_lane_busy = true
+
+		# overhead one-shot leveling scraper bar (sweeps back -> front once on 100% FULL)
+		var ln_full: bool = float(ln["load_kg"]) >= float(cur_tr["cap"]) - 0.01
+		if not ln_full:
+			ln["level_done"] = false
+			ln["level_sweep"] = -1.0
+			ln["flatness"] = 0.0
+		elif not ln["level_done"] and float(ln["level_sweep"]) < 0.0 and _lane_arrived(ln) and float(ln["visual_load_kg"]) >= float(cur_tr["cap"]) * 0.96:
+			ln["level_sweep"] = 0.0
+		var carriage: Node3D = ln["carriage"]
+		var blade: Node3D = ln["blade"]
+		var sc_t: float = float(cur_tr["scale"])
+		var load_frac: float = clampf(float(ln["visual_load_kg"]) / float(cur_tr["cap"]), 0.0, 1.0)
+		var rim_top_y: float = (BED_BASE_Y + 0.14 + load_frac * (BED_H - 0.18)) * sc_t
+		if float(ln["level_sweep"]) >= 0.0:
+			ln["level_sweep"] = minf(1.0, float(ln["level_sweep"]) + dt * 0.58)
+			var sw: float = float(ln["level_sweep"])
+			var ease: float = (2.0 * sw * sw) if sw < 0.5 else (1.0 - pow(-2.0 * sw + 2.0, 2.0) / 2.0)
+			var lev_z: float = -3.7 + ease * 7.4
+			var cp: Vector3 = carriage.position
+			cp.z += (lev_z - cp.z) * (1.0 - exp(-12.0 * dt))
+			carriage.position = cp
+			var bp2: Vector3 = blade.position
+			bp2.y += (rim_top_y - bp2.y) * (1.0 - exp(-10.0 * dt))
+			blade.position = bp2
+			ln["flatness"] = minf(1.0, maxf(float(ln["flatness"]), ease * 1.08))
+			if q.size() > 0:
+				_apply_truck_load_visual(q[0], load_frac, float(ln["flatness"]))
+			any_lane_busy = true
+			if sw >= 1.0:
+				ln["level_sweep"] = -1.0
+				ln["level_done"] = true
+				ln["flatness"] = 1.0
+				if q.size() > 0:
+					_apply_truck_load_visual(q[0], load_frac, 1.0)
+		else:
+			var cp2: Vector3 = carriage.position
+			cp2.z += (-3.85 - cp2.z) * (1.0 - exp(-3.5 * dt))
+			carriage.position = cp2
+			var park_y: float = maxf(rim_top_y + 0.65, (BED_BASE_Y + BED_H + 0.5) * sc_t)
+			var bp3: Vector3 = blade.position
+			bp3.y += (park_y - bp3.y) * (1.0 - exp(-4.0 * dt))
+			blade.position = bp3
+
+		# falling woodchip cascade from chute into the truck bed
+		var start_x: float = 53.2 if li == 0 else float(ln["x"])
+		var start_y: float = 9.45 if li == 0 else 8.15
+		var chips: Array = ln["chute_chips"]
+		var bed_target_y: float = BED_BASE_Y + 0.3 + load_frac * (BED_H - 0.15)
+		for ci in range(chips.size()):
+			var cc2: Dictionary = chips[ci]
+			var cm: MeshInstance3D = cc2["mesh"]
+			if not ln_pouring:
+				cm.visible = false
+				continue
+			cc2["p"] = fmod(float(cc2["p"]) + dt * float(cc2["spd"]), 1.0)
+			var u2: float = float(cc2["p"])
+			cm.visible = true
+			cm.position = Vector3(
+				start_x + u2 * (float(ln["x"]) - start_x) + float(cc2["ox"]) * (0.35 + u2 * 0.65),
+				start_y - (u2 * u2) * (start_y - bed_target_y),
+				DT_Z + float(cc2["oz"]) * (0.35 + u2 * 0.65)
+			)
+			cm.rotation = Vector3(model_t * 7.0 + float(ci), model_t * 5.0 + float(ci) * 0.7, model_t * 6.0)
+
+	# --- Final 100t helper beacon ring around the buried clip
+	if not won and not nail_exposed and _remaining() <= 100000.0:
+		_beacon_ring.visible = true
+		_beacon_ring.position = Vector3(nail_pos.x, _get_height_at(nail_pos.x, nail_pos.z) + 0.14, nail_pos.z)
+		var bs: float = 1.0 + sin(model_t * 6.0) * 0.25
+		_beacon_ring.scale = Vector3(bs, 1.0, bs)
+	else:
+		_beacon_ring.visible = false
+
+	# --- First-person viewmodel animation (SubViewport layer)
+	var bob: float = (sin(model_t * 10.0) * 0.032) if moving else (sin(model_t * 2.0) * 0.01)
+	if swing_anim > 0.0:
+		swing_anim = maxf(0.0, swing_anim - dt * 5.2)
+	var c_idx: int = container_idx
+	var is_cart: bool = c_idx > 0
+	var dip: float = sin(swing_anim * PI) * 0.14
+	var swing_rot: float = -sin(swing_anim * PI) * 0.52
+	var sweep: float = sin(swing_anim * PI) * (0.26 if is_cart else 0.16)
+	vm_tool_pivot.position = Vector3(0.46 - sweep, -0.38 + bob - dip, -0.74)
+	vm_tool_pivot.rotation = Vector3(swing_rot, sweep * 1.1, sweep * 0.55)
+	if c_idx == 0:
+		vm_cont_pivot.position = Vector3(-0.42, -0.42 + bob * 0.55, -0.76)
+		vm_cont_pivot.rotation = Vector3(0.06, 0.0, sin(swing_anim * PI) * 0.04)
+	elif c_idx == 1:
+		var rx1: float = 0.02 + (sin(model_t * 10.0) * 0.018 if moving else 0.0)
+		var rz1: float = (cos(model_t * 5.0) * 0.014) if moving else 0.0
+		vm_cont_pivot.position = Vector3(0.0, -0.58 + bob * 0.40, -1.08)
+		vm_cont_pivot.rotation = Vector3(rx1, 0.0, rz1)
+	else:
+		var rx2: float = 0.02 + (sin(model_t * 9.0) * 0.014 if moving else 0.0)
+		var rz2: float = (cos(model_t * 4.5) * 0.010) if moving else 0.0
+		vm_cont_pivot.position = Vector3(0.0, -0.60 + bob * 0.32, -1.16)
+		vm_cont_pivot.rotation = Vector3(rx2, 0.0, rz2)
+	var spin_speed: float = 18.0 if (hold_dig or auto_on) else 2.2
+	for sp in vm_spinners:
+		var sr: Vector3 = sp.rotation
+		sr.z += dt * spin_speed
+		sp.rotation = sr
+	if moving:
+		for wh in vm_wheels:
+			var wr3: Vector3 = wh.rotation
+			wr3.x -= dt * 8.5
+			wh.rotation = wr3
+	if vm_fill_mesh != null:
+		var cap_v: float = maxf(1.0, _carry_cap())
+		var fill_frac: float = clampf(carried / cap_v, 0.0, 1.0)
+		vm_fill_mesh.visible = fill_frac > 0.002
+		if vm_fill_mesh.visible:
+			var s_y: float = maxf(0.05, fill_frac)
+			vm_fill_mesh.scale = Vector3(1.0, s_y, 1.0)
+			var fp: Vector3 = vm_fill_mesh.position
+			fp.y = vm_fill_base_y + (vm_fill_max_h * s_y) * 0.5
+			vm_fill_mesh.position = fp
+
+	# --- HUD refresh (throttled, plus immediate refreshes happen after events)
+	_hud_acc += dt
+	if _hud_acc >= 0.08:
+		_hud_acc = 0.0
+		_refresh_hud()
+
+
+func _update_belt_visuals() -> void:
+	var spans: Array = []
+	for bp in belt_packets:
+		var u: float = float(bp["u"])
+		var h: float = _belt_span_half(float(bp["amt"]))
+		spans.append(Vector2(maxf(0.0, u - h), minf(1.0, u + h)))
+	if pending_belt > 0.0:
+		var plen: float = clampf(_belt_span_half(pending_belt) * 1.4, 0.025, 0.28)
+		spans.append(Vector2(0.0, plen))
+	spans.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+	var merged: Array = []
+	for s in spans:
+		if merged.is_empty() or s.x > merged[merged.size() - 1].y + 0.025:
+			merged.append(s)
+		else:
+			if s.y > merged[merged.size() - 1].y:
+				var mv: Vector2 = merged[merged.size() - 1]
+				mv.y = s.y
+				merged[merged.size() - 1] = mv
+	var count: int = mini(MAX_BELT_SEGS, merged.size())
+	for i in range(MAX_BELT_SEGS):
+		var seg: MeshInstance3D = _belt_segs[i]
+		if i < count:
+			var s2: Vector2 = merged[i]
+			var seg_len: float = maxf(0.05, (s2.y - s2.x) * belt_len)
+			var mid_u: float = (s2.x + s2.y) * 0.5
+			seg.visible = true
+			seg.scale = Vector3(1.0, 1.0, seg_len)
+			seg.position = Vector3(0.0, 0.23, belt_len * 0.5 - mid_u * belt_len)
+		else:
+			seg.visible = false
