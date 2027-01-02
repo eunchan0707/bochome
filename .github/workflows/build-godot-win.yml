@@ -6,6 +6,9 @@ on:
     paths:
       - 'steam-godot/**'
 
+permissions:
+  contents: write
+
 jobs:
   export-windows:
     runs-on: ubuntu-latest
@@ -31,8 +34,13 @@ jobs:
           mkdir -p steam-godot/build
           godot --headless --path steam-godot --export-release "Windows Desktop" "$GITHUB_WORKSPACE/steam-godot/build/OneBillionWoodchips.exe"
 
-      - name: Show build output
-        run: ls -la steam-godot/build
+      - name: Publish to rolling release (woodchips-latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: woodchips-latest
+          name: 10억 톤 우드칩빼서 클립찾기 (최신 자동 업데이트)
+          make_latest: "true"
+          files: steam-godot/build/OneBillionWoodchips.exe
 
       - name: Upload Windows EXE artifact
         uses: actions/upload-artifact@v4
