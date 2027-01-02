@@ -127,18 +127,57 @@ const CHUTE_START_Y: float = 10.95
 const CYCLONE_POS := Vector3(30.0, 0.0, 16.0)
 const CYCLONE_INTAKE := Vector3(26.8, 6.6, 16.0)
 const CYCLONE_SPOUT_Y: float = 2.5
-const HOSE_MAX_LEN: float = 50.0
-const HOSE_SEGS: int = 26
+const HOSE_MAX_LEN: float = 80.0
+# Single continuous smooth extruded hose tube (ONE ArrayMesh, 1 draw call): 36 spline stations x 12
+# radial sides, built with a parallel-transport (Bishop) frame along the tangent -> zero twists,
+# zero gaps, zero floating domino cylinders.
+const HOSE_STATIONS: int = 36
+const HOSE_RADIAL: int = 12
+const HOSE_R_HAND: float = 0.070     # hose radius at the handheld vacuum nozzle coupling
+const HOSE_R_TANK: float = 0.150     # hose radius at the cyclone intake flange
+const HOSE_MIN_CLEAR: float = 0.16   # never slices into the woodchip pile (m above terrain)
+# Rear hose port of the handheld vacuum canister in viewmodel tool-model space (VacCanister front collar)
+const HOSE_HAND_LOCAL := Vector3(0.17, -0.11, -0.145)
+# Hand tools (막삽/각삽/푸셔) only load the carrier when the player stands within this horizontal range of it
+const HAND_LOAD_MAX_DIST: float = 8.0
 # --- Fixed flat-concrete waiting slots for the autonomous tracked carriers around the pile foot
 #     (>= 2.6 m apart, dedicated non-overlapping direct lanes to each carrier's own hopper)
 const CARRIER_SLOTS := [Vector3(16.0, 0.0, 36.0), Vector3(28.0, 0.0, 30.0), Vector3(34.0, 0.0, 24.0)]
-# --- Live 4-channel 220-inch CCTV monitor (4.46 m x 3.36 m, 2x2 quadrants 2.18 m x 1.63 m each)
-#     watching the 3 horizontal one-way drive-through lanes and the 90° head transfer chutes.
+# --- GIANT wall-mounted 2x2 4-channel CCTV Jumbotron (田) filling the empty upper EAST back wall
+#     above the 3 exit shutters: ~84 m x ~30 m total, 2x2 quadrants of 40.5 m x 13.5 m (3:1). Flush on the
+#     inner east wall face (x = 99.6), facing -X straight toward the woodchip mountain. Each quadrant
+#     shows a live 576x192 SubViewport (1:1 with the 3:1 quad -> zero stretching, zero mirroring).
+const CCTV_JUM_X: float = 99.26     # wall mount plane (front face ~x = 99.02, cabinet back flush at 99.6)
+const CCTV_JUM_Z: float = -30.0     # covers z = -71.9 .. +11.9 above the 3 shutters (z = -58 / -40 / -22)
+const CCTV_JUM_Y: float = 29.0      # covers y = 14.1 .. 43.9 (above gate tops 11.85, below roof truss 50.9)
+const CCTV_QUAD_W: float = 40.5
+const CCTV_QUAD_H: float = 13.5
+const CCTV_QUAD_GAP: float = 0.6
+const CCTV_BEZEL: float = 1.1
+const CCTV_VP_SIZE := Vector2i(576, 192)
 const CCTV_SPECS := [
-	{"name": "CH1 TOP", "pos": Vector3(66.0, 27.0, 4.0), "look": Vector3(66.0, 3.0, -42.0), "fov": 64.0, "mount": "ceil"},
-	{"name": "CH2 BED", "pos": Vector3(89.0, 7.8, -6.5), "look": Vector3(89.0, 3.6, -22.0), "fov": 46.0, "mount": "ceil"},
-	{"name": "CH3 BAY", "pos": Vector3(60.0, 6.6, -30.5), "look": Vector3(71.0, 2.6, -41.0), "fov": 54.0, "mount": "pole"},
-	{"name": "CH4 CHUTE", "pos": Vector3(45.4, 12.8, -51.6), "look": Vector3(50.3, 10.2, -58.0), "fov": 42.0, "mount": "ceil"}
+	# CH1 (top-left): 90° rotated overview matching the player's view orientation — top-down so the 3
+	# horizontal roads run left-right, the 3 parallel conveyors run vertically, the 3 trucks sit on their bays.
+	{"name": "CH1", "ko": "CH1 · 공장 전체 오버뷰 (90° 회전 완료!)", "en": "CH1 · Factory Overview (rotated 90°)",
+		"cap_ko": "내 시점과 동일 방향: 가로 도로 3줄 + 평행 3줄 벨트 + 트럭 3대 한눈에", "cap_en": "Player-aligned view: 3 horizontal roads + 3 parallel belts + 3 trucks at a glance",
+		"pos": Vector3(66.0, 45.0, -27.0), "look": Vector3(66.0, 0.0, -27.0), "up": Vector3(0.0, 0.0, -1.0),
+		"fov": 80.0, "ortho": 82.0, "rot": 90.0, "dyn": ""},
+	# CH2 (top-right): close-up side view of the truck bed loading under lane 1's 90° head chute.
+	{"name": "CH2", "ko": "CH2 · 트럭 적재함 클로즈업", "en": "CH2 · Truck Bed Close-up",
+		"cap_ko": "트럭 위 측면 — 벨트 배출구에서 우드칩 쏟아지며 차오르는 높이 확인", "cap_en": "Side view — watch woodchips pour in from the chute and fill the bed",
+		"pos": Vector3(50.0, 6.5, -44.0), "look": Vector3(50.0, 5.0, -58.0), "up": Vector3.UP,
+		"fov": 40.0, "ortho": 0.0, "rot": 0.0, "dyn": "bed"},
+	# CH3 (bottom-left): exit shutter gate view — full trucks pulling straight out through the east shutters.
+	{"name": "CH3", "ko": "CH3 · 출하 게이트 출발 화면", "en": "CH3 · Exit Gate Dispatch",
+		"cap_ko": "출구 게이트 앞쪽 — 만차 트럭이 오른쪽 셔터로 출발하는 장면", "cap_en": "In front of the exit gates — loaded trucks pull straight out east",
+		"pos": Vector3(76.0, 8.0, -40.0), "look": Vector3(100.0, 3.4, -40.0), "up": Vector3.UP,
+		"fov": 46.0, "ortho": 0.0, "rot": 0.0, "dyn": ""},
+	# CH4 (bottom-right): woodchip mountain full overview — 44 m pile + player working + smooth continuous
+	# 80 m hose + fixed cyclone tank.
+	{"name": "CH4", "ko": "CH4 · 우드칩 산 전체 뷰 (신규 확정!)", "en": "CH4 · Woodchip Mountain Overview",
+		"cap_ko": "높은 대각선 — 44m 산 전체 + 작업자 + 매끈한 80m 연속 호스 + 싸이클론", "cap_en": "High diagonal — 44 m pile + worker + smooth 80 m hose + cyclone",
+		"pos": Vector3(56.0, 30.0, 58.0), "look": Vector3(-12.0, 12.0, 6.0), "up": Vector3.UP,
+		"fov": 52.0, "ortho": 0.0, "rot": 0.0, "dyn": ""}
 ]
 const DT_Z: float = 4.5
 const TRUCK_BAY_Z: float = -58.0
@@ -291,6 +330,7 @@ var beep_acc: float = 0.0
 var _full_toast_cd: float = 0.0
 var _restore_cd: float = 0.0
 var _wait_carrier_cd: float = 0.0
+var _far_carrier_cd: float = 0.0
 
 # belt (per-lane packet streams live inside each lanes[i] dictionary: "pending", "packets", "kick")
 var belt_len: float = 26.2
@@ -462,17 +502,27 @@ var machines: Array = []
 var _terrain_b64: String = ""
 var _hud_acc: float = 0.0
 var _crosshair_hit_prev: bool = false
-# --- live 4-channel 220-inch CCTV monitor
+# --- live 4-channel giant wall Jumbotron CCTV
 var _cctv_vps: Array = []
 var _cctv_cams: Array = []
 var _cctv_env: Environment
-var _cctv_rec_mat: StandardMaterial3D
+var _cctv_rec_labels: Array = []
+var _cctv_title_labels: Array = []
+var _cctv_cap_labels: Array = []
+var _cctv_lang_en: bool = false
 var _cctv_next: int = 0
 var _cctv_frame: int = 0
-# --- fixed cyclone vacuum system + flexible wavy hose
+# --- fixed cyclone vacuum system + single continuous smooth hose tube (ArrayMesh)
 var _cyc_node: Node3D
 var _hose_root: Node3D
-var _hose_segs: Array = []
+var _hose_mi: MeshInstance3D
+var _hose_am: ArrayMesh
+var _hose_mat: Material
+var _hose_pts: Array = []
+var _hose_anchor_a := Vector3.ZERO
+var _hose_anchor_b := Vector3.ZERO
+var _hose_len: float = 0.0
+var _hose_over: bool = false
 var _spout_chips: Array = []
 var _hose_warn_cd: float = 0.0
 var _vac_sucking: bool = false
@@ -1862,7 +1912,25 @@ func _add_conveyor_machine(idx: int, lane_x: float, intake: Vector3, exit: Vecto
 	add_child(legs_root)
 	var bdir := Vector3(exit.x - intake.x, 0.0, exit.z - intake.z).normalized()
 	var bperp := Vector3(-bdir.z, 0.0, bdir.x)
-	for u in [0.14, 0.32, 0.50, 0.68, 0.86]:
+	# Keep every A-frame support leg OUT of the 3 horizontal truck roads (road band + 0.9 m margin) so
+	# the 3 parallel conveyor lines cross over the one-way drive-through lanes cleanly — zero pillars
+	# standing in any driving lane and zero awkward overlap with trucks or neighbour belts.
+	var leg_us: Array = [0.10, 0.22, 0.34, 0.46, 0.58, 0.70, 0.82, 0.895, 0.94]
+	var chosen_us: Array = []
+	var last_u: float = -1.0
+	for cu_v in leg_us:
+		var cu: float = float(cu_v)
+		var zc_leg: float = lerpf(intake.z, exit.z, cu)
+		var safe_leg: bool = true
+		for rz_l in LANE_ROAD_Z:
+			if absf(zc_leg - float(rz_l)) < ROAD_HALF_W + 0.9:
+				safe_leg = false
+				break
+		if safe_leg and (last_u < 0.0 or cu - last_u >= 0.11):
+			chosen_us.append(cu)
+			last_u = cu
+	for u_v in chosen_us:
+		var u: float = float(u_v)
 		var p: Vector3 = intake.lerp(exit, u)
 		# leg frame straddles the belt PERPENDICULAR to the conveyor run
 		var lf := Node3D.new()
@@ -4287,11 +4355,31 @@ func _carrier_count() -> int:
 
 
 func _first_parked_carrier() -> int:
+	# The parked carrier that currently owns the player's carried load:
+	#  - with the fixed cyclone air vacuum equipped: the carrier parked directly under the cyclone spout;
+	#  - otherwise: the parked carrier NEAREST to the player (natural "walk up to the carrier beside you").
 	var n: int = mini(_carrier_count(), shuttles.size())
+	if _manual_weapon_index() == 2:
+		for si in range(n):
+			if str(shuttles[si]["state"]) == "parked":
+				var sn_v: Node3D = shuttles[si]["node"]
+				if Vector2(sn_v.position.x - CYCLONE_POS.x, sn_v.position.z - CYCLONE_POS.z).length() < 0.9:
+					return si
+		for si in range(n):
+			if str(shuttles[si]["state"]) == "parked":
+				return si
+		return -1
+	var best: int = -1
+	var best_d: float = 1.0e18
 	for si in range(n):
-		if str(shuttles[si]["state"]) == "parked":
-			return si
-	return -1
+		if str(shuttles[si]["state"]) != "parked":
+			continue
+		var sp: Vector3 = (shuttles[si]["node"] as Node3D).position
+		var dd: float = Vector2(sp.x - player_pos.x, sp.z - player_pos.z).length_squared()
+		if dd < best_d:
+			best_d = dd
+			best = si
+	return best
 
 
 func _carrier_hauling() -> bool:
@@ -4615,6 +4703,43 @@ func _steer_carrier_toward(sh: Dictionary, tx: float, tz: float, dt: float) -> v
 		sh["yaw"] = lerp_angle(float(sh.get("yaw", 0.0)), atan2(dx, dz), 1.0 - exp(-2.2 * dt))
 
 
+func _drive_carrier(sh: Dictionary, tx: float, tz: float, speed: float, dt: float, stop_r: float) -> bool:
+	# Natural tracked-carrier driving (NO sideways crab-sliding): the carrier FIRST turns smoothly on
+	# its tracks toward the target heading (bounded turn rate), and only then drives FORWARD along its
+	# own local +Z heading. While the heading error is large it pivots in place instead of sliding.
+	var sn: Node3D = sh["node"]
+	var dx: float = tx - sn.position.x
+	var dz: float = tz - sn.position.z
+	var d: float = sqrt(dx * dx + dz * dz)
+	if d <= stop_r:
+		return true
+	var want: float = atan2(dx, dz)
+	var yaw_c: float = float(sh.get("yaw", 0.0))
+	var err: float = wrapf(want - yaw_c, -PI, PI)
+	var max_turn: float = 1.9 * dt
+	var turned: float = clampf(err, -max_turn, max_turn)
+	yaw_c = wrapf(yaw_c + turned, -PI, PI)
+	sh["yaw"] = yaw_c
+	err = wrapf(want - yaw_c, -PI, PI)
+	var align: float = cos(err)
+	if align < 0.35:
+		# still turning around: pivot on the tracks, zero forward displacement
+		return false
+	var step: float = minf(speed * dt * align, d)
+	var fwd := Vector3(sin(yaw_c), 0.0, cos(yaw_c))
+	var arrived: bool = (d - step) <= stop_r
+	if arrived:
+		sn.position = Vector3(tx, sn.position.y, tz)
+	else:
+		sn.position = Vector3(sn.position.x + fwd.x * step, sn.position.y, sn.position.z + fwd.z * step)
+	for wg in sh["wheels"]:
+		var wn: Node3D = wg
+		var wr: Vector3 = wn.rotation
+		wr.x += step / 0.30
+		wn.rotation = wr
+	return arrived
+
+
 func _update_shuttle(dt: float) -> void:
 	if shuttles.is_empty():
 		return
@@ -4665,16 +4790,14 @@ func _update_shuttle(dt: float) -> void:
 				sh["home"] = home_v
 				var node_flat := Vector2(sn.position.x, sn.position.z)
 				if node_flat.distance_to(Vector2(home_v.x, home_v.z)) > 0.30:
-					_steer_carrier_toward(sh, home_v.x, home_v.z, dt)
-					_mover_toward(sn, home_v, 3.2, dt, 0.28, sh["wheels"])
+					_drive_carrier(sh, home_v.x, home_v.z, 3.2, dt, 0.28)
 				else:
-					# resting carrier: face the woodchip pile calmly
+					# resting carrier: face the woodchip pile calmly (pivot in place only)
 					sh["yaw"] = lerp_angle(float(sh["yaw"]), atan2(-18.0 - sn.position.x, 0.0 - sn.position.z), 1.0 - exp(-1.5 * dt))
 		elif state == "to_hopper":
-			# gentle straight run to THIS carrier's own hopper drop spot (4.5 m/s)
+			# natural tracked drive: turn smoothly toward the hopper FIRST, then pull forward along heading
 			var dtgt: Vector3 = sh["drop_target"]
-			_steer_carrier_toward(sh, dtgt.x, dtgt.z, dt)
-			var arrived_t: bool = _mover_toward(sn, dtgt, 4.5, dt, 0.35, sh["wheels"])
+			var arrived_t: bool = _drive_carrier(sh, dtgt.x, dtgt.z, 4.5, dt, 0.35)
 			if arrived_t:
 				sh["state"] = "dumping"
 				sh["dump_t"] = 0.0
@@ -4709,10 +4832,9 @@ func _update_shuttle(dt: float) -> void:
 				sh["state"] = "returning"
 				sh["feeding"] = false
 		elif state == "returning":
-			# calmly rolls straight back to its fixed waiting spot (4.6 m/s)
+			# turn toward the waiting spot first, then drive FORWARD back to it (4.6 m/s)
 			var home_r: Vector3 = sh["home"]
-			_steer_carrier_toward(sh, home_r.x, home_r.z, dt)
-			var arrived_r: bool = _mover_toward(sn, home_r, 4.6, dt, 0.35, sh["wheels"])
+			var arrived_r: bool = _drive_carrier(sh, home_r.x, home_r.z, 4.6, dt, 0.35)
 			if arrived_r:
 				sh["state"] = "parked"
 		# sluggish, natural pitch/roll hugging of the woodchip slope (4-point terrain sampling)
@@ -4770,6 +4892,39 @@ func _notify_wait_carrier() -> void:
 		return
 	_wait_carrier_cd = 1.6
 	_show_toast(_t("🚚 캐리어 복귀 대기 중...", "🚚 Waiting for carrier..."), "")
+
+
+func _nearest_parked_carrier_dist() -> float:
+	# Horizontal distance from the player to the closest idle (parked) autonomous carrier.
+	var n: int = mini(_carrier_count(), shuttles.size())
+	var best: float = 1.0e18
+	for si in range(n):
+		if str(shuttles[si]["state"]) != "parked":
+			continue
+		var p: Vector3 = (shuttles[si]["node"] as Node3D).position
+		var dd: float = Vector2(p.x - player_pos.x, p.z - player_pos.z).length()
+		if dd < best:
+			best = dd
+	return best
+
+
+func _hand_tool_dig_blocked() -> bool:
+	# NO "bluetooth" loading: with an autonomous carrier fleet (container_idx >= 2) the hand tools
+	# (기본 막삽 / 각삽 / 와이드 푸셔 — NOT the cyclone 공기 흡입기) only accept a load when the
+	# player stands within HAND_LOAD_MAX_DIST (8.0 m horizontal) of a parked idle carrier.
+	# The 80 m air-vacuum hose keeps working from anywhere on the mountain (handled separately).
+	if container_idx < 2:
+		return false
+	if _manual_weapon_index() == 2:
+		return false
+	return _nearest_parked_carrier_dist() > HAND_LOAD_MAX_DIST
+
+
+func _notify_carrier_too_far() -> void:
+	if _far_carrier_cd > 0.0:
+		return
+	_far_carrier_cd = 1.6
+	_show_toast(_t("🚚 캐리어 가까이(8m 이내)에서 담거나 공기 흡입기를 쓰세요!", "🚚 Stay within 8m of the carrier, or use the Air Vacuum!"), "")
 
 
 # ---------------------------------------------------------------------------
@@ -5403,10 +5558,19 @@ func _mk_button(parent: Control, text: String, font_size: int) -> Button:
 	return b
 
 
-func _build_ui() -> void:
+func _ui_font() -> SystemFont:
+	# Shared Korean-capable system font (also used by the CCTV feed header/caption overlays, which are
+	# built before _build_ui runs).
+	if _font != null:
+		return _font
 	_font = SystemFont.new()
 	_font.font_names = PackedStringArray(["Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "NanumGothic", "Noto Sans CJK KR", "Arial Unicode MS", "DejaVu Sans"])
 	_font.allow_system_fallback = true
+	return _font
+
+
+func _build_ui() -> void:
+	_font = _ui_font()
 	var ui_theme := Theme.new()
 	ui_theme.default_font = _font
 	ui_theme.default_font_size = 18
@@ -6570,6 +6734,9 @@ func _perform_dig(wx: float, wz: float, wy: float, mult: float, show_pop: bool) 
 	if _autonomous_dig_blocked():
 		_notify_wait_carrier()
 		return
+	if _hand_tool_dig_blocked():
+		_notify_carrier_too_far()
+		return
 	if _is_carry_full():
 		_notify_carry_full()
 		return
@@ -7635,6 +7802,8 @@ func _process(delta: float) -> void:
 		_full_toast_cd -= dt
 	if _wait_carrier_cd > 0.0:
 		_wait_carrier_cd -= dt
+	if _far_carrier_cd > 0.0:
+		_far_carrier_cd -= dt
 
 	# debounced saves
 	if _meta_save_timer > 0.0:
@@ -7664,9 +7833,8 @@ func _process(delta: float) -> void:
 	_update_shuttle(dt)
 	# --- Autonomous heavy equipment (weapon_idx >= 3): excavators + wheel loader work the pile on their own
 	_update_machines(dt)
-	# --- Live 4-channel CCTV monitor feeds (staggered 1 channel/frame) + cyclone vacuum hose / spout
+	# --- Live 4-channel wall Jumbotron CCTV feeds (staggered 1 channel/frame)
 	_update_cctv(dt)
-	_update_vacuum_system(dt)
 
 	# slow realistic woodchip slumping
 	if slump_timer > 0.0:
@@ -7695,10 +7863,12 @@ func _process(delta: float) -> void:
 		var spd_c: float = 38.0 * dt
 		_move_with_cliff_barrier(-sin(yaw) * spd_c, -cos(yaw) * spd_c, -92.0, 94.0, -74.0, 74.0)
 		var ch_rad: float = 2.0 + float(upg.get("charge_cd", 0)) * 0.25
-		if not _is_carry_full() and not _autonomous_dig_blocked() and _deform_at(player_pos.x, player_pos.z, ch_rad, 0.42) > 0.0:
+		if not _is_carry_full() and not _autonomous_dig_blocked() and not _hand_tool_dig_blocked() and _deform_at(player_pos.x, player_pos.z, ch_rad, 0.42) > 0.0:
 			_add_grains_removed(roundf(500000.0 * dt / 0.48))
 			_spawn_burst(player_pos.x, _get_height_at(player_pos.x, player_pos.z) + 0.5, player_pos.z, 3, true)
 			_check_crates_hit(player_pos.x, player_pos.z, ch_rad)
+		elif _hand_tool_dig_blocked():
+			_notify_carrier_too_far()
 		elif _is_carry_full():
 			_notify_carry_full()
 	elif moving:
@@ -7747,6 +7917,9 @@ func _process(delta: float) -> void:
 		if holding and _autonomous_dig_blocked():
 			_notify_wait_carrier()
 			dig_accum = 0.0
+		elif holding and _hand_tool_dig_blocked():
+			_notify_carrier_too_far()
+			dig_accum = 0.0
 		elif holding:
 			dig_accum += dt
 			var gps: float = _hold_gps()
@@ -7777,7 +7950,7 @@ func _process(delta: float) -> void:
 			aura_timer = 5.0
 			var lv_a: int = int(upg.get("aura", 0))
 			var rad_a: float = 2.6 + float(lv_a) * 0.55
-			if not _is_carry_full() and not _autonomous_dig_blocked() and _deform_at(player_pos.x, player_pos.z, rad_a, 0.16 + float(lv_a) * 0.04) > 0.0:
+			if not _is_carry_full() and not _autonomous_dig_blocked() and not _hand_tool_dig_blocked() and _deform_at(player_pos.x, player_pos.z, rad_a, 0.16 + float(lv_a) * 0.04) > 0.0:
 				var g_a: float = roundf((4500.0 + float(lv_a) * 5000.0) * (1.0 + float(upg.get("biggerArea", 0)) * 0.2))
 				_add_grains_removed(g_a)
 				_spawn_grain_pop(g_a, "⚡", Color(0.49, 0.83, 0.99))
@@ -8279,6 +8452,10 @@ func _process(delta: float) -> void:
 			fp.y = vm_fill_base_y + (vm_fill_max_h * s_y) * 0.5
 			vm_fill_mesh.position = fp
 
+	# --- cyclone vacuum hose (single continuous tube) + spout: updated AFTER the camera + viewmodel
+	#     pose for this frame so the hose start stays welded to the handheld nozzle coupling
+	_update_vacuum_system(dt)
+
 	# --- Photoreal atmosphere FX: dust motes follow player, hopper dust, motion blur
 	_update_atmosphere_fx(dt)
 	_update_motion_blur(dt, moving)
@@ -8293,45 +8470,32 @@ func _process(delta: float) -> void:
 
 
 # ---------------------------------------------------------------------------
-#  LIVE 4-CHANNEL 220-INCH CCTV MONITOR (4.46 m x 3.36 m, 512x384 SubViewport per channel)
+#  GIANT WALL-MOUNTED 2x2 4-CHANNEL CCTV JUMBOTRON (田) — EAST BACK WALL
 # ---------------------------------------------------------------------------
-func _add_cctv_housing(pos: Vector3, look: Vector3, mount: String, idx: int) -> void:
-	var body_m: Material = _std(Color(0.86, 0.89, 0.92), 0.35, 0.42)
-	var dark_m: Material = _std(Color(0.11, 0.15, 0.22), 0.7, 0.32)
-	var lens_m: Material = _std(Color(0.03, 0.045, 0.08), 0.92, 0.10)
-	var led_m: Material = _unshaded(Color(0.95, 0.25, 0.2))
-	var mount_m: Material = _std(Color(0.26, 0.32, 0.38), 0.65, 0.42)
-	var dirv: Vector3 = (look - pos).normalized()
-	var head := Node3D.new()
-	head.name = "CCTVCamera%d" % idx
-	add_child(head)
-	var back: Vector3 = pos - dirv * 0.48
-	head.look_at_from_position(back, look, Vector3.UP)
-	_add_box(head, Vector3(0.46, 0.36, 0.92), Vector3.ZERO, body_m)
-	_add_box(head, Vector3(0.54, 0.09, 1.08), Vector3(0.0, 0.21, -0.12), dark_m)
-	_add_cyl(head, 0.16, 0.17, 0.14, 16, Vector3(0.0, -0.01, -0.48), dark_m, Vector3(PI * 0.5, 0.0, 0.0))
-	_add_cyl(head, 0.11, 0.11, 0.06, 16, Vector3(0.0, -0.01, -0.54), lens_m, Vector3(PI * 0.5, 0.0, 0.0))
-	_add_sphere(head, 0.045, Vector3(0.14, 0.11, -0.47), led_m, 8)
-	if mount == "pole":
-		var h: float = maxf(0.5, back.y - 0.18)
-		_add_cyl(self, 0.085, 0.105, h, 10, Vector3(back.x, h * 0.5, back.z), mount_m)
-		_add_box(self, Vector3(0.68, 0.16, 0.68), Vector3(back.x, 0.08, back.z), dark_m)
-		_add_cyl(self, 0.15, 0.15, 0.16, 10, Vector3(back.x, 0.45, back.z), _std(Color(0.93, 0.58, 0.04), 0.2, 0.48))
-		_add_box(self, Vector3(0.16, 0.24, 0.16), Vector3(back.x, back.y - 0.22, back.z), dark_m)
+func _apply_cctv_cam_spec(cam: Camera3D, spec: Dictionary) -> void:
+	var cpos: Vector3 = spec["pos"]
+	var clook: Vector3 = spec["look"]
+	var cup: Vector3 = spec["up"]
+	var ortho: float = float(spec.get("ortho", 0.0))
+	if ortho > 0.0:
+		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+		cam.size = ortho
+		cam.fov = float(spec["fov"])
+		cam.look_at_from_position(cpos, clook, cup)
 	else:
-		var top_y: float = W_H - 1.2
-		var h2: float = maxf(0.4, top_y - (back.y + 0.22))
-		_add_cyl(self, 0.065, 0.075, h2, 8, Vector3(back.x, back.y + 0.22 + h2 * 0.5, back.z), mount_m)
-		_add_box(self, Vector3(0.62, 0.14, 0.62), Vector3(back.x, top_y, back.z), dark_m)
-		_add_box(self, Vector3(0.16, 0.24, 0.16), Vector3(back.x, back.y + 0.22, back.z), dark_m)
+		cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+		cam.fov = float(spec["fov"])
+		cam.look_at_from_position(cpos, clook, cup)
 
 
 func _setup_cctv() -> void:
-	# High-resolution live 4-channel 220-inch CCTV monitor: 4.46 m x 3.36 m screen (4 x 2.18 m x 1.63 m
-	# quadrants) on a 4.1 m pole right beside the hoppers facing -X toward the woodchip pile. Every
-	# channel is a 512x384 SubViewport with a lightweight environment (no SSAO/SDFGI/SSR/volumetric
-	# fog) and a camera on render layer 2: the shadow-casting sun is layer 1 only, so CCTV renders
-	# cast NO shadows. Updates are staggered (1 channel per frame while trucks move, every 2nd frame idle).
+	# GIANT stadium-style 2x2 4-channel CCTV Jumbotron (田) mounted flush on the empty upper EAST back
+	# wall (x = 99.26, right above the 3 exit shutters), facing straight -X toward the woodchip
+	# mountain. Total screen ~82.2 m x ~28.2 m (outer bezel ~84.4 m x ~30.4 m). Every 40.5 m x 13.5 m
+	# quadrant (3:1) shows a live crisp 576x192 SubViewport (1:1 aspect -> no stretching, no mirroring)
+	# with a lightweight environment and a camera on render layer 2: the shadow-casting sun is layer 1
+	# only, so CCTV renders cast ZERO shadows. Updates stay staggered (1 channel per frame while trucks
+	# move, every 2nd frame idle).
 	_cctv_env = Environment.new()
 	_cctv_env.background_mode = Environment.BG_COLOR
 	_cctv_env.background_color = Color(0.04, 0.05, 0.07)
@@ -8343,31 +8507,51 @@ func _setup_cctv() -> void:
 	_cctv_env.tonemap_white = 6.0
 	_cctv_env.glow_enabled = false
 	_cctv_env.fog_enabled = false
-	var mon_mat: Material = _std(Color(0.09, 0.11, 0.14), 0.6, 0.4)
-	var dark_mat: Material = _std(Color(0.06, 0.075, 0.10), 0.55, 0.38)
+	var frame_dark: Material = _std(Color(0.085, 0.10, 0.13), 0.55, 0.42)
+	var panel_dark: Material = _std(Color(0.04, 0.05, 0.068), 0.5, 0.36)
 	var amber_mat: Material = _std(Color(0.93, 0.58, 0.04), 0.2, 0.5)
-	var div_mat: Material = _unshaded(Color(0.02, 0.025, 0.035))
+	var div_mat: Material = _unshaded(Color(0.006, 0.008, 0.012))
+	var qw: float = CCTV_QUAD_W
+	var qh: float = CCTV_QUAD_H
+	var qgap: float = CCTV_QUAD_GAP
+	var inner_w: float = qw * 2.0 + qgap
+	var inner_h: float = qh * 2.0 + qgap
+	var out_w: float = inner_w + CCTV_BEZEL * 2.0
+	var out_h: float = inner_h + CCTV_BEZEL * 2.0
 	var mon := Node3D.new()
-	mon.name = "CCTVMonitor"
-	mon.position = Vector3(BELT_INTAKE.x + 0.5, 0.0, BELT_INTAKE.z + 3.0)
+	mon.name = "CCTVJumbotron"
+	mon.position = Vector3(CCTV_JUM_X, CCTV_JUM_Y, CCTV_JUM_Z)
+	# local +Z -> world -X (faces the woodchip pile); local +X -> world +Z = screen right seen from the
+	# pile (NOT mirrored); local +Y = world +Y (NOT upside-down).
 	mon.rotation.y = -PI * 0.5
 	add_child(mon)
-	_add_box(mon, Vector3(1.15, 0.24, 1.15), Vector3(0.0, 0.12, 0.0), mon_mat)
-	_add_cyl(mon, 0.14, 0.17, 4.1, 12, Vector3(0.0, 2.05, 0.0), mon_mat)
-	_add_box(mon, Vector3(4.80, 3.60, 0.32), Vector3(0.0, 3.95, 0.0), dark_mat)
-	_add_box(mon, Vector3(4.92, 0.12, 0.62), Vector3(0.0, 5.76, 0.16), dark_mat)
-	_add_box(mon, Vector3(4.80, 0.26, 0.34), Vector3(0.0, 2.06, 0.0), amber_mat)
-	var qw: float = 2.18
-	var qh: float = 1.63
-	var qgap: float = 0.06
+	# dark back cabinet flush on the wall + dark faceplate behind the screens
+	_add_box(mon, Vector3(out_w, out_h, 0.42), Vector3(0.0, 0.0, -0.06), frame_dark)
+	_add_box(mon, Vector3(inner_w + 0.5, inner_h + 0.5, 0.10), Vector3(0.0, 0.0, 0.16), panel_dark)
+	# crisp safety-yellow outer bezel frame (4 rails)
+	_add_box(mon, Vector3(out_w + 0.5, CCTV_BEZEL * 0.78, 0.56), Vector3(0.0, out_h * 0.5 - CCTV_BEZEL * 0.39, 0.02), amber_mat)
+	_add_box(mon, Vector3(out_w + 0.5, CCTV_BEZEL * 0.78, 0.56), Vector3(0.0, -out_h * 0.5 + CCTV_BEZEL * 0.39, 0.02), amber_mat)
+	_add_box(mon, Vector3(CCTV_BEZEL * 0.78, out_h + 0.5, 0.56), Vector3(out_w * 0.5 - CCTV_BEZEL * 0.39, 0.0, 0.02), amber_mat)
+	_add_box(mon, Vector3(CCTV_BEZEL * 0.78, out_h + 0.5, 0.56), Vector3(-out_w * 0.5 + CCTV_BEZEL * 0.39, 0.0, 0.02), amber_mat)
+	# black crosshair dividers between the 4 channels
+	_add_quad(mon, inner_w + qgap, 0.28, Vector3(0.0, 0.0, 0.245), div_mat)
+	_add_quad(mon, 0.28, inner_h + qgap, Vector3(0.0, 0.0, 0.245), div_mat)
 	var qoff: Array = [Vector2(-(qw + qgap) * 0.5, (qh + qgap) * 0.5), Vector2((qw + qgap) * 0.5, (qh + qgap) * 0.5), Vector2(-(qw + qgap) * 0.5, -(qh + qgap) * 0.5), Vector2((qw + qgap) * 0.5, -(qh + qgap) * 0.5)]
 	_cctv_vps.clear()
 	_cctv_cams.clear()
+	_cctv_rec_labels.clear()
+	_cctv_title_labels.clear()
+	_cctv_cap_labels.clear()
+	var theme_ui := Theme.new()
+	theme_ui.default_font = _ui_font()
+	theme_ui.default_font_size = 14
+	var vw: float = float(CCTV_VP_SIZE.x)
+	var vh: float = float(CCTV_VP_SIZE.y)
 	for i in range(CCTV_SPECS.size()):
 		var spec: Dictionary = CCTV_SPECS[i]
 		var vp := SubViewport.new()
 		vp.name = "CCTVViewport%d" % (i + 1)
-		vp.size = Vector2i(512, 384)
+		vp.size = CCTV_VP_SIZE
 		vp.own_world_3d = false
 		vp.transparent_bg = false
 		vp.msaa_3d = Viewport.MSAA_DISABLED
@@ -8379,45 +8563,114 @@ func _setup_cctv() -> void:
 		var cam := Camera3D.new()
 		cam.name = "CCTVCam%d" % (i + 1)
 		cam.cull_mask = 2
-		cam.fov = float(spec["fov"])
-		cam.near = 0.3
-		cam.far = 170.0
+		cam.near = 0.4
+		cam.far = 190.0
 		cam.environment = _cctv_env
 		vp.add_child(cam)
-		var cpos: Vector3 = spec["pos"]
-		var clook: Vector3 = spec["look"]
-		cam.look_at_from_position(cpos, clook, Vector3.UP)
+		_apply_cctv_cam_spec(cam, spec)
 		_cctv_vps.append(vp)
 		_cctv_cams.append(cam)
+		# --- crisp 2D channel graphics INSIDE each live feed: header bar, title, blinking REC, caption
+		var ui_layer := CanvasLayer.new()
+		ui_layer.name = "FeedUI%d" % (i + 1)
+		vp.add_child(ui_layer)
+		var ui_root := Control.new()
+		ui_root.theme = theme_ui
+		ui_root.position = Vector2.ZERO
+		ui_root.size = Vector2(vw, vh)
+		ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ui_layer.add_child(ui_root)
+		var hdr := ColorRect.new()
+		hdr.color = Color(0.025, 0.04, 0.065, 0.84)
+		hdr.position = Vector2(0.0, 0.0)
+		hdr.size = Vector2(vw, 27.0)
+		hdr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ui_root.add_child(hdr)
+		var ttl := Label.new()
+		ttl.text = str(spec["ko"]) if not lang_en else str(spec["en"])
+		ttl.add_theme_font_size_override("font_size", 15)
+		ttl.add_theme_color_override("font_color", Color(0.56, 0.94, 0.72))
+		ttl.position = Vector2(9.0, 2.0)
+		ttl.size = Vector2(470.0, 23.0)
+		ttl.clip_text = true
+		ttl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ui_root.add_child(ttl)
+		var rec := Label.new()
+		rec.text = "● REC"
+		rec.add_theme_font_size_override("font_size", 14)
+		rec.add_theme_color_override("font_color", Color(1.0, 0.25, 0.2))
+		rec.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		rec.position = Vector2(vw - 100.0, 2.0)
+		rec.size = Vector2(90.0, 23.0)
+		rec.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ui_root.add_child(rec)
+		var cbar := ColorRect.new()
+		cbar.color = Color(0.025, 0.04, 0.065, 0.86)
+		cbar.position = Vector2(0.0, vh - 27.0)
+		cbar.size = Vector2(vw, 27.0)
+		cbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ui_root.add_child(cbar)
+		var cap := Label.new()
+		cap.text = str(spec["cap_ko"]) if not lang_en else str(spec["cap_en"])
+		cap.add_theme_font_size_override("font_size", 12)
+		cap.add_theme_color_override("font_color", Color(0.86, 0.90, 0.95))
+		cap.position = Vector2(9.0, vh - 23.0)
+		cap.size = Vector2(vw - 18.0, 21.0)
+		cap.clip_text = true
+		cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ui_root.add_child(cap)
+		_cctv_title_labels.append(ttl)
+		_cctv_rec_labels.append(rec)
+		_cctv_cap_labels.append(cap)
+		# --- live screen quadrant: unshaded SubViewport texture (UV 0,0 bottom-left -> top-left NOT flipped)
 		var sm := StandardMaterial3D.new()
 		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		sm.albedo_texture = vp.get_texture()
 		sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 		sm.disable_receive_shadows = true
 		var so: Vector2 = qoff[i]
-		_add_quad(mon, qw, qh, Vector3(so.x, 3.95 + so.y, 0.172), sm)
-		var tag := Label3D.new()
-		tag.text = str(spec["name"])
-		tag.font_size = 64
-		tag.pixel_size = 0.0032
-		tag.modulate = Color(0.99, 0.88, 0.28)
-		tag.outline_modulate = Color(0.0, 0.0, 0.0, 0.85)
-		tag.outline_size = 14
-		tag.position = Vector3(so.x - qw * 0.5 + 0.62, 3.95 + so.y + qh * 0.5 - 0.18, 0.188)
-		mon.add_child(tag)
-		_add_cctv_housing(cpos, clook, str(spec["mount"]), i + 1)
-	_add_quad(mon, 4.46, 0.065, Vector3(0.0, 3.95, 0.178), div_mat)
-	_add_quad(mon, 0.065, 3.36, Vector3(0.0, 3.95, 0.178), div_mat)
-	_cctv_rec_mat = _unshaded(Color(0.95, 0.2, 0.15))
-	_add_sphere(mon, 0.10, Vector3(2.05, 5.42, 0.185), _cctv_rec_mat, 10)
+		var qmi := _add_quad(mon, qw, qh, Vector3(so.x, so.y, 0.235), sm)
+		qmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		qmi.set_meta("no_shadow", true)
+	_cctv_lang_en = lang_en
+	_apply_shadow_policy(mon)
 	for vp2 in _cctv_vps:
 		(vp2 as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func _update_cctv_bed_cam(cam: Camera3D, spec: Dictionary) -> void:
+	# CH2: close-up side view of the truck bed loading under lane 1's 90° head chute — follows the
+	# parked truck's bay position and tier scale so 1t ~ 450t dump beds always fill the frame.
+	var sc: float = float(_cur_truck()["scale"])
+	var bd: Dictionary = _bed_dims_for_tier(truck_idx)
+	var rzz: float = _lane_road_z(0)
+	var gx: float = _truck_bay_x(0)
+	if lanes.size() > 0 and (lanes[0]["queue"] as Array).size() > 0:
+		gx = (lanes[0]["queue"][0]["group"] as Node3D).position.x
+	var bed_x: float = gx + float(bd["cz"]) * sc
+	var bed_y: float = float(bd["base"]) * sc
+	var cam_pos := Vector3(bed_x + 0.6 * sc, bed_y + 2.6 + 2.4 * sc, rzz + 13.5 + 4.0 * sc)
+	var look_pos := Vector3(bed_x, bed_y + 3.2 + 0.6 * sc, rzz)
+	cam.fov = float(spec["fov"])
+	cam.look_at_from_position(cam_pos, look_pos, Vector3.UP)
 
 
 func _update_cctv(_dt: float) -> void:
 	if _cctv_vps.is_empty():
 		return
 	_cctv_frame += 1
+	# language toggle updates the channel header / caption text inside every live feed
+	if _cctv_lang_en != lang_en:
+		_cctv_lang_en = lang_en
+		for i in range(mini(_cctv_title_labels.size(), CCTV_SPECS.size())):
+			var spec_l: Dictionary = CCTV_SPECS[i]
+			(_cctv_title_labels[i] as Label).text = str(spec_l["ko"]) if not lang_en else str(spec_l["en"])
+			(_cctv_cap_labels[i] as Label).text = str(spec_l["cap_ko"]) if not lang_en else str(spec_l["cap_en"])
+	# CH2 dynamic bed camera follows the lane-1 truck loading bay
+	for i in range(_cctv_cams.size()):
+		var sp: Dictionary = CCTV_SPECS[i]
+		if str(sp.get("dyn", "")) == "bed":
+			_update_cctv_bed_cam(_cctv_cams[i] as Camera3D, sp)
 	var busy: bool = departing_trucks.size() > 0
 	if not busy:
 		for li in range(_unlocked_lanes()):
@@ -8430,12 +8683,14 @@ func _update_cctv(_dt: float) -> void:
 		var vp: SubViewport = _cctv_vps[_cctv_next]
 		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		_cctv_next = (_cctv_next + 1) % _cctv_vps.size()
-	if _cctv_rec_mat != null:
-		_cctv_rec_mat.albedo_color = Color(0.95, 0.22, 0.16) if int(floor(model_t * 2.0)) % 2 == 0 else Color(0.22, 0.07, 0.05)
+	var blink_on: bool = int(floor(model_t * 2.0)) % 2 == 0
+	for rl in _cctv_rec_labels:
+		var rlab: Label = rl
+		rlab.add_theme_color_override("font_color", Color(1.0, 0.25, 0.2) if blink_on else Color(0.34, 0.08, 0.07))
 
 
 # ---------------------------------------------------------------------------
-#  FIXED CYCLONE VACUUM SYSTEM (고정 진공흡입기) + 50 m FLEXIBLE WAVY HOSE
+#  FIXED CYCLONE VACUUM SYSTEM (고정 진공흡입기) + SINGLE CONTINUOUS 80 m HOSE TUBE
 # ---------------------------------------------------------------------------
 func _build_cyclone_vacuum() -> void:
 	# Clean zero-rust industrial cyclone vacuum tank on steel gantry legs on the flat concrete between
@@ -8484,16 +8739,174 @@ func _build_cyclone_vacuum() -> void:
 		cm.visible = false
 		add_child(cm)
 		_spout_chips.append({"mesh": cm, "p": randf(), "ox": (randf() - 0.5) * 0.5, "oz": (randf() - 0.5) * 0.5, "spd": 1.4 + randf() * 0.6})
-	# flexible corrugated hose: 26 segments following a terrain-hugging wavy (SSS~~~) curve
+	# --- ONE single continuous smooth vacuum hose tube (ONE ArrayMesh, 1 draw call). The 36-station
+	#     circular tube is rebuilt every frame from the handheld nozzle hose coupling to the cyclone
+	#     intake flange with a parallel-transport (Bishop) frame -> zero twists, zero gaps, zero
+	#     floating domino cylinders.
 	_hose_root = _node(self, "VacuumHose")
-	_hose_segs = []
-	for i in range(HOSE_SEGS):
-		var rad: float = 0.13 if i % 2 == 0 else 0.115
-		var seg: MeshInstance3D = _add_cyl(_hose_root, rad, rad, 1.0, 10, Vector3.ZERO, _vm_mat_tire)
-		seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		seg.set_meta("no_shadow", true)
-		_hose_segs.append({"node": seg})
+	_hose_am = ArrayMesh.new()
+	_hose_mi = MeshInstance3D.new()
+	_hose_mi.name = "HoseTube"
+	_hose_mi.mesh = _hose_am
+	_hose_mat = _painted(Color(0.05, 0.054, 0.062), 0.06, 0.72, 2.2, true, 0.75)
+	_hose_mi.material_override = _hose_mat
+	_hose_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_hose_mi.set_meta("no_shadow", true)
+	_hose_root.add_child(_hose_mi)
+	_hose_pts = []
 	_hose_root.visible = false
+	# intake flange collar the hose plugs into on the cyclone's -X raw-chip intake duct
+	_add_cyl(base, 0.19, 0.34, 0.34, 20, Vector3(-3.22, 6.6, 0.0), yellow, Vector3(0.0, 0.0, PI * 0.5))
+	_add_torus(base, 0.16, 0.245, Vector3(-3.40, 6.6, 0.0), yellow, Vector3(0.0, 0.0, PI * 0.5), 20, 10)
+
+
+func _vac_hand_anchor_world() -> Vector3:
+	# World-space position of the handheld vacuum unit's hose coupling: the viewmodel canister's
+	# hose-outlet collar (tool-space HOSE_HAND_LOCAL) mapped through the viewmodel tool pivot and the
+	# player camera (the viewmodel viewport shares the player camera's FOV/pose, so the world point
+	# lands exactly on the visible coupling on screen).
+	if vm_tool_pivot != null and cam != null:
+		var tr: Transform3D = cam.global_transform * vm_tool_pivot.transform
+		return tr * HOSE_HAND_LOCAL
+	var cam_fwd: Vector3 = Vector3(-sin(yaw), 0.0, -cos(yaw))
+	var cam_right: Vector3 = Vector3(cos(yaw), 0.0, -sin(yaw))
+	return player_pos + cam_fwd * 1.15 + cam_right * 0.38 + Vector3(0.0, -0.42, 0.0)
+
+
+func _hose_curve_points(a: Vector3, b: Vector3, n: int) -> Array:
+	# Natural flexible hanging/draping rubber hose from `a` (handheld nozzle coupling) to `b` (cyclone
+	# intake flange): gravity sag + ONE gentle slack bow (no forced zigzag / kinks), clamped above the
+	# woodchip mountain surface (`_get_height_at + HOSE_MIN_CLEAR`) and relaxed smooth at every station.
+	var pts: Array = []
+	var d_full: Vector3 = b - a
+	var dist: float = d_full.length()
+	var slack: float = clampf((HOSE_MAX_LEN - dist) / HOSE_MAX_LEN, 0.0, 1.0)
+	var perp: Vector3 = Vector3(-d_full.z, 0.0, d_full.x)
+	if perp.length() > 0.001:
+		perp = perp.normalized()
+	else:
+		perp = Vector3(1.0, 0.0, 0.0)
+	var bow_amp: float = clampf(dist * 0.055 + slack * 2.4, 0.0, 3.4)
+	var mid: Vector3 = a.lerp(b, 0.5)
+	var mid_floor: float = maxf(_get_height_at(mid.x, mid.z), 0.0) + HOSE_MIN_CLEAR
+	var sag_target: float = maxf(mid_floor + 0.15, minf(a.y, b.y) - 1.1 - slack * 8.0)
+	var sag: float = maxf(0.0, mid.y - sag_target)
+	for i in range(n + 1):
+		var t: float = float(i) / float(n)
+		var p: Vector3 = a.lerp(b, t)
+		p.y -= sag * 4.0 * t * (1.0 - t)
+		p += perp * (sin(t * PI) * bow_amp)
+		if i > 0 and i < n:
+			var floor_y: float = maxf(_get_height_at(p.x, p.z), 0.0) + HOSE_MIN_CLEAR
+			if p.y < floor_y:
+				p.y = floor_y
+		pts.append(p)
+	# relax interior joints so the hose drapes smoothly over the pile (never kinks): 15 hard-clamp
+	# passes above the terrain surface, then 10 smooth-clamp passes (rounded floor) so even a hose
+	# lying over the pointed 44 m summit curves smoothly instead of creasing.
+	for _it in range(15):
+		for i in range(1, n):
+			var pa: Vector3 = pts[i - 1]
+			var pb: Vector3 = pts[i + 1]
+			var p2: Vector3 = (pts[i] as Vector3).lerp((pa + pb) * 0.5, 0.5)
+			var fy2: float = maxf(_get_height_at(p2.x, p2.z), 0.0) + HOSE_MIN_CLEAR
+			if p2.y < fy2:
+				p2.y = fy2
+			pts[i] = p2
+	for _it2 in range(10):
+		for i in range(1, n):
+			var pa2: Vector3 = pts[i - 1]
+			var pb2: Vector3 = pts[i + 1]
+			var p3: Vector3 = (pts[i] as Vector3).lerp((pa2 + pb2) * 0.5, 0.5)
+			var fy3: float = maxf(_get_height_at(p3.x, p3.z), 0.0) + HOSE_MIN_CLEAR
+			var dy3: float = p3.y - fy3
+			p3.y = fy3 + 0.5 * (dy3 + sqrt(dy3 * dy3 + 0.81))   # smooth max(y, floor) with k = 0.9 m
+			pts[i] = p3
+	return pts
+
+
+func _rebuild_hose_tube(pts: Array) -> void:
+	# ONE continuous smooth circular tube ArrayMesh (HOSE_STATIONS rings x HOSE_RADIAL sides, 1 draw
+	# call). Frames are propagated with a parallel-transport (Bishop) frame: the previous normal is
+	# projected onto each next tangent plane, so the tube can never twist or flip, every ring is
+	# exactly perpendicular to its tangent, and neighbouring rings share their vertices along the
+	# length -> zero gaps, zero discontinuities, zero separate domino cylinders.
+	var rings: int = pts.size()
+	if rings < 2:
+		return
+	var sides: int = HOSE_RADIAL
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var idx := PackedInt32Array()
+	verts.resize(rings * sides)
+	norms.resize(rings * sides)
+	uvs.resize(rings * sides)
+	idx.resize((rings - 1) * sides * 6)
+	var tans: Array = []
+	for i in range(rings):
+		var tg: Vector3
+		if i == 0:
+			tg = (pts[1] as Vector3) - (pts[0] as Vector3)
+		elif i == rings - 1:
+			tg = (pts[i] as Vector3) - (pts[i - 1] as Vector3)
+		else:
+			tg = (pts[i + 1] as Vector3) - (pts[i - 1] as Vector3)
+		if tg.length() < 0.00001:
+			tg = Vector3(0.0, 0.0, -1.0)
+		tans.append(tg.normalized())
+	var nrm: Vector3 = Vector3.UP.cross(tans[0] as Vector3)
+	if nrm.length() < 0.01:
+		nrm = Vector3.RIGHT.cross(tans[0] as Vector3)
+	nrm = nrm.normalized()
+	var arc: float = 0.0
+	for i in range(rings):
+		var p: Vector3 = pts[i]
+		var tg2: Vector3 = tans[i]
+		if i > 0:
+			arc += p.distance_to(pts[i - 1])
+			var proj: Vector3 = nrm - tg2 * nrm.dot(tg2)
+			if proj.length() > 0.0001:
+				nrm = proj.normalized()
+			else:
+				var alt: Vector3 = Vector3.UP.cross(tg2)
+				if alt.length() < 0.01:
+					alt = Vector3.RIGHT.cross(tg2)
+				nrm = alt.normalized()
+		var bn: Vector3 = tg2.cross(nrm).normalized()
+		var t_rad: float = float(i) / float(rings - 1)
+		var rad: float = lerpf(HOSE_R_HAND, HOSE_R_TANK, t_rad)
+		rad *= 1.0 + 0.055 * sin(float(i) * 2.4)   # subtle corrugation ribs baked into the single mesh
+		for s_i in range(sides):
+			var ang: float = TAU * float(s_i) / float(sides)
+			var dir: Vector3 = nrm * cos(ang) + bn * sin(ang)
+			var vi: int = i * sides + s_i
+			verts[vi] = p + dir * rad
+			norms[vi] = dir
+			uvs[vi] = Vector2(float(s_i) / float(sides), arc * 0.65)
+	var k: int = 0
+	for i in range(rings - 1):
+		for s_i in range(sides):
+			var s_next: int = (s_i + 1) % sides
+			var a_i: int = i * sides + s_i
+			var b_i: int = i * sides + s_next
+			var c_i: int = (i + 1) * sides + s_i
+			var d_i: int = (i + 1) * sides + s_next
+			idx[k] = a_i
+			idx[k + 1] = b_i
+			idx[k + 2] = c_i
+			idx[k + 3] = b_i
+			idx[k + 4] = d_i
+			idx[k + 5] = c_i
+			k += 6
+	var arr: Array = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_INDEX] = idx
+	_hose_am.clear_surfaces()
+	_hose_am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 
 
 func _update_vacuum_system(dt: float) -> void:
@@ -8507,55 +8920,21 @@ func _update_vacuum_system(dt: float) -> void:
 		for sc0 in _spout_chips:
 			(sc0["mesh"] as MeshInstance3D).visible = false
 		return
-	# nozzle position in front of the player camera (right hand air-vacuum nozzle)
-	var cam_fwd: Vector3 = Vector3(-sin(yaw), 0.0, -cos(yaw))
-	var cam_right: Vector3 = Vector3(cos(yaw), 0.0, -sin(yaw))
-	var a: Vector3 = player_pos + cam_fwd * 1.15 + cam_right * 0.38 + Vector3(0.0, -0.42, 0.0)
+	# start: hose coupling on the player's handheld vacuum nozzle (viewmodel mapped into world space)
+	# end:   the cyclone tank's raw-chip intake flange
+	var a: Vector3 = _vac_hand_anchor_world()
 	var b: Vector3 = CYCLONE_INTAKE
-	var flat_dist: float = Vector2(a.x - b.x, a.z - b.z).length()
+	_hose_anchor_a = a
+	_hose_anchor_b = b
 	var total_len: float = a.distance_to(b)
-	if total_len > HOSE_MAX_LEN and _hose_warn_cd <= 0.0:
+	_hose_len = total_len
+	_hose_over = total_len > HOSE_MAX_LEN
+	if _hose_over and _hose_warn_cd <= 0.0:
 		_hose_warn_cd = 2.2
 		_show_toast(_t("⚠️ 호스 길이 초과! (최대 %.0fm)" % HOSE_MAX_LEN, "⚠️ Hose length exceeded! (max %.0fm)" % HOSE_MAX_LEN), "")
-	# --- flexible wavy hose curve: gravity sag + lateral S-curve slack + drape above the pile surface
-	var n: int = HOSE_SEGS
-	var pts: Array = []
-	var slack: float = clampf((HOSE_MAX_LEN - total_len) / HOSE_MAX_LEN, 0.0, 1.0)
-	var sag: float = clampf(flat_dist * 0.20 + slack * 3.2, 0.5, 9.0)
-	var perp: Vector3 = Vector3(-(b.z - a.z), 0.0, (b.x - a.x))
-	if perp.length() > 0.001:
-		perp = perp.normalized()
-	else:
-		perp = cam_right
-	var wave_amp: float = clampf(flat_dist * 0.10 + 1.4, 1.0, 6.0)
-	var wave_phase: float = model_t * 0.35
-	for i in range(n + 1):
-		var t: float = float(i) / float(n)
-		var p: Vector3 = a.lerp(b, t)
-		p.y -= sag * 4.0 * t * (1.0 - t)
-		var env: float = sin(t * PI)
-		p += perp * (sin(t * TAU * 1.7 + wave_phase) * wave_amp * env * (0.35 + 0.65 * slack))
-		var floor_y: float = maxf(_get_height_at(p.x, p.z), 0.0) + 0.16
-		if p.y < floor_y:
-			p.y = floor_y
-		pts.append(p)
-	# relax joints so the hose never kinks, still draped above the terrain
-	for _it in range(2):
-		for i in range(1, n):
-			var mid: Vector3 = ((pts[i - 1] as Vector3) + (pts[i + 1] as Vector3)) * 0.5
-			var p2: Vector3 = (pts[i] as Vector3).lerp(mid, 0.35)
-			var fy: float = maxf(_get_height_at(p2.x, p2.z), 0.0) + 0.16
-			p2.y = maxf(p2.y, fy)
-			pts[i] = p2
-	for i in range(_hose_segs.size()):
-		var mi: MeshInstance3D = _hose_segs[i]["node"]
-		var pa: Vector3 = pts[i]
-		var pb: Vector3 = pts[i + 1]
-		var dv: Vector3 = pb - pa
-		var leng: float = maxf(0.01, dv.length())
-		var mid2: Vector3 = (pa + pb) * 0.5
-		var q: Quaternion = Quaternion(Vector3.UP, dv / leng)
-		mi.transform = Transform3D(Basis(q).scaled(Vector3(1.0, leng, 1.0)), mid2)
+	_hose_pts = _hose_curve_points(a, b, HOSE_STATIONS)
+	if _hose_am != null:
+		_rebuild_hose_tube(_hose_pts)
 	# --- spout drop: chips fall from the cyclone spout into the carrier bed parked beneath it
 	var parked_under: bool = false
 	if container_idx >= 2:
