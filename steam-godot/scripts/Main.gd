@@ -199,49 +199,59 @@ const HAND_LOAD_MAX_DIST: float = 8.0
 # --- Fixed flat-concrete waiting slots for the autonomous tracked carriers around the pile foot
 #     (>= 2.6 m apart, dedicated non-overlapping direct lanes to each carrier's own hopper)
 const CARRIER_SLOTS := [Vector3(-42.0, 0.0, -9.0), Vector3(-17.0, 0.0, -9.0), Vector3(5.0, 0.0, -9.0)]
-# --- GIANT wall-mounted 2x2 4-channel CCTV Jumbotron (田) filling almost the ENTIRE upper NORTH wall
-#     edge-to-edge: 188 m x 35.3 m outer bezel (x = -92 .. +96, y = 13.35 .. 48.65), flush on the
-#     inner north wall face (z = W_Z0 + 0.74 = -77.26), facing +Z straight SOUTH toward the pile &
-#     player spawn. Each 92.5 m x 16.15 m quadrant (5.728:1) shows a live 1536x268 SubViewport
-#     (exact same aspect -> zero stretching, zero mirroring; razor sharp full-wall monitor).
-const CCTV_JUM_X: float = 2.0          # centered: x spans W_X0 + 4 = -92 .. W_X1 - 4 = +96 (188 m)
+# --- Cyclone continuous carrier flow: staging queue lined up behind the spout waypoint (20, 5.9) on
+#     the flat concrete apron south of the pocket, and the off-street hold point on each hopper drop
+#     column where a carrier that just dumped waits for its turn to run back to the spout/queue.
+const VAC_SPOUT_WAYPOINT_Z: float = 5.9
+const VAC_HOLD_Z: float = 2.0
+# --- NORTH-WALL 16:9 2x2 4-CHANNEL CCTV JUMBOTRON (田) — centered on the factory's centre axis
+#     x = -6.0 (same axis as the centre conveyor 2호기, the woodchip pile and the player spawn).
+#     Overall cabinet 62.756 m x 35.3 m = EXACT 16:9 (x = -37.38 .. +25.38, y = 13.35 .. 48.65),
+#     flush on the inner north wall face (z = W_Z0 + 0.74 = -77.26), facing +Z straight SOUTH.
+#     Inner screen 58.844 m x 33.10 m = exact 16:9; each of the 4 quad screens 29.422 m x 16.55 m
+#     = exact 16:9, driven by a live 960x540 SubViewport (exact 16:9 -> zero stretching on every
+#     channel). Dark steel bezel frame, industrial and clean on the bare north wall.
+const CCTV_JUM_X: float = -6.0
 const CCTV_JUM_Z: float = W_Z0 + 0.74  # flush on the NORTH wall inner face (-77.6), facing +Z SOUTH
 const CCTV_JUM_Y: float = 31.0         # y = 13.35 .. 48.65: above the road clearance line, below the truss
-const CCTV_OUT_W: float = 188.0        # outer bezel width (4 m margin from each side wall)
-const CCTV_OUT_H: float = 35.3         # outer bezel height (bottom 13.35, top 48.65 -> bezel rim 48.90 < truss 49.29)
-const CCTV_QUAD_W: float = 92.5        # (188 - 2*1.1 bezel - 0.8 gap) / 2
-const CCTV_QUAD_H: float = 16.15       # (35.3 - 2*1.1 bezel - 0.8 gap) / 2 -> 92.5/16.15 = 5.7276:1
-const CCTV_QUAD_GAP: float = 0.8
-const CCTV_BEZEL: float = 1.1
-const CCTV_VP_SIZE := Vector2i(1536, 268)   # 1536/268 = 5.7313:1 -> exact match with the wall quad
+const CCTV_BEZEL: float = 1.1          # top / bottom steel bezel rail thickness (m)
+const CCTV_OUT_H: float = 35.3         # outer cabinet height (y = 13.35 .. 48.65)
+const CCTV_OUT_W: float = 62.75556     # = 35.3 * 16 / 9 -> outer cabinet EXACT 16:9
+const CCTV_INNER_H: float = 33.1       # = OUT_H - 2 * BEZEL
+const CCTV_INNER_W: float = 58.84444   # = INNER_H * 16 / 9 -> inner screen EXACT 16:9
+const CCTV_QUAD_W: float = 29.42222    # = INNER_W / 2
+const CCTV_QUAD_H: float = 16.55       # = INNER_H / 2 (29.42222 / 16.55 = 1.7778 = 16:9)
+const CCTV_QUAD_GAP: float = 0.0       # zero gap: quadrants tile the screen exactly, crosshair dividers on top
+const CCTV_BEZEL_H: float = 1.95556    # side steel bezel rail width = (OUT_W - INNER_W) / 2
+const CCTV_VP_SIZE := Vector2i(960, 540)   # 960 / 540 = 16 / 9 -> exact match with every wall quad
 const CCTV_SPECS := [
-	# CH1 (top-left): top-down factory layout plan (orthographic, -Z UP): the 3 horizontal truck roads
-	# run left-right across the TOP (z = -58 / -40 / -22), the 3 SHORT staggered vertical conveyors
-	# (`ㅣㅣㅣ`, x = -28 / -6 / +16) stand in the MIDDLE directly in front of the pile (intake z = -5)
-	# together with the wide 23.2 m flat apron and the cyclone + hose reel on the RIGHT (34, 6), and
-	# the FULL round 44 m woodchip mountain (no cut, no wall!) fills the BOTTOM centered at (-6, 52).
-	# The ortho camera sits above the roof (y = 62; CeilingRig is on layer 9 so this channel never sees
-	# it) with ortho = 172 covering z = -71 .. +101 cleanly (x = 2 +- 493 = 986 m wide at 5.73:1).
-	{"name": "CH1", "ko": "CH1 · 공장 전체 배치도", "en": "CH1 · Factory Layout",
-		"cap_ko": "위: 가로 도로 3줄 · 가운데: 컨베이어 3줄 + 23m 넓은 간격 + 오른쪽 흡입기 · 아래: 온전한 44m 우드칩 산", "cap_en": "Top: 3 horizontal roads · Middle: 3 short conveyors + 23 m apron + cyclone · Bottom: full 44 m woodchip mountain",
-		"pos": Vector3(2.0, 62.0, 15.0), "look": Vector3(2.0, 0.0, 15.0), "up": Vector3(0.0, 0.0, -1.0),
-		"fov": 80.0, "ortho": 172.0, "rot": 90.0, "dyn": ""},
-	# CH2 (top-right): close-up side view of the truck bed loading under lane 1's 90° head chute.
-	{"name": "CH2", "ko": "CH2 · 트럭 적재함 클로즈업", "en": "CH2 · Truck Bed Close-up",
-		"cap_ko": "트럭 위 측면 — 벨트 배출구에서 우드칩 쏟아지며 차오르는 높이 확인", "cap_en": "Side view — watch woodchips pour in from the chute and fill the bed",
-		"pos": Vector3(50.0, 6.5, -44.0), "look": Vector3(50.0, 5.0, -58.0), "up": Vector3.UP,
-		"fov": 20.0, "ortho": 0.0, "rot": 0.0, "dyn": "bed"},
-	# CH3 (bottom-left): exit shutter gate view — full trucks pulling straight out through the east shutters.
-	{"name": "CH3", "ko": "CH3 · 출하 게이트 출발 화면", "en": "CH3 · Exit Gate Dispatch",
-		"cap_ko": "출구 게이트 앞쪽 — 만차 트럭이 오른쪽 셔터로 출발하는 장면", "cap_en": "In front of the exit gates — loaded trucks pull straight out east",
-		"pos": Vector3(76.0, 8.0, -40.0), "look": Vector3(100.0, 3.4, -40.0), "up": Vector3.UP,
-		"fov": 22.0, "ortho": 0.0, "rot": 0.0, "dyn": ""},
-	# CH4 (bottom-right): full round 44 m woodchip mountain overview — pile + player working + smooth
-	# continuous 80 m hose + fixed cyclone tank + hose reel on the RIGHT (east) side of the pile.
-	{"name": "CH4", "ko": "CH4 · 우드칩 산 전체 뷰 (신규 확정!)", "en": "CH4 · Woodchip Mountain Overview",
-		"cap_ko": "높은 대각선 — 온전한 44m 산 전체 + 작업자 + 매끈한 80m 연속 호스 + 싸이클론", "cap_en": "High diagonal — full 44 m pile + worker + smooth 80 m hose + cyclone",
-		"pos": Vector3(84.0, 46.0, 102.0), "look": Vector3(-4.0, 12.0, 46.0), "up": Vector3.UP,
-		"fov": 40.0, "ortho": 0.0, "rot": 0.0, "dyn": "", "cull": 10}   # 2 | 8: also sees the ceiling rig (layer 8)
+	# CH1 (top-left): 1호기 (lane 0) truck bed close-up — angled into the bed from the south so you
+	# watch the woodchips pile up under the chute and the truck pull away east.
+	{"name": "CH1", "ko": "CH1 · 1호기 트럭 적재함", "en": "CH1 · Lane 1 Truck Bed",
+		"cap_ko": "1호기 슈트에서 적재함으로 쏟아지는 우드칩 — 적재 높이와 출발까지 한눈에", "cap_en": "Lane 1 close-up — woodchips pour in, watch the bed fill as the truck pulls away",
+		"pos": Vector3(-26.4, 5.8, -44.7), "look": Vector3(-28.3, 5.1, -58.0), "up": Vector3.UP,
+		"fov": 36.0, "ortho": 0.0, "rot": 0.0, "dyn": "bed", "lane": 0},
+	# CH2 (top-right): 2호기 (lane 1) truck bed close-up; while lane 2 is still locked the live feed
+	# shows the empty bay/road under a dark translucent NO SIGNAL badge (vanishes once unlocked).
+	{"name": "CH2", "ko": "CH2 · 2호기 트럭 적재함", "en": "CH2 · Lane 2 Truck Bed",
+		"cap_ko": "2호기 슈트에서 적재함으로 쏟아지는 우드칩 — 적재 높이와 출발까지 한눈에", "cap_en": "Lane 2 close-up — woodchips pour in, watch the bed fill as the truck pulls away",
+		"pos": Vector3(-4.4, 5.8, -26.7), "look": Vector3(-6.3, 5.1, -40.0), "up": Vector3.UP,
+		"fov": 36.0, "ortho": 0.0, "rot": 0.0, "dyn": "bed", "lane": 1,
+		"lock_lane": 1, "nosig_ko": "2호기 미가동", "nosig_en": "LANE 2 OFFLINE"},
+	# CH3 (bottom-left): 3호기 (lane 2) truck bed close-up; NO SIGNAL / 3호기 미가동 while lane 3 locked.
+	{"name": "CH3", "ko": "CH3 · 3호기 트럭 적재함", "en": "CH3 · Lane 3 Truck Bed",
+		"cap_ko": "3호기 슈트에서 적재함으로 쏟아지는 우드칩 — 적재 높이와 출발까지 한눈에", "cap_en": "Lane 3 close-up — woodchips pour in, watch the bed fill as the truck pulls away",
+		"pos": Vector3(17.6, 5.8, -8.7), "look": Vector3(15.7, 5.1, -22.0), "up": Vector3.UP,
+		"fov": 36.0, "ortho": 0.0, "rot": 0.0, "dyn": "bed", "lane": 2,
+		"lock_lane": 2, "nosig_ko": "3호기 미가동", "nosig_en": "LANE 3 OFFLINE"},
+	# CH4 (bottom-right): zoomed-in view from the 44 m woodchip pile peak looking down/north across the
+	# front slope — the 3 stepped belts, the cyclone vacuum + hose reel, the worker and the 3 truck
+	# lanes all in one frame. Camera sits just above the peak (y = 50.5 > peak 43.7, below the roof)
+	# and renders layer 2 ONLY -> the CeilingRig (layer 9) never blocks this feed.
+	{"name": "CH4", "ko": "CH4 · 우드칩 꼭대기 확대 뷰", "en": "CH4 · Woodchip Peak Zoom View",
+		"cap_ko": "44m 우드칩 산 꼭대기에서 내려다본 전경 — 계단식 벨트 3줄 · 흡입기 · 호스 감개 · 작업자 · 트럭 레인 3줄", "cap_en": "From the 44 m pile peak — 3 stepped belts, cyclone, hose reel, worker, 3 truck lanes",
+		"pos": Vector3(-6.0, 50.5, 58.0), "look": Vector3(0.0, 0.0, -25.0), "up": Vector3.UP,
+		"fov": 44.0, "ortho": 0.0, "rot": 0.0, "dyn": ""}
 ]
 const DT_Z: float = 4.5
 const TRUCK_BAY_Z: float = -58.0
@@ -574,6 +584,7 @@ var _cctv_rec_labels: Array = []
 var _cctv_title_labels: Array = []
 var _cctv_cap_labels: Array = []
 var _cctv_lang_en: bool = false
+var _cctv_nosig_panels: Array = []
 var _cctv_next: int = 0
 var _cctv_frame: int = 0
 # --- fixed cyclone vacuum system + single continuous smooth hose tube (ArrayMesh)
@@ -593,8 +604,9 @@ var _vac_sucking: bool = false
 var _hose_path_full_len: float = 0.0
 # --- fixed cyclone tank internal buffer (kg, max CYCLONE_BUF_MAX = 1,000 kg) + vacuum carrier rotation
 var cyclone_buf: float = 0.0
-var _vac_turn: int = 0          # carrier index currently owning the cyclone spout spot (round-robin)
+var _vac_turn: int = 0          # carrier index currently owning the cyclone spout spot (head of the queue)
 var _vac_transfer_amt: float = 0.0   # kg moved cyclone buffer -> parked carrier this frame (spout FX)
+var _vac_load_wait: float = 0.0      # s a spout carrier has held a partial load with an empty cyclone tank
 # --- motorized steel hose reel state (drum rotation + coiled hose radius follow the deployed length)
 var _hose_reel_root: Node3D
 var _hose_reel_drum: Node3D
@@ -4515,6 +4527,7 @@ func _setup_shuttle() -> void:
 			"state": "parked", "load": 0.0, "dump_t": 0.0, "idx_built": -99, "feeding": false,
 			"spawned": false, "home": Vector3.ZERO, "home_ready": false, "drop_target": Vector3.ZERO, "active": false,
 			"yaw": 0.0, "ground_y": 0.0, "pitch": 0.0, "roll": 0.0, "tilt_ready": false,
+			"vac_claim": 0, "vac_in_band": false, "vac_go": false, "vac_dest": Vector3.ZERO,
 		}
 		shuttles.append(sh)
 		_rebuild_shuttle_entity_for(si)
@@ -4565,7 +4578,10 @@ func _first_parked_carrier() -> int:
 
 
 func _carrier_at_cyclone() -> int:
-	# Index of the parked carrier currently standing under the fixed cyclone spout (within 0.9 m), or -1.
+	# Index of the parked carrier parked dead centre under the fixed cyclone spout, or -1.
+	# The tolerance is tight (0.36 m) so a carrier only loads / launches once it has fully arrived
+	# at CYCLONE_POS — a launched carrier always starts its exit run from the spout itself, leaving
+	# the junction mouth clear for the next carrier heading to the staging queue.
 	var n: int = mini(_carrier_count(), shuttles.size())
 	for si in range(n):
 		var sh: Dictionary = shuttles[si]
@@ -4574,7 +4590,7 @@ func _carrier_at_cyclone() -> int:
 		var sn_v: Node3D = sh["node"]
 		if sn_v == null or not is_instance_valid(sn_v) or not sn_v.visible:
 			continue
-		if Vector2(sn_v.position.x - CYCLONE_POS.x, sn_v.position.z - CYCLONE_POS.z).length() < 0.9:
+		if Vector2(sn_v.position.x - CYCLONE_POS.x, sn_v.position.z - CYCLONE_POS.z).length() < 0.36:
 			return si
 	return -1
 
@@ -4592,16 +4608,575 @@ func _shuttle_home_side(si: int, _fwd: Vector3, _right: Vector3) -> Vector3:
 	return _carrier_slot(si)
 
 
-func _carrier_slot(si: int) -> Vector3:
+func _carrier_park_slot(si: int) -> Vector3:
 	# Dedicated flat-concrete waiting slot per carrier, >= 2.6 m apart around the pile foot.
-	# While the air vacuum is equipped the carriers take turns (round-robin `_vac_turn`): the carrier
-	# whose turn it is parks under the fixed cyclone spout to be filled, hauls the load to ITS OWN
-	# hopper (`si`), and then the next carrier takes the spout spot.
-	if si == _vac_turn and _manual_weapon_index() == 2 and _carrier_count() >= 1:
-		return CYCLONE_POS
 	if si < CARRIER_SLOTS.size():
 		return CARRIER_SLOTS[si]
 	return CARRIER_SLOTS[CARRIER_SLOTS.size() - 1] + Vector3(3.0 * float(si - 2), 0.0, 0.0)
+
+
+func _carrier_slot(si: int) -> Vector3:
+	# Nominal destination slot of carrier `si`. While the fixed cyclone air vacuum is equipped the head
+	# of the continuous flow (`_vac_turn`) works under the cyclone spout; the flow scheduler
+	# (`_vac_plan`) assigns every other carrier its staging slot behind the spout waypoint each frame.
+	if si == _vac_turn and _manual_weapon_index() == 2 and _carrier_count() >= 1:
+		return CYCLONE_POS
+	return _carrier_park_slot(si)
+
+
+func _carrier_footprint_len() -> float:
+	# Bumper-to-bumper length of the active autonomous carrier tier (world metres).
+	if container_idx == 3:
+		return 3.5
+	if container_idx == 4:
+		return 2.8
+	if container_idx >= 5:
+		return 5.1
+	return 2.0
+
+
+func _carrier_half_width() -> float:
+	# Half the track / bed width of the active carrier tier (world metres).
+	if container_idx == 3:
+		return 1.21
+	if container_idx == 4:
+		return 1.03
+	if container_idx >= 5:
+		return 1.73
+	return 0.67
+
+
+func _vac_queue_gap() -> float:
+	# Centre-to-centre spacing of the cyclone staging queue: always greater than the anti-overlap
+	# guard distance so queued carriers can advance slot by slot without dead-locking, clamped so two
+	# queue slots stay on the flat concrete apron (x = 20, z <= ~15.5) for the common tiers.
+	return clampf(maxf(_carrier_footprint_len() + 1.2, _vac_min_sep() + 0.5), 3.3, 5.95)
+
+
+func _vac_queue_pos(k: int) -> Vector3:
+	# k-th staging slot (k >= 1) lined up behind the spout waypoint (20, 5.9) along the flat concrete
+	# column x = 20; slot 0 is the cyclone spout itself (CYCLONE_POS).
+	if k <= 0:
+		return CYCLONE_POS
+	return Vector3(CYCLONE_POS.x, 0.0, VAC_SPOUT_WAYPOINT_Z + _vac_queue_gap() * float(k))
+
+
+func _vac_hold_z() -> float:
+	# Off-street standby Z on a carrier's own column: far enough north of the shared street lane that
+	# a passing carrier on the street never comes within the anti-overlap guard distance.
+	return clampf(5.6 - (_vac_min_sep() + 0.7), -0.5, VAC_HOLD_Z)
+
+
+func _vac_hold_point(si: int) -> Vector3:
+	# Off-street hold point on carrier `si`'s own hopper drop column (north of the shared apron street):
+	# a carrier that finished dumping waits here until the street / pocket is free to make its run.
+	return Vector3(_hopper_drop_point(si).x, 0.0, _vac_hold_z())
+
+
+func _vac_min_sep() -> float:
+	# Minimum centre distance between two carriers in vacuum mode (anti-overlap guard).
+	return _carrier_footprint_len() + 0.35
+
+
+func _vac_carrier_in_street(p: Vector3) -> bool:
+	# Shared apron street band (z = 5.6 from the west columns to the cyclone junction).
+	return p.z > 2.9 and p.z < 8.1 and p.x > -56.0 and p.x < CYCLONE_POS.x + 2.6
+
+
+func _vac_flow_active() -> bool:
+	# Cyclone continuous flow is active while there are chips in the tank / being loaded into the
+	# carrier under the spout. Once the player stops vacuuming and the tank has emptied, the flow
+	# winds down and the carriers calmly drive back to their own parking slots (a carrier already
+	# leaving the spout still finishes its run to its own hopper regardless of flow state).
+	if not _vac_mode():
+		return false
+	return cyclone_buf > 0.01 or carried > 0.01
+
+
+func _vac_pick_head() -> int:
+	# Spout head selection:
+	#   1. a carrier already standing under the spout keeps the spot;
+	#   2. a carrier parked at the FRONT of the staging queue (column x = 20 south of the waypoint)
+	#      goes next — the conveyor keeps flowing without a gap while the head loads and leaves;
+	#   3. otherwise strict ROUND-ROBIN (`_vac_turn`) among the ready carriers (parked / returning),
+	#      so the far carriers get their turn too and nobody is ever starved.
+	var n: int = mini(_carrier_count(), shuttles.size())
+	if n <= 0:
+		return -1
+	var at_c: int = _carrier_at_cyclone()
+	if at_c >= 0:
+		return at_c
+	# a carrier that is already cleared to run to the SPOUT (vac_go + destination CYCLONE_POS) stays
+	# the head until it arrives and launches — never demote it to a queue slot mid-run
+	for si_in in range(n):
+		var shi: Dictionary = shuttles[si_in]
+		var sti: String = str(shi["state"])
+		if sti != "parked" and sti != "returning":
+			continue
+		if not bool(shi.get("vac_go", false)):
+			continue
+		var vdi: Vector3 = shi.get("vac_dest", Vector3.ZERO)
+		if Vector2(vdi.x - CYCLONE_POS.x, vdi.z - CYCLONE_POS.z).length() < 0.2:
+			return si_in
+	var best_q: int = -1
+	var best_qd: float = 1.0e18
+	for si_q in range(n):
+		var shq: Dictionary = shuttles[si_q]
+		if str(shq["state"]) != "parked":
+			continue
+		if int(shq.get("vac_claim", 0)) != 0:
+			continue
+		var snq: Node3D = shq["node"]
+		if snq == null or not snq.visible or not bool(shq.get("active", false)):
+			continue
+		var pq: Vector3 = snq.position
+		if absf(pq.x - CYCLONE_POS.x) > 1.6 or pq.z < _vac_queue_pos(1).z - 0.75:
+			continue
+		# only a carrier that has actually ARRIVED on a staging queue slot counts (not one still
+		# driving south past the waypoint)
+		var qd: float = minf(Vector2(pq.x - _vac_queue_pos(1).x, pq.z - _vac_queue_pos(1).z).length(), Vector2(pq.x - _vac_queue_pos(2).x, pq.z - _vac_queue_pos(2).z).length())
+		if qd < 0.85:
+			var dq: float = Vector2(pq.x - CYCLONE_POS.x, pq.z - CYCLONE_POS.z).length()
+			if dq < best_qd:
+				best_qd = dq
+				best_q = si_q
+	if best_q >= 0:
+		return best_q
+	var turn: int = posmod(_vac_turn, n)
+	for want in ["parked", "returning"]:
+		for k in range(n):
+			var si: int = (turn + k) % n
+			var sh: Dictionary = shuttles[si]
+			if str(sh["state"]) != str(want):
+				continue
+			var sn: Node3D = sh["node"]
+			if sn == null or not sn.visible:
+				continue
+			return si
+	return turn
+
+
+func _vac_street_busy_other(si: int) -> bool:
+	# True when any other active carrier is passing through the shared apron street / junction.
+	var n: int = mini(_carrier_count(), shuttles.size())
+	for j in range(n):
+		if j == si:
+			continue
+		var shj: Dictionary = shuttles[j]
+		if not bool(shj.get("active", false)):
+			continue
+		var snj: Node3D = shj["node"]
+		if snj == null or not snj.visible:
+			continue
+		var pj: Vector3 = snj.position
+		if _vac_carrier_in_street(pj):
+			return true
+		if absf(pj.x - CYCLONE_POS.x) < 3.2 and pj.z > CYCLONE_POS.z - 2.2 and pj.z < VAC_SPOUT_WAYPOINT_Z + 0.9:
+			return true
+	return false
+
+
+func _vac_winddown_blocked(si: int, p: Vector3) -> bool:
+	# Wind-down (cyclone flow inactive): a carrier joining the shared street from a hold point on
+	# its own column or from the staging queue waits until no other carrier is passing through it,
+	# so two carriers never lock head-on at a street merge.
+	if _vac_carrier_in_street(p):
+		return false
+	if absf(p.x - CYCLONE_POS.x) < 3.2 and p.z > CYCLONE_POS.z - 2.2 and p.z <= VAC_SPOUT_WAYPOINT_Z + 0.9:
+		return false
+	if p.z < 2.95:
+		return _vac_street_busy_other(si)
+	if p.z > 8.2 and absf(p.x - CYCLONE_POS.x) < 3.0:
+		return _vac_street_busy_other(si)
+	return false
+
+
+func _vac_pocket_clear_for(si: int) -> bool:
+	# The spout pocket (under the cyclone tank, its south waypoint and the junction mouth) is single
+	# lane. The head carrier may only drive in while every other carrier that is leaving the spout / 
+	# crossing the junction has cleared the corridor.
+	var clear_x: float = maxf(2.6, 2.0 * _carrier_half_width() + 0.6)
+	var n: int = mini(_carrier_count(), shuttles.size())
+	for j in range(n):
+		if j == si:
+			continue
+		var shj: Dictionary = shuttles[j]
+		var snj: Node3D = shj["node"]
+		if snj == null or not snj.visible or not bool(shj.get("active", false)):
+			continue
+		var p: Vector3 = snj.position
+		if p.z > CYCLONE_POS.z - 2.4 and p.z < VAC_SPOUT_WAYPOINT_Z + 1.0 and absf(p.x - CYCLONE_POS.x) < clear_x + 1.2:
+			return false
+		if p.z > CYCLONE_POS.z - 2.4 and p.z < VAC_SPOUT_WAYPOINT_Z + 0.9 and absf(p.x - CYCLONE_POS.x) < clear_x:
+			return false
+	return true
+
+
+func _vac_carrier_spot_blocked(si: int, nx: float, nz: float) -> bool:
+	# Anti-overlap guard: true when placing carrier `si` at (nx, nz) would come closer than
+	# `_vac_min_sep()` to any other active carrier.
+	var min_sep: float = _vac_min_sep()
+	var n: int = mini(_carrier_count(), shuttles.size())
+	for j in range(n):
+		if j == si:
+			continue
+		var shj: Dictionary = shuttles[j]
+		if not bool(shj.get("active", false)):
+			continue
+		var snj: Node3D = shj["node"]
+		if snj == null or not snj.visible:
+			continue
+		var pj: Vector3 = snj.position
+		if Vector2(pj.x - nx, pj.z - nz).length() < min_sep:
+			return true
+	return false
+
+
+func _vac_line_order(head: int) -> Array:
+	# Ordered flow line: head (spout) first, then every other ready carrier (parked or returning)
+	# sorted by distance to the spout — the nearest one gets the first staging slot behind the
+	# spout waypoint (Q1), the next one Q2, and so on.
+	var out: Array = []
+	var n: int = mini(_carrier_count(), shuttles.size())
+	if head < 0 or head >= n:
+		return out
+	out.append(head)
+	var cand: Array = []
+	for si in range(n):
+		if si == head:
+			continue
+		var sh: Dictionary = shuttles[si]
+		var st: String = str(sh["state"])
+		if st != "parked" and st != "returning":
+			continue
+		var sn: Node3D = sh["node"]
+		if sn == null or not sn.visible or not bool(sh.get("active", false)):
+			continue
+		var p: Vector3 = sn.position
+		var d: float = Vector2(p.x - CYCLONE_POS.x, p.z - CYCLONE_POS.z).length()
+		if st == "returning":
+			d += 0.5
+		cand.append([d, si])
+	cand.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+	for it in cand:
+		out.append(int(it[1]))
+	return out
+
+
+func _vac_plan(vac_line: Array, vac_head: int) -> void:
+	# One planning pass per frame under the continuous cyclone flow. For every active carrier it sets
+	#   sh["vac_dest"] — its spout / staging-queue destination this frame,
+	#   sh["vac_go"]   — whether it is cleared to drive there now,
+	# and arbitrates the single-lane shared street with directional claims:
+	#   +2 = street-inbound (hold point / parking slot -> junction), exclusive;
+	#   +1 = column-bound   (staging queue <-> spout), may convoy with spacing;
+	#   -1 = street-outbound (spout -> own hopper drop column), exclusive vs inbound.
+	var n: int = mini(_carrier_count(), shuttles.size())
+	var gap: float = _vac_queue_gap()
+	var clear_x: float = maxf(2.6, 2.0 * _carrier_half_width() + 0.6)
+	var qmax_z: float = _vac_queue_pos(n).z + 2.5
+	var has_chips: bool = cyclone_buf > 0.01 or carried > 0.01
+	for si in range(n):
+		shuttles[si]["vac_go"] = false
+		shuttles[si]["vac_dest"] = Vector3.ZERO
+	# --- 1) release claims that are no longer valid (left the street band / changed state)
+	for si in range(n):
+		var sh: Dictionary = shuttles[si]
+		var cl: int = int(sh.get("vac_claim", 0))
+		if cl == 0:
+			sh["vac_in_band"] = false
+			continue
+		var sn: Node3D = sh["node"]
+		if sn == null or not sn.visible or not bool(sh.get("active", false)):
+			sh["vac_claim"] = 0
+			sh["vac_in_band"] = false
+			continue
+		var p: Vector3 = sn.position
+		var st: String = str(sh["state"])
+		var state_ok: bool = (st == "to_hopper") if cl == -1 else (st == "parked" or st == "returning")
+		if not state_ok:
+			sh["vac_claim"] = 0
+			sh["vac_in_band"] = false
+			continue
+		var vd_rel: Vector3 = sh.get("vac_dest", Vector3.ZERO)
+		var at_dest_rel: bool = Vector2(p.x - vd_rel.x, p.z - vd_rel.z).length() < 0.80
+		if (not has_chips) and cl != -1:
+			# tank empty and nothing carried: cancel any inbound / column claim so a carrier leaving
+			# the spout is never blocked by traffic heading to a spout with nothing to load
+			sh["vac_claim"] = 0
+			sh["vac_in_band"] = false
+			continue
+		if cl == 2:
+			# inbound street claim is kept until the carrier actually reaches its spout / queue slot
+			var at_spout_rel: bool = Vector2(p.x - CYCLONE_POS.x, p.z - CYCLONE_POS.z).length() < 0.88
+			if at_dest_rel or at_spout_rel:
+				sh["vac_claim"] = 0
+				sh["vac_in_band"] = false
+				continue
+			if _vac_carrier_in_street(p):
+				sh["vac_in_band"] = true
+		elif cl == 1:
+			# column claim is released as soon as the carrier is parked on its target slot
+			if at_dest_rel:
+				sh["vac_claim"] = 0
+				sh["vac_in_band"] = false
+				continue
+			if _vac_carrier_in_street(p):
+				sh["vac_in_band"] = true
+		else:
+			if _vac_carrier_in_street(p):
+				sh["vac_in_band"] = true
+			elif bool(sh.get("vac_in_band", false)):
+				sh["vac_claim"] = 0
+				sh["vac_in_band"] = false
+	# --- 2) outbound carriers (launched from the spout) claim the street before exiting
+	for si in range(n):
+		var sh: Dictionary = shuttles[si]
+		if str(sh["state"]) != "to_hopper":
+			continue
+		var sn: Node3D = sh["node"]
+		if sn == null or not sn.visible or not bool(sh.get("active", false)):
+			continue
+		var p: Vector3 = sn.position
+		var near_spout: bool = absf(p.x - CYCLONE_POS.x) < 4.0 and p.z < 3.0
+		if not near_spout:
+			sh["vac_go"] = true
+			continue
+		if int(sh.get("vac_claim", 0)) == -1:
+			sh["vac_go"] = true
+			continue
+		if int(sh.get("vac_claim", 0)) != 0:
+			continue
+		var free_ok: bool = true
+		for j in range(n):
+			if j == si:
+				continue
+			var shj: Dictionary = shuttles[j]
+			if not bool(shj.get("active", false)):
+				continue
+			var cj_o: int = int(shj.get("vac_claim", 0))
+			if cj_o == 2:
+				free_ok = false
+				break
+			var snj: Node3D = shj["node"]
+			var pj_o: Vector3 = snj.position if (snj != null and snj.visible) else Vector3.ZERO
+			if cj_o == 1:
+				# a column-bound carrier waiting at a queue slot (south of the waypoint) does not block
+				# our exit; one that is crossing the junction / pocket mouth does
+				if _vac_carrier_in_street(pj_o) or (absf(pj_o.x - CYCLONE_POS.x) < 3.2 and pj_o.z > CYCLONE_POS.z - 2.2 and pj_o.z < VAC_SPOUT_WAYPOINT_Z + 0.9):
+					free_ok = false
+					break
+				continue
+			if cj_o != -1 and snj != null and snj.visible and _vac_carrier_in_street(pj_o):
+				free_ok = false
+				break
+		if free_ok:
+			sh["vac_claim"] = -1
+			sh["vac_in_band"] = false
+			sh["vac_go"] = true
+	# --- 3) ready carriers in the flow line: spout head + staging queue (only while chips are waiting)
+	for li in range(vac_line.size() if has_chips else 0):
+		var si: int = int(vac_line[li])
+		if si < 0 or si >= n:
+			continue
+		var sh: Dictionary = shuttles[si]
+		var sn: Node3D = sh["node"]
+		if sn == null or not sn.visible or not bool(sh.get("active", false)):
+			continue
+		var p: Vector3 = sn.position
+		var dest: Vector3 = CYCLONE_POS if li == 0 else _vac_queue_pos(li)
+		sh["vac_dest"] = dest
+		var cl: int = int(sh.get("vac_claim", 0))
+		if li == 0 and Vector2(p.x - CYCLONE_POS.x, p.z - CYCLONE_POS.z).length() < 0.9:
+			# already standing under the spout
+			sh["vac_go"] = true
+			continue
+		var dest_d: float = Vector2(p.x - dest.x, p.z - dest.z).length()
+		if li != 0 and dest_d < 0.60:
+			# already at its assigned staging slot: settle in, no street/column claim needed
+			sh["vac_go"] = dest_d > 0.16
+			if cl == 1 or cl == 2:
+				sh["vac_claim"] = 0
+				sh["vac_in_band"] = false
+			continue
+		if cl == -1:
+			continue
+		var on_col: bool = absf(p.x - CYCLONE_POS.x) < 3.0 and p.z > 2.5 and p.z < qmax_z
+		if cl != 0 and not ((cl == 1 and on_col) or cl == 2):
+			continue
+		if cl == 2:
+			# already cleared street-inbound: keep driving to its queue / spout destination
+			sh["vac_go"] = true
+			continue
+		if cl == 1:
+			if li == 0:
+				if _vac_pocket_clear_for(si):
+					sh["vac_go"] = true
+			else:
+				if _vac_queue_slot_free(si, dest, gap):
+					sh["vac_go"] = true
+			continue
+		# claim == 0: try to acquire a claim for this move
+		if on_col:
+			# column-bound move (Q2 -> Q1, Q1/Q2 -> spout)
+			var other_claim_bad: bool = false
+			for j in range(n):
+				if j == si or not bool(shuttles[j].get("active", false)):
+					continue
+				var shj_c: Dictionary = shuttles[j]
+				var cj: int = int(shj_c.get("vac_claim", 0))
+				if cj == 2:
+					other_claim_bad = true
+					break
+				if cj == -1:
+					# an outbound carrier already past the junction no longer blocks the queue column
+					var pj_c: Vector3 = (shj_c["node"] as Node3D).position
+					if not (bool(shj_c.get("vac_in_band", false)) and pj_c.x < CYCLONE_POS.x - (clear_x + 1.2)):
+						other_claim_bad = true
+						break
+			if other_claim_bad:
+				continue
+			if li == 0:
+				if _vac_pocket_clear_for(si):
+					sh["vac_claim"] = 1
+					sh["vac_in_band"] = false
+					sh["vac_go"] = true
+			else:
+				if _vac_queue_slot_free(si, dest, gap):
+					sh["vac_claim"] = 1
+					sh["vac_in_band"] = false
+					sh["vac_go"] = true
+		else:
+			# street-inbound move (off-street standby point -> junction -> destination)
+			var granted: bool = false
+			var is_head_li: bool = li == 0
+			var head_claim: int = 0
+			var head_at_spout: bool = false
+			if vac_head >= 0 and vac_head < n:
+				var shh: Dictionary = shuttles[vac_head]
+				head_claim = int(shh.get("vac_claim", 0))
+				var snh: Node3D = shh["node"]
+				if snh != null and snh.visible:
+					var ph: Vector3 = snh.position
+					head_at_spout = Vector2(ph.x - CYCLONE_POS.x, ph.z - CYCLONE_POS.z).length() < 0.95
+			var head_engaged: bool = head_claim == 1 or head_claim == 2
+			if is_head_li:
+				# the head may start its run to the spout only when the street & pocket are free
+				if _vac_pocket_clear_for(si):
+					var ok_in: bool = true
+					for j in range(n):
+						if j == si:
+							continue
+						var shj: Dictionary = shuttles[j]
+						if not bool(shj.get("active", false)):
+							continue
+						var cj_in: int = int(shj.get("vac_claim", 0))
+						var snj: Node3D = shj["node"]
+						var pj: Vector3 = snj.position if (snj != null and snj.visible) else Vector3.ZERO
+						if cj_in != 0:
+							# outbound carriers already west of my column move away from me: allowed
+							if not (cj_in == -1 and _vac_outbound_clears_for(p.x, pj)):
+								ok_in = false
+								break
+							continue
+						if snj == null or not snj.visible:
+							continue
+						if _vac_carrier_in_street(pj):
+							ok_in = false
+							break
+						if absf(pj.x - CYCLONE_POS.x) < 3.0 and pj.z > 2.3 and pj.z < dest.z + 0.8 + _carrier_footprint_len():
+							ok_in = false
+							break
+					if ok_in and _vac_queue_slot_free(si, dest, gap):
+						granted = true
+			elif li == 1 and head_engaged:
+				# secondary convoy: the next carrier pulls up to the staging slot Q1 behind the spout
+				# waypoint while the head is already running to / loading at the spout
+				var ok_q: bool = true
+				var merge_m: float = _carrier_footprint_len() + 2.0
+				if vac_head >= 0 and vac_head < n:
+					var snh_m: Node3D = shuttles[vac_head]["node"]
+					if snh_m != null:
+						var ph_m: Vector3 = snh_m.position
+						# never merge onto the street right beside the head (merge deadlock guard)
+						if _vac_carrier_in_street(ph_m) and absf(ph_m.x - p.x) < merge_m:
+							ok_q = false
+				for j in range(n):
+					if j == si:
+						continue
+					var shj: Dictionary = shuttles[j]
+					if not bool(shj.get("active", false)):
+						continue
+					var cj: int = int(shj.get("vac_claim", 0))
+					if j == vac_head:
+						continue
+					var snj: Node3D = shj["node"]
+					var pj: Vector3 = snj.position if (snj != null and snj.visible) else Vector3.ZERO
+					if cj == -1:
+						if not _vac_outbound_clears_for(p.x, pj):
+							ok_q = false
+							break
+						continue
+					if cj == 1 or cj == 2:
+						ok_q = false
+						break
+					if snj == null or not snj.visible:
+						continue
+					if _vac_carrier_in_street(pj):
+						ok_q = false
+						break
+					if absf(pj.x - CYCLONE_POS.x) < 3.0 and pj.z > 2.3 and pj.z < dest.z + 0.8 + _carrier_footprint_len():
+						ok_q = false
+						break
+				if ok_q and _vac_queue_slot_free(si, dest, gap):
+					granted = true
+			if granted:
+				sh["vac_claim"] = 2
+				sh["vac_in_band"] = false
+				sh["vac_go"] = true
+			else:
+				# not cleared for the street yet: pull up to the off-street standby point on this carrier's
+				# own column — zero idling in the parking slots during active cyclone flow
+				var wh: Vector3 = _vac_wait_hold(si, p)
+				sh["vac_dest"] = wh
+				sh["vac_go"] = Vector2(p.x - wh.x, p.z - wh.z).length() > 0.32
+
+
+func _vac_outbound_clears_for(px: float, pj: Vector3) -> bool:
+	# An outbound carrier (-1 claim) no longer blocks an inbound run merging at column x = px once it
+	# is on the shared street and already WEST of that column — the two then drive apart.
+	var margin: float = maxf(2.2, 2.0 * _carrier_half_width() + 1.0)
+	if not _vac_carrier_in_street(pj):
+		return false
+	return pj.x < px - margin
+
+
+func _vac_wait_hold(si: int, p: Vector3) -> Vector3:
+	# Off-street standby point on the carrier's own column (parking-slot column or hopper drop column),
+	# just north of the shared apron street: a carrier that is not cleared for the street yet pulls up
+	# here in motion instead of idling inside its parking slot while the cyclone flow is active.
+	var px: float = _carrier_park_slot(si).x
+	var dx: float = _hopper_drop_point(si).x
+	var col_x: float = dx if absf(p.x - dx) < absf(p.x - px) else px
+	return Vector3(col_x, 0.0, _vac_hold_z())
+
+
+func _vac_queue_slot_free(si: int, dest: Vector3, gap: float) -> bool:
+	# True when no other active carrier is already parked near the destination slot.
+	var n: int = mini(_carrier_count(), shuttles.size())
+	for j in range(n):
+		if j == si:
+			continue
+		var shj: Dictionary = shuttles[j]
+		if not bool(shj.get("active", false)):
+			continue
+		var snj: Node3D = shj["node"]
+		if snj == null or not snj.visible:
+			continue
+		var pj: Vector3 = snj.position
+		if Vector2(pj.x - dest.x, pj.z - dest.z).length() < gap * 0.82:
+			return false
+	return true
 
 
 func _rebuild_shuttle_entity() -> void:
@@ -4794,12 +5369,15 @@ func _launch_shuttle(si: int) -> void:
 	sh["feeding"] = false
 	sh["drop_target"] = _hopper_drop_point(si)
 	# vacuum fleet rotation: once the carrier under the cyclone spout leaves with its load, the NEXT
-	# carrier takes the spout spot; the launched carrier goes back to its own waiting slot after dumping
-	if _vac_mode() and si == _vac_turn:
+	# ready carrier takes the spout spot; the launched carrier goes back to its own parking slot after
+	# dumping (in active cyclone flow it skips the parking slot and re-joins the spout queue directly)
+	if _vac_mode():
 		var n_v: int = maxi(1, _carrier_count())
 		_vac_turn = (si + 1) % n_v
-		if si < CARRIER_SLOTS.size():
-			sh["home"] = CARRIER_SLOTS[si]
+		sh["home"] = _carrier_park_slot(si)
+		sh["vac_claim"] = 0
+		sh["vac_in_band"] = false
+		sh["vac_go"] = false
 	_show_toast(_t("🚚 캐리어 %d가 %s을 싣고 %d호기 투입구로 출발!" % [si + 1, _fmt_mass(float(sh["load"])), si + 1], "🚚 Carrier #%d hauling %s to Hopper #%d!" % [si + 1, _fmt_mass(float(sh["load"])), si + 1]), "")
 	_mark_meta_dirty()
 	_refresh_hud()
@@ -4944,6 +5522,12 @@ func _drive_carrier(sh: Dictionary, tx: float, tz: float, speed: float, dt: floa
 	var step: float = minf(speed * dt * align, d)
 	var fwd := Vector3(sin(yaw_c), 0.0, cos(yaw_c))
 	var arrived: bool = (d - step) <= stop_r
+	if _vac_mode():
+		# anti-overlap guard in vacuum mode: never step into another carrier's footprint
+		var nx_g: float = tx if arrived else sn.position.x + fwd.x * step
+		var nz_g: float = tz if arrived else sn.position.z + fwd.z * step
+		if _vac_carrier_spot_blocked(int(sh.get("si", -1)), nx_g, nz_g):
+			return false
 	if arrived:
 		sn.position = Vector3(tx, sn.position.y, tz)
 	else:
@@ -4993,6 +5577,24 @@ func _update_shuttle(dt: float) -> void:
 	var fwd: Vector3 = Vector3(-sin(yaw), 0.0, -cos(yaw))
 	var right: Vector3 = Vector3(cos(yaw), 0.0, -sin(yaw))
 	var active_n: int = _carrier_count()
+	for si_a in range(shuttles.size()):
+		shuttles[si_a]["active"] = si_a < active_n
+	var vac_on: bool = _vac_mode()
+	var vac_flow: bool = vac_on and _vac_flow_active()
+	var vac_head: int = -1
+	var vac_line: Array = []
+	if vac_flow:
+		vac_head = _vac_pick_head()
+		if vac_head >= 0:
+			_vac_turn = vac_head
+			vac_line = _vac_line_order(vac_head)
+		_vac_plan(vac_line, vac_head)
+	else:
+		for si_r in range(shuttles.size()):
+			var sh_r: Dictionary = shuttles[si_r]
+			sh_r["vac_go"] = false
+			sh_r["vac_claim"] = 0
+			sh_r["vac_in_band"] = false
 	for si in range(shuttles.size()):
 		var sh: Dictionary = shuttles[si]
 		var sn: Node3D = sh["node"]
@@ -5022,39 +5624,54 @@ func _update_shuttle(dt: float) -> void:
 		var beacon: MeshInstance3D = sh["beacon"]
 		if beacon != null:
 			beacon.visible = int(floor(model_t * 6.0)) % 2 == 0
-		var side: Vector3 = _carrier_slot(si)
 		var state: String = str(sh["state"])
 		var snap_now: bool = false
 		if state == "parked":
-			# Fixed flat-concrete slot (or the cyclone spout spot for carrier 0 while the air vacuum is
-			# equipped): the carrier calmly drives along the floor to its own slot and waits there facing
-			# the woodchip pile — parked carriers never bunch up or overlap (slots >= 2.6 m apart).
-			var home_v: Vector3 = Vector3(side.x, _shuttle_ground_y(side.x, side.z), side.z)
+			# Flat-concrete slot: non-vacuum mode -> own parking slot; cyclone flow -> spout / staging
+			# queue destination assigned this frame by `_vac_plan` (zero idle waiting in the slots).
+			var side_p: Vector3 = _carrier_park_slot(si)
+			var drive_to: Vector3 = Vector3(side_p.x, _shuttle_ground_y(side_p.x, side_p.z), side_p.z)
+			var can_drive: bool = true
+			if vac_flow:
+				can_drive = bool(sh.get("vac_go", false))
+				var vd: Vector3 = sh.get("vac_dest", CYCLONE_POS)
+				drive_to = Vector3(vd.x, _shuttle_ground_y(vd.x, vd.z), vd.z)
+			elif vac_on:
+				# cyclone wind-down: calmly return to the parking slot; wait at the hold point until the
+				# shared street is clear before merging onto it
+				var at_slot_wd: bool = Vector2(sn.position.x - side_p.x, sn.position.z - side_p.z).length() < 0.6
+				if not at_slot_wd and _vac_winddown_blocked(si, sn.position):
+					can_drive = false
+			else:
+				var s0: Vector3 = _carrier_slot(si)
+				drive_to = Vector3(s0.x, _shuttle_ground_y(s0.x, s0.z), s0.z)
 			if not bool(sh["spawned"]) or not bool(sh["home_ready"]):
 				sh["spawned"] = true
 				sh["home_ready"] = true
-				sh["home"] = home_v
-				sh["yaw"] = atan2(PILE_CENTER.x - side.x, PILE_CENTER.y - side.z)
-				sn.position = home_v
+				var spawn_v: Vector3 = Vector3(side_p.x, _shuttle_ground_y(side_p.x, side_p.z), side_p.z)
+				sh["home"] = spawn_v
+				sh["yaw"] = atan2(PILE_CENTER.x - spawn_v.x, PILE_CENTER.y - spawn_v.z)
+				sn.position = spawn_v
 				snap_now = true
 			else:
-				sh["home"] = home_v
+				sh["home"] = drive_to
 				var node_flat := Vector2(sn.position.x, sn.position.z)
-				if node_flat.distance_to(Vector2(home_v.x, home_v.z)) > 0.30:
-					# the carrier whose turn it is to take the cyclone spout spot hurries over a bit faster
-					var appr_spd: float = 4.6 if (_vac_mode() and si == _vac_turn) else 3.2
-					_drive_carrier(sh, home_v.x, home_v.z, appr_spd, dt, 0.28)
+				if node_flat.distance_to(Vector2(drive_to.x, drive_to.z)) > 0.30:
+					if can_drive:
+						var appr_spd: float = 4.6 if vac_on else 3.2
+						_drive_carrier(sh, drive_to.x, drive_to.z, appr_spd, dt, 0.28)
 				else:
 					# resting carrier: face the woodchip pile calmly (pivot in place only)
 					sh["yaw"] = lerp_angle(float(sh["yaw"]), atan2(PILE_CENTER.x - sn.position.x, PILE_CENTER.y - sn.position.z), 1.0 - exp(-1.5 * dt))
 		elif state == "to_hopper":
 			# natural tracked drive: turn smoothly toward the hopper FIRST, then pull forward along heading
-			var dtgt: Vector3 = sh["drop_target"]
-			var arrived_t: bool = _drive_carrier(sh, dtgt.x, dtgt.z, 4.5, dt, 0.35)
-			if arrived_t:
-				sh["state"] = "dumping"
-				sh["dump_t"] = 0.0
-				sh["feeding"] = false
+			if (not vac_flow) or bool(sh.get("vac_go", true)):
+				var dtgt: Vector3 = sh["drop_target"]
+				var arrived_t: bool = _drive_carrier(sh, dtgt.x, dtgt.z, 4.5, dt, 0.35)
+				if arrived_t:
+					sh["state"] = "dumping"
+					sh["dump_t"] = 0.0
+					sh["feeding"] = false
 		elif state == "dumping":
 			var mi: int = si
 			var hp2: Vector3 = _machine_hopper_center(mi)
@@ -5087,10 +5704,21 @@ func _update_shuttle(dt: float) -> void:
 				sh["feeding"] = false
 		elif state == "returning":
 			# turn toward the waiting spot first, then drive FORWARD back to it (4.6 m/s)
+			# cyclone flow: the destination is the spout / staging-queue slot assigned this frame — the
+			# carrier skips its parking slot entirely and drives straight back into the rotation.
 			var home_r: Vector3 = sh["home"]
-			var arrived_r: bool = _drive_carrier(sh, home_r.x, home_r.z, 4.6, dt, 0.35)
-			if arrived_r:
-				sh["state"] = "parked"
+			var can_ret: bool = true
+			if vac_flow:
+				can_ret = bool(sh.get("vac_go", false))
+				var vdr: Vector3 = sh.get("vac_dest", home_r)
+				home_r = Vector3(vdr.x, _shuttle_ground_y(vdr.x, vdr.z), vdr.z)
+			elif vac_on:
+				if _vac_winddown_blocked(si, sn.position):
+					can_ret = false
+			if can_ret:
+				var arrived_r: bool = _drive_carrier(sh, home_r.x, home_r.z, 4.6, dt, 0.35)
+				if arrived_r:
+					sh["state"] = "parked"
 		# sluggish, natural pitch/roll hugging of the woodchip slope (4-point terrain sampling)
 		# throttled slope hugging: re-sample the 4-point terrain at ~25 Hz (or immediately on spawn / snap) so
 		# the three parked carriers don't churn 12 heightfield lookups every single frame
@@ -5135,6 +5763,20 @@ func _update_shuttle(dt: float) -> void:
 		var psi: int = _first_parked_carrier()
 		if psi >= 0:
 			_launch_shuttle(psi)
+	# partial-load smart dispatch: a carrier that took a partial load at the spout and the tank stays
+	# empty for a short beat (player stopped vacuuming / hose capped / out of reach) leaves anyway so
+	# a half-loaded carrier never holds its kg under the spout forever.
+	if vac_on:
+		var psi_p: int = _carrier_at_cyclone()
+		if psi_p >= 0 and carried > 0.01 and cyclone_buf <= 0.01 and carried < cap - 0.01:
+			_vac_load_wait += dt
+			if _vac_load_wait >= 1.2:
+				_vac_load_wait = 0.0
+				_launch_shuttle(psi_p)
+		else:
+			_vac_load_wait = 0.0
+	else:
+		_vac_load_wait = 0.0
 
 
 func _autonomous_dig_blocked() -> bool:
@@ -7804,6 +8446,7 @@ func _start_round_keeping_dex() -> void:
 	cyclone_buf = 0.0
 	_vac_turn = 0
 	_vac_transfer_amt = 0.0
+	_vac_load_wait = 0.0
 	# full reset: parked carriers drop any leftover load / haul state (no phantom kg after reset)
 	for sh in shuttles:
 		sh["load"] = 0.0
@@ -7813,6 +8456,9 @@ func _start_round_keeping_dex() -> void:
 		sh["spawned"] = false
 		sh["home_ready"] = false
 		sh["tilt_ready"] = false
+		sh["vac_claim"] = 0
+		sh["vac_in_band"] = false
+		sh["vac_go"] = false
 		if sh["node"] != null:
 			(sh["node"] as Node3D).visible = false
 	for ln in lanes:
@@ -8188,6 +8834,11 @@ func _apply_loaded_state(save: Dictionary) -> void:
 		carried = _carry_cap()
 	if _vac_turn >= maxi(1, _carrier_count()):
 		_vac_turn = 0
+	_vac_load_wait = 0.0
+	for sh_l in shuttles:
+		sh_l["vac_claim"] = 0
+		sh_l["vac_in_band"] = false
+		sh_l["vac_go"] = false
 	# rebuild parked trucks with the loaded tier's cab/axle/paint configuration
 	_rebuild_truck_queue()
 	_sync_clip_material()
@@ -9104,15 +9755,15 @@ func _apply_cctv_cam_spec(cam: Camera3D, spec: Dictionary) -> void:
 
 
 func _setup_cctv() -> void:
-	# GIANT stadium-style 2x2 4-channel CCTV Jumbotron (田) filling almost the ENTIRE upper NORTH wall
-	# edge-to-edge: mounted flush at z = W_Z0 + 0.74 (-77.26), centered x = 2.0 (x = -92 .. +96, 4 m
-	# margin from each side wall), y = 13 .. 49 (right above the road clearance line up to the ceiling
-	# truss), facing +Z straight SOUTH toward the full round woodchip pile & the player. Total screen
-	# 185.8 m x 33.1 m (outer bezel 188 m x 35.3 m). Every 92.5 m x 16.15 m quadrant (5.728:1) shows a
-	# live crisp 1536x268 SubViewport (exact same aspect -> zero stretching, zero mirroring; UI overlays
-	# scale by viewport HEIGHT: ui_s = vh / 192). Lightweight environment, camera on render layer 2
-	# (CH4 also layer 8 = CeilingRig); the shadow-casting sun is layer 1 only -> CCTV renders cast ZERO
-	# shadows. Updates stay staggered (1 channel/frame while trucks move, every 2nd frame idle).
+	# NORTH-wall 16:9 2x2 4-channel CCTV Jumbotron (田) centered on the factory centre axis x = -6.0:
+	# outer dark-steel cabinet 62.756 m x 35.3 m = EXACT 16:9 (x = -37.38 .. +25.38, y = 13.35 ..
+	# 48.65), flush on the north wall inner face (z = W_Z0 + 0.74 = -77.26), facing +Z SOUTH toward
+	# the pile & spawn. Inner screen 58.844 m x 33.1 m = exact 16:9; each of the 4 quadrants
+	# 29.422 m x 16.55 m = exact 16:9 shows a live 960x540 SubViewport (exact 16:9 -> zero stretch,
+	# zero mirroring; UI overlays scale by viewport height: ui_s = min(vh/384, vw/640)). CH1-CH3 are
+	# per-lane truck bed close-ups (CH2/CH3 carry a NO SIGNAL / 2·3호기 미가동 badge while locked),
+	# CH4 looks down/north from the 44 m pile peak. Cameras render layer 2 only -> CeilingRig (layer
+	# 9) never blocks any feed; the shadow-casting sun is layer 1 only -> CCTV casts ZERO shadows.
 	_cctv_env = Environment.new()
 	_cctv_env.background_mode = Environment.BG_COLOR
 	_cctv_env.background_color = Color(0.04, 0.05, 0.07)
@@ -9124,17 +9775,20 @@ func _setup_cctv() -> void:
 	_cctv_env.tonemap_white = 6.0
 	_cctv_env.glow_enabled = false
 	_cctv_env.fog_enabled = false
-	var frame_dark: Material = _std(Color(0.085, 0.10, 0.13), 0.55, 0.42)
-	var panel_dark: Material = _std(Color(0.04, 0.05, 0.068), 0.5, 0.36)
-	var amber_mat: Material = _std(Color(0.93, 0.58, 0.04), 0.2, 0.5)
+	var frame_dark: Material = _std(Color(0.06, 0.07, 0.09), 0.55, 0.42)
+	var panel_dark: Material = _std(Color(0.03, 0.038, 0.052), 0.5, 0.36)
+	var bezel_steel: Material = _std(Color(0.15, 0.18, 0.22), 0.55, 0.40)
+	var bezel_steel_dk: Material = _std(Color(0.10, 0.12, 0.15), 0.5, 0.45)
 	var div_mat: Material = _unshaded(Color(0.006, 0.008, 0.012))
 	var qw: float = CCTV_QUAD_W
 	var qh: float = CCTV_QUAD_H
 	var qgap: float = CCTV_QUAD_GAP
 	var inner_w: float = qw * 2.0 + qgap
 	var inner_h: float = qh * 2.0 + qgap
-	var out_w: float = inner_w + CCTV_BEZEL * 2.0
-	var out_h: float = inner_h + CCTV_BEZEL * 2.0
+	var out_w: float = CCTV_OUT_W
+	var out_h: float = CCTV_OUT_H
+	var bw_v: float = CCTV_BEZEL
+	var bw_h: float = CCTV_BEZEL_H
 	var mon := Node3D.new()
 	mon.name = "CCTVJumbotron"
 	mon.position = Vector3(CCTV_JUM_X, CCTV_JUM_Y, CCTV_JUM_Z)
@@ -9142,31 +9796,35 @@ func _setup_cctv() -> void:
 	# seen from the pile looking north (NOT mirrored); local +Y = world +Y (NOT upside-down).
 	mon.rotation.y = 0.0
 	add_child(mon)
-	# dark back cabinet flush on the wall + dark faceplate behind the screens
+	# dark steel back cabinet flush on the wall + recessed dark faceplate behind the screens
 	_add_box(mon, Vector3(out_w, out_h, 0.42), Vector3(0.0, 0.0, -0.06), frame_dark)
-	_add_box(mon, Vector3(inner_w + 0.5, inner_h + 0.5, 0.10), Vector3(0.0, 0.0, 0.16), panel_dark)
-	# crisp safety-yellow outer bezel frame (4 rails)
-	_add_box(mon, Vector3(out_w + 0.5, CCTV_BEZEL * 0.78, 0.56), Vector3(0.0, out_h * 0.5 - CCTV_BEZEL * 0.39, 0.02), amber_mat)
-	_add_box(mon, Vector3(out_w + 0.5, CCTV_BEZEL * 0.78, 0.56), Vector3(0.0, -out_h * 0.5 + CCTV_BEZEL * 0.39, 0.02), amber_mat)
-	_add_box(mon, Vector3(CCTV_BEZEL * 0.78, out_h + 0.5, 0.56), Vector3(out_w * 0.5 - CCTV_BEZEL * 0.39, 0.0, 0.02), amber_mat)
-	_add_box(mon, Vector3(CCTV_BEZEL * 0.78, out_h + 0.5, 0.56), Vector3(-out_w * 0.5 + CCTV_BEZEL * 0.39, 0.0, 0.02), amber_mat)
-	# black crosshair dividers between the 4 channels
-	_add_quad(mon, inner_w + qgap, 0.28, Vector3(0.0, 0.0, 0.245), div_mat)
-	_add_quad(mon, 0.28, inner_h + qgap, Vector3(0.0, 0.0, 0.245), div_mat)
-	var qoff: Array = [Vector2(-(qw + qgap) * 0.5, (qh + qgap) * 0.5), Vector2((qw + qgap) * 0.5, (qh + qgap) * 0.5), Vector2(-(qw + qgap) * 0.5, -(qh + qgap) * 0.5), Vector2((qw + qgap) * 0.5, -(qh + qgap) * 0.5)]
+	_add_box(mon, Vector3(inner_w + 0.4, inner_h + 0.4, 0.10), Vector3(0.0, 0.0, 0.16), panel_dark)
+	# clean dark-steel bezel frame: 4 industrial rails (top/bottom 1.1 m, sides 1.956 m so BOTH the
+	# outer cabinet and the inner screen stay exact 16:9), seated on a slim steel wall flange
+	_add_box(mon, Vector3(out_w + 0.36, out_h + 0.36, 0.14), Vector3(0.0, 0.0, -0.215), bezel_steel_dk)
+	_add_box(mon, Vector3(out_w, bw_v, 0.56), Vector3(0.0, out_h * 0.5 - bw_v * 0.5, 0.02), bezel_steel)
+	_add_box(mon, Vector3(out_w, bw_v, 0.56), Vector3(0.0, -out_h * 0.5 + bw_v * 0.5, 0.02), bezel_steel)
+	_add_box(mon, Vector3(bw_h, out_h - bw_v * 2.0, 0.56), Vector3(out_w * 0.5 - bw_h * 0.5, 0.0, 0.02), bezel_steel)
+	_add_box(mon, Vector3(bw_h, out_h - bw_v * 2.0, 0.56), Vector3(-out_w * 0.5 + bw_h * 0.5, 0.0, 0.02), bezel_steel)
+	# thin brushed-steel inner trim around the screen opening
+	_add_box(mon, Vector3(inner_w + 0.18, 0.09, 0.50), Vector3(0.0, inner_h * 0.5 + 0.045, 0.06), bezel_steel_dk)
+	_add_box(mon, Vector3(inner_w + 0.18, 0.09, 0.50), Vector3(0.0, -inner_h * 0.5 - 0.045, 0.06), bezel_steel_dk)
+	# black crosshair dividers between the 4 channels (tile the exact inner 16:9 opening, zero gap)
+	_add_quad(mon, inner_w, 0.30, Vector3(0.0, 0.0, 0.245), div_mat)
+	_add_quad(mon, 0.30, inner_h, Vector3(0.0, 0.0, 0.245), div_mat)
+	var qoff: Array = [Vector2(-qw * 0.5, qh * 0.5), Vector2(qw * 0.5, qh * 0.5), Vector2(-qw * 0.5, -qh * 0.5), Vector2(qw * 0.5, -qh * 0.5)]
 	_cctv_vps.clear()
 	_cctv_cams.clear()
 	_cctv_rec_labels.clear()
 	_cctv_title_labels.clear()
 	_cctv_cap_labels.clear()
+	_cctv_nosig_panels.clear()
 	var theme_ui := Theme.new()
 	theme_ui.default_font = _ui_font()
 	var vw: float = float(CCTV_VP_SIZE.x)
 	var vh: float = float(CCTV_VP_SIZE.y)
-	# HD feed scale: every embedded 2D overlay graphic scales with the viewport HEIGHT (192 -> 274
-	# = x1.427) so titles, REC dot and captions stay razor sharp on the giant wall monitor without
-	# eating into the ultra-wide 5.606:1 feed.
-	var ui_s: float = vh / 192.0
+	# HD 16:9 feed scale: overlays scale with the 960x540 viewport (same visual weight as before)
+	var ui_s: float = minf(vh / 384.0, vw / 640.0)
 	theme_ui.default_font_size = int(round(14.0 * ui_s))
 	for i in range(CCTV_SPECS.size()):
 		var spec: Dictionary = CCTV_SPECS[i]
@@ -9183,8 +9841,7 @@ func _setup_cctv() -> void:
 		add_child(vp)
 		var cam := Camera3D.new()
 		cam.name = "CCTVCam%d" % (i + 1)
-		# CH1 (overhead, above the roof) stays on layer 2 only -> never sees the CeilingRig (layer 9);
-		# CH4 opts in with "cull": 10 (2 | 8) so its interior diagonal view still shows roof + trusses.
+		# every CCTV camera renders layer 2 only -> never sees the CeilingRig (layer 9)
 		cam.cull_mask = int(spec.get("cull", 2))
 		cam.near = 0.4
 		cam.far = 190.0
@@ -9203,6 +9860,35 @@ func _setup_cctv() -> void:
 		ui_root.size = Vector2(vw, vh)
 		ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ui_layer.add_child(ui_root)
+		# translucent NO SIGNAL badge shown on locked channels (CH2 / CH3); header & caption stay on top
+		if spec.has("nosig_ko"):
+			var ns_dim := ColorRect.new()
+			ns_dim.color = Color(0.01, 0.014, 0.022, 0.58)
+			ns_dim.position = Vector2(0.0, 27.0 * ui_s)
+			ns_dim.size = Vector2(vw, vh - 54.0 * ui_s)
+			ns_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			ns_dim.visible = false
+			ui_root.add_child(ns_dim)
+			var ns_main := Label.new()
+			ns_main.text = "NO SIGNAL"
+			ns_main.add_theme_font_size_override("font_size", int(round(40.0 * ui_s)))
+			ns_main.add_theme_color_override("font_color", Color(1.0, 0.30, 0.20))
+			ns_main.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			ns_main.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			ns_main.position = Vector2(0.0, vh * 0.5 - 52.0 * ui_s)
+			ns_main.size = Vector2(vw, 52.0 * ui_s)
+			ns_main.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			ns_dim.add_child(ns_main)
+			var ns_sub := Label.new()
+			ns_sub.text = str(spec["nosig_ko"]) if not lang_en else str(spec["nosig_en"])
+			ns_sub.add_theme_font_size_override("font_size", int(round(22.0 * ui_s)))
+			ns_sub.add_theme_color_override("font_color", Color(0.93, 0.95, 0.98))
+			ns_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			ns_sub.position = Vector2(0.0, vh * 0.5 + 4.0 * ui_s)
+			ns_sub.size = Vector2(vw, 34.0 * ui_s)
+			ns_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			ns_dim.add_child(ns_sub)
+			_cctv_nosig_panels.append({"root": ns_dim, "main": ns_main, "sub": ns_sub, "spec_idx": i})
 		var hdr := ColorRect.new()
 		hdr.color = Color(0.025, 0.04, 0.065, 0.84)
 		hdr.position = Vector2(0.0, 0.0)
@@ -9262,18 +9948,26 @@ func _setup_cctv() -> void:
 
 
 func _update_cctv_bed_cam(cam: Camera3D, spec: Dictionary) -> void:
-	# CH2: close-up side view of the truck bed loading under lane 1's 90° head chute — follows the
-	# parked truck's bay position and tier scale so 1t ~ 450t dump beds always fill the frame.
+	# CH1-CH3: per-lane angled close-up into the truck loading bed under that lane's chute — follows
+	# the truck's bay position and tier scale so 1t ~ 450t dump beds always fill the 16:9 frame and
+	# the woodchips can be seen pouring in, piling up and the full truck pulling away east.
+	var li: int = int(spec.get("lane", 0))
 	var sc: float = float(_cur_truck()["scale"])
 	var bd: Dictionary = _bed_dims_for_tier(truck_idx)
-	var rzz: float = _lane_road_z(0)
-	var gx: float = _truck_bay_x(0)
-	if lanes.size() > 0 and (lanes[0]["queue"] as Array).size() > 0:
-		gx = (lanes[0]["queue"][0]["group"] as Node3D).position.x
+	var rzz: float = _lane_road_z(li)
+	var gx: float = _truck_bay_x(li)
+	if lanes.size() > li and (lanes[li]["queue"] as Array).size() > 0:
+		var qg: Node3D = lanes[li]["queue"][0]["group"]
+		if qg != null and is_instance_valid(qg):
+			gx = qg.position.x
 	var bed_x: float = gx + float(bd["cz"]) * sc
 	var bed_y: float = float(bd["base"]) * sc
-	var cam_pos := Vector3(bed_x + 0.6 * sc, bed_y + 2.6 + 2.4 * sc, rzz + 13.5 + 4.0 * sc)
-	var look_pos := Vector3(bed_x, bed_y + 3.2 + 0.6 * sc, rzz)
+	var bl: float = float(bd["l"]) * sc
+	var bw: float = float(bd["w"]) * sc
+	var bh: float = float(bd["h"]) * sc
+	var dist: float = maxf(14.5, bl * 1.7 + 4.0)
+	var cam_pos := Vector3(bed_x + bl * 0.30, bed_y + maxf(4.4, bw * 1.45), rzz + dist)
+	var look_pos := Vector3(bed_x - bl * 0.06, bed_y + 2.7 + bh * 0.72, rzz)
 	cam.fov = float(spec["fov"])
 	cam.look_at_from_position(cam_pos, look_pos, Vector3.UP)
 
@@ -9289,14 +9983,22 @@ func _update_cctv(_dt: float) -> void:
 			var spec_l: Dictionary = CCTV_SPECS[i]
 			(_cctv_title_labels[i] as Label).text = str(spec_l["ko"]) if not lang_en else str(spec_l["en"])
 			(_cctv_cap_labels[i] as Label).text = str(spec_l["cap_ko"]) if not lang_en else str(spec_l["cap_en"])
-	# CH2 dynamic bed camera follows the lane-1 truck loading bay
+		for np_l in _cctv_nosig_panels:
+			var sp_l: Dictionary = CCTV_SPECS[int(np_l["spec_idx"])]
+			(np_l["sub"] as Label).text = str(sp_l["nosig_ko"]) if not lang_en else str(sp_l["nosig_en"])
+	# CH1-CH3 dynamic per-lane bed cameras follow their lane's truck loading bay
 	for i in range(_cctv_cams.size()):
 		var sp: Dictionary = CCTV_SPECS[i]
 		if str(sp.get("dyn", "")) == "bed":
 			_update_cctv_bed_cam(_cctv_cams[i] as Camera3D, sp)
+	# NO SIGNAL / N호기 미가동 overlay on channels whose lane is still locked (vanishes when unlocked)
+	var unlocked_lanes: int = _unlocked_lanes()
+	for np in _cctv_nosig_panels:
+		var sp_n: Dictionary = CCTV_SPECS[int(np["spec_idx"])]
+		(np["root"] as ColorRect).visible = int(sp_n.get("lock_lane", -1)) >= unlocked_lanes
 	var busy: bool = departing_trucks.size() > 0
 	if not busy:
-		for li in range(_unlocked_lanes()):
+		for li in range(unlocked_lanes):
 			var ln: Dictionary = lanes[li]
 			if bool(ln["belt_active"]) or float(ln["pour_stream_timer"]) > 0.0 or not _lane_arrived(ln):
 				busy = true
