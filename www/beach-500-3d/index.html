@@ -302,8 +302,8 @@
   const HAND_UPG = [
     { id: 'holdPick',   emo: '👆', name: '꾹 누르기',       desc: '누르고 있으면 초당 6회 자동 클릭!',      base: 15,  mult: 1,    max: 1 },
     { id: 'autoToggle', emo: '🔁', name: '자동 파기 토글',  desc: '손 떼고 있어도 알아서 계속 파기!',        base: 35,  mult: 1,    max: 1 },
-    { id: 'dualWield',  emo: '🤲', name: '쌍수 장착 (영구)', desc: '양손에 무기 착용! 효율 영구 ×2배!',      base: 400, mult: 1,    max: 1 },
-    { id: 'biggerArea', emo: '⭕', name: '범위·효율 확장',  desc: '무기 반경 +12%, 초당 제거량 +25%',        base: 25,  mult: 1.58, max: 10 }
+    { id: 'dualWield',  emo: '🤲', name: '쌍수 장착 (영구)', desc: '양손에 도구 착용! 효율 영구 ×2배!',      base: 400, mult: 1,    max: 1 },
+    { id: 'biggerArea', emo: '⭕', name: '범위·효율 확장',  desc: '도구 반경 +12%, 초당 제거량 +25%',        base: 25,  mult: 1.58, max: 10 }
   ];
 
   const ANIMALS = [
@@ -2729,14 +2729,16 @@
         const delta = Math.max(0, curY - Math.max(0, rawNext));
         if (delta > 0.0001) {
           posAttr.setY(i, nextY); colorByHeight(i, Math.max(0, nextY)); removed += delta;
-          // Combine thickness (0..0.65m) and brush depth ratio so thin spikes/cones never yield 100%!
+          // Only tiny scraps (<0.25m) scale down; real piles yield full tool rating!
           const depthRatio = Math.min(1, delta / Math.max(0.0001, depth * fall));
-          const thickRatio = Math.min(1, curY / 1.1);
+          const thickRatio = Math.min(1, curY / 0.25);
           weightedMass += fall * depthRatio * thickRatio;
         }
       }
     }
-    lastDeformRatio = maxWeightedMass > 0 ? Math.max(0, Math.min(1, weightedMass / maxWeightedMass)) : 0;
+    const rawRatio = maxWeightedMass > 0 ? Math.max(0, Math.min(1, weightedMass / maxWeightedMass)) : 0;
+    // Normalize so normal slope/side digs yield full 100% tool kg (e.g. 15kg = 15kg), while tiny leftovers scale down.
+    lastDeformRatio = Math.min(1, rawRatio / 0.45);
     if (removed > 0) {
       curVol = Math.max(0, curVol - removed);
       posAttr.needsUpdate = true; sandGeo.attributes.color.needsUpdate = true; sandGeo.computeVertexNormals();
@@ -2772,7 +2774,7 @@
       const bonus = Math.round(8 * coinMult()); state.money += bonus; state.totalCoins += bonus;
       sfxBoom(); shakeAmt = 0.18; spawnGrainPop(g, '💣', '#fde047'); showToast((isEn() ? '💣 Bomb Pickup! BOOM + ' : '💣 폭탄 발견! 대폭발 + ') + fmtMoney(bonus), 'rare');
     } else if (kind === 'stream') {
-      buffStream = dur; sfxCoin(true); showToast(isEn() ? '🔥 5-Way Flame! ' + dur + 's ×4 power!' : '🔥 5갈래 폭주! ' + dur + '초간 무기 ×4배!', 'rare');
+      buffStream = dur; sfxCoin(true); showToast(isEn() ? '🔥 5-Way Flame! ' + dur + 's ×4 power!' : '🔥 5갈래 폭주! ' + dur + '초간 도구 ×4배!', 'rare');
     } else if (kind === 'dual') {
       buffDual = dur; syncToolMeshes(); sfxCoin(true); showToast(isEn() ? '🤲 Dual Wield! ' + dur + 's!' : '🤲 쌍수 체험! ' + dur + '초간 양손 장착!', 'rare');
     } else {
@@ -3105,7 +3107,7 @@
     });
 
     document.getElementById('treeGrid').innerHTML =
-      '<div class="tree-col"><div class="col-head">' + (isEn() ? '🛠️ Tools' : '🛠️ 손·무기') + '</div>' + col1.join('<div class="tree-arrow">↓</div>') + '</div>' +
+      '<div class="tree-col"><div class="col-head">' + (isEn() ? '🛠️ Tools' : '🛠️ 도구') + '</div>' + col1.join('<div class="tree-arrow">↓</div>') + '</div>' +
       '<div class="tree-col"><div class="col-head">' + (isEn() ? '🚚 Trucks & Carry' : '🚚 트럭·운반·생물') + '</div>' + col2.join('<div class="tree-arrow">↓</div>') + '</div>' +
       '<div class="tree-col"><div class="col-head">' + (isEn() ? '⚡ Special' : '⚡ 특수·유틸') + '</div>' + col3.join('<div class="tree-arrow">↓</div>') + '</div>';
   }
