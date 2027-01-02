@@ -10,10 +10,10 @@ extends Node3D
 # ---------------------------------------------------------------------------
 const TOTAL_GRAINS: float = 1000000000000.0  # kg = 10억 톤
 const TRUCKS := [
-	{"idx": 0, "emo": "🛻", "name": "1톤 트럭", "en": "1t Truck", "cap": 1000.0, "pay": 5, "cost": 0, "scale": 0.62, "sub": "기본 · 1t ($5/차)", "sub_en": "Default · 1t ($5)"},
-	{"idx": 1, "emo": "🚚", "name": "5톤 트럭", "en": "5t Truck", "cap": 5000.0, "pay": 25, "cost": 35, "scale": 0.78, "sub": "5t ($25/차)", "sub_en": "5t ($25/load)"},
-	{"idx": 2, "emo": "🚛", "name": "15톤 덤프", "en": "15t Dump", "cap": 15000.0, "pay": 75, "cost": 160, "scale": 0.90, "sub": "15t ($75/차)", "sub_en": "15t ($75/load)"},
-	{"idx": 3, "emo": "🚛", "name": "25톤 덤프", "en": "25t Dump", "cap": 25000.0, "pay": 125, "cost": 650, "scale": 1.00, "sub": "25t ($125/차)", "sub_en": "25t ($125/load)"},
+	{"idx": 0, "emo": "🛻", "name": "1톤 트럭", "en": "1t Truck", "cap": 1000.0, "pay": 5, "cost": 0, "scale": 1.023, "sub": "기본 · 1t ($5/차)", "sub_en": "Default · 1t ($5)"},
+	{"idx": 1, "emo": "🚚", "name": "5톤 트럭", "en": "5t Truck", "cap": 5000.0, "pay": 25, "cost": 35, "scale": 1.287, "sub": "5t ($25/차)", "sub_en": "5t ($25/load)"},
+	{"idx": 2, "emo": "🚛", "name": "15톤 덤프", "en": "15t Dump", "cap": 15000.0, "pay": 75, "cost": 160, "scale": 1.485, "sub": "15t ($75/차)", "sub_en": "15t ($75/load)"},
+	{"idx": 3, "emo": "🚛", "name": "25톤 덤프", "en": "25t Dump", "cap": 25000.0, "pay": 125, "cost": 650, "scale": 1.650, "sub": "25t ($125/차)", "sub_en": "25t ($125/load)"},
 ]
 const CONVEYOR_LANES := [
 	{"idx": 0, "x": 56.8, "emo": "🏗️", "name": "1호기 컨베이어", "en": "Conveyor #1", "sub": "기본 상차 레인", "sub_en": "Default loading bay", "cost": 0},
@@ -82,9 +82,15 @@ const W_H: float = 52.0
 const W_LOWER_H: float = 8.0
 const GATE_HALF: float = 4.6
 const GATE_TOP: float = 9.2
+# Conveyor exit raised 9.6 -> 11.35 m so the belt head, the lane-2/3 overhead distribution bridges and the
+# scaled leveling-scraper gantry (rails up to ~9.24 m at the 25t x1.65 truck) never touch each other.
 const BELT_INTAKE := Vector3(29.0, 0.85, 16.0)
-const BELT_EXIT := Vector3(53.0, 9.6, 16.0)
+const BELT_EXIT := Vector3(53.0, 11.35, 16.0)
 const DT_Z: float = 16.0
+# World-space heights of the overhead lane bridges/chutes (lanes 2 & 3). Chute bottom 10.15 m clears the
+# 1.65x 25t cab-guard headboard (5.67 m), the heaped load mound (6.56 m) and the gantry crossbar top (9.74 m).
+const LANE_CHUTE_BOTTOM_Y: float = 10.15
+const LANE_BRIDGE_Y: float = 11.65
 const TRUCK_QUEUE_COUNT: int = 4
 const SLUMP_MAX_DIFF: float = 1.05
 const SLUMP_RATE: float = 0.045
@@ -101,7 +107,17 @@ const BED_L: float = 5.35
 const BED_H: float = 1.35
 const BED_BASE_Y: float = 1.38
 const BED_CZ: float = -1.375
-const TRUCK_MODEL_LEN: float = 8.4
+# Actual procedural truck length in local units: rear plate -4.36 .. front bumper +4.30 = 8.66 m.
+const TRUCK_MODEL_LEN: float = 8.7
+const TRUCK_SLOT_MARGIN: float = 2.8
+# Random per-truck dump bed paint: industrial deep construction green (#3b5d3e) or slate gray (#5b6268).
+const BED_GREEN := Color(0.23, 0.36, 0.24)
+const BED_GREEN_TRIM := Color(0.145, 0.23, 0.155)
+const BED_GRAY := Color(0.36, 0.39, 0.41)
+const BED_GRAY_TRIM := Color(0.23, 0.255, 0.275)
+# 3D woodchip mound riding on the trough belt (metres): cross width & peak height at 1.0 fill.
+const MOUND_W: float = 1.16
+const MOUND_H: float = 0.44
 const TRUCK_PAINTS := [
 	Color(0.90, 0.91, 0.92),   # 1t  — white Porter-style
 	Color(0.78, 0.81, 0.85),   # 5t  — metallic silver Mighty-style
@@ -198,8 +214,13 @@ var belt_packets: Array = []
 var last_belt_spawn: float = -10.0
 var belt_scroll_uv: float = 0.0
 var _belt_surface_mat: StandardMaterial3D
+var _belt_wing_mat: StandardMaterial3D
 var _belt_segs: Array = []
 var _belt_pool: Array = []
+var _belt_ridges: Array = []
+var _belt_ridge_lumps: Array = []
+var _belt_seg_key: Array = []
+var _belt_rollers: Array = []
 
 # lanes / trucks
 var lanes: Array = []
@@ -342,6 +363,12 @@ var _gpu_dig_idx: int = 0
 var _gpu_burst_cd: float = 0.0
 var _gpu_hopper_puff: GPUParticles3D
 var _gpu_lane_puffs: Array = []
+var _gpu_slump_pool: Array = []
+var _gpu_slump_dust_pool: Array = []
+var _gpu_slump_idx: int = 0
+var _slump_fx_cd: float = 0.0
+var _slump_fx_count: int = 0
+var _mobile_imported: bool = false
 var _puff_quad: QuadMesh
 var _mb_layer: CanvasLayer
 var _mb_rect: ColorRect
@@ -411,6 +438,9 @@ func _ready() -> void:
 	for u in all_upgs:
 		upg[u["id"]] = 0
 	start_ms = Time.get_unix_time_from_system() * 1000.0
+	# One-time mobile (web) save transfer: a mobile_save.json placed next to the .exe is converted to
+	# user://save.json and renamed to mobile_save.imported.json so it is imported exactly once.
+	_mobile_imported = _import_mobile_save_if_present()
 	var save: Dictionary = _load_save()
 	_init_or_load_heights(save)
 	_setup_environment()
@@ -435,7 +465,9 @@ func _ready() -> void:
 	_on_viewport_resized()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_refresh_hud()
-	if grains_removed > 0.0 or money > 0 or trucks_shipped > 0:
+	if _mobile_imported:
+		_show_toast(_t("📤 모바일 저장 데이터 불러오기 완료!", "📤 Mobile save imported!"), "rare")
+	elif grains_removed > 0.0 or money > 0 or trucks_shipped > 0:
 		_show_toast(_t("💾 저장 기록 불러옴! ($%s · %s 제거)" % [_fmt_int(money), _fmt_mass(grains_removed)], "💾 Progress restored ($%s · %s removed)" % [_fmt_int(money), _fmt_mass(grains_removed)]), "")
 
 
@@ -1190,7 +1222,8 @@ func _build_conveyor() -> void:
 	conv_node.position = (BELT_INTAKE + BELT_EXIT) * 0.5
 	add_child(conv_node)
 	conv_node.look_at(BELT_EXIT, Vector3.UP)
-	# NOTE: after look_at(), local -Z points at BELT_EXIT (u=1), +Z is the intake (u=0)
+	# NOTE: after look_at(), local -Z points at BELT_EXIT (u=1), +Z is the intake (u=0).
+	# Local X runs across the belt (world Z) and local Y is the belt-normal, tilted with the incline.
 
 	var frame_steel := _std(Color(0.2, 0.25, 0.32), 0.85, 0.3)
 	var roller := _std(Color(0.58, 0.64, 0.7), 0.88, 0.24)
@@ -1200,9 +1233,15 @@ func _build_conveyor() -> void:
 	_motor_mat = motor
 	var leg_mat := _std(Color(0.28, 0.33, 0.4), 0.85, 0.3)
 	var pad_mat := _std(Color(0.58, 0.64, 0.7), 0.0, 0.92)
+	var rubber := _std(Color(0.032, 0.033, 0.036), 0.0, 0.9)
+	var belt_y: float = 0.175
+	var belt_w: float = 1.02
+	var wing_w: float = 0.46
+	var wing_ang: float = 0.56
+	var wcos: float = cos(wing_ang)
+	var wsin: float = sin(wing_ang)
 
-	_add_box(conv_node, Vector3(2.05, 0.32, belt_len), Vector3.ZERO, frame_steel)
-	# chevron rubber belt surface
+	# --- Rubber belt surface: flat centre strip + two inclined V-trough wing strips (no flat carpet slab!)
 	_belt_surface_mat = StandardMaterial3D.new()
 	_belt_surface_mat.albedo_texture = load("res://textures/belt_albedo.png")
 	_belt_surface_mat.normal_enabled = true
@@ -1212,22 +1251,80 @@ func _build_conveyor() -> void:
 	_belt_surface_mat.metallic = 0.05
 	_belt_surface_mat.uv1_scale = Vector3(1.0, 10.0, 1.0)
 	_belt_surface_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	_add_plane(conv_node, 1.56, belt_len - 0.15, Vector3(0.0, 0.175, 0.0), _belt_surface_mat)
-	_add_box(conv_node, Vector3(0.14, 0.48, belt_len), Vector3(-0.92, 0.26, 0.0), safety_yellow)
-	_add_box(conv_node, Vector3(0.14, 0.48, belt_len), Vector3(0.92, 0.26, 0.0), safety_yellow)
-	_add_box(conv_node, Vector3(0.08, 0.08, belt_len), Vector3(-0.96, 0.78, 0.0), frame_steel)
-	_add_box(conv_node, Vector3(0.08, 0.08, belt_len), Vector3(0.96, 0.78, 0.0), frame_steel)
+	_add_plane(conv_node, belt_w, belt_len - 0.15, Vector3(0.0, belt_y, 0.0), _belt_surface_mat)
+	_belt_wing_mat = _belt_surface_mat.duplicate() as StandardMaterial3D
+	_belt_wing_mat.uv1_scale = Vector3(0.46, 10.0, 1.0)
+	var wing_cx: float = belt_w * 0.5 + (wing_w * wcos) * 0.5
+	var wing_cy: float = belt_y + (wing_w * wsin) * 0.5
+	_add_box(conv_node, Vector3(wing_w, 0.035, belt_len - 0.12), Vector3(wing_cx, wing_cy, 0.0), _belt_wing_mat, Vector3(0.0, 0.0, wing_ang))
+	_add_box(conv_node, Vector3(wing_w, 0.035, belt_len - 0.12), Vector3(-wing_cx, wing_cy, 0.0), _belt_wing_mat, Vector3(0.0, 0.0, -wing_ang))
+	# raised rubber edge lips capping the outer trough edges (left & right inclined side lips, full length)
+	var lip_x: float = belt_w * 0.5 + wing_w * wcos
+	var lip_y: float = belt_y + wing_w * wsin
+	_add_box(conv_node, Vector3(0.075, 0.13, belt_len), Vector3(lip_x + 0.02, lip_y + 0.045, 0.0), rubber, Vector3(0.0, 0.0, wing_ang))
+	_add_box(conv_node, Vector3(0.075, 0.13, belt_len), Vector3(-lip_x - 0.02, lip_y + 0.045, 0.0), rubber, Vector3(0.0, 0.0, -wing_ang))
+	# rubber side skirt guards around the intake mouth
+	for sx in [-1.0, 1.0]:
+		_add_box(conv_node, Vector3(0.055, 0.60, 5.0), Vector3(sx * 0.985, 0.36, belt_len * 0.5 - 2.9), rubber)
+		_add_box(conv_node, Vector3(0.11, 0.09, 5.06), Vector3(sx * 0.985, 0.68, belt_len * 0.5 - 2.9), frame_steel)
+	_add_box(conv_node, Vector3(1.9, 0.34, 0.05), Vector3(0.0, 0.66, belt_len * 0.5 - 0.62), rubber)
 
-	var z: float = -belt_len * 0.5 + 1.2
-	while z <= belt_len * 0.5 - 1.2:
-		_add_cyl(conv_node, 0.12, 0.12, 1.98, 14, Vector3(0.0, -0.14, z), roller, Vector3(0.0, 0.0, PI * 0.5))
-		_add_box(conv_node, Vector3(0.07, 0.56, 0.07), Vector3(-0.96, 0.5, z), frame_steel)
-		_add_box(conv_node, Vector3(0.07, 0.56, 0.07), Vector3(0.96, 0.5, z), frame_steel)
-		z += 2.4
+	# --- Steel trough side channels under the wing edges
+	_add_box(conv_node, Vector3(0.09, 0.24, belt_len), Vector3(0.955, 0.20, 0.0), safety_yellow)
+	_add_box(conv_node, Vector3(0.09, 0.24, belt_len), Vector3(-0.955, 0.20, 0.0), safety_yellow)
+
+	# --- Industrial steel truss lattice side frames (chords + verticals + diagonal cross-bracing struts)
+	for sx in [-1.0, 1.0]:
+		_add_box(conv_node, Vector3(0.09, 0.09, belt_len), Vector3(sx * 1.03, -0.18, 0.0), frame_steel)
+		_add_box(conv_node, Vector3(0.08, 0.08, belt_len), Vector3(sx * 1.03, 0.78, 0.0), frame_steel)
+	var bay_step: float = 2.0
+	var n_bay: int = int(floor(belt_len / bay_step))
+	var bay_z0: float = -float(n_bay) * bay_step * 0.5
+	for bi in range(n_bay + 1):
+		var vz: float = bay_z0 + float(bi) * bay_step
+		for sx in [-1.0, 1.0]:
+			_add_box(conv_node, Vector3(0.07, 0.98, 0.07), Vector3(sx * 1.03, 0.30, vz), frame_steel)
+		_add_box(conv_node, Vector3(2.15, 0.08, 0.08), Vector3(0.0, -0.18, vz), frame_steel)
+		if bi < n_bay:
+			var d_len: float = sqrt(bay_step * bay_step + 0.92 * 0.92)
+			var d_ang: float = atan2(0.92, bay_step) * (1.0 if bi % 2 == 0 else -1.0)
+			for sx in [-1.0, 1.0]:
+				_add_box(conv_node, Vector3(0.06, 0.06, d_len), Vector3(sx * 1.03, 0.30, vz + bay_step * 0.5), frame_steel, Vector3(d_ang, 0.0, 0.0))
+
+	# --- Visible rotating trough idler rollers (flat centre roller + 2 inclined wing rollers per station)
+	_belt_rollers.clear()
+	var roll_station: float = 1.85
+	var n_roll: int = maxi(2, int(floor((belt_len - 1.6) / roll_station)))
+	var roll_z0: float = -float(n_roll - 1) * roll_station * 0.5
+	for ri in range(n_roll):
+		var rz: float = roll_z0 + float(ri) * roll_station
+		var piv_c := Node3D.new()
+		piv_c.rotation = Vector3(0.0, 0.0, PI * 0.5)
+		piv_c.position = Vector3(0.0, 0.06, rz)
+		conv_node.add_child(piv_c)
+		var rc: MeshInstance3D = _add_cyl(piv_c, 0.105, 0.105, 0.98, 14, Vector3.ZERO, roller)
+		_belt_rollers.append({"node": rc, "radius": 0.105})
+		for sx in [-1.0, 1.0]:
+			var piv_w := Node3D.new()
+			piv_w.rotation = Vector3(0.0, 0.0, (wing_ang - PI * 0.5) if sx > 0.0 else (PI * 0.5 - wing_ang))
+			piv_w.position = Vector3(sx * 0.744, 0.235, rz)
+			conv_node.add_child(piv_w)
+			var rw: MeshInstance3D = _add_cyl(piv_w, 0.085, 0.085, 0.36, 12, Vector3.ZERO, roller)
+			_belt_rollers.append({"node": rw, "radius": 0.085})
+
+	# --- Head & tail pulley drums (spinning) with shafts and bearing blocks
 	for ez in [-belt_len * 0.5, belt_len * 0.5]:
-		_add_cyl(conv_node, 0.28, 0.28, 1.92, 18, Vector3(0.0, -0.02, ez), roller, Vector3(0.0, 0.0, PI * 0.5))
-	_add_box(conv_node, Vector3(0.62, 0.58, 0.88), Vector3(1.32, 0.05, -belt_len * 0.5 + 0.35), motor)
-	_add_box(conv_node, Vector3(1.78, 0.95, 1.15), Vector3(0.0, -0.45, -belt_len * 0.5 - 0.35), frame_steel, Vector3(0.42, 0.0, 0.0))
+		var pv := Node3D.new()
+		pv.rotation = Vector3(0.0, 0.0, PI * 0.5)
+		pv.position = Vector3(0.0, -0.02, ez)
+		conv_node.add_child(pv)
+		var drum: MeshInstance3D = _add_cyl(pv, 0.28, 0.28, 1.92, 20, Vector3.ZERO, roller)
+		_belt_rollers.append({"node": drum, "radius": 0.28})
+		_add_cyl(conv_node, 0.06, 0.06, 2.36, 10, Vector3(0.0, -0.02, ez), frame_steel, Vector3(0.0, 0.0, PI * 0.5))
+		for sx in [-1.0, 1.0]:
+			_add_box(conv_node, Vector3(0.16, 0.34, 0.42), Vector3(sx * 1.08, -0.02, ez), frame_steel)
+	_add_box(conv_node, Vector3(0.62, 0.58, 0.88), Vector3(1.48, 0.05, -belt_len * 0.5 + 0.35), motor)
+	_add_box(conv_node, Vector3(1.70, 0.90, 1.10), Vector3(0.0, -0.50, -belt_len * 0.5 - 0.32), frame_steel, Vector3(0.42, 0.0, 0.0))
 
 	# Heavy-duty A-frame support legs with concrete footings & cross braces
 	for u in [0.24, 0.52, 0.80]:
@@ -1239,19 +1336,97 @@ func _build_conveyor() -> void:
 		var diag_len: float = sqrt(1.72 * 1.72 + pow(p.y * 0.46, 2.0))
 		_add_box(self, Vector3(0.11, diag_len, 0.11), Vector3(p.x, p.y * 0.72, p.z), safety_yellow, Vector3(atan2(1.72, p.y * 0.46), 0.0, 0.0))
 
-	# Moving woodchip carpet segments on the belt (up to MAX_BELT_SEGS disjoint [tail, head] spans)
+	# --- Sculpted 3D woodchip pile segments riding inside the trough (up to MAX_BELT_SEGS disjoint spans)
 	var belt_chip_mat := _woodchip_mat(0.50, false, 1.85)
+	var lump_mat_a := _woodchip_mat(0.60, false, 1.8)
+	var lump_mat_b := _woodchip_mat(0.60, false, 1.8)
+	lump_mat_b.albedo_color = Color(0.52, 0.49, 0.46)
+	var lump_meshes: Array = [_box_mesh(Vector3(0.17, 0.10, 0.22)), _box_mesh(Vector3(0.13, 0.08, 0.17)), _box_mesh(Vector3(0.20, 0.11, 0.15))]
 	_belt_segs.clear()
+	_belt_ridges.clear()
+	_belt_ridge_lumps.clear()
+	_belt_seg_key.clear()
 	_belt_pool.clear()
 	for i in range(MAX_BELT_SEGS):
-		var seg := MeshInstance3D.new()
-		seg.name = "BeltSeg%d" % i
-		seg.mesh = _box_mesh(Vector3(1.74, 0.09, 1.0))
-		seg.material_override = belt_chip_mat
-		seg.visible = false
-		seg.position = Vector3(0.0, 0.23, 0.0)
-		conv_node.add_child(seg)
-		_belt_segs.append(seg)
+		var wrap := Node3D.new()
+		wrap.name = "BeltSeg%d" % i
+		wrap.visible = false
+		wrap.position = Vector3(0.0, 0.186, 0.0)
+		conv_node.add_child(wrap)
+		var ridge := MeshInstance3D.new()
+		ridge.name = "Ridge"
+		ridge.material_override = belt_chip_mat
+		ridge.mesh = _build_ridge_mesh(2.0, MOUND_W, MOUND_H)
+		wrap.add_child(ridge)
+		var lumps: Array = []
+		for li in range(6):
+			var lm := MeshInstance3D.new()
+			lm.name = "Lump%d" % li
+			lm.mesh = lump_meshes[li % lump_meshes.size()]
+			lm.material_override = lump_mat_a if li % 2 == 0 else lump_mat_b
+			lm.rotation = Vector3(randf() * 0.9 - 0.45, randf() * TAU, randf() * 0.9 - 0.45)
+			wrap.add_child(lm)
+			lumps.append({"node": lm, "t": 0.14 + 0.72 * (float(li) + 0.5) / 6.0 + (randf() - 0.5) * 0.06, "ux": (randf() * 2.0 - 1.0) * 0.62})
+		_belt_segs.append(wrap)
+		_belt_ridges.append(ridge)
+		_belt_ridge_lumps.append(lumps)
+		_belt_seg_key.append("")
+
+
+func _build_ridge_mesh(length: float, width: float, height: float) -> ArrayMesh:
+	# Sculpted woodchip ridge in metres: arched cross-section (cos^0.72) with rounded tapered ends.
+	# Built at the actual span length so the CC0 WoodChips002 triplanar chips keep true world scale.
+	var cols: int = 10
+	var rows: int = 16
+	var cols1: int = cols + 1
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	verts.resize((rows + 1) * cols1)
+	norms.resize((rows + 1) * cols1)
+	for r in range(rows + 1):
+		var t: float = float(r) / float(rows)
+		var z: float = (t - 0.5) * length
+		var lprof: float = pow(maxf(0.0001, sin(t * PI)), 0.42)
+		var ws: float = 0.80 + 0.20 * lprof
+		var t2: float = clampf(t + 0.04, 0.0, 1.0)
+		var t1: float = clampf(t - 0.04, 0.0, 1.0)
+		var dl_dt: float = (pow(maxf(0.0001, sin(t2 * PI)), 0.42) - pow(maxf(0.0001, sin(t1 * PI)), 0.42)) / maxf(0.0001, (t2 - t1) * length)
+		for c_i in range(cols1):
+			var u: float = float(c_i) / float(cols) * 2.0 - 1.0
+			var x: float = u * 0.5 * width * ws
+			var cprof: float = pow(maxf(0.0, cos(u * PI * 0.5)), 0.72)
+			var y: float = height * lprof * cprof + 0.004
+			verts[r * cols1 + c_i] = Vector3(x, y, z)
+			var u2: float = clampf(u + 0.06, -1.0, 1.0)
+			var u1: float = clampf(u - 0.06, -1.0, 1.0)
+			var dc_du: float = (pow(maxf(0.0, cos(u2 * PI * 0.5)), 0.72) - pow(maxf(0.0, cos(u1 * PI * 0.5)), 0.72)) / maxf(0.0001, (u2 - u1) * 0.5 * width * ws)
+			var dy_dx: float = height * lprof * dc_du
+			var dy_dz: float = height * cprof * dl_dt
+			norms[r * cols1 + c_i] = Vector3(-dy_dx, 1.0, -dy_dz).normalized()
+	var idx := PackedInt32Array()
+	idx.resize(rows * cols * 6)
+	var k: int = 0
+	for r in range(rows):
+		for c_i in range(cols):
+			var a: int = r * cols1 + c_i
+			var b: int = a + 1
+			var c: int = a + cols1
+			var d: int = c + 1
+			idx[k] = a
+			idx[k + 1] = b
+			idx[k + 2] = c
+			idx[k + 3] = b
+			idx[k + 4] = d
+			idx[k + 5] = c
+			k += 6
+	var arr: Array = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_INDEX] = idx
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return am
 
 
 func _build_hopper() -> void:
@@ -1285,8 +1460,12 @@ func _init_truck_materials() -> void:
 	_truck_beacon_mat = _truck_mats["beacon"]
 	_truck_mats["glass"] = _std(Color(0.028, 0.05, 0.08), 0.55, 0.07)
 	_truck_mats["seal"] = _std(Color(0.022, 0.022, 0.025), 0.0, 0.86)
-	_truck_mats["bed"] = _std(Color(0.21, 0.24, 0.28), 0.5, 0.46)
 	_truck_mats["bed_dark"] = _std(Color(0.11, 0.13, 0.16), 0.45, 0.55)
+	# Random per-truck dump bed paint: industrial deep construction green (#3b5d3e) or slate gray (#5b6268).
+	_truck_mats["bed_green"] = _std(BED_GREEN, 0.18, 0.48)
+	_truck_mats["bed_green_trim"] = _std(BED_GREEN_TRIM, 0.20, 0.52)
+	_truck_mats["bed_gray"] = _std(BED_GRAY, 0.25, 0.45)
+	_truck_mats["bed_gray_trim"] = _std(BED_GRAY_TRIM, 0.28, 0.50)
 	_truck_mats["chassis"] = _std(Color(0.072, 0.08, 0.095), 0.55, 0.5)
 	_truck_mats["black"] = _std(Color(0.042, 0.045, 0.05), 0.05, 0.72)
 	_truck_mats["tire"] = _std(Color(0.03, 0.031, 0.034), 0.0, 0.93)
@@ -1341,11 +1520,14 @@ func _add_wheel_arch(g: Node3D, x: float, cz: float, width: float, mat: Material
 		_add_box(g, Vector3(width, 0.06, 0.48), Vector3(x, 0.55 + rf * cos(th), cz + rf * sin(th)), mat, Vector3(th, 0.0, 0.0))
 
 
-func _build_korean_truck(g: Node3D, wheels: Array, tier: int) -> Node3D:
+func _build_korean_truck(g: Node3D, wheels: Array, tier: int, bed_variant: String = "") -> Node3D:
 	var paint: Material = _truck_mats["paint_%d" % clampi(tier, 0, 3)]
 	var glass: Material = _truck_mats["glass"]
 	var seal: Material = _truck_mats["seal"]
-	var bed: Material = _truck_mats["bed"]
+	# dump bed body/tailgate/headboard + ribs and rails: randomly deep construction green or slate gray
+	var bvar: String = bed_variant if (bed_variant == "green" or bed_variant == "gray") else ("green" if (randi() % 2) == 0 else "gray")
+	var bed: Material = _truck_mats["bed_" + bvar]
+	var bed_trim: Material = _truck_mats["bed_green_trim"] if bvar == "green" else _truck_mats["bed_gray_trim"]
 	var bed_dark: Material = _truck_mats["bed_dark"]
 	var chassis: Material = _truck_mats["chassis"]
 	var blk: Material = _truck_mats["black"]
@@ -1468,17 +1650,17 @@ func _build_korean_truck(g: Node3D, wheels: Array, tier: int) -> Node3D:
 		_add_box(g, Vector3(0.06, 0.50, 0.07), Vector3(side * 1.08, 0.88, 0.65), chassis)
 	_add_cyl(g, 0.065, 0.065, 1.75, 10, Vector3(1.00, 1.95, 2.10), chrome)
 	_add_cyl(g, 0.085, 0.085, 0.30, 10, Vector3(1.00, 2.83, 2.10), bed_dark)
-	# ------------------------------------------------------------------ heavy ribbed dump bed
-	_add_box(g, Vector3(2.44, 0.14, 5.55), Vector3(0.0, 1.31, BED_CZ), bed_dark)
+	# ------------------------------------------------------------------ heavy ribbed dump bed (random green / slate gray)
+	_add_box(g, Vector3(2.44, 0.14, 5.55), Vector3(0.0, 1.31, BED_CZ), bed_trim)
 	_add_box(g, Vector3(2.44, 1.98, 0.14), Vector3(0.0, 2.37, 1.37), bed)
-	_add_box(g, Vector3(2.52, 0.09, 0.22), Vector3(0.0, 3.39, 1.37), bed_dark)
-	_add_box(g, Vector3(1.30, 0.46, 0.03), Vector3(0.0, 2.86, 1.295), bed_dark)
+	_add_box(g, Vector3(2.52, 0.09, 0.22), Vector3(0.0, 3.39, 1.37), bed_trim)
+	_add_box(g, Vector3(1.30, 0.46, 0.03), Vector3(0.0, 2.86, 1.295), bed_trim)
 	for side in [-1.0, 1.0]:
 		_add_box(g, Vector3(0.12, 1.35, 5.55), Vector3(side * 1.16, 2.055, BED_CZ), bed)
 		_add_box(g, Vector3(0.18, 0.10, 5.62), Vector3(side * 1.17, 2.78, BED_CZ), bed)
-		_add_box(g, Vector3(0.16, 0.12, 5.62), Vector3(side * 1.17, 1.42, BED_CZ), bed_dark)
+		_add_box(g, Vector3(0.16, 0.12, 5.62), Vector3(side * 1.17, 1.42, BED_CZ), bed_trim)
 		for rz in [-3.95, -3.20, -2.45, -1.70, -0.95, -0.20, 0.55, 1.25]:
-			_add_box(g, Vector3(0.09, 1.27, 0.16), Vector3(side * 1.235, 2.05, rz), bed_dark)
+			_add_box(g, Vector3(0.09, 1.27, 0.16), Vector3(side * 1.235, 2.05, rz), bed_trim)
 		# rear tail lights + mudflaps
 		_add_box(g, Vector3(0.46, 0.19, 0.06), Vector3(side * 0.92, 0.95, -4.14), blk)
 		_add_box(g, Vector3(0.18, 0.12, 0.025), Vector3(side * 1.00, 0.95, -4.175), lamp_r)
@@ -1486,13 +1668,13 @@ func _build_korean_truck(g: Node3D, wheels: Array, tier: int) -> Node3D:
 		_add_box(g, Vector3(0.08, 0.10, 0.025), Vector3(side * 0.71, 0.95, -4.175), lamp_w)
 	# tailgate with ribs, hinges and latches
 	_add_box(g, Vector3(2.30, 1.24, 0.10), Vector3(0.0, 2.00, -4.16), bed)
-	_add_box(g, Vector3(2.30, 0.10, 0.05), Vector3(0.0, 1.62, -4.215), bed_dark)
-	_add_box(g, Vector3(2.30, 0.10, 0.05), Vector3(0.0, 2.38, -4.215), bed_dark)
-	_add_box(g, Vector3(0.12, 1.20, 0.05), Vector3(0.0, 2.00, -4.215), bed_dark)
+	_add_box(g, Vector3(2.30, 0.10, 0.05), Vector3(0.0, 1.62, -4.215), bed_trim)
+	_add_box(g, Vector3(2.30, 0.10, 0.05), Vector3(0.0, 2.38, -4.215), bed_trim)
+	_add_box(g, Vector3(0.12, 1.20, 0.05), Vector3(0.0, 2.00, -4.215), bed_trim)
 	for hx in [-0.95, 0.0, 0.95]:
 		_add_cyl(g, 0.055, 0.055, 0.24, 10, Vector3(hx, 1.42, -4.235), chassis, Vector3(0.0, 0.0, PI * 0.5))
 	for side in [-1.0, 1.0]:
-		_add_box(g, Vector3(0.09, 0.26, 0.10), Vector3(side * 1.08, 2.45, -4.20), bed_dark)
+		_add_box(g, Vector3(0.09, 0.26, 0.10), Vector3(side * 1.08, 2.45, -4.20), bed_trim)
 	# rear hinge beam + telescopic hydraulic lift ram under the bed
 	_add_box(g, Vector3(2.20, 0.16, 0.14), Vector3(0.0, 1.22, -4.05), chassis)
 	_add_cyl(g, 0.17, 0.17, 1.60, 14, Vector3(0.0, 1.10, 0.45), chassis, Vector3(PI * 0.5, 0.0, 0.0))
@@ -1509,22 +1691,25 @@ func _build_korean_truck(g: Node3D, wheels: Array, tier: int) -> Node3D:
 
 func _build_truck_entity() -> Dictionary:
 	var chip: Material = _truck_mats["chip"]
+	var sc: float = float(TRUCKS[clampi(truck_idx, 0, TRUCKS.size() - 1)]["scale"])
+	var bed_variant: String = "green" if (randi() % 2) == 0 else "gray"
 	var g := Node3D.new()
 	g.name = "Truck"
 	add_child(g)
 	var wheels: Array = []
-	var beacon: Node3D = _build_korean_truck(g, wheels, truck_idx)
+	var beacon: Node3D = _build_korean_truck(g, wheels, truck_idx, bed_variant)
 	# Dynamic woodchip load inside the dump bed (aligned to the bed interior)
 	var fill := _add_box(g, Vector3(BED_W, 1.0, BED_L), Vector3(0.0, BED_BASE_Y + 0.15, BED_CZ), chip)
 	fill.visible = false
 	var peak := _add_cyl(g, 0.02, 1.0, 1.65, 18, Vector3(0.0, BED_BASE_Y + 0.85, BED_CZ), chip)
 	peak.visible = false
-	# 4) contact AO blob under each truck so the heavy chassis sits into the concrete
-	_add_blob_child(g, Vector2(3.3, 9.0), Vector3(0.0, 0.035, -0.1), 0.5)
-	var sc: float = float(TRUCKS[clampi(truck_idx, 0, TRUCKS.size() - 1)]["scale"])
+	# 4) contact AO blob under each truck so the heavy chassis sits into the concrete.
+	# Child of the scaled truck group: its footprint scales 1:1 with the truck, while y is divided
+	# by the scale so the decal always stays 0.035 m above the slab.
+	_add_blob_child(g, Vector2(3.3, 9.0), Vector3(0.0, 0.035 / sc, -0.1), 0.5)
 	g.scale = Vector3(sc, sc, sc)
 	g.position = Vector3(float(CONVEYOR_LANES[0]["x"]), 0.0, DT_Z)
-	return {"group": g, "wheels": wheels, "beacon": beacon, "fill": fill, "peak": peak, "speed": 0.0}
+	return {"group": g, "wheels": wheels, "beacon": beacon, "fill": fill, "peak": peak, "speed": 0.0, "bed_variant": bed_variant, "bed_mat": _truck_mats["bed_" + bed_variant]}
 
 
 func _cur_truck() -> Dictionary:
@@ -1552,7 +1737,8 @@ func _cur_animal() -> Variant:
 
 
 func _truck_slot_gap() -> float:
-	return roundf((TRUCK_MODEL_LEN * float(_cur_truck()["scale"]) + 2.8) * 10.0) / 10.0
+	# Bumper-to-bumper convoy spacing: full truck length at the current x1.65 tier scale + 2.8 m clearance.
+	return roundf((TRUCK_MODEL_LEN * float(_cur_truck()["scale"]) + TRUCK_SLOT_MARGIN) * 10.0) / 10.0
 
 
 func _build_lanes() -> void:
@@ -1586,10 +1772,14 @@ func _build_lanes() -> void:
 			add_child(bridge)
 			var prev_x: float = float(CONVEYOR_LANES[l_idx - 1]["x"])
 			var span: float = lx - prev_x
-			_add_box(bridge, Vector3(span, 0.75, 2.2), Vector3((prev_x + lx) * 0.5, 9.85, DT_Z), bridge_mat)
-			_add_box(bridge, Vector3(2.2, 1.8, 2.2), Vector3(lx, 8.9, DT_Z), chute_mat)
-			_add_box(bridge, Vector3(0.65, 9.5, 0.65), Vector3(lx + 5.1, 4.75, DT_Z), bridge_mat)
-		# overhead one-shot leveling scraper gantry (rails clear the 3.63 m tall GLB truck + load)
+			# Raised overhead bridge + chute: bottom 10.15 m clears the scaled (x1.65) 25t cab-guard
+			# headboard (5.67 m), the heaped woodchip mound (6.56 m) and the leveler gantry crossbar (9.74 m).
+			_add_box(bridge, Vector3(span, 0.75, 2.2), Vector3((prev_x + lx) * 0.5, LANE_BRIDGE_Y, DT_Z), bridge_mat)
+			_add_box(bridge, Vector3(2.2, 1.8, 2.2), Vector3(lx, LANE_CHUTE_BOTTOM_Y + 0.9, DT_Z), chute_mat)
+			var bridge_col_h: float = LANE_BRIDGE_Y - 0.4
+			_add_box(bridge, Vector3(0.65, bridge_col_h, 0.65), Vector3(prev_x + 5.55, bridge_col_h * 0.5, DT_Z), bridge_mat)
+		# overhead one-shot leveling scraper gantry — built in truck-local units and scaled with the
+		# current truck tier (see _sync_truck_scale), so the blade always spans the full bed width
 		var lg := _node(self, "Leveler%d" % l_idx, Vector3(lx, 0.0, DT_Z))
 		var r_len: float = 9.2
 		var r_y: float = 5.6
@@ -1678,6 +1868,8 @@ func _sync_lane_visibility() -> void:
 func _sync_truck_scale() -> void:
 	var sc: float = float(_cur_truck()["scale"])
 	for ln in lanes:
+		# gantry rails, carriage, blade and sweep range all live in truck-local units -> scale the node
+		ln["gantry"].scale = Vector3(sc, sc, sc)
 		for i in range(ln["queue"].size()):
 			var tr: Dictionary = ln["queue"][i]
 			var g: Node3D = tr["group"]
@@ -3516,6 +3708,12 @@ func _slow_slump_step(wx: float, wz: float, rad: float) -> bool:
 	var g_min_z: int = maxi(1, int(floor(wz + 64.0 - rad)))
 	var g_max_z: int = mini(M_SEG - 1, int(ceil(wz + 64.0 + rad)))
 	var changed: bool = false
+	var total_move: float = 0.0
+	var best_move: float = 0.0
+	var best_gx: int = 0
+	var best_gz: int = 0
+	var best_dx: int = 0
+	var best_dz: int = 0
 	for gz in range(g_min_z, g_max_z + 1):
 		var base: int = gz * STRIDE
 		for gx in range(g_min_x, g_max_x + 1):
@@ -3556,9 +3754,35 @@ func _slow_slump_step(wx: float, wz: float, rad: float) -> bool:
 				heights[i] = -0.02 if next_hi <= 0.04 else next_hi
 				heights[low_i] = -0.02 if next_lo <= 0.04 else next_lo
 				changed = true
+				total_move += move
+				if move > best_move:
+					best_move = move
+					best_gx = gx
+					best_gz = gz
+					var diff_i: int = low_i - i
+					if diff_i == 1:
+						best_dx = 1
+						best_dz = 0
+					elif diff_i == -1:
+						best_dx = -1
+						best_dz = 0
+					elif diff_i == STRIDE:
+						best_dx = 0
+						best_dz = 1
+					else:
+						best_dx = 0
+						best_dz = -1
 	if changed:
 		_sync_terrain_region(g_min_x - 1, g_max_x + 1, g_min_z - 1, g_max_z + 1)
 		_schedule_terrain_save()
+		# 4) tumbling / sliding woodchip slope particles wherever height actually moved downhill
+		if best_move > 0.008 and total_move > 0.0 and _slump_fx_cd <= 0.0:
+			var fx_x: float = -64.0 + float(best_gx) + 0.5 + float(best_dx) * 0.5
+			var fx_z: float = -64.0 + float(best_gz) + 0.5 + float(best_dz) * 0.5
+			var fx_y: float = _get_height_at(fx_x, fx_z)
+			var steep: float = clampf(best_move * 14.0, 0.15, 1.3)
+			var down_dir: Vector3 = Vector3(float(best_dx), -(1.0 + steep), float(best_dz))
+			_emit_slump_fx(Vector3(fx_x, fx_y + 0.07, fx_z), down_dir, clampf(best_move / SLUMP_MAX_STEP, 0.25, 1.0))
 	return changed
 
 
@@ -4202,6 +4426,138 @@ func _start_round_keeping_dex() -> void:
 
 
 # ---------------------------------------------------------------------------
+#  ONE-TIME MOBILE (WEB) SAVE TRANSFER — mobile_save.json placed next to the .exe
+# ---------------------------------------------------------------------------
+func _json_int_list(v: Variant) -> Array:
+	var out: Array = []
+	if v is Array:
+		for it in (v as Array):
+			if typeof(it) == TYPE_INT or typeof(it) == TYPE_FLOAT or typeof(it) == TYPE_STRING:
+				out.append(int(float(it)))
+	return out
+
+
+func _convert_mobile_save(src: Dictionary) -> Dictionary:
+	# Maps the web localStorage keys exported by index.html (bnail3d_v10_* prefix stripped, upgrades as
+	# "u_<id>") onto the exact key names of Godot's user://save.json written by _collect_save_dict().
+	# A dictionary that already uses Godot key names (upg{} / pendingBeltGrains) is accepted as well.
+	var d: Dictionary = {}
+	d["money"] = int(float(src.get("money", 0)))
+	d["totalCoins"] = int(float(src.get("totalCoins", 0)))
+	d["digCount"] = int(float(src.get("digCount", 0)))
+	d["grainsRemoved"] = roundi(float(src.get("grainsRemoved", 0.0)))
+	d["weaponIdx"] = clampi(int(float(src.get("weaponIdx", -1))), -1, WEAPONS.size() - 1)
+	d["containerIdx"] = clampi(int(float(src.get("containerIdx", 0))), 0, CONTAINERS.size() - 1)
+	d["truckIdx"] = clampi(int(float(src.get("truckIdx", 0))), 0, TRUCKS.size() - 1)
+	d["conveyorLanes"] = clampi(int(float(src.get("conveyorLanes", 1))), 1, 3)
+	d["animalIdx"] = clampi(int(float(src.get("animalIdx", -1))), -1, ANIMALS.size() - 1)
+	d["autoOn"] = bool(src.get("autoOn", false))
+	d["sound"] = bool(src.get("sound", true))
+	d["won"] = bool(src.get("won", false))
+	d["startMs"] = float(src.get("startMs", Time.get_unix_time_from_system() * 1000.0))
+	var ns_v: Variant = src.get("nailSeed", 0)
+	d["nailSeed"] = 0 if ns_v == null else int(float(ns_v))
+	d["foundCoins"] = _json_int_list(src.get("foundCoins", []))
+	d["tierIdx"] = clampi(int(float(src.get("tierIdx", 0))), 0, CLIP_TIERS.size() - 1)
+	d["collectedClips"] = _json_int_list(src.get("collectedClips", []))
+	d["lang"] = "en" if str(src.get("lang", "ko")) == "en" else "ko"
+	d["carriedSand"] = roundi(float(src.get("carriedSand", 0.0)))
+	d["pouredTotal"] = roundi(float(src.get("pouredTotal", 0.0)))
+	d["pitArrivedGrains"] = roundi(float(src.get("pitArrivedGrains", 0.0)))
+	d["pendingBeltGrains"] = roundi(float(src.get("pendingBeltGrains", 0.0)))
+	var lane_loads: Array = []
+	var ll_v: Variant = src.get("laneLoads", [])
+	if ll_v is Array:
+		for it in (ll_v as Array):
+			lane_loads.append(roundi(float(it)))
+	var tlk_v: Variant = src.get("truckLoadKg", null)
+	if tlk_v == null and lane_loads.size() > 0:
+		tlk_v = lane_loads[0]
+	d["truckLoadKg"] = roundi(float(tlk_v)) if tlk_v != null else 0
+	d["laneLoads"] = lane_loads
+	var pp: Dictionary = {}
+	var pp_v: Variant = src.get("playerPos", null)
+	if pp_v is Dictionary:
+		pp = pp_v as Dictionary
+	d["playerPos"] = {
+		"x": clampf(float(pp.get("x", 0.0)), -92.0, 94.0),
+		"z": clampf(float(pp.get("z", 32.5)), -74.0, 74.0),
+		"yaw": snappedf(float(pp.get("yaw", 0.0)), 0.001),
+		"pitch": clampf(float(pp.get("pitch", 0.14)), -1.3, 1.3),
+	}
+	d["trucksShipped"] = int(float(src.get("trucksShipped", 0)))
+	d["collectedPickups"] = _json_int_list(src.get("collectedPickups", []))
+	var upg_out: Dictionary = {}
+	var upg_v: Variant = src.get("upg", null)
+	for u in all_upgs:
+		var uid: String = str(u["id"])
+		var lv: int = 0
+		if src.has("u_" + uid):
+			lv = int(float(src.get("u_" + uid, 0)))
+		elif upg_v is Dictionary:
+			lv = int(float((upg_v as Dictionary).get(uid, 0)))
+		upg_out[uid] = clampi(lv, 0, int(u["max"]))
+	d["upg"] = upg_out
+	d["mtn_ver"] = str(src.get("mtn_ver", "mega44"))
+	var terr_v: Variant = src.get("terrain", null)
+	if terr_v is String and str(terr_v) != "":
+		var bytes: PackedByteArray = Marshalls.base64_to_raw(str(terr_v))
+		if bytes.size() == STRIDE * STRIDE * 2:
+			d["terrain"] = str(terr_v)
+	return d
+
+
+func _import_mobile_save_if_present() -> bool:
+	# Checks mobile_save.json next to the .exe (primary) and in the user data dir (fallback).
+	# Valid JSON saves are written to user://save.json and the file is renamed to
+	# mobile_save.imported.json so the transfer runs exactly once. Absent file -> no effect.
+	var candidates: Array = [
+		OS.get_executable_path().get_base_dir().path_join("mobile_save.json"),
+		OS.get_user_data_dir().path_join("mobile_save.json"),
+	]
+	var marker_path: String = "user://mobile_save_imported.txt"
+	var marker: String = ""
+	if FileAccess.file_exists(marker_path):
+		var mf := FileAccess.open(marker_path, FileAccess.READ)
+		if mf != null:
+			marker = mf.get_as_text().strip_edges()
+			mf.close()
+	for p_v in candidates:
+		var p: String = str(p_v)
+		if not FileAccess.file_exists(p):
+			continue
+		var f := FileAccess.open(p, FileAccess.READ)
+		if f == null:
+			continue
+		var txt: String = f.get_as_text()
+		f.close()
+		var sig: String = str(txt.hash())
+		if marker == sig:
+			continue  # this exact file was already imported (e.g. rename blocked)
+		var parsed: Variant = JSON.parse_string(txt)
+		if not (parsed is Dictionary):
+			continue  # not valid JSON -> leave the file untouched
+		var src: Dictionary = parsed
+		if src.has("keys") and src["keys"] is Dictionary:
+			src = src["keys"]
+		if not (src.has("money") or src.has("grainsRemoved") or src.has("terrain") or src.has("laneLoads")):
+			continue  # not a woodchip factory save
+		var gsave: Dictionary = _convert_mobile_save(src)
+		_write_save(gsave)
+		# one-time: rename to mobile_save.imported.json
+		var dst: String = p.get_basename() + ".imported.json"
+		var rerr: int = DirAccess.rename_absolute(p, dst)
+		if rerr != OK:
+			pass  # read-only folder: the content-hash marker below still makes the import one-time
+		var mf2 := FileAccess.open(marker_path, FileAccess.WRITE)
+		if mf2 != null:
+			mf2.store_string(sig)
+			mf2.close()
+		return true
+	return false
+
+
+# ---------------------------------------------------------------------------
 #  SAVE / LOAD (user://save.json — JSON + Uint16 base64 terrain like the web)
 # ---------------------------------------------------------------------------
 
@@ -4744,7 +5100,9 @@ func _process(delta: float) -> void:
 		var off_v: Vector3 = _belt_surface_mat.uv1_offset
 		off_v.y += dt * belt_speed * 3.8
 		_belt_surface_mat.uv1_offset = off_v
-	_update_belt_visuals()
+		if _belt_wing_mat != null:
+			_belt_wing_mat.uv1_offset = off_v
+	_update_belt_visuals(dt, belt_speed)
 	for i in range(belt_packets.size() - 1, -1, -1):
 		var bp: Dictionary = belt_packets[i]
 		if belt_blocked:
@@ -4956,7 +5314,9 @@ func _process(delta: float) -> void:
 		var blade: Node3D = ln["blade"]
 		var sc_t: float = float(cur_tr["scale"])
 		var load_frac: float = clampf(float(ln["visual_load_kg"]) / float(cur_tr["cap"]), 0.0, 1.0)
-		var rim_top_y: float = (BED_BASE_Y + 0.14 + load_frac * (BED_H - 0.18)) * sc_t
+		# NOTE: the gantry node itself is scaled by sc_t (see _sync_truck_scale), so rim_top_y / park_y
+		# are truck-local heights; the chassis + load inside the scaled truck share the same units.
+		var rim_top_y: float = BED_BASE_Y + 0.14 + load_frac * (BED_H - 0.18)
 		if float(ln["level_sweep"]) >= 0.0:
 			ln["level_sweep"] = minf(1.0, float(ln["level_sweep"]) + dt * 0.58)
 			var sw: float = float(ln["level_sweep"])
@@ -4982,16 +5342,16 @@ func _process(delta: float) -> void:
 			var cp2: Vector3 = carriage.position
 			cp2.z += (-4.30 - cp2.z) * (1.0 - exp(-3.5 * dt))
 			carriage.position = cp2
-			var park_y: float = maxf(rim_top_y + 0.65, (BED_BASE_Y + BED_H + 0.5) * sc_t)
+			var park_y: float = maxf(rim_top_y + 0.65, BED_BASE_Y + BED_H + 0.5)
 			var bp3: Vector3 = blade.position
 			bp3.y += (park_y - bp3.y) * (1.0 - exp(-4.0 * dt))
 			blade.position = bp3
 
-		# falling woodchip cascade from chute into the truck bed
+		# falling woodchip cascade from chute into the truck bed (world Y scaled with the truck)
 		var start_x: float = 53.2 if li == 0 else float(ln["x"])
-		var start_y: float = 9.45 if li == 0 else 8.15
+		var start_y: float = (BELT_EXIT.y - 0.15) if li == 0 else (LANE_CHUTE_BOTTOM_Y + 0.15)
 		var chips: Array = ln["chute_chips"]
-		var bed_target_y: float = BED_BASE_Y + 0.3 + load_frac * (BED_H - 0.15)
+		var bed_target_y: float = (BED_BASE_Y + 0.3 + load_frac * (BED_H - 0.15)) * sc_t
 		for ci in range(chips.size()):
 			var cc2: Dictionary = chips[ci]
 			var cm: MeshInstance3D = cc2["mesh"]
@@ -5002,9 +5362,9 @@ func _process(delta: float) -> void:
 			var u2: float = float(cc2["p"])
 			cm.visible = true
 			cm.position = Vector3(
-				start_x + u2 * (float(ln["x"]) - start_x) + float(cc2["ox"]) * (0.35 + u2 * 0.65),
+				start_x + u2 * (float(ln["x"]) - start_x) + float(cc2["ox"]) * sc_t * (0.35 + u2 * 0.65),
 				start_y - (u2 * u2) * (start_y - bed_target_y),
-				DT_Z + float(cc2["oz"]) * (0.35 + u2 * 0.65)
+				DT_Z + float(cc2["oz"]) * sc_t * (0.35 + u2 * 0.65)
 			)
 			cm.rotation = Vector3(model_t * 7.0 + float(ci), model_t * 5.0 + float(ci) * 0.7, model_t * 6.0)
 
@@ -5073,37 +5433,60 @@ func _process(delta: float) -> void:
 		_refresh_hud()
 
 
-func _update_belt_visuals() -> void:
+func _update_belt_visuals(dt: float = 0.0, belt_speed: float = 0.0) -> void:
 	var spans: Array = []
 	for bp in belt_packets:
 		var u: float = float(bp["u"])
 		var h: float = _belt_span_half(float(bp["amt"]))
-		spans.append(Vector2(maxf(0.0, u - h), minf(1.0, u + h)))
+		spans.append(Vector3(maxf(0.0, u - h), minf(1.0, u + h), float(bp["amt"])))
 	if pending_belt > 0.0:
 		var plen: float = clampf(_belt_span_half(pending_belt) * 1.4, 0.025, 0.28)
-		spans.append(Vector2(0.0, plen))
-	spans.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+		spans.append(Vector3(0.0, plen, pending_belt))
+	spans.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.x < b.x)
 	var merged: Array = []
 	for s in spans:
 		if merged.is_empty() or s.x > merged[merged.size() - 1].y + 0.025:
 			merged.append(s)
 		else:
-			if s.y > merged[merged.size() - 1].y:
-				var mv: Vector2 = merged[merged.size() - 1]
+			var mv: Vector3 = merged[merged.size() - 1]
+			if s.y > mv.y:
 				mv.y = s.y
-				merged[merged.size() - 1] = mv
+			mv.z = float(mv.z) + float(s.z)
+			merged[merged.size() - 1] = mv
+	# --- spinning trough idler rollers + head/tail pulley drums follow the belt speed
+	if dt > 0.0 and belt_speed > 0.0:
+		var lin_speed: float = belt_speed * 0.42 * belt_len
+		for rr in _belt_rollers:
+			var rn: MeshInstance3D = rr["node"]
+			rn.rotation.y += (lin_speed / maxf(0.02, float(rr["radius"]))) * dt
 	var count: int = mini(MAX_BELT_SEGS, merged.size())
 	for i in range(MAX_BELT_SEGS):
-		var seg: MeshInstance3D = _belt_segs[i]
+		var wrap: Node3D = _belt_segs[i]
 		if i < count:
-			var s2: Vector2 = merged[i]
-			var seg_len: float = maxf(0.05, (s2.y - s2.x) * belt_len)
+			var s2: Vector3 = merged[i]
+			var seg_len: float = maxf(0.12, (s2.y - s2.x) * belt_len)
 			var mid_u: float = (s2.x + s2.y) * 0.5
-			seg.visible = true
-			seg.scale = Vector3(1.0, 1.0, seg_len)
-			seg.position = Vector3(0.0, 0.23, belt_len * 0.5 - mid_u * belt_len)
+			var amt: float = float(s2.z)
+			var h_scale: float = clampf(0.62 + 0.14 * sqrt(maxf(0.0, amt) / 400.0), 0.62, 1.20)
+			var ridge: MeshInstance3D = _belt_ridges[i]
+			var key: String = "%.1f_%.1f" % [seg_len, h_scale]
+			if str(_belt_seg_key[i]) != key:
+				_belt_seg_key[i] = key
+				ridge.mesh = _build_ridge_mesh(snappedf(seg_len, 0.2), MOUND_W * (0.94 + 0.06 * h_scale), MOUND_H * h_scale)
+			wrap.visible = true
+			wrap.position = Vector3(0.0, 0.186, belt_len * 0.5 - mid_u * belt_len)
+			# scattered bumpy 3D chip lumps riding on top of the active ridge
+			var lumps: Array = _belt_ridge_lumps[i]
+			for lp in lumps:
+				var t: float = clampf(float(lp["t"]), 0.08, 0.92)
+				var ux: float = clampf(float(lp["ux"]), -0.7, 0.7)
+				var lprof: float = pow(maxf(0.0001, sin(t * PI)), 0.42)
+				var ws: float = 0.80 + 0.20 * lprof
+				var cprof: float = pow(maxf(0.0, cos(ux * PI * 0.5)), 0.72)
+				var ln: MeshInstance3D = lp["node"]
+				ln.position = Vector3(ux * 0.5 * MOUND_W * ws, MOUND_H * h_scale * lprof * cprof * 0.94 + 0.02, (t - 0.5) * seg_len)
 		else:
-			seg.visible = false
+			wrap.visible = false
 
 
 # ---------------------------------------------------------------------------
@@ -5256,6 +5639,14 @@ func _make_flake_material() -> StandardMaterial3D:
 	return m
 
 
+func _make_slump_flake_material() -> StandardMaterial3D:
+	# Brown woodchip chunk flakes tumbling down an active slump slope (slope-slide GPUParticles3D pool)
+	var m := _make_flake_material()
+	m.albedo_color = Color(0.74, 0.62, 0.47, 1.0)
+	m.roughness = 0.92
+	return m
+
+
 func _make_puff_node(nm: String, amount: int, lifetime: float, box: Vector3, pos: Vector3, dir: Vector3, spread: float, vel_min: float, vel_max: float, gravity: Vector3, sc_min: float, sc_max: float, tint: Color, alpha: float, one_shot: bool) -> GPUParticles3D:
 	var ppm := ParticleProcessMaterial.new()
 	ppm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
@@ -5384,9 +5775,53 @@ func _setup_gpu_particles() -> void:
 	for li in range(3):
 		var lx: float = float(CONVEYOR_LANES[li]["x"])
 		var sx0: float = 53.2 if li == 0 else lx
-		var sy0: float = 9.45 if li == 0 else 8.15
+		var sy0: float = (BELT_EXIT.y - 0.15) if li == 0 else (LANE_CHUTE_BOTTOM_Y + 0.15)
 		var lp := _make_puff_node("LaneDustPuff%d" % li, 30, 1.3, Vector3(0.5, 0.2, 0.85), Vector3(sx0 + 0.25, sy0 - 0.5, DT_Z), Vector3(0.0, -0.35, 0.0), 26.0, 0.3, 1.1, Vector3(0.0, -1.6, 0.0), 0.7, 1.9, Color(0.82, 0.74, 0.64), 0.22, false)
 		_gpu_lane_puffs.append(lp)
+
+	# ---- 9e) slope-slide woodchip tumbling pool (one-shot emitters fired by _slow_slump_step)
+	var slump_quad := QuadMesh.new()
+	slump_quad.size = Vector2(0.115, 0.05)
+	slump_quad.material = _make_slump_flake_material()
+	_gpu_slump_pool = []
+	for i in range(6):
+		var sppm := ParticleProcessMaterial.new()
+		sppm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		sppm.emission_box_extents = Vector3(0.55, 0.08, 0.55)
+		sppm.direction = Vector3(1.0, -1.0, 0.0)
+		sppm.spread = 30.0
+		sppm.initial_velocity_min = 1.0
+		sppm.initial_velocity_max = 2.6
+		sppm.gravity = Vector3(0.0, -8.5, 0.0)
+		sppm.damping_min = 0.3
+		sppm.damping_max = 0.9
+		sppm.angle_min = -180.0
+		sppm.angle_max = 180.0
+		sppm.angular_velocity_min = -260.0
+		sppm.angular_velocity_max = 260.0
+		sppm.scale_min = 0.6
+		sppm.scale_max = 1.4
+		sppm.color_ramp = _make_gradient([[0.0, Color(0.80, 0.66, 0.50, 1.0)], [0.72, Color(0.72, 0.58, 0.43, 0.95)], [1.0, Color(0.60, 0.47, 0.34, 0.0)]])
+		var sg := GPUParticles3D.new()
+		sg.name = "SlumpSlideChips%d" % i
+		sg.amount = 26
+		sg.lifetime = 1.15
+		sg.one_shot = true
+		sg.explosiveness = 0.55
+		sg.randomness = 0.75
+		sg.fixed_fps = 30
+		sg.interpolate = true
+		sg.local_coords = false
+		sg.emitting = false
+		sg.visibility_aabb = AABB(Vector3(-12.0, -12.0, -12.0), Vector3(24.0, 24.0, 24.0))
+		sg.process_material = sppm
+		sg.draw_pass_1 = slump_quad
+		add_child(sg)
+		_gpu_slump_pool.append(sg)
+	_gpu_slump_dust_pool = []
+	for i in range(4):
+		var sd := _make_puff_node("SlumpDustPuff%d" % i, 12, 0.9, Vector3(0.5, 0.12, 0.5), Vector3.ZERO, Vector3(1.0, 0.2, 0.0), 38.0, 0.25, 0.9, Vector3(0.0, 0.05, 0.0), 0.5, 1.2, Color(0.78, 0.69, 0.57), 0.20, true)
+		_gpu_slump_dust_pool.append(sd)
 
 
 func _fire_gpu_dig_burst(x: float, y: float, z: float, _fiery: bool) -> void:
@@ -5414,9 +5849,41 @@ func _set_lane_puff(li: int, on: bool) -> void:
 		p.emitting = on
 
 
+func _emit_slump_fx(pos: Vector3, downhill: Vector3, strength: float) -> void:
+	# Pooled one-shot slope-slide burst: brown woodchip chunks + a light sawdust puff tumbling
+	# down the actual downhill grid direction. Rate-limited by the 0.18 s cooldown.
+	if _slump_fx_cd > 0.0 or _gpu_slump_pool.is_empty():
+		return
+	_slump_fx_cd = 0.18
+	_slump_fx_count += 1
+	var dir: Vector3 = downhill.normalized()
+	if dir.length() < 0.001:
+		dir = Vector3(1.0, -1.0, 0.0).normalized()
+	var g: GPUParticles3D = _gpu_slump_pool[_gpu_slump_idx % _gpu_slump_pool.size()]
+	g.position = pos
+	var ppm: ParticleProcessMaterial = g.process_material as ParticleProcessMaterial
+	if ppm != null:
+		ppm.direction = dir
+		ppm.initial_velocity_min = 0.9 + 0.6 * strength
+		ppm.initial_velocity_max = 1.8 + 1.8 * strength
+	g.emitting = true
+	g.restart()
+	if not _gpu_slump_dust_pool.is_empty():
+		var d: GPUParticles3D = _gpu_slump_dust_pool[_gpu_slump_idx % _gpu_slump_dust_pool.size()]
+		d.position = pos + Vector3(0.0, 0.10, 0.0)
+		var dppm: ParticleProcessMaterial = d.process_material as ParticleProcessMaterial
+		if dppm != null:
+			dppm.direction = (dir + Vector3(0.0, 0.35, 0.0)).normalized()
+		d.emitting = true
+		d.restart()
+	_gpu_slump_idx += 1
+
+
 func _update_atmosphere_fx(dt: float) -> void:
 	if _gpu_burst_cd > 0.0:
 		_gpu_burst_cd = maxf(0.0, _gpu_burst_cd - dt)
+	if _slump_fx_cd > 0.0:
+		_slump_fx_cd = maxf(0.0, _slump_fx_cd - dt)
 	if _gpu_motes != null:
 		_gpu_motes.position = Vector3(player_pos.x, player_pos.y + 6.5, player_pos.z)
 	if _gpu_hopper_puff != null:

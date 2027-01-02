@@ -46,6 +46,7 @@
   .icon-btn.shop { background: linear-gradient(135deg, #f59e0b, #ea580c); border-color: rgba(255,255,255,0.35); color: #fff; }
   .icon-btn.dex { background: linear-gradient(135deg, #0284c7, #0369a1); border-color: rgba(186,230,253,0.45); color: #fff; }
   .icon-btn:active { transform: scale(0.94); }
+  .icon-btn.pcsave { background: linear-gradient(135deg, #4f46e5, #3730a3); border-color: rgba(199,210,254,0.45); color: #fff; }
   .dex-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .dex-card { background: rgba(30,41,59,0.7); border: 1.5px solid rgba(255,255,255,0.14); border-radius: 14px; padding: 12px 10px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px; }
   .dex-card.got { border-color: #22c55e; background: rgba(20,83,45,0.36); }
@@ -107,7 +108,7 @@
   .tree-stats { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; background: rgba(30,41,59,0.65); border: 1px dashed rgba(255,255,255,0.2); border-radius: 12px; padding: 8px 11px; margin-bottom: 10px; font-size: 11px; color: var(--muted); }
   .tree-stats b { color: #fde68a; }
   .tree-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: start; }
-  @media (max-width: 480px) { .tree-grid { gap: 6px; } }
+  @media (max-width: 480px) { .tree-grid { gap: 6px; } .hud-right { flex-wrap: wrap; justify-content: flex-end; max-width: 58%; } }
   .tree-col { display: flex; flex-direction: column; align-items: stretch; gap: 0; background: rgba(30,41,59,0.38); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 7px 6px; }
   .col-head { font-size: 11px; font-weight: 900; color: #7dd3fc; text-align: center; padding: 3px 0 6px; border-bottom: 1px solid rgba(255,255,255,0.08); margin-bottom: 6px; }
   .tree-arrow { text-align: center; font-size: 11px; line-height: 1; color: rgba(251,191,36,0.55); padding: 2px 0; }
@@ -164,6 +165,7 @@
     <button class="icon-btn" id="soundBtn" type="button">🔊</button>
     <button class="icon-btn dex" id="dexOpenBtn" type="button">📚 도감 <span id="dexCountTxt">0/6</span></button>
     <button class="icon-btn shop" id="shopOpenBtn" type="button">🌳 스킬트리</button>
+    <button class="icon-btn pcsave" id="pcSaveBtn" type="button">📤 PC 저장</button>
     <button class="icon-btn" id="resetOpenBtn" type="button">↻</button>
   </div>
 </div>
@@ -449,6 +451,8 @@
     if (lb) lb.textContent = isEn() ? 'KO' : 'EN';
     document.getElementById('shopTitleTxt').textContent = isEn() ? '🌳 Skill Tree' : '🌳 스킬 트리';
     document.getElementById('shopOpenBtn').textContent = isEn() ? '🌳 Skills' : '🌳 스킬트리';
+    const psb = document.getElementById('pcSaveBtn');
+    if (psb) psb.textContent = isEn() ? '📤 PC Save' : '📤 PC 저장';
     document.getElementById('dexTitleTxt').textContent = isEn() ? '📚 Clip Collection' : '📚 클립 컬렉션 도감';
     document.getElementById('dexHeadBonus').textContent = isEn() ? 'Perm Bonus' : '영구 보너스';
     document.getElementById('pcHint').textContent = isEn()
@@ -1279,6 +1283,71 @@
   window.addEventListener('pagehide', flushAndSaveAll);
   window.addEventListener('beforeunload', flushAndSaveAll);
   document.addEventListener('visibilitychange', () => { if (document.hidden) flushAndSaveAll(); });
+
+  // ---------- One-time mobile -> PC save transfer: downloads mobile_save.json (bnail3d_v10_* snapshot) ----------
+  // The Steam .exe reads mobile_save.json placed next to it on first launch and imports it once.
+  function exportMobileSave() {
+    try {
+      // fold in-flight belt woodchips into the lanes + persist the terrain heightmap so the snapshot is complete
+      flushAndSaveAll();
+      saveTerrainNow();
+      lsSet('lang', uiLang);
+      lsSet('mtn_ver', 'mega44');
+      const out = { format: 'bochome-woodchips-mobile-save', source: 'web', exportedAt: new Date().toISOString(), mtn_ver: 'mega44' };
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || !k.startsWith(KEY_PREFIX)) continue;
+        const sub = k.slice(KEY_PREFIX.length);
+        if (sub === 'migrated_v9') continue;
+        if (sub === 'terrain') { out.terrain = localStorage.getItem(k); continue; }
+        const raw = localStorage.getItem(k);
+        try { out[sub] = JSON.parse(raw); } catch { out[sub] = raw; }
+      }
+      // make sure every field is the exact current state (not a stale localStorage copy)
+      out.money = Math.floor(state.money || 0);
+      out.totalCoins = Math.floor(state.totalCoins || 0);
+      out.digCount = Math.round(state.digCount || 0);
+      out.grainsRemoved = Math.floor(state.grainsRemoved || 0);
+      out.weaponIdx = state.weaponIdx;
+      out.containerIdx = state.containerIdx || 0;
+      out.truckIdx = state.truckIdx || 0;
+      out.conveyorLanes = Math.max(1, Math.min(3, state.conveyorLanes || 1));
+      out.animalIdx = state.animalIdx;
+      out.autoOn = !!state.autoOn;
+      out.sound = !!state.sound;
+      out.won = !!state.won;
+      out.startMs = state.startMs;
+      out.tierIdx = state.tierIdx || 0;
+      out.foundCoins = Array.isArray(state.foundCoins) ? state.foundCoins : [];
+      out.collectedClips = Array.isArray(state.collectedClips) ? state.collectedClips : [];
+      out.lang = uiLang;
+      ALL_UPGS.forEach(u => { out['u_' + u.id] = Number(state.upg[u.id] || 0); });
+      if (typeof lanes !== 'undefined') {
+        out.laneLoads = lanes.map(ln => Math.round(ln.loadKg || 0));
+        out.truckLoadKg = out.laneLoads.length ? out.laneLoads[0] : 0;
+      }
+      if (typeof carriedSand !== 'undefined') out.carriedSand = Math.round(carriedSand);
+      if (typeof pouredTotal !== 'undefined') out.pouredTotal = Math.round(pouredTotal);
+      if (typeof pitArrivedGrains !== 'undefined') out.pitArrivedGrains = Math.round(pitArrivedGrains);
+      if (typeof trucksShipped !== 'undefined') out.trucksShipped = Math.round(trucksShipped);
+      if (typeof collectedPickups !== 'undefined') out.collectedPickups = collectedPickups.slice();
+      if (typeof player !== 'undefined') out.playerPos = { x: +player.x.toFixed(2), z: +player.z.toFixed(2), yaw: +player.yaw.toFixed(3), pitch: +player.pitch.toFixed(3) };
+      if (!out.terrain) out.terrain = localStorage.getItem(KEY_PREFIX + 'terrain') || '';
+      const blob = new Blob([JSON.stringify(out)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'mobile_save.json';
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => { try { URL.revokeObjectURL(url); } catch {} }, 5000);
+      showToast(isEn() ? 'mobile_save.json saved! Put it in the .exe folder' : 'mobile_save.json 저장됨! .exe 폴더에 넣으세요', 'rare');
+    } catch (e) {
+      showToast(isEn() ? 'Save export failed — please try again' : '저장 파일 내보내기 실패 — 다시 시도해 주세요', '');
+    }
+  }
 
   // Reusable triplanar woodchip shader: world-space for stationary mountain, object-local + live fill shift for moving containers/trucks!
   function applyTriplanarWoodchip(mat, triScale, cacheKey, useLocal = false) {
@@ -3256,6 +3325,7 @@ uniform vec2 uSegs[${MAX_BELT_SEGS}];`)
     }
   });
   document.getElementById('langBtn').addEventListener('click', () => { uiLang = isEn() ? 'ko' : 'en'; lsSet('lang', uiLang); applyStaticLang(); renderHUD(); if (document.getElementById('drawerBackdrop').classList.contains('open')) renderAllTabs(); });
+  document.getElementById('pcSaveBtn').addEventListener('click', exportMobileSave);
   applyStaticLang();
   soundBtn.addEventListener('click', () => { state.sound = !state.sound; lsSet('sound', state.sound); renderHUD(); });
 
