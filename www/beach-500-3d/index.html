@@ -557,10 +557,10 @@
     if (!w) return 1 * (buffStream > 0 ? 4 : 1) * (isDualActive() ? 2 : 1); // Default 막삽 = 1kg!
     return Math.round((w.tap || Math.max(5, w.gps * 0.22)) * effMult());
   }
+  const HOLD_INTERVAL = 0.14; // ~7.14 digs/sec so holding is clearly faster than tapping!
   function holdGps() {
     const w = curWeapon();
-    if (w) return Math.round(w.gps * effMult());
-    if (state.upg.holdPick) return Math.round(singleTapGrains() * 6);
+    if (w || state.upg.holdPick) return Math.round(singleTapGrains() / HOLD_INTERVAL);
     return 0;
   }
   function curRadius() {
@@ -2720,57 +2720,6 @@
 
   const raycaster = new THREE.Raycaster(), centerNdc = new THREE.Vector2(0, 0);
   let lastDeformRatio = 1;
-  let slumpTimer = 0, slumpAccum = 0, slumpX = 0, slumpZ = 0, slumpRad = 12;
-  const SLUMP_MAX_ORTHO = 0.72; // ~36° angle of repose for woodchips (cell size = 1.0m)
-  const SLUMP_MAX_DIAG = SLUMP_MAX_ORTHO * 1.4142;
-
-  function relaxPileAround(wx, wz, rad, passes = 3) {
-    const stride = M_SEG + 1;
-    const cellSize = M_SIZE / M_SEG;
-    const cx = Math.round((wx + M_SIZE / 2) / cellSize);
-    const cz = Math.round((wz + M_SIZE / 2) / cellSize);
-    const rCells = Math.ceil(rad / cellSize) + 2;
-    const x0 = Math.max(1, cx - rCells), x1 = Math.min(M_SEG - 1, cx + rCells);
-    const z0 = Math.max(1, cz - rCells), z1 = Math.min(M_SEG - 1, cz + rCells);
-    let totalMoved = 0;
-    const dirs = [
-      [1, 0, SLUMP_MAX_ORTHO], [-1, 0, SLUMP_MAX_ORTHO],
-      [0, 1, SLUMP_MAX_ORTHO], [0, -1, SLUMP_MAX_ORTHO],
-      [1, 1, SLUMP_MAX_DIAG], [-1, 1, SLUMP_MAX_DIAG],
-      [1, -1, SLUMP_MAX_DIAG], [-1, -1, SLUMP_MAX_DIAG]
-    ];
-    for (let p = 0; p < passes; p++) {
-      let passMoved = 0;
-      for (let gz = z0; gz <= z1; gz++) {
-        for (let gx = x0; gx <= x1; gx++) {
-          const idx = gz * stride + gx;
-          let h = Math.max(0, posAttr.getY(idx));
-          if (h <= 0.01) continue;
-          for (let d = 0; d < 8; d++) {
-            const nx = gx + dirs[d][0], nz = gz + dirs[d][1];
-            const nIdx = nz * stride + nx;
-            const nh = Math.max(0, posAttr.getY(nIdx));
-            const maxDiff = dirs[d][2];
-            const diff = h - nh;
-            if (diff > maxDiff) {
-              const flow = (diff - maxDiff) * 0.28;
-              h -= flow;
-              const newNh = nh + flow;
-              posAttr.setY(idx, h <= 0.01 ? -0.02 : h);
-              posAttr.setY(nIdx, newNh);
-              colorByHeight(idx, Math.max(0, h));
-              colorByHeight(nIdx, newNh);
-              passMoved += flow;
-              totalMoved += flow;
-            }
-          }
-        }
-      }
-      if (passMoved < 0.005) break;
-    }
-    return totalMoved;
-  }
-
   function deformAt(wx, wz, rad, depth) {
     let removed = 0, weightedMass = 0, maxWeightedMass = 0; const rSq = rad * rad;
     for (let i = 0; i < posAttr.count; i++) {
@@ -2797,9 +2746,6 @@
     lastDeformRatio = Math.min(1, rawRatio / 0.45);
     if (removed > 0) {
       curVol = Math.max(0, curVol - removed);
-      // Immediately slump steep edges & keep cascading softly so cliffs collapse naturally!
-      relaxPileAround(wx, wz, Math.max(rad + 8, 12), 4);
-      slumpX = wx; slumpZ = wz; slumpRad = Math.max(rad + 12, 16); slumpTimer = 1.6;
       posAttr.needsUpdate = true; sandGeo.attributes.color.needsUpdate = true; sandGeo.computeVertexNormals();
       syncGrainDotsNear(wx, wz, rad);
       syncDumpPile();
@@ -2999,7 +2945,7 @@
     e.preventDefault(); e.stopPropagation();
     digLookId = e.pointerId; digLX = e.clientX; digLY = e.clientY;
     try { digBtn.setPointerCapture(e.pointerId); } catch {}
-    holdDig = true; digBtn.classList.add('active');
+    holdDig = true; digAccum = 0; digBtn.classList.add('active');
     if (lastHit) performDig(lastHit.x, lastHit.z, lastHit.y, 1, true);
   });
   digBtn.addEventListener('pointermove', e => {
@@ -3347,24 +3293,6 @@
     let mx = joyX, mz = joyY;
     if (keys.KeyW || keys.ArrowUp) mz -= 1; if (keys.KeyS || keys.ArrowDown) mz += 1; if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
     const moving = Math.hypot(mx, mz) > 0.05;
-    // Gentle ongoing slump/cascade after digging so tall cliffs flow down smoothly
-    if (slumpTimer > 0) {
-      slumpTimer = Math.max(0, slumpTimer - dt);
-      slumpAccum += dt;
-      if (slumpAccum >= 0.055) {
-        slumpAccum = 0;
-        const m = relaxPileAround(slumpX, slumpZ, slumpRad, 2);
-        if (m > 0.01) {
-          posAttr.needsUpdate = true; sandGeo.attributes.color.needsUpdate = true; sandGeo.computeVertexNormals();
-          if (m > 0.25 && Math.random() < 0.45) {
-            spawnBurst(slumpX + (Math.random() - 0.5) * 4, getHeightAt(slumpX, slumpZ) + 0.8, slumpZ + (Math.random() - 0.5) * 4, 2, false);
-          }
-        } else {
-          slumpTimer = 0;
-        }
-      }
-    }
-
     // Human-height cliff barrier: cannot walk/dash up cliffs steeper than ~49° or taller than 1.65m!
     const HUMAN_MAX_STEP_UP = 1.65, HUMAN_MAX_SLOPE = 1.15;
     function canStepTo(fromX, fromZ, toX, toZ) {
@@ -3474,8 +3402,9 @@
       if (holding) {
         digAccum += dt;
         const gps = holdGps();
-        if (digAccum >= 0.16 && gps > 0) {
-          const stepSec = digAccum; digAccum = 0;
+        if (digAccum >= HOLD_INTERVAL && gps > 0) {
+          const steps = Math.max(1, Math.floor(digAccum / HOLD_INTERVAL));
+          digAccum -= steps * HOLD_INTERVAL;
           if (isCarryFull()) {
             notifyCarryFull();
           } else {
@@ -3483,7 +3412,8 @@
             if (rem > 0) {
               state.digCount++;
               const ratio = Math.max(0.02, lastDeformRatio);
-              addGrainsRemoved(Math.max(1, Math.round(gps * stepSec * ratio)));
+              const yieldAmt = Math.max(1, Math.round(singleTapGrains() * Math.min(3, steps) * ratio));
+              addGrainsRemoved(yieldAmt);
               spawnBurst(pt.x, pt.y, pt.z, buffStream > 0 ? 7 : 3, buffStream > 0);
               swingAnim = 0.7; tryDropCoin(0.7); checkCratesHit(pt.x, pt.z, curRadius());
               saveState(); renderHUD();
