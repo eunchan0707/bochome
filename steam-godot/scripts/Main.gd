@@ -15,6 +15,7 @@ const TRUCKS := [
 	{"idx": 2, "emo": "🚛", "name": "15톤 덤프", "en": "15t Dump", "cap": 15000.0, "pay": 85, "cost": 160, "scale": 1.485, "sub": "15t ($85/차)", "sub_en": "15t ($85/load)"},
 	{"idx": 3, "emo": "🚛", "name": "25톤 덤프", "en": "25t Dump", "cap": 25000.0, "pay": 140, "cost": 650, "scale": 1.650, "sub": "25t ($140/차)", "sub_en": "25t ($140/load)"},
 	{"idx": 4, "emo": "🚛", "name": "50톤 트레일러", "en": "50t Trailer", "cap": 50000.0, "pay": 200, "cost": 1800, "scale": 1.72, "sub": "50t ($200/차)", "sub_en": "50t ($200/load)"},
+	{"idx": 5, "emo": "🚧", "name": "450톤 초대형 광산 덤프", "en": "450t Mega Haul Truck", "cap": 450000.0, "pay": 1000, "cost": 3000, "scale": 1.95, "sub": "450t ($1,000/차)", "sub_en": "450t ($1,000/load)"},
 ]
 const CONVEYOR_LANES := [
 	{"idx": 0, "x": 48.0, "emo": "🏗️", "name": "1호기 컨베이어", "en": "Conveyor #1", "sub": "기본 상차 레인", "sub_en": "Default loading bay", "cost": 0},
@@ -38,9 +39,10 @@ const CLIP_TIERS := [
 const WEAPONS := [
 	{"idx": 0, "emo": "⛏️", "name": "대형 각삽", "en": "Big Spade", "desc": "한 번에 15kg씩 크게", "cost": 10, "gps": 60.0, "tap": 15.0, "rad": 0.92, "depth": 0.16, "reach": 4.6, "col": Color(0.28, 0.33, 0.40)},
 	{"idx": 1, "emo": "🥄", "name": "양손 스쿠프", "en": "2-Hand Scoop", "desc": "한 번에 60kg씩 퍼내기", "cost": 45, "gps": 240.0, "tap": 60.0, "rad": 1.25, "depth": 0.28, "reach": 5.0, "col": Color(0.85, 0.47, 0.02)},
-	{"idx": 2, "emo": "💨", "name": "공기 흡입기", "en": "Air Vacuum", "desc": "한 번에 400kg씩 빨아내기", "cost": 350, "gps": 1600.0, "tap": 400.0, "rad": 1.65, "depth": 0.45, "reach": 6.2, "col": Color(0.01, 0.52, 0.78)},
-	{"idx": 3, "emo": "🚧", "name": "미니 굴삭기", "en": "Mini Excavator", "desc": "한 번에 2.5톤씩 굴착", "cost": 2500, "gps": 10000.0, "tap": 2500.0, "rad": 2.25, "depth": 0.72, "reach": 7.5, "col": Color(0.96, 0.62, 0.04)},
-	{"idx": 4, "emo": "🦾", "name": "집게 굴착기", "en": "Grapple Excavator", "desc": "한 번에 12톤씩 집어 상차", "cost": 15000, "gps": 48000.0, "tap": 12000.0, "rad": 3.10, "depth": 1.15, "reach": 9.0, "col": Color(0.92, 0.70, 0.05)},
+	{"idx": 2, "emo": "🌀", "name": "공기 흡입기", "en": "Air Vacuum", "desc": "산업용 진공 호스로 한 번에 300kg씩 빨아내기", "cost": 350, "gps": 2143.0, "tap": 300.0, "rad": 1.65, "depth": 0.45, "reach": 6.2, "col": Color(0.85, 0.61, 0.09)},
+	{"idx": 3, "emo": "⛏️", "name": "미니 굴착기", "en": "Mini Excavator", "desc": "무한궤도 굴착기로 한 번에 800kg씩 굴착", "cost": 750, "gps": 5714.0, "tap": 800.0, "rad": 1.90, "depth": 0.55, "reach": 6.8, "col": Color(0.85, 0.61, 0.09)},
+	{"idx": 4, "emo": "🦾", "name": "집게 굴착기", "en": "Grapple Excavator", "desc": "우드그랩 집게로 한 번에 1,200kg 집어 상차", "cost": 1300, "gps": 8571.0, "tap": 1200.0, "rad": 2.10, "depth": 0.62, "reach": 7.2, "col": Color(0.85, 0.61, 0.09)},
+	{"idx": 5, "emo": "🚜", "name": "휠로더", "en": "Wheel Loader", "desc": "대형 타이어 4짝 휠로더로 한 번에 2,000kg 퍼올리기", "cost": 2100, "gps": 14286.0, "tap": 2000.0, "rad": 2.40, "depth": 0.72, "reach": 7.8, "col": Color(0.85, 0.61, 0.09)},
 ]
 const HAND_UPG := [
 	{"id": "holdPick", "emo": "⚡", "name": "연속 작업 속도", "en": "Hold Speed", "desc": "꾹 누르기·자동 속도 +10% (최대 5단계)", "sub": "속도 +0%", "sub_en": "Speed +10%/lv", "base": 20, "mult": 1.55, "max": 5},
@@ -99,7 +101,11 @@ const QUEUE_Z0: float = -32.0
 const HOPPER_NODE_Z: float = 35.45
 const HOPPER_CENTER_Z: float = 36.15
 const LANE_DEP_OFF := [-6.4, 6.4, 6.4]
-const GATE_NORTH := [[38.3, 51.3], [62.7, 75.7], [80.7, 93.7]]
+const BELAZ_MODEL_LEN: float = 9.90
+const BELAZ_REAR: float = 3.80
+const BELAZ_QUEUE_MAX: int = 1
+const GATE_NORTH := [[38.3, 53.6], [60.5, 75.7], [78.5, 93.7]]
+const GATE_TOP_NORTH: float = 11.85
 const TRAILER_MODEL_LEN: float = 14.1
 const TRAILER_REAR: float = 4.5
 const TRUCK_QUEUE_COUNT: int = 4
@@ -287,6 +293,11 @@ var vm_fill_mesh: MeshInstance3D
 var vm_fill_base_y: float = -0.14
 var vm_fill_max_h: float = 0.26
 var vm_spinners: Array = []
+var vm_act: Dictionary = {}
+var vm_vac_chips: Array = []
+var vm_vac_root: Node3D = null
+var vm_act_t: float = 0.0
+var _vm_heavy_mats: Dictionary = {}
 var vm_wheels: Array = []
 var vm_cont_idx_built: int = -99
 var vm_weapon_idx_built: int = -99
@@ -1076,14 +1087,15 @@ func _build_warehouse() -> void:
 			var seg: float = gate_x0 - cur_x
 			if seg > 0.1:
 				_wall_segment(seg, cur_x + seg * 0.5, wz, 0.0)
-			var hdr_h: float = W_H - GATE_TOP
-			_add_box(self, Vector3(ghalf * 2.0 + 0.4, hdr_h, 0.8), Vector3(gcx, GATE_TOP + hdr_h * 0.5, wz), _wall_up_mat)
-			_add_box(self, Vector3(0.75, GATE_TOP, 1.15), Vector3(gate_x0, GATE_TOP * 0.5, wz), _shutter_mat)
-			_add_box(self, Vector3(0.75, GATE_TOP, 1.15), Vector3(gate_x1, GATE_TOP * 0.5, wz), _shutter_mat)
-			_add_box(self, Vector3(ghalf * 2.0 + 0.85, 0.85, 1.15), Vector3(gcx, GATE_TOP, wz), _shutter_mat)
-			_add_cyl(self, 0.65, 0.65, ghalf * 2.0, 16, Vector3(gcx, GATE_TOP - 0.6, wz), _slat_mat, Vector3(0.0, 0.0, PI * 0.5))
+			var gtop: float = GATE_TOP_NORTH if is_north else GATE_TOP
+			var hdr_h: float = W_H - gtop
+			_add_box(self, Vector3(ghalf * 2.0 + 0.4, hdr_h, 0.8), Vector3(gcx, gtop + hdr_h * 0.5, wz), _wall_up_mat)
+			_add_box(self, Vector3(0.75, gtop, 1.15), Vector3(gate_x0, gtop * 0.5, wz), _shutter_mat)
+			_add_box(self, Vector3(0.75, gtop, 1.15), Vector3(gate_x1, gtop * 0.5, wz), _shutter_mat)
+			_add_box(self, Vector3(ghalf * 2.0 + 0.85, 0.85, 1.15), Vector3(gcx, gtop, wz), _shutter_mat)
+			_add_cyl(self, 0.65, 0.65, ghalf * 2.0, 16, Vector3(gcx, gtop - 0.6, wz), _slat_mat, Vector3(0.0, 0.0, PI * 0.5))
 			# rolled shutter slats tucked under the drum
-			_add_box(self, Vector3(ghalf * 2.0 - 0.5, 0.9, 0.5), Vector3(gcx, GATE_TOP - 1.35, wz), _slat_mat)
+			_add_box(self, Vector3(ghalf * 2.0 - 0.5, 0.9, 0.5), Vector3(gcx, gtop - 1.35, wz), _slat_mat)
 			cur_x = gate_x1
 		var r_len: float = W_X1 - cur_x
 		if r_len > 0.1:
@@ -1686,6 +1698,14 @@ func _init_truck_materials() -> void:
 	_truck_mats["paint_1"] = _painted(Color(0.74, 0.77, 0.81), 0.35, 0.34, 0.5, false)   # metallic silver
 	_truck_mats["paint_2"] = _painted(Color(0.16, 0.38, 0.62), 0.22, 0.36, 0.5, false)   # industrial blue
 	_truck_mats["paint_3"] = _painted(Color(0.10, 0.22, 0.44), 0.25, 0.34, 0.5, false)   # deep navy
+	# 450t BelAZ-style mega haul truck: clean safety-yellow body, white upper deck, blue ladder,
+	# bright white steel rims, dark charcoal chassis — all ZERO-RUST factory paint.
+	_truck_mats["belaz_yellow"] = _painted(Color(0.88, 0.68, 0.12), 0.18, 0.40, 0.42, false)
+	_truck_mats["belaz_yellow_dk"] = _painted(Color(0.71, 0.52, 0.07), 0.22, 0.44, 0.5, false)
+	_truck_mats["belaz_white"] = _painted(Color(0.90, 0.91, 0.89), 0.14, 0.36, 0.5, false)
+	_truck_mats["belaz_blue"] = _painted(Color(0.08, 0.30, 0.64), 0.26, 0.36, 0.6, false)
+	_truck_mats["belaz_rim"] = _painted(Color(0.93, 0.94, 0.95), 0.42, 0.30, 1.1, false)
+	_truck_mats["belaz_char"] = _painted(Color(0.10, 0.115, 0.135), 0.38, 0.46, 0.7, false)
 	_truck_mats["chip"] = _woodchip_mat(0.34, false, 1.75)
 	_chip_mat_a = _woodchip_mat(0.46, false, 1.75)
 	_chip_mat_b = _woodchip_mat(0.46, false, 1.75)
@@ -1895,6 +1915,10 @@ func _build_korean_truck(g: Node3D, wheels: Array, tier: int, bed_variant: Strin
 
 
 func _bed_dims_for_tier(ti: int) -> Dictionary:
+	if ti >= 5:
+		# 450t BelAZ-style mega haul truck: V-shaped ribbed safety-yellow body, 8.3 m wide bed interior
+		# (local 4.1 m x 1.95 = 8.0 m wide, 9.0 m long), floor higher than the giant 3.6 m tires.
+		return {"w": 4.10, "l": 4.60, "h": 0.80, "cz": -1.30, "base": 3.40, "peak_z": 2.15, "model_len": BELAZ_MODEL_LEN, "rear": BELAZ_REAR, "ky": 0.78, "kx": 1.0}
 	if ti >= 4:
 		# 50t articulated dump trailer: long 6.8 m (local) dump body riding over a tri-axle bogie
 		return {"w": BED_W, "l": 6.8, "h": BED_H, "cz": -0.8, "base": BED_BASE_Y, "peak_z": 2.9, "model_len": TRAILER_MODEL_LEN, "rear": TRAILER_REAR, "ky": 0.90, "kx": 1.0}
@@ -2049,6 +2073,210 @@ func _build_trailer_truck(g: Node3D, wheels: Array, bed_variant: String = "") ->
 	return beacon
 
 
+func _add_belaz_wheel(g: Node3D, wheels: Array, side: float, ax_z: float, nm: String) -> void:
+	# One corner of the 450t mega haul truck: DUAL giant rubber tires on a bright white steel rim.
+	# Local model units: tire radius 1.55 m -> 1.95 scale = 3.02 m radius / 6.05 m tall dual tires.
+	var tire: Material = _truck_mats["tire"]
+	var rim: Material = _truck_mats["belaz_rim"]
+	var blk: Material = _truck_mats["black"]
+	var R: float = 1.55
+	var wg := _node(g, nm, Vector3(side * 1.62, R, ax_z))
+	for di in range(2):
+		var ox: float = -0.45 if di == 0 else 0.45
+		_add_cyl(wg, R - 0.02, R - 0.02, 0.86, 26, Vector3(ox, 0.0, 0.0), tire, Vector3(0.0, 0.0, PI * 0.5))
+		_add_torus(wg, R * 0.58, R, Vector3(ox, 0.0, 0.0), tire, Vector3(0.0, 0.0, PI * 0.5), 26, 10)
+		# deep tread rings: 22 raised rubber lugs around each tire
+		for li in range(22):
+			var ang: float = float(li) * TAU / 22.0
+			_add_box(wg, Vector3(0.82, 0.10, 0.21), Vector3(ox, cos(ang) * (R - 0.03), sin(ang) * (R - 0.03)), tire, Vector3(ang, 0.0, 0.0))
+	# bright white steel rim faces (flush with the tire), hub and 10 lug bolts
+	for di2 in range(2):
+		var fx: float = (-0.45 - 0.38) if di2 == 0 else (0.45 + 0.38)
+		var fsg: float = -1.0 if di2 == 0 else 1.0
+		_add_cyl(wg, R * 0.55, R * 0.55, 0.10, 24, Vector3(fx, 0.0, 0.0), rim, Vector3(0.0, 0.0, PI * 0.5))
+		_add_cyl(wg, R * 0.24, R * 0.28, 0.16, 18, Vector3(fx + fsg * 0.07, 0.0, 0.0), rim, Vector3(0.0, 0.0, PI * 0.5))
+		_add_cyl(wg, R * 0.11, R * 0.13, 0.16, 14, Vector3(fx + fsg * 0.11, 0.0, 0.0), blk, Vector3(0.0, 0.0, PI * 0.5))
+		for bi in range(10):
+			var ba: float = float(bi) * TAU / 10.0
+			_add_cyl(wg, 0.055, 0.055, 0.05, 8, Vector3(fx + fsg * 0.08, sin(ba) * R * 0.39, cos(ba) * R * 0.39), blk, Vector3(0.0, 0.0, PI * 0.5))
+	wheels.append(wg)
+
+
+func _build_belaz_truck(g: Node3D, wheels: Array, _bed_variant: String = "") -> Node3D:
+	# 450t BelAZ 75710-inspired mega haul truck — procedural high-detail model, ZERO rust factory paint.
+	# Local model units (+Z = front/deck end; at the loading bay rotation PI -> front faces north -Z,
+	# tailgate faces the conveyor chute at world z ~ 10). Local extents: z -3.87 .. +6.01 (9.9 m),
+	# x +/-2.64 max (5.28 m wide -> 1.95 scale = 10.3 m wide), top y 4.98 (9.7 m tall).
+	# Layout: 4 corners x DUAL giant tires (R 1.55), white upper deck riding above the front tires,
+	# side-mounted left operator cab, blue access ladder + safety handrails, ribbed safety-yellow
+	# V-shaped dump body with an angled canopy protector over the cab. Every part is kept clear of
+	# the tires, the gantry rails and the 18 m lane spacing.
+	var yel: Material = _truck_mats["belaz_yellow"]
+	var yel_dk: Material = _truck_mats["belaz_yellow_dk"]
+	var wht: Material = _truck_mats["belaz_white"]
+	var blu: Material = _truck_mats["belaz_blue"]
+	var chr_m: Material = _truck_mats["belaz_char"]
+	var chassis: Material = _truck_mats["chassis"]
+	var blk: Material = _truck_mats["black"]
+	var chrome: Material = _truck_mats["chrome"]
+	var steel: Material = _truck_mats["alu"]
+	var glass: Material = _truck_mats["glass"]
+	var lamp_w: Material = _truck_mats["lamp_white"]
+	var lamp_a: Material = _truck_mats["lamp_amber"]
+	var lamp_r: Material = _truck_mats["lamp_red"]
+	var beacon_mat: Material = _truck_beacon_mat
+	var R: float = 1.55
+	var axle_f: float = 3.35
+	var axle_r: float = -1.75
+	# ------------------------------------------------------------------ giant dual tires (4 corners x 2)
+	for side in [-1.0, 1.0]:
+		_add_belaz_wheel(g, wheels, side, axle_f, "WheelF" + ("L" if side < 0.0 else "R"))
+		_add_belaz_wheel(g, wheels, side, axle_r, "WheelR" + ("L" if side < 0.0 else "R"))
+	# ------------------------------------------------------------------ axles, diffs, hydropneumatic struts
+	for az in [axle_f, axle_r]:
+		_add_cyl(g, 0.26, 0.26, 3.9, 18, Vector3(0.0, R, az), chassis, Vector3(0.0, 0.0, PI * 0.5))
+		_add_sphere(g, 0.40, Vector3(0.0, R, az), chassis, 16)
+		_add_cyl(g, 0.34, 0.34, 0.26, 16, Vector3(0.72, R, az), chassis, Vector3(0.0, 0.0, PI * 0.5))
+		for side in [-1.0, 1.0]:
+			_add_cyl(g, 0.15, 0.15, 0.80, 14, Vector3(side * 0.62, 1.72, az), chr_m)
+			_add_cyl(g, 0.08, 0.08, 0.50, 12, Vector3(side * 0.62, 1.20, az), chrome)
+			_add_box(g, Vector3(0.30, 0.22, 0.30), Vector3(side * 0.62, 2.16, az), chassis)
+			# steering tie rod (kept between the frame rail and the inner tire face)
+			_add_cyl(g, 0.055, 0.055, 0.42, 10, Vector3(side * 0.40, 1.08, az + 0.34), steel, Vector3(0.0, 0.0, PI * 0.5))
+	# ------------------------------------------------------------------ heavy ladder frame + cross members (between the tires)
+	for side in [-1.0, 1.0]:
+		_add_box(g, Vector3(0.30, 0.50, 8.90), Vector3(side * 0.42, 1.42, 0.95), chassis)
+		_add_box(g, Vector3(0.09, 0.18, 8.40), Vector3(side * 0.42, 1.20, 0.95), chr_m)
+	for cz in [-3.45, -2.45, -1.45, -0.45, 0.15, 1.45, 2.35, 3.25, 4.15, 5.05, 5.45]:
+		_add_box(g, Vector3(0.95, 0.24, 0.22), Vector3(0.0, 1.42, cz), chassis)
+	# wide lateral frame member in the clear gap between the front & rear tire pairs
+	_add_box(g, Vector3(3.70, 0.26, 0.24), Vector3(0.0, 1.28, 0.80), chassis)
+	_add_box(g, Vector3(2.60, 0.46, 0.32), Vector3(0.0, 1.22, -3.82), chassis)
+	# fuel / hydraulic tanks tucked in the gap between the axles
+	for side in [-1.0, 1.0]:
+		_add_cyl(g, 0.30, 0.30, 1.10, 18, Vector3(side * 2.02, 1.05, 0.78), steel, Vector3(PI * 0.5, 0.0, 0.0))
+		for tz in [0.32, 0.78, 1.24]:
+			_add_torus(g, 0.29, 0.33, Vector3(side * 2.02, 1.05, tz), chr_m, Vector3(PI * 0.5, 0.0, 0.0), 18, 6)
+		_add_cyl(g, 0.06, 0.06, 0.10, 10, Vector3(side * 2.02, 1.38, 0.78), chrome)
+	# ------------------------------------------------------------------ white upper deck (front platform above the front tires)
+	_add_box(g, Vector3(4.90, 0.22, 4.62), Vector3(0.0, 3.28, 3.34), wht)
+	_add_box(g, Vector3(4.94, 0.10, 4.66), Vector3(0.0, 3.15, 3.34), chr_m)
+	for side in [-1.0, 1.0]:
+		_add_box(g, Vector3(0.10, 0.72, 4.5), Vector3(side * 2.45, 2.80, 3.30), wht)
+		_add_box(g, Vector3(0.12, 0.10, 4.5), Vector3(side * 2.47, 2.44, 3.30), yel)
+		# deck support pillars running up from the frame between the front tires
+		_add_box(g, Vector3(0.22, 1.52, 4.40), Vector3(side * 0.55, 2.42, 3.30), chassis)
+	_add_box(g, Vector3(4.4, 0.30, 0.26), Vector3(0.0, 2.98, 5.40), chassis)
+	# front bumper, under-runner blade and tow hooks
+	_add_box(g, Vector3(5.0, 0.52, 0.36), Vector3(0.0, 1.10, 5.68), yel_dk)
+	_add_box(g, Vector3(4.86, 0.30, 0.30), Vector3(0.0, 0.72, 5.66), chr_m)
+	for side in [-1.0, 1.0]:
+		_add_box(g, Vector3(0.16, 0.20, 0.22), Vector3(side * 1.55, 0.96, 5.90), chrome)
+	# front radiator grille with horizontal slats + headlight clusters
+	_add_box(g, Vector3(2.35, 0.98, 0.14), Vector3(0.62, 2.48, 5.52), chr_m)
+	for gy in range(6):
+		_add_box(g, Vector3(2.24, 0.075, 0.08), Vector3(0.62, 2.09 + float(gy) * 0.155, 5.60), steel)
+	_add_box(g, Vector3(2.46, 0.10, 0.16), Vector3(0.62, 3.02, 5.56), yel_dk)
+	for side in [-1.0, 1.0]:
+		_add_box(g, Vector3(0.46, 0.30, 0.10), Vector3(side * 2.06, 2.66, 5.60), blk)
+		_add_quad(g, 0.34, 0.18, Vector3(side * 2.06, 2.68, 5.66), lamp_w)
+		_add_box(g, Vector3(0.14, 0.07, 0.05), Vector3(side * 2.06, 2.48, 5.65), lamp_a)
+		_add_box(g, Vector3(0.26, 0.12, 0.06), Vector3(side * 1.85, 1.12, 5.88), lamp_w)
+		_add_box(g, Vector3(0.16, 0.07, 0.05), Vector3(side * 2.20, 1.12, 5.88), lamp_a)
+	# ------------------------------------------------------------------ side-mounted operator cab (left front, under the canopy)
+	var cab_y: float = 3.39
+	_add_box(g, Vector3(1.60, 0.24, 2.04), Vector3(-1.55, cab_y + 0.12, 2.95), wht)
+	_add_box(g, Vector3(1.46, 1.10, 1.88), Vector3(-1.55, cab_y + 0.66, 2.95), glass)
+	for px in [-0.73, 0.73]:
+		for pz in [-0.95, 0.95]:
+			_add_box(g, Vector3(0.11, 1.26, 0.11), Vector3(-1.55 + px, cab_y + 0.66, 2.95 + pz), wht)
+	_add_box(g, Vector3(1.66, 0.13, 2.10), Vector3(-1.55, cab_y + 1.29, 2.95), wht)
+	_add_box(g, Vector3(1.62, 0.10, 2.02), Vector3(-1.55, cab_y + 0.16, 2.95), wht)
+	_add_box(g, Vector3(1.68, 0.07, 0.20), Vector3(-1.55, cab_y + 1.24, 3.98), wht, Vector3(-0.16, 0.0, 0.0))
+	# door seams + recessed handle (right face of cab) and roof work lights
+	_add_box(g, Vector3(0.025, 1.06, 0.03), Vector3(-0.815, cab_y + 0.64, 3.20), blk)
+	_add_box(g, Vector3(0.025, 1.06, 0.03), Vector3(-0.815, cab_y + 0.64, 2.52), blk)
+	_add_box(g, Vector3(0.05, 0.09, 0.22), Vector3(-0.805, cab_y + 0.52, 2.72), chrome)
+	for wx in [-2.10, -1.55, -1.00]:
+		_add_box(g, Vector3(0.26, 0.16, 0.10), Vector3(wx, cab_y + 1.40, 3.86), blk)
+		_add_quad(g, 0.20, 0.10, Vector3(wx, cab_y + 1.40, 3.915), lamp_w)
+	# outrigger mirror on the cab's right front corner
+	_add_cyl(g, 0.028, 0.028, 0.42, 8, Vector3(-0.72, cab_y + 0.92, 3.98), blk, Vector3(0.0, 0.0, PI * 0.5))
+	_add_cyl(g, 0.028, 0.028, 0.36, 8, Vector3(-0.90, cab_y + 0.76, 4.06), blk)
+	_add_box(g, Vector3(0.14, 0.36, 0.07), Vector3(-0.90, cab_y + 0.84, 4.10), blk)
+	_add_quad(g, 0.11, 0.30, Vector3(-0.90, cab_y + 0.84, 4.14), chrome)
+	# amber roof beacon (returns blinking node) in front of the canopy edge
+	var beacon := _add_cyl(g, 0.11, 0.13, 0.20, 12, Vector3(-1.55, cab_y + 1.48, 3.45), beacon_mat)
+	_add_cyl(g, 0.14, 0.14, 0.05, 12, Vector3(-1.55, cab_y + 1.38, 3.45), blk)
+	# ------------------------------------------------------------------ twin exhaust stacks on the right walkway
+	for exz in [3.55, 4.05]:
+		_add_cyl(g, 0.10, 0.10, 1.10, 14, Vector3(2.10, 3.75, exz), chr_m)
+		_add_cyl(g, 0.12, 0.12, 0.16, 14, Vector3(2.10, 4.30, exz), chrome)
+		_add_cyl(g, 0.08, 0.08, 0.22, 12, Vector3(2.10, 4.43, exz + 0.07), chrome, Vector3(-0.5, 0.0, 0.0))
+	_add_box(g, Vector3(0.28, 0.08, 0.86), Vector3(2.10, 3.86, 3.80), chr_m)
+	_add_box(g, Vector3(0.26, 0.06, 0.22), Vector3(2.10, 3.42, 3.80), chr_m)
+	# ------------------------------------------------------------------ blue access ladder + safety handrails
+	for lz in [1.28, 1.70]:
+		_add_box(g, Vector3(0.06, 3.05, 0.06), Vector3(2.56, 2.42, lz), blu)
+		for by in [3.05, 3.50]:
+			_add_box(g, Vector3(0.14, 0.06, 0.06), Vector3(2.50, by, lz), blu)
+	for ri in range(9):
+		_add_box(g, Vector3(0.055, 0.05, 0.46), Vector3(2.56, 1.00 + float(ri) * 0.30, 1.49), blu)
+	# ladder top loop handrail curving onto the deck
+	_add_box(g, Vector3(0.06, 0.06, 0.62), Vector3(2.24, 4.02, 1.49), blu)
+	_add_box(g, Vector3(0.06, 0.90, 0.06), Vector3(1.96, 3.58, 1.49), blu)
+	# upper safety handrails along the white deck front (ahead of the canopy protector)
+	for side in [-1.0, 1.0]:
+		for pz in [3.10, 3.89, 4.68, 5.48]:
+			_add_cyl(g, 0.035, 0.035, 1.00, 8, Vector3(side * 2.42, 3.89, pz), blu)
+		_add_box(g, Vector3(0.07, 0.07, 2.52), Vector3(side * 2.42, 4.36, 4.29), blu)
+		_add_box(g, Vector3(0.065, 0.065, 2.52), Vector3(side * 2.42, 3.92, 4.29), blu)
+	_add_box(g, Vector3(4.88, 0.07, 0.07), Vector3(0.0, 4.36, 5.50), blu)
+	_add_box(g, Vector3(4.88, 0.065, 0.065), Vector3(0.0, 3.92, 5.50), blu)
+	# short rear grab rail behind the bed front (right side walkway, ahead of the canopy edge)
+	for pz2 in [0.22, 0.84]:
+		_add_cyl(g, 0.035, 0.035, 1.08, 8, Vector3(2.42, 3.93, pz2), blu)
+	_add_box(g, Vector3(0.07, 0.07, 0.70), Vector3(2.42, 4.44, 0.53), blu)
+	# ------------------------------------------------------------------ V-shaped ribbed dump body (sits above the rear tires)
+	# V floor: shallow trough meeting above the frame, outer edges on the 2.02 m line
+	_add_box(g, Vector3(2.06, 0.14, 4.70), Vector3(-0.99, 3.215, -1.37), yel, Vector3(0.0, 0.0, -0.094))
+	_add_box(g, Vector3(2.06, 0.14, 4.70), Vector3(0.99, 3.215, -1.37), yel, Vector3(0.0, 0.0, 0.094))
+	_add_box(g, Vector3(0.30, 0.16, 4.70), Vector3(0.0, 3.11, -1.37), yel_dk)
+	# slanted side walls + top rim rails
+	_add_box(g, Vector3(0.14, 0.99, 4.70), Vector3(-2.27, 3.735, -1.37), yel, Vector3(0.0, 0.0, 0.532))
+	_add_box(g, Vector3(0.14, 0.99, 4.70), Vector3(2.27, 3.735, -1.37), yel, Vector3(0.0, 0.0, -0.532))
+	for side in [-1.0, 1.0]:
+		_add_box(g, Vector3(0.24, 0.14, 4.78), Vector3(side * 2.52, 4.16, -1.37), yel_dk)
+		_add_box(g, Vector3(0.10, 0.12, 4.78), Vector3(side * 2.34, 3.76, -1.37), yel_dk, Vector3(0.0, 0.0, -side * 0.532))
+		# outer vertical stiffening ribs following the slanted wall
+		for rzi in range(7):
+			var rzz: float = -3.55 + float(rzi) * 0.71
+			_add_box(g, Vector3(0.11, 0.99, 0.15), Vector3(side * 2.35, 3.72, rzz), yel, Vector3(0.0, 0.0, -side * 0.532))
+		# under-floor longitudinal box beams between the rear tires
+		_add_box(g, Vector3(0.22, 0.26, 4.5), Vector3(side * 0.55, 2.98, -1.37), chr_m)
+	# front headboard + canopy protector: steep lower flare + flat roof over the cab
+	_add_box(g, Vector3(4.90, 0.92, 0.16), Vector3(0.0, 3.735, 0.96), yel)
+	_add_box(g, Vector3(5.0, 0.16, 0.24), Vector3(0.0, 4.16, 0.96), yel_dk)
+	_add_box(g, Vector3(4.90, 0.15, 0.88), Vector3(0.0, 4.52, 1.205), yel, Vector3(-0.973, 0.0, 0.0))
+	_add_box(g, Vector3(4.90, 0.16, 1.55), Vector3(0.0, 4.88, 2.20), yel)
+	for side in [-1.0, 1.0]:
+		_add_box(g, Vector3(0.16, 0.22, 0.90), Vector3(side * 2.40, 4.50, 1.205), yel_dk, Vector3(-0.973, 0.0, 0.0))
+		_add_box(g, Vector3(0.16, 0.22, 1.58), Vector3(side * 2.40, 4.86, 2.20), yel_dk)
+	_add_box(g, Vector3(4.94, 0.20, 0.16), Vector3(0.0, 4.86, 2.94), yel_dk)
+	# rear tailgate wall with ribs/hinges + tail lamps
+	_add_box(g, Vector3(4.90, 1.04, 0.18), Vector3(0.0, 3.66, -3.66), yel)
+	_add_box(g, Vector3(5.0, 0.16, 0.26), Vector3(0.0, 4.16, -3.66), yel_dk)
+	for rxi in [-1.65, -0.55, 0.55, 1.65]:
+		_add_box(g, Vector3(0.15, 0.90, 0.12), Vector3(rxi, 3.64, -3.77), yel_dk)
+	for hxx in [-1.9, -0.65, 0.65, 1.9]:
+		_add_cyl(g, 0.13, 0.13, 0.42, 12, Vector3(hxx, 3.16, -3.74), chassis, Vector3(0.0, 0.0, PI * 0.5))
+	for side in [-1.0, 1.0]:
+		_add_box(g, Vector3(0.52, 0.22, 0.08), Vector3(side * 2.15, 3.05, -3.80), blk)
+		_add_box(g, Vector3(0.20, 0.15, 0.03), Vector3(side * 2.24, 3.05, -3.85), lamp_r)
+		_add_box(g, Vector3(0.14, 0.15, 0.03), Vector3(side * 2.02, 3.05, -3.85), lamp_a)
+	return beacon
+
+
 func _build_truck_entity() -> Dictionary:
 	var chip: Material = _truck_mats["chip"]
 	var t_idx: int = clampi(truck_idx, 0, TRUCKS.size() - 1)
@@ -2060,7 +2288,11 @@ func _build_truck_entity() -> Dictionary:
 	add_child(g)
 	var wheels: Array = []
 	var beacon: Node3D
-	if t_idx >= 4:
+	if t_idx >= 5:
+		beacon = _build_belaz_truck(g, wheels, bed_variant)
+		# contact AO blob: local footprint 5.05 x 9.7 m centred under the 18.9 m long body
+		_add_blob_child(g, Vector2(5.05, 9.7), Vector3(0.0, 0.035 / sc, 1.08), 0.5)
+	elif t_idx >= 4:
 		beacon = _build_trailer_truck(g, wheels, bed_variant)
 		_add_blob_child(g, Vector2(3.4, 14.2), Vector3(0.0, 0.035 / sc, 2.5), 0.5)
 	else:
@@ -2074,6 +2306,7 @@ func _build_truck_entity() -> Dictionary:
 	fill.visible = false
 	var peak := _add_cyl(g, 0.02, 1.0, 1.65, 18, Vector3(0.0, float(bd["base"]) + 0.85, float(bd["cz"])), chip)
 	peak.visible = false
+	peak.scale = Vector3(0.12, 0.06, 0.12)
 	g.scale = Vector3(sc, sc, sc)
 	# All trucks now back into their bay facing -Z (out toward the north shutter / road)
 	g.rotation.y = PI
@@ -2244,8 +2477,10 @@ func _sync_truck_scale() -> void:
 	var kx: float = float(bd["kx"])
 	for ln in lanes:
 		# gantry rails, carriage, blade and sweep range all live in truck-local units -> scale the node
-		# (the 50t trailer compresses the gantry slightly in Y so the crossbar clears the conveyor truss)
+		# (the 50t trailer & 450t BelAZ compress the gantry in Y so the crossbar clears the conveyor truss;
+		#  the leveler blade stretches in X to the full bed width of each tier)
 		ln["gantry"].scale = Vector3(sc * kx, sc * ky, sc)
+		ln["blade"].scale = Vector3((float(bd["w"]) + 0.16) / (BED_W + 0.16), 1.0, 1.0)
 		for i in range(ln["queue"].size()):
 			var tr: Dictionary = ln["queue"][i]
 			var g: Node3D = tr["group"]
@@ -2261,17 +2496,26 @@ func _sync_truck_scale() -> void:
 
 func _rebuild_truck_queue() -> void:
 	# Replaces every parked convoy truck with a fresh model for the current truck tier
-	# (paint colour, single vs tandem rear axle, trailer / tow rig) at its queue slot position.
+	# (paint colour, single vs tandem rear axle, trailer / tow rig / 450t BelAZ) at its queue slot.
+	# The 450t mega haul truck runs as a single unit per lane (no convoy queue in its lane) so the
+	# 10.7 m wide monster never has to squeeze past a waiting truck in the 18 m lane spacing.
 	var gap: float = _truck_slot_gap()
+	var want: int = BELAZ_QUEUE_MAX if truck_idx >= 5 else TRUCK_QUEUE_COUNT
 	for ln in lanes:
 		var q: Array = ln["queue"]
 		for i in range(q.size()):
 			var old_g: Variant = q[i]["group"]
 			if old_g != null and is_instance_valid(old_g):
 				(old_g as Node).queue_free()
+		var nq: Array = []
+		for i in range(want):
 			var tr: Dictionary = _build_truck_entity()
 			tr["group"].position = Vector3(float(ln["x"]), 0.0, _queue_slot_z(i, gap))
-			q[i] = tr
+			nq.append(tr)
+		ln["queue"] = nq
+		ln["level_sweep"] = -1.0
+		ln["level_done"] = false
+		ln["flatness"] = 0.0
 	_sync_truck_scale()
 	_sync_dump_pile()
 
@@ -2762,6 +3006,9 @@ func _vm_clear(node: Node3D) -> void:
 func _vm_rebuild_tool() -> void:
 	_vm_clear(vm_tool_pivot)
 	vm_spinners.clear()
+	vm_act.clear()
+	vm_vac_chips.clear()
+	vm_vac_root = null
 	vm_weapon_idx_built = weapon_idx
 	var g: Node3D = _build_tool_model(weapon_idx)
 	vm_tool_pivot.add_child(g)
@@ -2786,9 +3033,7 @@ func _build_tool_model(w_idx: int) -> Node3D:
 		return g
 	var w: Dictionary = WEAPONS[clampi(w_idx, 0, WEAPONS.size() - 1)]
 	var body_mat: Material = _vm_mat_painted_yellow
-	if w_idx == 2:
-		body_mat = _vm_mat_painted_blue
-	elif w_idx == 1:
+	if w_idx == 1:
 		body_mat = _vm_mat_painted_yellow
 	if w_idx == 0:
 		_add_cyl(g, 0.028, 0.03, 0.8, 10, Vector3(0.0, 0.0, 0.04), wood, Vector3(PI * 0.5, 0.0, 0.0))
@@ -2806,32 +3051,556 @@ func _build_tool_model(w_idx: int) -> Node3D:
 		_add_box(g, Vector3(0.36, 0.1, 0.02), Vector3(0.0, 0.0, -0.57), chrome)
 		_add_box(g, Vector3(0.34, 0.12, 0.028), Vector3(0.0, 0.01, -0.16), body_mat)
 	elif w_idx == 2:
-		_add_cyl(g, 0.11, 0.13, 0.44, 16, Vector3(0.0, -0.01, 0.06), body_mat, Vector3(PI * 0.5, 0.0, 0.0))
-		_add_box(g, Vector3(0.08, 0.18, 0.12), Vector3(0.0, -0.14, 0.16), grip)
-		_add_cyl(g, 0.075, 0.095, 0.5, 14, Vector3(0.0, -0.01, -0.38), dark_metal, Vector3(PI * 0.5, 0.0, 0.0))
-		_add_cyl(g, 0.13, 0.075, 0.16, 14, Vector3(0.0, -0.01, -0.68), chrome, Vector3(PI * 0.5, 0.0, 0.0))
-		_add_torus(g, 0.08, 0.11, Vector3(0.0, -0.01, -0.76), chrome, Vector3(PI * 0.5, 0.0, 0.0), 20, 8)
+		# 🌀 공기 흡입기 — 산업용 진공 흡입기(코리게이트 호스 + 플레어 강철 노즐 + 압력계)
+		return _build_vacuum_tool(g)
 	elif w_idx == 3:
-		_add_box(g, Vector3(0.32, 0.28, 0.54), Vector3.ZERO, body_mat)
-		_add_box(g, Vector3(0.36, 0.06, 0.12), Vector3(0.0, 0.16, -0.06), grip)
-		_add_box(g, Vector3(0.24, 0.24, 0.16), Vector3(0.0, 0.0, 0.36), dark_metal)
-		var head := _node(g, "AugerHead", Vector3(0.0, 0.0, -0.52))
-		_add_cyl(head, 0.14, 0.04, 0.44, 12, Vector3.ZERO, chrome, Vector3(PI * 0.5, 0.0, 0.0))
-		for i in range(4):
-			_add_box(head, Vector3(0.34, 0.04, 0.09), Vector3(0.0, 0.0, -0.06 + i * 0.07), dark_metal, Vector3(0.0, 0.0, float(i) * PI * 0.25))
-		vm_spinners.append(head)
+		# ⛏ 휠보풍 무한궤도 미니 굴착기
+		return _build_excavator_tool(g, false)
+	elif w_idx == 4:
+		# 🦾 휠보풍 무한궤도 우드그랩 집게 굴착기
+		return _build_excavator_tool(g, true)
 	else:
-		_add_box(g, Vector3(0.18, 0.22, 0.68), Vector3(0.0, 0.02, -0.06), body_mat)
-		_add_cyl(g, 0.04, 0.04, 0.52, 10, Vector3(0.0, 0.14, -0.18), chrome, Vector3(PI * 0.5, 0.0, 0.0))
-		var hd := _node(g, "GrappleHead", Vector3(0.0, -0.02, -0.46))
-		_add_cyl(hd, 0.1, 0.1, 0.26, 12, Vector3.ZERO, dark_metal, Vector3(0.0, 0.0, PI * 0.5))
-		for xo in [-0.1, 0.1]:
-			_add_box(hd, Vector3(0.045, 0.06, 0.34), Vector3(xo, 0.1, -0.16), dark_metal, Vector3(0.42, 0.0, 0.0))
-			_add_box(hd, Vector3(0.045, 0.06, 0.34), Vector3(xo, -0.1, -0.16), dark_metal, Vector3(-0.42, 0.0, 0.0))
-			_add_box(hd, Vector3(0.04, 0.05, 0.16), Vector3(xo, 0.02, -0.34), chrome, Vector3(1.05, 0.0, 0.0))
-			_add_box(hd, Vector3(0.04, 0.05, 0.16), Vector3(xo, -0.02, -0.34), chrome, Vector3(-1.05, 0.0, 0.0))
-		vm_spinners.append(hd)
+		# 🚜 대형 타이어 4짝 휠로더
+		return _build_wheel_loader_tool(g)
 	return g
+
+
+func _vm_mats() -> Dictionary:
+	if not _vm_heavy_mats.is_empty():
+		return _vm_heavy_mats
+	var m: Dictionary = {}
+	m["volvo"] = _painted(Color(0.85, 0.61, 0.09), 0.20, 0.40, 8.0, false)
+	m["volvo_dk"] = _painted(Color(0.68, 0.47, 0.06), 0.24, 0.46, 8.0, false)
+	m["char"] = _painted(Color(0.085, 0.095, 0.11), 0.42, 0.46, 8.0, false)
+	m["gunmetal"] = _painted(Color(0.20, 0.22, 0.25), 0.50, 0.42, 8.0, false)
+	m["steel"] = _vm_mat_steel_light
+	m["dark_steel"] = _vm_mat_steel
+	m["chrome"] = _pbr_tex(TEX_STEEL_A, TEX_STEEL_N, TEX_STEEL_R, Vector3(10.0, 10.0, 10.0), false, Color(1.12, 1.15, 1.20), 0.90, 0.8)
+	m["glass"] = _std(Color(0.025, 0.05, 0.075), 0.60, 0.06)
+	m["tire"] = _vm_mat_tire
+	m["black"] = _vm_mat_grip
+	m["white"] = _vm_mat_painted_steel
+	m["blue"] = _vm_mat_painted_blue
+	m["yellow"] = _vm_mat_painted_yellow
+	m["alu"] = _pbr_tex(TEX_STEEL_A, TEX_STEEL_N, TEX_STEEL_R, Vector3(9.0, 9.0, 9.0), false, Color(1.0, 1.03, 1.08), 0.72, 0.9)
+	m["lamp_w"] = _emissive(Color(1.0, 0.97, 0.9), Color(1.0, 0.95, 0.85), 1.8)
+	m["lamp_a"] = _emissive(Color(1.0, 0.55, 0.08), Color(1.0, 0.48, 0.05), 1.6)
+	m["lamp_r"] = _emissive(Color(0.85, 0.08, 0.06), Color(1.0, 0.08, 0.05), 1.4)
+	m["gauge_w"] = _std(Color(0.92, 0.93, 0.90), 0.0, 0.45)
+	_vm_heavy_mats = m
+	return m
+
+
+func _vm_seg(parent: Node3D, p0: Vector3, p1: Vector3, r: float, mat: Material, segs: int = 10) -> MeshInstance3D:
+	var d: Vector3 = p1 - p0
+	var l: float = d.length()
+	var mi := _add_cyl(parent, r, r, l, segs, (p0 + p1) * 0.5, mat)
+	if l > 0.0001:
+		mi.quaternion = Quaternion(Vector3.UP, d / l)
+	return mi
+
+
+func _vm_ring(parent: Node3D, pos: Vector3, dir: Vector3, inner_r: float, outer_r: float, mat: Material) -> MeshInstance3D:
+	var mi := _add_torus(parent, inner_r, outer_r, pos, mat, Vector3.ZERO, 14, 8)
+	if dir.length() > 0.0001:
+		mi.quaternion = Quaternion(Vector3.UP, dir.normalized())
+	return mi
+
+
+func _vm_crawler_track(parent: Node3D, tx: float, z0: float, z1: float, t_h: float, t_w: float, m: Dictionary, guard: bool, nm: String) -> Node3D:
+	# Detailed crawler track: steel track shoes with rubber cleats around a rounded loop, toothed rear
+	# sprocket, front idler, three bottom track rollers, track frame beam and optional top guard plate.
+	var tire_m: Material = m["tire"]
+	var gun_m: Material = m["gunmetal"]
+	var steel_m: Material = m["dark_steel"]
+	var yel_m: Material = m["volvo"]
+	var R: float = t_h * 0.5
+	var zc0: float = z0 + R
+	var zc1: float = z1 - R
+	var root := _node(parent, nm, Vector3(tx, 0.0, 0.0))
+	var shoe_t: float = maxf(0.012, t_h * 0.11)
+	var n_bot: int = maxi(3, int(round((zc1 - zc0) / maxf(0.04, t_h * 0.37))))
+	for i in range(n_bot):
+		var z: float = lerpf(zc0, zc1, (float(i) + 0.5) / float(n_bot))
+		_add_box(root, Vector3(t_w, shoe_t, t_h * 0.36), Vector3(0.0, shoe_t * 0.5, z), steel_m)
+		_add_box(root, Vector3(t_w * 0.96, shoe_t * 0.55, t_h * 0.11), Vector3(0.0, shoe_t * 1.25, z), tire_m)
+		_add_box(root, Vector3(t_w, shoe_t, t_h * 0.36), Vector3(0.0, t_h - shoe_t * 0.5, z), steel_m)
+		_add_box(root, Vector3(t_w * 0.96, shoe_t * 0.55, t_h * 0.11), Vector3(0.0, t_h + shoe_t * 0.25, z), tire_m)
+	for endi in range(2):
+		var zc: float = zc1 if endi == 1 else zc0
+		var dir_sign: float = 1.0 if endi == 1 else -1.0
+		for ai in range(5):
+			var a: float = -PI * 0.5 + (float(ai) + 0.5) / 5.0 * PI
+			var py: float = R + R * sin(a)
+			var pz: float = zc + dir_sign * R * cos(a)
+			var th: float = atan2(dir_sign * cos(a), sin(a))
+			_add_box(root, Vector3(t_w, shoe_t, t_h * 0.36), Vector3(0.0, py, pz), steel_m, Vector3(th, 0.0, 0.0))
+			_add_box(root, Vector3(t_w * 0.96, shoe_t * 0.55, t_h * 0.11), Vector3(0.0, py + sin(a) * shoe_t * 0.8, pz + dir_sign * cos(a) * shoe_t * 0.8), tire_m, Vector3(th, 0.0, 0.0))
+		# sprocket (rear, toothed) and front idler wheel
+		_add_cyl(root, R * 0.72, R * 0.72, t_w * 0.84, 14, Vector3(0.0, R, zc), gun_m, Vector3(0.0, 0.0, PI * 0.5))
+		_add_cyl(root, R * 0.30, R * 0.30, t_w * 0.98, 12, Vector3(0.0, R, zc), steel_m, Vector3(0.0, 0.0, PI * 0.5))
+		if endi == 0:
+			for ti in range(8):
+				var ta: float = float(ti) * TAU / 8.0
+				_add_box(root, Vector3(t_w * 0.70, R * 0.28, R * 0.18), Vector3(0.0, R + cos(ta) * R * 0.80, zc + sin(ta) * R * 0.80), gun_m, Vector3(ta, 0.0, 0.0))
+	# bottom track rollers
+	for ri in range(3):
+		var rz: float = lerpf(zc0 + R * 0.45, zc1 - R * 0.45, float(ri) / 2.0)
+		_add_cyl(root, R * 0.36, R * 0.36, t_w * 0.86, 12, Vector3(0.0, R * 0.42, rz), steel_m, Vector3(0.0, 0.0, PI * 0.5))
+	# track frame beam between the wheels
+	_add_box(root, Vector3(t_w * 0.60, R * 0.56, (zc1 - zc0) + R * 0.5), Vector3(0.0, R * 0.86, (zc0 + zc1) * 0.5), gun_m)
+	if guard:
+		# heavy steel track guard plates over the top of the crawler shoes
+		_add_box(root, Vector3(t_w * 1.10, 0.016, (zc1 - zc0) * 0.88), Vector3(0.0, t_h + 0.026, (zc0 + zc1) * 0.5), yel_m)
+		_add_box(root, Vector3(t_w * 1.10, 0.014, 0.06), Vector3(0.0, t_h + 0.020, zc1 - R * 0.30), yel_m, Vector3(0.55, 0.0, 0.0))
+		_add_box(root, Vector3(t_w * 1.10, 0.014, 0.06), Vector3(0.0, t_h + 0.020, zc0 + R * 0.30), yel_m, Vector3(-0.55, 0.0, 0.0))
+	return root
+
+
+func _vm_grapple_jaw(jaw: Node3D, side: float, m: Dictionary) -> void:
+	# Curved articulated steel wood-grab shell (side -1 = left jaw curving inward to +X, +1 = right jaw).
+	var gun: Material = m["gunmetal"]
+	var dk: Material = m["dark_steel"]
+	var chr_m: Material = m["chrome"]
+	var sgn: float = -side
+	_add_cyl(jaw, 0.012, 0.012, 0.050, 10, Vector3.ZERO, dk, Vector3(0.0, 0.0, PI * 0.5))
+	_add_box(jaw, Vector3(0.022, 0.072, 0.050), Vector3(sgn * 0.004, -0.036, 0.0), gun, Vector3(0.0, 0.0, sgn * 0.10))
+	_add_box(jaw, Vector3(0.022, 0.062, 0.052), Vector3(sgn * 0.018, -0.090, 0.0), gun, Vector3(0.0, 0.0, sgn * 0.52))
+	_add_box(jaw, Vector3(0.020, 0.050, 0.052), Vector3(sgn * 0.044, -0.120, 0.0), gun, Vector3(0.0, 0.0, sgn * 1.12))
+	_add_box(jaw, Vector3(0.016, 0.030, 0.046), Vector3(sgn * 0.063, -0.126, 0.0), chr_m, Vector3(0.0, 0.0, sgn * 1.50))
+	_add_cyl(jaw, 0.007, 0.007, 0.055, 8, Vector3(sgn * 0.020, -0.022, 0.034), chr_m, Vector3(0.0, 0.0, sgn * 0.9))
+
+
+func _build_vacuum_tool(g: Node3D) -> Node3D:
+	# 🌀 Industrial vacuum suction nozzle unit: matte dark-gray turbine canister with safety-yellow band,
+	# cooling fins, aluminum carry grip, pressure gauge collar, ribbed flexible corrugated hose and a
+	# brushed steel flared nozzle head that pulls woodchip particles INTO its mouth.
+	var m: Dictionary = _vm_mats()
+	var char_m: Material = m["char"]
+	var yellow_m: Material = m["yellow"]
+	var steel_m: Material = m["steel"]
+	var chrome_m: Material = m["chrome"]
+	var alu_m: Material = m["alu"]
+	var blk_m: Material = m["black"]
+	var gdw: Material = m["gauge_w"]
+	# --- turbine canister body (lower right)
+	var can := _node(g, "VacCanister", Vector3(0.17, -0.11, 0.03))
+	_add_cyl(can, 0.105, 0.105, 0.30, 22, Vector3.ZERO, char_m, Vector3(PI * 0.5, 0.0, 0.0))
+	_add_cyl(can, 0.113, 0.113, 0.05, 22, Vector3(0.0, 0.0, 0.165), blk_m, Vector3(PI * 0.5, 0.0, 0.0))
+	_add_cyl(can, 0.109, 0.109, 0.04, 22, Vector3(0.0, 0.0, -0.10), yellow_m, Vector3(PI * 0.5, 0.0, 0.0))
+	_add_cyl(can, 0.085, 0.108, 0.055, 22, Vector3(0.0, 0.0, -0.175), char_m, Vector3(PI * 0.5, 0.0, 0.0))
+	for fi in range(10):
+		var fa: float = float(fi) * TAU / 10.0
+		_add_box(can, Vector3(0.018, 0.042, 0.21), Vector3(cos(fa) * 0.108, sin(fa) * 0.108, 0.03), char_m, Vector3(0.0, 0.0, fa))
+	_add_box(can, Vector3(0.05, 0.028, 0.24), Vector3(0.0, 0.148, 0.0), alu_m)
+	_add_cyl(can, 0.021, 0.021, 0.20, 12, Vector3(0.0, 0.185, 0.0), blk_m, Vector3(PI * 0.5, 0.0, 0.0))
+	for hz in [-0.11, 0.11]:
+		_add_cyl(can, 0.018, 0.018, 0.075, 10, Vector3(0.0, 0.165, hz), alu_m)
+	# pressure gauge collar at the hose outlet + dial face with chrome bezel and needle
+	_add_cyl(can, 0.116, 0.116, 0.075, 22, Vector3(0.0, 0.0, -0.135), steel_m, Vector3(PI * 0.5, 0.0, 0.0))
+	_add_cyl(can, 0.062, 0.062, 0.035, 16, Vector3(0.0, 0.122, -0.135), steel_m)
+	_add_cyl(can, 0.052, 0.052, 0.05, 16, Vector3(0.0, 0.126, -0.135), chrome_m)
+	_add_cyl(can, 0.043, 0.043, 0.054, 16, Vector3(0.0, 0.128, -0.135), gdw)
+	_add_box(can, Vector3(0.006, 0.007, 0.034), Vector3(0.0, 0.156, -0.128), blk_m, Vector3(0.0, 0.6, 0.0))
+	# aluminum pistol grip + trigger behind the canister
+	var handle := _node(g, "VacHandle", Vector3(0.31, -0.17, -0.10))
+	_vm_seg(handle, Vector3(0.0, 0.05, 0.0), Vector3(0.0, 0.02, -0.22), 0.024, alu_m)
+	_vm_seg(handle, Vector3(0.0, 0.02, -0.22), Vector3(0.0, -0.04, -0.30), 0.026, blk_m)
+	_add_box(handle, Vector3(0.035, 0.022, 0.07), Vector3(0.0, 0.027, -0.10), yellow_m)
+	_add_box(handle, Vector3(0.015, 0.018, 0.09), Vector3(0.0, 0.046, -0.10), blk_m, Vector3(0.18, 0.0, 0.0))
+	# --- ribbed flexible corrugated suction hose (canister collar -> flared nozzle)
+	var p0 := Vector3(0.17, -0.11, -0.175)
+	var p1 := Vector3(0.13, -0.17, -0.44)
+	var p2 := Vector3(-0.14, -0.015, -0.64)
+	var hose_n: int = 15
+	var prev: Vector3 = p0
+	for i in range(hose_n):
+		var t: float = float(i + 1) / float(hose_n)
+		var q: Vector3 = p0.lerp(p1, t).lerp(p1.lerp(p2, t), t)
+		_vm_seg(g, prev, q, 0.028, char_m, 12)
+		_vm_ring(g, (prev + q) * 0.5, q - prev, 0.029, 0.044, steel_m)
+		prev = q
+	# --- brushed steel flared nozzle head with chrome lip, inner bore and guard bars
+	var dir: Vector3 = (p2 - p1).normalized()
+	var nozzle := _node(g, "VacNozzle", p2)
+	nozzle.quaternion = Quaternion(Vector3.UP, dir)
+	_add_cyl(nozzle, 0.032, 0.040, 0.058, 16, Vector3(0.0, 0.022, 0.0), char_m)
+	_add_cyl(nozzle, 0.030, 0.080, 0.118, 22, Vector3(0.0, 0.106, 0.0), steel_m)
+	_add_torus(nozzle, 0.070, 0.094, Vector3(0.0, 0.164, 0.0), chrome_m, Vector3.ZERO, 22, 8)
+	_add_cyl(nozzle, 0.074, 0.074, 0.012, 20, Vector3(0.0, 0.160, 0.0), blk_m)
+	for gi2 in range(4):
+		_add_box(nozzle, Vector3(0.012, 0.012, 0.12), Vector3(-0.036 + float(gi2) * 0.024, 0.168, 0.0), chrome_m)
+	_add_torus(nozzle, 0.072, 0.086, Vector3(0.0, 0.055, 0.0), yellow_m, Vector3.ZERO, 22, 8)
+	vm_act["vac_nozzle"] = nozzle
+	vm_act["vac_base_rot"] = nozzle.rotation
+	# --- subtle woodchip stream pulled INTO the nozzle mouth
+	var chips_root := _node(nozzle, "SuctionStream", Vector3(0.0, 0.185, 0.0))
+	var chip_mesh: Mesh = _box_mesh(Vector3(0.026, 0.011, 0.017))
+	vm_vac_chips.clear()
+	for ci in range(14):
+		var cm := MeshInstance3D.new()
+		cm.name = "VacChip%d" % ci
+		cm.mesh = chip_mesh
+		cm.material_override = _vm_tex_mat
+		cm.visible = false
+		chips_root.add_child(cm)
+		vm_vac_chips.append({"node": cm, "ang": randf() * TAU, "rad": 0.035 + randf() * 0.075, "off": randf(), "spd": 0.85 + randf() * 0.55, "len": 0.26 + randf() * 0.16, "spin": 3.0 + randf() * 5.0})
+	vm_vac_root = chips_root
+	return g
+
+
+func _build_excavator_tool(g: Node3D, grapple: bool) -> Node3D:
+	# ⛏ Volvo-style crawler mini excavator (grapple=false) / 🦾 Volvo-style crawler wood-grab grapple
+	# excavator (grapple=true): twin tracked undercarriage, warm amber-yellow body, charcoal lower trim &
+	# counterweight, tinted glass cab with ROPS pillar frame, beacon, mirrors, exhaust, articulated boom /
+	# stick / chrome hydraulic cylinders and a curved digging bucket or rotating twin-claw wood grab.
+	var m: Dictionary = _vm_mats()
+	var yel: Material = m["volvo"]
+	var ydk: Material = m["volvo_dk"]
+	var ch: Material = m["char"]
+	var gun: Material = m["gunmetal"]
+	var dk: Material = m["dark_steel"]
+	var chr_m: Material = m["chrome"]
+	var gl: Material = m["glass"]
+	var blk: Material = m["black"]
+	var lw: Material = m["lamp_w"]
+	var la: Material = m["lamp_a"]
+	var root := _node(g, "ExcavatorRoot", Vector3(0.26, -0.56, -0.63))
+	root.rotation.y = -2.34
+	if grapple:
+		root.scale = Vector3(1.12, 1.12, 1.12)
+	# --- crawler tracks (NO wheels look: steel shoes around rounded loops + sprocket/idler/rollers)
+	var th: float = 0.152 if grapple else 0.14
+	var tl0: float = -0.245 if grapple else -0.225
+	var tl1: float = 0.245 if grapple else 0.225
+	var tw: float = 0.086 if grapple else 0.075
+	var tx: float = 0.147 if grapple else 0.136
+	_vm_crawler_track(root, -tx, tl0, tl1, th, tw, m, grapple, "TrackL")
+	_vm_crawler_track(root, tx, tl0, tl1, th, tw, m, grapple, "TrackR")
+	_add_box(root, Vector3(tx * 2.0 - 0.02, 0.055, 0.30), Vector3(0.0, th * 0.62, 0.0), gun)
+	_add_box(root, Vector3(tx * 2.0 + tw, 0.038, 0.055), Vector3(0.0, th * 0.55, -0.15), ch)
+	_add_box(root, Vector3(tx * 2.0 + tw, 0.038, 0.055), Vector3(0.0, th * 0.55, 0.15), ch)
+	# front dozer blade
+	var blw: float = 0.46 if grapple else 0.40
+	_add_box(root, Vector3(blw, 0.09, 0.024), Vector3(0.0, 0.066, 0.332 if not grapple else 0.37), yel)
+	_add_box(root, Vector3(blw + 0.012, 0.024, 0.032), Vector3(0.0, 0.026, 0.342 if not grapple else 0.382), dk)
+	for sx in [-0.10, 0.10]:
+		_add_box(root, Vector3(0.03, 0.032, 0.13), Vector3(sx, 0.076, 0.262 if not grapple else 0.30), ch)
+	# --- slew ring + upper structure
+	_add_cyl(root, 0.105, 0.105, 0.048, 20, Vector3(0.0, th + 0.024, -0.01), gun)
+	var up_y: float = th + 0.048
+	var hw: float = 0.34 if grapple else 0.30
+	var hl: float = 0.39 if grapple else 0.34
+	var hh: float = 0.168 if grapple else 0.145
+	_add_box(root, Vector3(hw, hh, hl), Vector3(0.0, up_y + hh * 0.5, -0.03), yel)
+	_add_cyl(root, hh * 0.62, hh * 0.62, hw * 0.96, 20, Vector3(0.0, up_y + hh * 0.42, -0.03 - hl * 0.5), yel, Vector3(0.0, 0.0, PI * 0.5))
+	_add_box(root, Vector3(hw + 0.02, hh * 0.34, hl * 0.94), Vector3(0.0, up_y + hh * 0.19, -0.05), ch)
+	_add_box(root, Vector3(hw + 0.014, 0.022, 0.09), Vector3(0.0, up_y + hh * 0.86, -0.03 - hl * 0.40), ydk)
+	# engine cover louvers
+	for li in range(4):
+		_add_box(root, Vector3(hw * 0.5, 0.012, 0.02), Vector3(hw * 0.18, up_y + hh + 0.004, -0.06 - float(li) * 0.032), ch)
+	# exhaust stack + air pre-cleaner
+	_add_cyl(root, 0.018, 0.021, 0.14, 12, Vector3(hw * 0.30, up_y + hh + 0.07, -0.14), gun)
+	_add_cyl(root, 0.023, 0.023, 0.03, 12, Vector3(hw * 0.30, up_y + hh + 0.15, -0.14), chr_m)
+	_add_cyl(root, 0.016, 0.016, 0.06, 10, Vector3(hw * 0.30, up_y + hh + 0.173, -0.146), chr_m, Vector3(-0.55, 0.0, 0.0))
+	_add_cyl(root, 0.020, 0.027, 0.075, 12, Vector3(-hw * 0.34, up_y + hh + 0.038, -0.15), ch)
+	# --- tinted glass cab with ROPS pillar frame, roof, beacon, work lights, side mirror
+	var cab_x: float = -hw * 0.24
+	var cab_w: float = 0.168 if grapple else 0.148
+	var cab_h: float = 0.205 if grapple else 0.185
+	var cab_l: float = 0.235 if grapple else 0.208
+	var cab_z: float = 0.035
+	var cab_base: float = up_y + hh
+	_add_box(root, Vector3(cab_w, cab_h, cab_l), Vector3(cab_x, cab_base + cab_h * 0.5, cab_z), gl)
+	for px in [-1.0, 1.0]:
+		for pz in [-1.0, 1.0]:
+			_add_box(root, Vector3(0.014, cab_h + 0.02, 0.014), Vector3(cab_x + px * (cab_w * 0.5), cab_base + cab_h * 0.5, cab_z + pz * (cab_l * 0.5)), ch)
+	_add_box(root, Vector3(cab_w + 0.022, 0.02, cab_l + 0.024), Vector3(cab_x, cab_base + cab_h + 0.008, cab_z), yel)
+	_add_box(root, Vector3(cab_w + 0.024, 0.016, cab_l + 0.026), Vector3(cab_x, cab_base + 0.006, cab_z), ydk)
+	_add_box(root, Vector3(0.012, cab_h, 0.014), Vector3(cab_x + cab_w * 0.5 + 0.002, cab_base + cab_h * 0.5, cab_z + 0.02), ch)
+	_add_box(root, Vector3(0.012, cab_h, 0.014), Vector3(cab_x - cab_w * 0.5 - 0.002, cab_base + cab_h * 0.5, cab_z + 0.02), ch)
+	_add_cyl(root, 0.016, 0.019, 0.032, 12, Vector3(cab_x + 0.02, cab_base + cab_h + 0.034, cab_z - 0.02), la)
+	for wx in [-0.042, 0.048]:
+		_add_box(root, Vector3(0.030, 0.018, 0.02), Vector3(cab_x + wx, cab_base + cab_h + 0.02, cab_z + cab_l * 0.5 + 0.008), blk)
+		_add_quad(root, 0.022, 0.012, Vector3(cab_x + wx, cab_base + cab_h + 0.02, cab_z + cab_l * 0.5 + 0.019), lw)
+	_add_cyl(root, 0.005, 0.005, 0.05, 8, Vector3(cab_x + cab_w * 0.5 + 0.028, cab_base + cab_h * 0.72, cab_z + cab_l * 0.48), ch, Vector3(0.0, 0.0, PI * 0.5))
+	_add_box(root, Vector3(0.008, 0.036, 0.022), Vector3(cab_x + cab_w * 0.5 + 0.056, cab_base + cab_h * 0.72, cab_z + cab_l * 0.48), ch)
+	# --- articulated boom
+	var boom_p := _node(root, "BoomPivot", Vector3(hw * 0.14, up_y + hh * 0.78, 0.10))
+	var boom_len: float = 0.21 if grapple else 0.235
+	_add_box(boom_p, Vector3(0.052, 0.066, boom_len), Vector3(0.0, 0.0, boom_len * 0.5), yel)
+	_add_box(boom_p, Vector3(0.058, 0.072, 0.05), Vector3(0.0, 0.0, 0.02), ch)
+	_add_box(boom_p, Vector3(0.050, 0.060, 0.078), Vector3(0.0, -0.020, boom_len - 0.010), yel, Vector3(0.30, 0.0, 0.0))
+	_add_box(boom_p, Vector3(0.056, 0.042, 0.042), Vector3(0.0, -0.044, boom_len + 0.014), ch)
+	_add_cyl(boom_p, 0.017, 0.017, 0.064, 12, Vector3(0.0, 0.0, 0.0), dk, Vector3(0.0, 0.0, PI * 0.5))
+	# chrome hydraulic cylinders along the boom
+	_add_cyl(boom_p, 0.017, 0.017, boom_len * 0.50, 12, Vector3(0.0, -0.050, boom_len * 0.27), gun, Vector3(PI * 0.5, 0.0, 0.0))
+	_add_cyl(boom_p, 0.0085, 0.0085, boom_len * 0.44, 10, Vector3(0.0, -0.050, boom_len * 0.73), chr_m, Vector3(PI * 0.5, 0.0, 0.0))
+	for bx in [-0.042, 0.042]:
+		_add_cyl(boom_p, 0.013, 0.013, 0.085, 10, Vector3(bx, -0.036, 0.045), gun, Vector3(PI * 0.5 + 0.25, 0.0, 0.0))
+		_add_cyl(boom_p, 0.007, 0.007, 0.076, 8, Vector3(bx, -0.023, 0.118), chr_m, Vector3(PI * 0.5 + 0.25, 0.0, 0.0))
+	# --- stick
+	var stick_p := _node(boom_p, "StickPivot", Vector3(0.0, -0.055, boom_len + 0.022))
+	var stick_len: float = 0.14 if grapple else 0.165
+	_add_box(stick_p, Vector3(0.040, 0.048, stick_len), Vector3(0.0, 0.0, stick_len * 0.42), yel)
+	_add_box(stick_p, Vector3(0.045, 0.052, 0.032), Vector3(0.0, 0.0, 0.02), ch)
+	_add_cyl(stick_p, 0.015, 0.015, 0.054, 12, Vector3(0.0, 0.0, 0.0), dk, Vector3(0.0, 0.0, PI * 0.5))
+	_add_cyl(stick_p, 0.013, 0.013, stick_len * 0.60, 12, Vector3(0.0, 0.036, stick_len * 0.12), gun, Vector3(PI * 0.5, 0.0, 0.0))
+	_add_cyl(stick_p, 0.007, 0.007, stick_len * 0.44, 10, Vector3(0.0, 0.036, stick_len * 0.60), chr_m, Vector3(PI * 0.5, 0.0, 0.0))
+	var tip := _node(stick_p, "EndPivot", Vector3(0.0, 0.0, stick_len * 0.84))
+	if not grapple:
+		# curved steel digging bucket with side plates, cutting edge & 5 teeth
+		_add_box(tip, Vector3(0.145, 0.095, 0.016), Vector3(0.0, -0.038, 0.004), yel, Vector3(-0.30, 0.0, 0.0))
+		_add_box(tip, Vector3(0.145, 0.016, 0.085), Vector3(0.0, -0.090, 0.040), gun, Vector3(0.10, 0.0, 0.0))
+		_add_box(tip, Vector3(0.145, 0.018, 0.060), Vector3(0.0, -0.062, 0.086), gun, Vector3(0.55, 0.0, 0.0))
+		for sx in [-0.070, 0.070]:
+			_add_box(tip, Vector3(0.012, 0.092, 0.085), Vector3(sx, -0.062, 0.042), yel, Vector3(-0.2, 0.0, 0.0))
+		_add_box(tip, Vector3(0.152, 0.014, 0.022), Vector3(0.0, -0.104, 0.105), chr_m)
+		for ti2 in range(5):
+			_add_box(tip, Vector3(0.018, 0.012, 0.036), Vector3(-0.056 + float(ti2) * 0.028, -0.108, 0.128), chr_m, Vector3(0.12, 0.0, 0.0))
+		_add_cyl(tip, 0.014, 0.014, 0.052, 12, Vector3(0.0, 0.0, 0.0), dk, Vector3(0.0, 0.0, PI * 0.5))
+		_add_cyl(tip, 0.011, 0.011, 0.07, 10, Vector3(0.0, -0.012, -0.035), gun, Vector3(0.85, 0.0, 0.0))
+		_add_cyl(tip, 0.006, 0.006, 0.05, 8, Vector3(0.0, -0.038, -0.022), chr_m, Vector3(0.85, 0.0, 0.0))
+		vm_act["bucket"] = tip
+	else:
+		# rotating hydraulic wood-grab: rotator collar + twin curved steel claws
+		_add_cyl(tip, 0.026, 0.030, 0.055, 14, Vector3(0.0, -0.030, 0.0), ch)
+		var rot := _node(tip, "GrappleRotator", Vector3(0.0, -0.066, 0.0))
+		_add_cyl(rot, 0.032, 0.032, 0.04, 14, Vector3.ZERO, gun)
+		_add_torus(rot, 0.026, 0.041, Vector3(0.0, 0.018, 0.0), chr_m, Vector3.ZERO, 14, 6)
+		_add_box(rot, Vector3(0.124, 0.038, 0.072), Vector3(0.0, -0.036, 0.0), gun)
+		_add_box(rot, Vector3(0.134, 0.022, 0.078), Vector3(0.0, -0.016, 0.0), ydk)
+		for sx in [-0.030, 0.030]:
+			_add_cyl(rot, 0.011, 0.011, 0.08, 10, Vector3(sx, -0.052, 0.046), gun, Vector3(PI * 0.5, 0.0, 0.0))
+			_add_cyl(rot, 0.006, 0.006, 0.06, 8, Vector3(sx, -0.068, 0.020), chr_m, Vector3(PI * 0.5 - 0.5, 0.0, 0.0))
+		vm_act["rotator"] = rot
+		var jl := _node(rot, "JawL", Vector3(-0.052, -0.056, 0.0))
+		var jr := _node(rot, "JawR", Vector3(0.052, -0.056, 0.0))
+		_vm_grapple_jaw(jl, -1.0, m)
+		_vm_grapple_jaw(jr, 1.0, m)
+		vm_act["jaw_l"] = jl
+		vm_act["jaw_r"] = jr
+	vm_act["boom"] = boom_p
+	vm_act["stick"] = stick_p
+	# rest pose: boom raised forward, stick angled down, bucket curled under / grapple hanging
+	boom_p.rotation = Vector3(-0.60 if not grapple else -0.46, 0.0, 0.0)
+	stick_p.rotation = Vector3(0.98 if not grapple else 0.72, 0.0, 0.0)
+	tip.rotation = Vector3(-0.50 if not grapple else -0.26, 0.0, 0.0)
+	if grapple:
+		(vm_act["jaw_l"] as Node3D).rotation.z = -0.42
+		(vm_act["jaw_r"] as Node3D).rotation.z = 0.42
+	vm_act["boom_rest"] = boom_p.rotation
+	vm_act["stick_rest"] = stick_p.rotation
+	vm_act["bucket_rest"] = tip.rotation
+	return g
+
+
+func _build_wheel_loader_tool(g: Node3D) -> Node3D:
+	# 🚜 Heavy wheel loader — 4 giant heavy-duty rubber tires with deep tread rings, white steel rims &
+	# hubs (NO tracks), articulated front/rear chassis, glass operator cab, rear engine hood with cooling
+	# louver grille, beacon & headlights, twin hydraulic lift arms and a wide curved steel bucket.
+	var m: Dictionary = _vm_mats()
+	var yel: Material = m["volvo"]
+	var ydk: Material = m["volvo_dk"]
+	var ch: Material = m["char"]
+	var gun: Material = m["gunmetal"]
+	var dk: Material = m["dark_steel"]
+	var chr_m: Material = m["chrome"]
+	var gl: Material = m["glass"]
+	var blk: Material = m["black"]
+	var tire_m: Material = m["tire"]
+	var white_m: Material = m["white"]
+	var steel_m: Material = m["steel"]
+	var lw: Material = m["lamp_w"]
+	var la: Material = m["lamp_a"]
+	var root := _node(g, "LoaderRoot", Vector3(0.25, -0.56, -0.64))
+	root.rotation.y = -2.34
+	root.scale = Vector3(1.08, 1.08, 1.08)
+	var wr: float = 0.118
+	var ww: float = 0.078
+	var fz: float = 0.185
+	var rz: float = -0.185
+	var wx: float = 0.155
+	var wheels: Array = []
+	for side in [-1.0, 1.0]:
+		for az in [fz, rz]:
+			var wg := _node(root, ("WheelF" if az == fz else "WheelR") + ("L" if side < 0.0 else "R"), Vector3(side * wx, wr, az))
+			_add_cyl(wg, wr - 0.004, wr - 0.004, ww, 22, Vector3.ZERO, tire_m, Vector3(0.0, 0.0, PI * 0.5))
+			_add_torus(wg, wr * 0.54, wr, Vector3.ZERO, tire_m, Vector3(0.0, 0.0, PI * 0.5), 22, 8)
+			for li in range(16):
+				var ang: float = float(li) * TAU / 16.0
+				_add_box(wg, Vector3(ww * 0.94, 0.016, 0.030), Vector3(0.0, cos(ang) * (wr - 0.004), sin(ang) * (wr - 0.004)), tire_m, Vector3(ang, 0.0, 0.0))
+			_add_cyl(wg, wr * 0.56, wr * 0.56, ww * 1.04, 18, Vector3.ZERO, white_m, Vector3(0.0, 0.0, PI * 0.5))
+			var fx: float = side * (ww * 0.54)
+			_add_cyl(wg, wr * 0.24, wr * 0.28, 0.03, 14, Vector3(fx, 0.0, 0.0), gun, Vector3(0.0, 0.0, PI * 0.5))
+			_add_cyl(wg, wr * 0.11, wr * 0.13, 0.04, 12, Vector3(fx + side * 0.012, 0.0, 0.0), blk, Vector3(0.0, 0.0, PI * 0.5))
+			for bi in range(8):
+				var ba2: float = float(bi) * TAU / 8.0
+				_add_cyl(wg, 0.007, 0.007, 0.02, 6, Vector3(fx, sin(ba2) * wr * 0.38, cos(ba2) * wr * 0.38), dk, Vector3(0.0, 0.0, PI * 0.5))
+			wheels.append(wg)
+		# yellow fender arcs over the giant tires
+		for az2 in [fz, rz]:
+			for fi2 in range(5):
+				var fa2: float = -0.95 + float(fi2) * 0.475
+				_add_box(root, Vector3(ww * 1.22, 0.014, 0.072), Vector3(side * wx, wr + cos(fa2) * (wr * 1.10), az2 + sin(fa2) * (wr * 1.10)), yel, Vector3(fa2, 0.0, 0.0))
+	# --- axles + articulation joint + front / rear frames
+	_add_cyl(root, 0.026, 0.026, wx * 2.0, 12, Vector3(0.0, wr, fz), ch, Vector3(0.0, 0.0, PI * 0.5))
+	_add_cyl(root, 0.026, 0.026, wx * 2.0, 12, Vector3(0.0, wr, rz), ch, Vector3(0.0, 0.0, PI * 0.5))
+	_add_sphere(root, 0.036, Vector3(0.0, wr, fz), gun, 12)
+	_add_sphere(root, 0.036, Vector3(0.0, wr, rz), gun, 12)
+	_add_cyl(root, 0.036, 0.036, 0.105, 16, Vector3(0.0, wr + 0.045, 0.0), gun)
+	_add_cyl(root, 0.018, 0.018, 0.12, 12, Vector3(0.0, wr + 0.045, 0.0), chr_m)
+	_add_box(root, Vector3(0.055, 0.06, 0.14), Vector3(0.0, wr + 0.02, 0.0), ch, Vector3(0.20, 0.0, 0.0))
+	# front chassis frame + rear engine frame
+	_add_box(root, Vector3(0.17, 0.075, 0.22), Vector3(0.0, wr + 0.02, 0.095), ch)
+	_add_box(root, Vector3(0.235, 0.115, 0.27), Vector3(0.0, wr + 0.085, -0.075), yel)
+	_add_cyl(root, 0.076, 0.076, 0.222, 18, Vector3(0.0, wr + 0.092, -0.215), yel, Vector3(0.0, 0.0, PI * 0.5))
+	_add_box(root, Vector3(0.244, 0.085, 0.055), Vector3(0.0, wr + 0.058, -0.248), ch)
+	# rear cooling louver grille (slats on the hood rear face) + top vents
+	_add_box(root, Vector3(0.15, 0.082, 0.014), Vector3(0.0, wr + 0.10, -0.252), ch)
+	for gi3 in range(4):
+		_add_box(root, Vector3(0.135, 0.008, 0.02), Vector3(0.0, wr + 0.072 + float(gi3) * 0.019, -0.258), steel_m)
+	for gi4 in range(4):
+		_add_box(root, Vector3(0.13, 0.010, 0.02), Vector3(0.0, wr + 0.148, -0.075 - float(gi4) * 0.038), ch)
+	# exhaust stack + air cleaner
+	_add_cyl(root, 0.013, 0.015, 0.12, 10, Vector3(0.072, wr + 0.20, -0.185), gun)
+	_add_cyl(root, 0.016, 0.016, 0.025, 10, Vector3(0.072, wr + 0.265, -0.185), chr_m)
+	_add_cyl(root, 0.015, 0.019, 0.06, 10, Vector3(-0.070, wr + 0.165, -0.195), ch)
+	# --- cab (glass operator cab with ROPS frame, roof, beacon, mirrors, work lights)
+	var cab_x: float = -0.018
+	var cab_y: float = wr + 0.15
+	var cab_z: float = -0.055
+	_add_box(root, Vector3(0.155, 0.155, 0.165), Vector3(cab_x, cab_y + 0.075, cab_z), gl)
+	for px in [-1.0, 1.0]:
+		for pz in [-1.0, 1.0]:
+			_add_box(root, Vector3(0.013, 0.17, 0.013), Vector3(cab_x + px * 0.078, cab_y + 0.078, cab_z + pz * 0.083), ch)
+	_add_box(root, Vector3(0.175, 0.02, 0.185), Vector3(cab_x, cab_y + 0.162, cab_z), yel)
+	_add_box(root, Vector3(0.178, 0.016, 0.188), Vector3(cab_x, cab_y - 0.004, cab_z), ydk)
+	_add_box(root, Vector3(0.012, 0.155, 0.014), Vector3(cab_x + 0.079, cab_y + 0.075, cab_z + 0.02), ch)
+	_add_cyl(root, 0.014, 0.017, 0.03, 12, Vector3(cab_x + 0.02, cab_y + 0.19, cab_z - 0.02), la)
+	for wx2 in [-0.038, 0.042]:
+		_add_box(root, Vector3(0.028, 0.017, 0.018), Vector3(cab_x + wx2, cab_y + 0.176, cab_z + 0.091), blk)
+		_add_quad(root, 0.02, 0.011, Vector3(cab_x + wx2, cab_y + 0.176, cab_z + 0.101), lw)
+	_add_cyl(root, 0.005, 0.005, 0.045, 8, Vector3(cab_x + 0.102, cab_y + 0.115, cab_z + 0.078), ch, Vector3(0.0, 0.0, PI * 0.5))
+	_add_box(root, Vector3(0.008, 0.032, 0.020), Vector3(cab_x + 0.128, cab_y + 0.115, cab_z + 0.078), ch)
+	# cab access steps + grab rail on the left side
+	for si in range(2):
+		_add_box(root, Vector3(0.05, 0.008, 0.07), Vector3(cab_x - 0.105, wr + 0.075 + float(si) * 0.055, cab_z - 0.02), ch)
+	_add_cyl(root, 0.005, 0.005, 0.14, 8, Vector3(cab_x - 0.10, wr + 0.14, cab_z + 0.06), chr_m)
+	# headlights on the front frame + amber markers
+	for hx in [-0.085, 0.085]:
+		_add_box(root, Vector3(0.038, 0.024, 0.02), Vector3(hx, wr + 0.062, 0.212), blk)
+		_add_quad(root, 0.026, 0.014, Vector3(hx, wr + 0.062, 0.223), lw)
+	# --- twin hydraulic lift arms + wide curved steel loader bucket
+	var lift := _node(root, "LiftPivot", Vector3(0.0, wr + 0.06, 0.155))
+	for sx2 in [-0.112, 0.112]:
+		_add_box(lift, Vector3(0.03, 0.046, 0.30), Vector3(sx2, 0.0, 0.13), yel)
+		_add_box(lift, Vector3(0.034, 0.05, 0.035), Vector3(sx2, -0.004, 0.275), ch)
+		_add_box(lift, Vector3(0.04, 0.03, 0.06), Vector3(sx2, 0.032, 0.03), ch)
+		_add_cyl(lift, 0.013, 0.013, 0.12, 10, Vector3(sx2 * 0.78, -0.04, 0.085), gun, Vector3(PI * 0.5, 0.0, 0.0))
+		_add_cyl(lift, 0.007, 0.007, 0.085, 8, Vector3(sx2 * 0.78, -0.04, 0.185), chr_m, Vector3(PI * 0.5, 0.0, 0.0))
+		_add_cyl(lift, 0.009, 0.009, 0.045, 8, Vector3(sx2 * 0.5, 0.012, 0.045), chr_m, Vector3(PI * 0.5, 0.0, 0.0))
+	_add_cyl(lift, 0.022, 0.022, 0.245, 12, Vector3(0.0, 0.0, 0.262), ch, Vector3(0.0, 0.0, PI * 0.5))
+	_add_cyl(lift, 0.016, 0.016, 0.24, 12, Vector3(0.0, 0.028, 0.055), gun, Vector3(0.0, 0.0, PI * 0.5))
+	var buck := _node(lift, "BucketPivot", Vector3(0.0, -0.004, 0.285))
+	var bw: float = 0.40
+	# curved bucket shell: back wall, floor, lip, side plates, spill guard, cutting edge, wear plates, teeth
+	_add_box(buck, Vector3(bw, 0.098, 0.016), Vector3(0.0, -0.040, 0.022), yel, Vector3(-0.49, 0.0, 0.0))
+	_add_box(buck, Vector3(bw, 0.092, 0.016), Vector3(0.0, -0.095, 0.096), yel, Vector3(2.09, 0.0, 0.0))
+	_add_box(buck, Vector3(bw, 0.082, 0.016), Vector3(0.0, -0.1075, 0.1675), ydk, Vector3(1.37, 0.0, 0.0))
+	for sx3 in [-0.200, 0.200]:
+		_add_box(buck, Vector3(0.014, 0.135, 0.150), Vector3(sx3, -0.052, 0.100), yel, Vector3(-0.30, 0.0, 0.0))
+		_add_box(buck, Vector3(0.021, 0.062, 0.085), Vector3(sx3 + signf(sx3) * 0.006, -0.078, 0.170), chr_m)
+	_add_box(buck, Vector3(bw, 0.016, 0.095), Vector3(0.0, 0.006, -0.028), yel, Vector3(0.55, 0.0, 0.0))
+	_add_box(buck, Vector3(bw + 0.012, 0.028, 0.024), Vector3(0.0, -0.100, 0.214), chr_m)
+	for ti3 in range(5):
+		_add_box(buck, Vector3(0.032, 0.018, 0.05), Vector3(-0.16 + float(ti3) * 0.08, -0.104, 0.240), chr_m, Vector3(0.08, 0.0, 0.0))
+	_add_cyl(buck, 0.018, 0.018, 0.045, 12, Vector3(0.0, 0.0, 0.0), dk, Vector3(0.0, 0.0, PI * 0.5))
+	# rest pose: arms raised a little, bucket rolled back (carry position)
+	lift.rotation = Vector3(-0.14, 0.0, 0.0)
+	buck.rotation = Vector3(-0.58, 0.0, 0.0)
+	vm_act["lift"] = lift
+	vm_act["bucket"] = buck
+	vm_act["lift_rest"] = lift.rotation
+	vm_act["bucket_rest"] = buck.rotation
+	vm_act["wheels"] = wheels
+	return g
+
+
+func _vm_animate_heavy(dt: float, moving: bool) -> void:
+	# Per-frame articulation for the 4 realistic heavy equipment viewmodels (scoop / clamp / suction).
+	vm_act_t += dt
+	var p: float = sin(clampf(swing_anim, 0.0, 1.0) * PI)
+	var active: bool = hold_dig or auto_on or swing_anim > 0.02
+	if weapon_idx == 2:
+		var nz: Variant = vm_act.get("vac_nozzle", null)
+		if nz != null:
+			var n3: Node3D = nz
+			var br: Vector3 = vm_act["vac_base_rot"]
+			n3.rotation = Vector3(br.x + sin(vm_act_t * 2.1) * 0.03 - p * 0.10, br.y + sin(vm_act_t * 1.3) * 0.04, br.z + sin(vm_act_t * 1.7) * 0.03)
+		if vm_vac_root != null:
+			vm_vac_root.visible = active
+			for c in vm_vac_chips:
+				var cm: MeshInstance3D = c["node"]
+				if not active:
+					cm.visible = false
+					continue
+				var cyc: float = fposmod(float(c["off"]) + vm_act_t * float(c["spd"]), 1.0)
+				var tt: float = 1.0 - cyc
+				var ang: float = float(c["ang"]) + tt * 2.6 + vm_act_t * 1.4
+				var rad: float = float(c["rad"]) * (0.22 + 0.78 * tt)
+				cm.position = Vector3(cos(ang) * rad, tt * float(c["len"]), sin(ang) * rad)
+				cm.rotation = Vector3(vm_act_t * float(c["spin"]) + float(c["ang"]), vm_act_t * float(c["spin"]) * 0.7, tt * 3.0)
+				var sc2: float = 0.35 + 0.65 * tt
+				cm.scale = Vector3(sc2, sc2, sc2)
+				cm.visible = cyc < 0.94
+	elif weapon_idx == 3 or weapon_idx == 4:
+		var boom: Variant = vm_act.get("boom", null)
+		var stick: Variant = vm_act.get("stick", null)
+		if boom != null and stick != null:
+			var bb: Node3D = boom
+			var sb: Node3D = stick
+			var b0: Vector3 = vm_act["boom_rest"]
+			var s0: Vector3 = vm_act["stick_rest"]
+			if weapon_idx == 3:
+				bb.rotation = Vector3(b0.x + p * 0.34 + sin(vm_act_t * 1.6) * 0.02, b0.y, b0.z)
+				sb.rotation = Vector3(s0.x - p * 0.42, s0.y, s0.z)
+				var bk: Variant = vm_act.get("bucket", null)
+				if bk != null:
+					var b3: Node3D = bk
+					var k0: Vector3 = vm_act["bucket_rest"]
+					b3.rotation = Vector3(k0.x + p * 1.15, k0.y, k0.z)
+			else:
+				bb.rotation = Vector3(b0.x + p * 0.16 + sin(vm_act_t * 1.5) * 0.02, b0.y, b0.z)
+				sb.rotation = Vector3(s0.x - p * 0.20, s0.y, s0.z)
+				var jl: Variant = vm_act.get("jaw_l", null)
+				var jr: Variant = vm_act.get("jaw_r", null)
+				if jl != null and jr != null:
+					var l3: Node3D = jl
+					var r3: Node3D = jr
+					l3.rotation.z = -0.42 + p * 0.52
+					r3.rotation.z = 0.42 - p * 0.52
+				var rot: Variant = vm_act.get("rotator", null)
+				if rot != null:
+					var rn: Node3D = rot
+					rn.rotation.y += dt * (4.5 if active else 0.5)
+	elif weapon_idx == 5:
+		var lp: Variant = vm_act.get("lift", null)
+		if lp != null:
+			var l4: Node3D = lp
+			var l0: Vector3 = vm_act["lift_rest"]
+			l4.rotation = Vector3(l0.x + p * 0.44 + sin(vm_act_t * 1.7) * 0.02, l0.y, l0.z)
+		var bp: Variant = vm_act.get("bucket", null)
+		if bp != null:
+			var b4: Node3D = bp
+			var k4: Vector3 = vm_act["bucket_rest"]
+			b4.rotation = Vector3(k4.x + p * 1.0, k4.y, k4.z)
+		if moving:
+			var whs: Array = vm_act.get("wheels", [])
+			for wh in whs:
+				var w4: Node3D = wh
+				w4.rotation.x -= dt * 6.0
+
 
 
 func _vm_rebuild_container() -> void:
@@ -4822,6 +5591,10 @@ func _dispatch_truck() -> void:
 		leaving["speed"] = 1.8
 		var li_dep: int = int(ln["idx"])
 		leaving["exit_x"] = float(ln["x"]) + float(LANE_DEP_OFF[clampi(li_dep, 0, LANE_DEP_OFF.size() - 1)])
+		leaving["lane_idx"] = li_dep
+		if truck_idx >= 5:
+			# 450t mega haul truck drives straight out through the widened north mega-gate (no queue to pass)
+			leaving["exit_x"] = float(ln["x"])
 		departing_trucks.append(leaving)
 		ln["load_kg"] = 0.0
 		ln["visual_load_kg"] = 0.0
@@ -4834,6 +5607,9 @@ func _dispatch_truck() -> void:
 			back_z = q[q.size() - 1]["group"].position.z
 		# fresh empty trucks pull in from the north road outside the shutter (z <= -96) and back into slot 3
 		var spawn_z: float = minf(-96.0, back_z - gap)
+		if truck_idx >= 5:
+			# 450t mega truck waits far up the north road, clear of the departing truck's exit path
+			spawn_z = minf(-126.0, spawn_z)
 		var fresh: Dictionary = _build_truck_entity()
 		fresh["group"].position = Vector3(float(ln["x"]), 0.0, spawn_z)
 		q.append(fresh)
@@ -6108,6 +6884,13 @@ func _process(delta: float) -> void:
 				var desired: float = minf(6.8, maxf(0.45, dist * 1.45))
 				tr["speed"] = float(tr["speed"]) + (desired - float(tr["speed"])) * (1.0 - exp(-5.0 * dt))
 				var step: float = minf(dist, float(tr["speed"]) * dt)
+				if int(truck_idx) >= 5 and not departing_trucks.is_empty():
+					# 450t single-truck lane: the freshly spawned monster waits outside the north shutter, fully
+					# clear of the departing truck's exit path, until it has driven out of the map.
+					for d in departing_trucks:
+						if int(d.get("lane_idx", -1)) == li:
+							step = 0.0
+							break
 				var gp: Vector3 = g.position
 				gp.z += step
 				g.position = gp
@@ -6244,11 +7027,14 @@ func _process(delta: float) -> void:
 		swing_anim = maxf(0.0, swing_anim - dt * 5.2)
 	var c_idx: int = container_idx
 	var is_cart: bool = c_idx > 0
-	var dip: float = sin(swing_anim * PI) * 0.14
-	var swing_rot: float = -sin(swing_anim * PI) * 0.52
-	var sweep: float = sin(swing_anim * PI) * (0.26 if is_cart else 0.16)
-	vm_tool_pivot.position = Vector3(0.46 - sweep, -0.38 + bob - dip, -0.74)
-	vm_tool_pivot.rotation = Vector3(swing_rot, sweep * 1.1, sweep * 0.55)
+	var hv: bool = weapon_idx >= 2
+	var dip: float = sin(swing_anim * PI) * (0.028 if hv else 0.14)
+	var swing_rot: float = -sin(swing_anim * PI) * (0.045 if hv else 0.52)
+	var sweep: float = sin(swing_anim * PI) * (0.045 if (is_cart or hv) else 0.16)
+	vm_tool_pivot.position = Vector3(0.46 - sweep, -0.38 + bob * (0.35 if hv else 1.0) - dip, -0.74)
+	vm_tool_pivot.rotation = Vector3(swing_rot, sweep * (0.5 if hv else 1.1), sweep * (0.3 if hv else 0.55))
+	if hv:
+		_vm_animate_heavy(dt, moving)
 	if c_idx == 0:
 		vm_cont_pivot.position = Vector3(-0.42, -0.42 + bob * 0.55, -0.76)
 		vm_cont_pivot.rotation = Vector3(0.06, 0.0, sin(swing_anim * PI) * 0.04)
