@@ -316,6 +316,29 @@ var _terrain_b64: String = ""
 var _hud_acc: float = 0.0
 var _crosshair_hit_prev: bool = false
 
+# Photoreal 12-stage FX pipeline state
+var _blob_tex: GradientTexture2D
+var _soft_dot_tex: GradientTexture2D
+var _blob_mats: Dictionary = {}
+var _puddle_mat: StandardMaterial3D
+var _refl_probe: ReflectionProbe
+var _gpu_motes: GPUParticles3D
+var _gpu_dig_pool: Array = []
+var _gpu_dig_dust_pool: Array = []
+var _gpu_dig_idx: int = 0
+var _gpu_burst_cd: float = 0.0
+var _gpu_hopper_puff: GPUParticles3D
+var _gpu_lane_puffs: Array = []
+var _puff_quad: QuadMesh
+var _mb_layer: CanvasLayer
+var _mb_rect: ColorRect
+var _mb_mat: ShaderMaterial
+var _mb_strength: float = 0.0
+var _mb_dir: Vector2 = Vector2.ZERO
+var _mb_radial: float = 0.0
+var _prev_yaw: float = 0.0
+var _prev_pitch: float = 0.0
+
 
 class CrosshairControl extends Control:
 	var hit: bool = false
@@ -379,6 +402,7 @@ func _ready() -> void:
 	_init_or_load_heights(save)
 	_setup_environment()
 	_setup_lights()
+	_setup_fx_assets()
 	_build_warehouse()
 	_setup_terrain()
 	_build_props()
@@ -389,6 +413,7 @@ func _ready() -> void:
 	_setup_haul_bot()
 	_setup_particle_assets()
 	_setup_player()
+	_setup_photoreal_fx()
 	_setup_vm()
 	_setup_audio()
 	_build_ui()
@@ -523,6 +548,18 @@ func _woodchip_mat(tri: float, world: bool, nrm_scale: float) -> StandardMateria
 	m.uv1_triplanar_sharpness = 8.0
 	m.uv1_scale = Vector3(tri, tri, tri)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	# 8) Subtle subsurface scattering: thin edge chips catch warm sunlight
+	m.subsurf_scatter_enabled = true
+	m.subsurf_scatter_strength = 0.28
+	m.subsurf_scatter_transmittance_enabled = true
+	m.subsurf_scatter_transmittance_color = Color(1.0, 0.58, 0.24)
+	m.subsurf_scatter_transmittance_depth = 0.06
+	m.subsurf_scatter_transmittance_boost = 0.4
+	m.backlight_enabled = true
+	m.backlight = Color(1.0, 0.52, 0.2)
+	m.rim_enabled = true
+	m.rim = 0.1
+	m.rim_tint = 0.6
 	return m
 
 
@@ -639,22 +676,27 @@ func _setup_environment() -> void:
 	var sky := Sky.new()
 	var sm := PanoramaSkyMaterial.new()
 	sm.panorama = load("res://textures/sky_airy.jpg")
-	sm.energy_multiplier = 1.0
+	sm.energy_multiplier = 1.4
 	sky.sky_material = sm
-	sky.radiance_size = Sky.RADIANCE_SIZE_256
+	sky.radiance_size = Sky.RADIANCE_SIZE_512
 	env.sky = sky
+	env.background_energy_multiplier = 1.25
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_sky_contribution = 1.0
-	env.ambient_light_energy = 0.42
+	env.ambient_light_energy = 0.5
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.08
+	env.tonemap_exposure = 1.05
 	env.tonemap_white = 6.0
+	# --- 4) Stronger SSAO + SSIL so piles, trucks and pillars feel heavy and grounded
 	env.ssao_enabled = true
-	env.ssao_radius = 2.2
-	env.ssao_intensity = 2.6
-	env.ssao_power = 1.7
-	env.ssao_detail = 0.6
+	env.ssao_radius = 3.0
+	env.ssao_intensity = 3.6
+	env.ssao_power = 2.1
+	env.ssao_detail = 0.9
+	env.ssao_horizon = 0.06
+	env.ssao_sharpness = 0.98
+	env.ssao_light_affect = 0.12
 	env.ssil_enabled = true
 	env.ssil_radius = 6.0
 	env.ssil_intensity = 1.4
@@ -668,44 +710,78 @@ func _setup_environment() -> void:
 	env.sdfgi_cascade0_distance = 26.0
 	env.sdfgi_energy = 1.05
 	env.sdfgi_bounce_feedback = 0.55
+	# --- 7) Screen-space reflections (wet concrete puddles mirror lights & trucks)
+	env.ssr_enabled = true
+	env.ssr_max_steps = 64
+	env.ssr_fade_in = 0.12
+	env.ssr_fade_out = 2.4
+	env.ssr_depth_tolerance = 0.25
 	env.glow_enabled = true
 	env.glow_intensity = 0.32
 	env.glow_strength = 1.0
 	env.glow_bloom = 0.04
 	env.glow_hdr_threshold = 1.15
+	# --- 10) Volumetric light / god rays through the dusty factory air
 	env.volumetric_fog_enabled = true
-	env.volumetric_fog_density = 0.0022
-	env.volumetric_fog_albedo = Color(0.86, 0.9, 0.95)
-	env.volumetric_fog_length = 180.0
-	env.volumetric_fog_detail_spread = 1.4
-	env.volumetric_fog_gi_inject = 0.4
-	env.volumetric_fog_anisotropy = 0.55
-	env.volumetric_fog_ambient_inject = 0.3
+	env.volumetric_fog_density = 0.0052
+	env.volumetric_fog_albedo = Color(0.94, 0.91, 0.85)
+	env.volumetric_fog_emission = Color(0.035, 0.03, 0.025)
+	env.volumetric_fog_emission_energy = 1.0
+	env.volumetric_fog_length = 190.0
+	env.volumetric_fog_detail_spread = 1.25
+	env.volumetric_fog_gi_inject = 1.2
+	env.volumetric_fog_anisotropy = 0.68
+	env.volumetric_fog_ambient_inject = 0.32
+	env.volumetric_fog_sky_affect = 0.0
 	env.volumetric_fog_temporal_reprojection_enabled = true
+	env.volumetric_fog_temporal_reprojection_amount = 0.9
 	env.fog_enabled = true
-	env.fog_density = 0.0008
-	env.fog_light_color = Color(0.72, 0.82, 0.94)
+	env.fog_density = 0.0006
+	env.fog_light_color = Color(0.78, 0.84, 0.92)
 	env.fog_sky_affect = 0.0
+	# --- 12) Filmic color grade: adjustments + procedural 3D LUT (warm highlights, cool shadows)
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.05
-	env.adjustment_saturation = 1.04
-	env.adjustment_brightness = 1.0
+	env.adjustment_contrast = 1.03
+	env.adjustment_saturation = 1.05
+	env.adjustment_brightness = 1.01
+	env.adjustment_color_correction = _build_grade_lut(32)
 	we.environment = env
 	add_child(we)
 
 
+func _add_light_shaft(pos: Vector3, target: Vector3, col: Color, energy: float, angle_deg: float, fog_energy: float, reach_m: float) -> void:
+	var sl := SpotLight3D.new()
+	sl.light_color = col
+	sl.light_energy = energy
+	sl.light_specular = 0.35
+	sl.light_volumetric_fog_energy = fog_energy
+	sl.spot_range = reach_m
+	sl.spot_angle = angle_deg
+	sl.spot_angle_attenuation = 1.1
+	sl.spot_attenuation = 1.15
+	sl.shadow_enabled = false
+	add_child(sl)
+	sl.look_at_from_position(pos, target, Vector3.UP)
+
+
 func _setup_lights() -> void:
-	# Sun — warm afternoon key light entering through the big gate openings
+	# --- 6) Sun — warm afternoon key light with smooth PCF blended splits
 	var sun := DirectionalLight3D.new()
-	sun.light_color = Color(1.0, 0.94, 0.84)
-	sun.light_energy = 2.4
-	sun.light_angular_distance = 0.5
+	sun.light_color = Color(1.0, 0.92, 0.8)
+	sun.light_energy = 2.7
+	sun.light_angular_distance = 0.6
+	sun.light_volumetric_fog_energy = 1.9
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_blend_splits = true
+	sun.directional_shadow_split_1 = 0.08
+	sun.directional_shadow_split_2 = 0.22
+	sun.directional_shadow_split_3 = 0.5
+	sun.directional_shadow_fade_start = 0.82
 	sun.directional_shadow_max_distance = 260.0
-	sun.shadow_bias = 0.06
-	sun.shadow_normal_bias = 2.0
-	sun.shadow_blur = 1.2
+	sun.shadow_bias = 0.045
+	sun.shadow_normal_bias = 1.5
+	sun.shadow_blur = 1.75
 	add_child(sun)
 	sun.look_at_from_position(Vector3(36.0, 38.0, 28.0), Vector3.ZERO, Vector3.UP)
 
@@ -725,6 +801,7 @@ func _setup_lights() -> void:
 			sl.spot_angle = 60.0
 			sl.spot_angle_attenuation = 1.35
 			sl.spot_attenuation = 0.9
+			sl.light_volumetric_fog_energy = 0.4
 			var shadow_here: bool = (z == 12.0 and (x == -32.0 or x == 28.0 or x == 56.8))
 			sl.shadow_enabled = shadow_here
 			if shadow_here:
@@ -742,6 +819,7 @@ func _setup_lights() -> void:
 		ol.light_energy = 6.0
 		ol.omni_range = 30.0
 		ol.omni_attenuation = 1.2
+		ol.light_volumetric_fog_energy = 0.5
 		ol.shadow_enabled = (lx == 56.8)
 		if ol.shadow_enabled:
 			ol.shadow_bias = 0.08
@@ -753,7 +831,25 @@ func _setup_lights() -> void:
 	intake_l.light_energy = 5.0
 	intake_l.omni_range = 22.0
 	intake_l.omni_attenuation = 1.2
+	intake_l.light_volumetric_fog_energy = 0.6
 	add_child(intake_l)
+
+	# --- 10) Volumetric god-ray shafts cutting through the dusty factory air
+	# Warm sunlight streaming in through the open south roll-up shutter gates
+	_add_light_shaft(Vector3(56.8, 8.4, 75.5), Vector3(50.0, 0.8, 34.0), Color(1.0, 0.87, 0.68), 14.0, 19.0, 3.8, 78.0)
+	_add_light_shaft(Vector3(71.0, 8.4, 75.5), Vector3(64.0, 0.8, 36.0), Color(1.0, 0.87, 0.68), 12.0, 19.0, 3.5, 78.0)
+	_add_light_shaft(Vector3(85.2, 8.4, 75.5), Vector3(78.0, 0.8, 38.0), Color(1.0, 0.86, 0.66), 12.0, 19.0, 3.5, 78.0)
+	# Cool sky-bounce shafts through the north shutters
+	_add_light_shaft(Vector3(56.8, 8.4, -75.5), Vector3(63.0, 0.8, -36.0), Color(0.84, 0.91, 1.0), 8.0, 19.0, 3.1, 78.0)
+	_add_light_shaft(Vector3(71.0, 8.4, -75.5), Vector3(77.0, 0.8, -38.0), Color(0.84, 0.91, 1.0), 7.0, 19.0, 3.0, 78.0)
+	_add_light_shaft(Vector3(85.2, 8.4, -75.5), Vector3(88.0, 0.8, -40.0), Color(0.84, 0.91, 1.0), 7.0, 19.0, 3.0, 78.0)
+	# Angled warm shafts from the high clerestory skylight line
+	_add_light_shaft(Vector3(-26.0, 49.5, -30.0), Vector3(-8.0, 12.0, 2.0), Color(1.0, 0.9, 0.72), 22.0, 15.0, 4.6, 110.0)
+	_add_light_shaft(Vector3(-40.0, 49.5, 6.0), Vector3(-16.0, 10.0, 32.0), Color(1.0, 0.89, 0.7), 20.0, 15.0, 4.2, 110.0)
+	_add_light_shaft(Vector3(14.0, 49.5, -34.0), Vector3(30.0, 3.0, 6.0), Color(1.0, 0.9, 0.74), 18.0, 14.0, 4.0, 110.0)
+	_add_light_shaft(Vector3(24.0, 49.5, 36.0), Vector3(40.0, 2.0, 22.0), Color(1.0, 0.9, 0.74), 16.0, 14.0, 3.8, 100.0)
+	_add_light_shaft(Vector3(0.0, 49.5, 48.0), Vector3(2.0, 1.0, 30.0), Color(1.0, 0.9, 0.76), 14.0, 16.0, 3.6, 95.0)
+	_add_light_shaft(Vector3(64.0, 49.5, 24.0), Vector3(60.0, 3.0, 16.0), Color(1.0, 0.9, 0.76), 14.0, 13.0, 3.6, 100.0)
 
 
 # ---------------------------------------------------------------------------
@@ -768,18 +864,19 @@ func _wall_segment(width: float, cx: float, cz: float, ry: float) -> void:
 
 
 func _build_warehouse() -> void:
-	var concrete := _pbr("res://textures/concrete_albedo.png", "res://textures/concrete_normal.png", "res://textures/concrete_roughness.png", 0.22, true, Color(1.0, 1.0, 1.0), 0.0, 1.25)
+	var concrete := _pbr("res://textures/concrete_albedo.png", "res://textures/concrete_normal.png", "res://textures/concrete_roughness.png", 0.22, true, Color(1.0, 1.0, 1.0), 0.0, 1.45)
 	_wall_low_mat = concrete
 	_wall_up_mat = _pbr("res://textures/corrugated_albedo.png", "res://textures/corrugated_normal.png", "", 0.24, true, Color(0.94, 1.0, 1.1), 0.32, 1.15)
 	_roof_mat = _pbr("res://textures/corrugated_albedo.png", "res://textures/corrugated_normal.png", "", 0.18, true, Color(0.5, 0.55, 0.62), 0.3, 1.2)
-	_beam_mat = _std(Color(0.2, 0.25, 0.32), 0.78, 0.42)
-	_shutter_mat = _std(Color(0.96, 0.62, 0.05), 0.35, 0.42)
-	_slat_mat = _std(Color(0.58, 0.64, 0.7), 0.55, 0.55)
+	# 3) brushed / oiled steel beams: metallic 0.85, roughness 0.25-0.40
+	_beam_mat = _std(Color(0.2, 0.25, 0.32), 0.85, 0.3)
+	_shutter_mat = _std(Color(0.96, 0.62, 0.05), 0.55, 0.38)
+	_slat_mat = _std(Color(0.58, 0.64, 0.7), 0.85, 0.32)
 	_led_mat = _emissive(Color(1.0, 0.99, 0.96), Color(1.0, 0.97, 0.92), 4.0)
 	_yellow_line_mat = _std(Color(0.98, 0.8, 0.08), 0.05, 0.72)
 	_white_line_mat = _std(Color(0.88, 0.9, 0.93), 0.0, 0.75)
 
-	var asphalt := _pbr("res://textures/asphalt_albedo.png", "res://textures/asphalt_normal.png", "res://textures/asphalt_roughness.png", 0.28, true, Color(1.0, 1.0, 1.0), 0.0, 1.1)
+	var asphalt := _pbr("res://textures/asphalt_albedo.png", "res://textures/asphalt_normal.png", "res://textures/asphalt_roughness.png", 0.28, true, Color(1.0, 1.0, 1.0), 0.0, 1.35)
 	var gravel := _pbr("res://textures/gravel_albedo.png", "", "", 0.14, true, Color(1.0, 1.0, 1.0), 0.0, 1.0)
 
 	var len_x: float = W_X1 - W_X0
@@ -854,6 +951,8 @@ func _build_warehouse() -> void:
 			if not near_gate:
 				_add_box(self, Vector3(0.9, W_H, 0.9), Vector3(col_x, W_H * 0.5, cz), _beam_mat)
 				_add_box(self, Vector3(1.4, 0.35, 1.4), Vector3(col_x, 0.175, cz), _beam_mat)
+				# 4) contact AO blob grounding every pillar base on the concrete slab
+				_add_blob(Vector2(2.8, 2.8), Vector3(col_x, 0.022, cz), 0.6)
 		col_x += 18.0
 
 	# --- Roof ceiling + overhead steel trusses + glowing high-bay LED fixtures
@@ -891,7 +990,7 @@ func _setup_terrain() -> void:
 	_woodchip_albedo = load("res://textures/woodchip_albedo.png")
 	_woodchip_normal = load("res://textures/woodchip_normal.png")
 	_woodchip_rough = load("res://textures/woodchip_roughness.png")
-	_terrain_mat = _woodchip_mat(0.85, true, 1.75)
+	_terrain_mat = _woodchip_mat(0.85, true, 2.15)
 	_terrain_mi = MeshInstance3D.new()
 	_terrain_mi.name = "WoodchipPile"
 	_terrain_mi.material_override = _terrain_mat
@@ -1074,13 +1173,13 @@ func _build_conveyor() -> void:
 	conv_node.look_at(BELT_EXIT, Vector3.UP)
 	# NOTE: after look_at(), local -Z points at BELT_EXIT (u=1), +Z is the intake (u=0)
 
-	var frame_steel := _std(Color(0.2, 0.25, 0.32), 0.72, 0.36)
-	var roller := _std(Color(0.58, 0.64, 0.7), 0.85, 0.25)
+	var frame_steel := _std(Color(0.2, 0.25, 0.32), 0.85, 0.3)
+	var roller := _std(Color(0.58, 0.64, 0.7), 0.88, 0.24)
 	_roller_mat = roller
-	var safety_yellow := _std(Color(0.92, 0.7, 0.03), 0.22, 0.48)
-	var motor := _std(Color(0.12, 0.23, 0.37), 0.65, 0.38)
+	var safety_yellow := _std(Color(0.92, 0.7, 0.03), 0.55, 0.36)
+	var motor := _std(Color(0.12, 0.23, 0.37), 0.85, 0.32)
 	_motor_mat = motor
-	var leg_mat := _std(Color(0.28, 0.33, 0.4), 0.72, 0.38)
+	var leg_mat := _std(Color(0.28, 0.33, 0.4), 0.85, 0.3)
 	var pad_mat := _std(Color(0.58, 0.64, 0.7), 0.0, 0.92)
 
 	_add_box(conv_node, Vector3(2.05, 0.32, belt_len), Vector3.ZERO, frame_steel)
@@ -1122,7 +1221,7 @@ func _build_conveyor() -> void:
 		_add_box(self, Vector3(0.11, diag_len, 0.11), Vector3(p.x, p.y * 0.72, p.z), safety_yellow, Vector3(atan2(1.72, p.y * 0.46), 0.0, 0.0))
 
 	# Moving woodchip carpet segments on the belt (up to MAX_BELT_SEGS disjoint [tail, head] spans)
-	var belt_chip_mat := _woodchip_mat(1.35, false, 1.55)
+	var belt_chip_mat := _woodchip_mat(1.35, false, 2.05)
 	_belt_segs.clear()
 	_belt_pool.clear()
 	for i in range(MAX_BELT_SEGS):
@@ -1138,9 +1237,9 @@ func _build_conveyor() -> void:
 
 func _build_hopper() -> void:
 	var hopper := _node(self, "IntakeHopper", Vector3(BELT_INTAKE.x - 0.15, 0.0, BELT_INTAKE.z))
-	var hopper_mat := _std(Color(0.85, 0.47, 0.02), 0.4, 0.52)
-	var slat := _std(Color(0.2, 0.25, 0.32), 0.0, 0.86)
-	var dark := _std(Color(0.09, 0.12, 0.18), 0.0, 0.92)
+	var hopper_mat := _std(Color(0.85, 0.47, 0.02), 0.85, 0.34)
+	var slat := _std(Color(0.2, 0.25, 0.32), 0.85, 0.3)
+	var dark := _std(Color(0.09, 0.12, 0.18), 0.82, 0.36)
 	# Open-mouth U-shaped intake chute: back/left/right flared walls, NO blocking crossbar
 	_add_box(hopper, Vector3(0.16, 1.05, 2.25), Vector3(-1.32, 0.72, 0.0), hopper_mat)
 	_add_box(hopper, Vector3(2.15, 0.92, 0.16), Vector3(-0.28, 0.66, -1.06), hopper_mat)
@@ -1153,6 +1252,7 @@ func _build_hopper() -> void:
 			_add_box(hopper, Vector3(0.34, 0.12, 0.05), Vector3(hx, 1.08, hz + (0.085 if hz > 0.0 else -0.085)), _shutter_mat)
 	_hopper_ring_mat = _unshaded_alpha(Color(0.98, 0.75, 0.14, 0.66))
 	_add_torus(hopper, 2.15, 2.48, Vector3(-0.25, 0.05, 0.0), _hopper_ring_mat, Vector3.ZERO, 40, 8)
+	_add_blob(Vector2(5.2, 4.4), Vector3(BELT_INTAKE.x - 0.4, 0.024, BELT_INTAKE.z), 0.55)
 
 
 # ---------------------------------------------------------------------------
@@ -1167,9 +1267,9 @@ func _init_truck_materials() -> void:
 	_truck_mats["rim"] = _std(Color(0.8, 0.84, 0.89), 0.85, 0.25)
 	_truck_mats["glass"] = _std(Color(0.06, 0.09, 0.15), 0.8, 0.12)
 	_truck_mats["beacon"] = _emissive(Color(1.0, 0.62, 0.05), Color(1.0, 0.55, 0.05), 2.2)
-	_truck_mats["chip"] = _woodchip_mat(1.0, false, 1.7)
-	_chip_mat_a = _woodchip_mat(1.35, false, 1.55)
-	_chip_mat_b = _woodchip_mat(1.35, false, 1.55)
+	_truck_mats["chip"] = _woodchip_mat(1.0, false, 2.1)
+	_chip_mat_a = _woodchip_mat(1.35, false, 2.05)
+	_chip_mat_b = _woodchip_mat(1.35, false, 2.05)
 	_chip_mat_b.albedo_color = Color(0.78, 0.72, 0.64)
 
 
@@ -1219,6 +1319,8 @@ func _build_truck_entity() -> Dictionary:
 	fill.visible = false
 	var peak := _add_cyl(g, 0.02, 2.05, 1.65, 18, Vector3(0.0, BED_BASE_Y + 0.85, -0.2), chip)
 	peak.visible = false
+	# 4) contact AO blob under each truck so the heavy chassis sits into the concrete
+	_add_blob_child(g, Vector2(5.2, 15.8), Vector3(0.0, 0.035, 1.4), 0.62)
 	var sc: float = float(TRUCKS[clampi(truck_idx, 0, TRUCKS.size() - 1)]["scale"])
 	g.scale = Vector3(sc, sc, sc)
 	g.position = Vector3(float(CONVEYOR_LANES[0]["x"]), 0.0, DT_Z)
@@ -1255,11 +1357,11 @@ func _truck_slot_gap() -> float:
 
 func _build_lanes() -> void:
 	_init_truck_materials()
-	var bridge_mat := _std(Color(0.2, 0.25, 0.32), 0.65, 0.5)
-	var chute_mat := _std(Color(0.96, 0.62, 0.05), 0.35, 0.42)
-	var lev_steel := _std(Color(0.2, 0.25, 0.32), 0.72, 0.38)
-	var lev_yellow := _std(Color(0.96, 0.62, 0.05), 0.25, 0.42)
-	var lev_blade := _std(Color(0.06, 0.09, 0.15), 0.65, 0.45)
+	var bridge_mat := _std(Color(0.2, 0.25, 0.32), 0.85, 0.32)
+	var chute_mat := _std(Color(0.96, 0.62, 0.05), 0.85, 0.34)
+	var lev_steel := _std(Color(0.2, 0.25, 0.32), 0.85, 0.3)
+	var lev_yellow := _std(Color(0.96, 0.62, 0.05), 0.8, 0.34)
+	var lev_blade := _std(Color(0.06, 0.09, 0.15), 0.85, 0.3)
 	var chip_box := _box_mesh(Vector3(0.2, 0.09, 0.28))
 	lanes.clear()
 	for def in CONVEYOR_LANES:
@@ -1722,6 +1824,8 @@ func _setup_particle_assets() -> void:
 
 
 func _spawn_burst(x: float, y: float, z: float, n: int, fiery: bool) -> void:
+	# 9) real GPU particle burst at the impact point (woodchip flakes + sawdust puff)
+	_fire_gpu_dig_burst(x, y, z, fiery)
 	if fiery:
 		dig_belt_kick = minf(1.5, dig_belt_kick + 0.5)
 	var cnt: int = mini(10, maxi(3, roundi(float(n) * 0.6))) if fiery else 1
@@ -1777,6 +1881,7 @@ func _setup_haul_bot() -> void:
 	hb_sand = _add_cyl(hb_bucket, 0.02, 0.62, 0.72, 12, Vector3(0.45, 0.15, 0.0), _truck_mats["chip"])
 	hb_sand.scale = Vector3(0.85, 0.85, 1.15)
 	hb_sand.visible = false
+	_add_blob_child(haul_bot_node, Vector2(3.8, 3.4), Vector3(0.0, 0.03, 0.0), 0.55)
 
 
 # ---------------------------------------------------------------------------
@@ -4566,6 +4671,7 @@ func _process(delta: float) -> void:
 		if li >= u_cnt:
 			for cc in ln["chute_chips"]:
 				cc["mesh"].visible = false
+			_set_lane_puff(li, false)
 			continue
 		var q: Array = ln["queue"]
 		for i in range(q.size()):
@@ -4613,6 +4719,7 @@ func _process(delta: float) -> void:
 		if float(ln["pour_stream_timer"]) > 0.0:
 			ln["pour_stream_timer"] = maxf(0.0, float(ln["pour_stream_timer"]) - dt)
 		var ln_pouring: bool = float(ln["pour_stream_timer"]) > 0.0 or absf(l_gap) > 0.35
+		_set_lane_puff(li, ln_pouring)
 		if ln_pouring:
 			any_lane_busy = true
 
@@ -4734,6 +4841,10 @@ func _process(delta: float) -> void:
 			fp.y = vm_fill_base_y + (vm_fill_max_h * s_y) * 0.5
 			vm_fill_mesh.position = fp
 
+	# --- Photoreal atmosphere FX: dust motes follow player, hopper dust, motion blur
+	_update_atmosphere_fx(dt)
+	_update_motion_blur(dt, moving)
+
 	# --- HUD refresh (throttled, plus immediate refreshes happen after events)
 	_hud_acc += dt
 	if _hud_acc >= 0.08:
@@ -4772,3 +4883,474 @@ func _update_belt_visuals() -> void:
 			seg.position = Vector3(0.0, 0.23, belt_len * 0.5 - mid_u * belt_len)
 		else:
 			seg.visible = false
+
+
+# ---------------------------------------------------------------------------
+#  PHOTOREAL 12-STAGE FX PIPELINE
+#  4) AO grounding blobs | 5) HDRI sky energy | 7) SSR + ReflectionProbe + puddles
+#  9) GPUParticles3D dust motes / chip bursts / chute puffs
+#  11) Velocity-driven screen-space motion blur | 12) Procedural filmic LUT grade
+# ---------------------------------------------------------------------------
+func _make_radial_tex(inner: Color, outer: Color, size: int) -> GradientTexture2D:
+	var g := Gradient.new()
+	g.colors = PackedColorArray([inner, outer])
+	g.offsets = PackedFloat32Array([0.0, 1.0])
+	g.add_point(0.5, Color(inner.r, inner.g, inner.b, inner.a * 0.42))
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.width = size
+	t.height = size
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	return t
+
+
+func _make_gradient(stops: Array) -> GradientTexture1D:
+	var g := Gradient.new()
+	var last_i: int = stops.size() - 1
+	g.colors = PackedColorArray([stops[0][1], stops[last_i][1]])
+	g.offsets = PackedFloat32Array([float(stops[0][0]), float(stops[last_i][0])])
+	for i in range(1, last_i):
+		g.add_point(float(stops[i][0]), stops[i][1])
+	var t := GradientTexture1D.new()
+	t.gradient = g
+	return t
+
+
+func _setup_fx_assets() -> void:
+	_blob_tex = _make_radial_tex(Color(1.0, 1.0, 1.0, 1.0), Color(1.0, 1.0, 1.0, 0.0), 128)
+	_soft_dot_tex = _make_radial_tex(Color(1.0, 1.0, 1.0, 1.0), Color(1.0, 1.0, 1.0, 0.0), 64)
+	# 3) + 7) wet mirror puddles: very low roughness, sharp specular, ripple normal from concrete map
+	_puddle_mat = StandardMaterial3D.new()
+	_puddle_mat.albedo_color = Color(0.032, 0.04, 0.052)
+	_puddle_mat.metallic = 0.18
+	_puddle_mat.metallic_specular = 0.95
+	_puddle_mat.roughness = 0.06
+	_puddle_mat.normal_enabled = true
+	_puddle_mat.normal_texture = load("res://textures/concrete_normal.png")
+	_puddle_mat.normal_scale = 0.28
+	_puddle_mat.uv1_triplanar = true
+	_puddle_mat.uv1_world_triplanar = true
+	_puddle_mat.uv1_triplanar_sharpness = 4.0
+	_puddle_mat.uv1_scale = Vector3(0.16, 0.16, 0.16)
+	_puddle_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+
+
+func _blob_material(alpha: float) -> StandardMaterial3D:
+	var key: String = "%.2f" % alpha
+	if _blob_mats.has(key):
+		return _blob_mats[key] as StandardMaterial3D
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = _blob_tex
+	m.albedo_color = Color(0.0, 0.0, 0.0, alpha)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.render_priority = 1
+	m.disable_receive_shadows = true
+	_blob_mats[key] = m
+	return m
+
+
+func _add_blob(size: Vector2, pos: Vector3, alpha: float, rot_y: float = 0.0) -> MeshInstance3D:
+	var mi := _add_blob_child(self, size, pos, alpha)
+	mi.rotation.y = rot_y
+	return mi
+
+
+func _add_blob_child(parent: Node3D, size: Vector2, pos: Vector3, alpha: float) -> MeshInstance3D:
+	var pm := PlaneMesh.new()
+	pm.size = size
+	var mi := MeshInstance3D.new()
+	mi.name = "AOBlob"
+	mi.mesh = pm
+	mi.material_override = _blob_material(alpha)
+	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+func _setup_photoreal_fx() -> void:
+	_setup_reflection_probe()
+	_build_puddles()
+	_build_grounding_ao()
+	_setup_gpu_particles()
+	_setup_motion_blur()
+
+
+func _setup_reflection_probe() -> void:
+	# 5) + 7) ReflectionProbe baked once inside the warehouse (fast FPS)
+	_refl_probe = ReflectionProbe.new()
+	_refl_probe.name = "WarehouseReflectionProbe"
+	_refl_probe.size = Vector3(W_X1 - W_X0, W_H, W_Z1 - W_Z0)
+	_refl_probe.position = Vector3((W_X0 + W_X1) * 0.5, W_H * 0.5, (W_Z0 + W_Z1) * 0.5)
+	_refl_probe.origin_offset = Vector3(0.0, -22.0, 6.0)
+	_refl_probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	_refl_probe.interior = false
+	_refl_probe.enable_shadows = true
+	_refl_probe.box_projection = true
+	_refl_probe.intensity = 1.0
+	_refl_probe.max_distance = 160.0
+	_refl_probe.ambient_mode = ReflectionProbe.AMBIENT_ENVIRONMENT
+	add_child(_refl_probe)
+
+
+func _build_puddles() -> void:
+	var rng := Rng32.new(20270112)
+	# 7) subtle damp concrete puddle patches on the factory floor (outside the pile footprint)
+	var spots: Array = [
+		Vector2(34.0, 25.0), Vector2(44.0, 7.0), Vector2(50.0, 31.0), Vector2(62.0, 3.0),
+		Vector2(66.0, 28.0), Vector2(78.0, 7.0), Vector2(84.0, 31.0), Vector2(90.0, 17.0),
+		Vector2(60.0, 44.0), Vector2(40.0, 44.0), Vector2(74.0, -20.0), Vector2(60.0, -28.0),
+		Vector2(36.0, -42.0), Vector2(88.0, -30.0), Vector2(48.0, 56.0), Vector2(70.0, 56.0),
+		Vector2(30.0, 58.0), Vector2(44.0, -12.0), Vector2(66.0, -40.0), Vector2(90.0, 44.0),
+		Vector2(38.0, 33.0), Vector2(96.0, 4.0),
+	]
+	for sp in spots:
+		var n_disc: int = 2 + int(rng.next() * 2.4)
+		for _d in range(n_disc):
+			var ang: float = rng.next() * TAU
+			var off: float = rng.next() * 1.7
+			var rad: float = 0.8 + rng.next() * 1.9
+			var cm := CylinderMesh.new()
+			cm.top_radius = rad
+			cm.bottom_radius = rad
+			cm.height = 0.008
+			cm.radial_segments = 26
+			cm.rings = 1
+			var mi := MeshInstance3D.new()
+			mi.name = "Puddle"
+			mi.mesh = cm
+			mi.material_override = _puddle_mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.scale = Vector3(0.85 + rng.next() * 1.15, 1.0, 0.9 + rng.next() * 1.5)
+			mi.position = Vector3(sp.x + cos(ang) * off, 0.012, sp.y + sin(ang) * off)
+			mi.rotation.y = rng.next() * TAU
+			add_child(mi)
+
+
+func _build_grounding_ao() -> void:
+	# 4) big soft contact-AO halo under the 44 m woodchip pile (grounds it on the slab)
+	_add_blob(Vector2(164.0, 164.0), Vector3(-18.0, 0.019, 0.0), 0.62)
+
+
+func _make_dust_mote_material() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = _soft_dot_tex
+	m.albedo_color = Color(1.0, 0.86, 0.55, 1.0)
+	m.disable_receive_shadows = true
+	return m
+
+
+func _make_puff_material() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = _soft_dot_tex
+	m.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	m.roughness = 1.0
+	m.backlight_enabled = true
+	m.backlight = Color(1.0, 0.85, 0.62)
+	m.disable_receive_shadows = true
+	m.proximity_fade_enabled = true
+	m.proximity_fade_distance = 0.4
+	return m
+
+
+func _make_flake_material() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = _woodchip_albedo
+	m.albedo_color = Color(1.0, 0.9, 0.78, 1.0)
+	m.roughness = 0.88
+	m.metallic = 0.0
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.backlight_enabled = true
+	m.backlight = Color(1.0, 0.7, 0.4)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return m
+
+
+func _make_puff_node(nm: String, amount: int, lifetime: float, box: Vector3, pos: Vector3, dir: Vector3, spread: float, vel_min: float, vel_max: float, gravity: Vector3, sc_min: float, sc_max: float, tint: Color, alpha: float, one_shot: bool) -> GPUParticles3D:
+	var ppm := ParticleProcessMaterial.new()
+	ppm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	ppm.emission_box_extents = box
+	ppm.direction = dir
+	ppm.spread = spread
+	ppm.initial_velocity_min = vel_min
+	ppm.initial_velocity_max = vel_max
+	ppm.gravity = gravity
+	ppm.damping_min = 0.8
+	ppm.damping_max = 2.0
+	ppm.angle_min = -180.0
+	ppm.angle_max = 180.0
+	ppm.angular_velocity_min = -35.0
+	ppm.angular_velocity_max = 35.0
+	ppm.scale_min = sc_min
+	ppm.scale_max = sc_max
+	ppm.color_ramp = _make_gradient([[0.0, Color(tint.r, tint.g, tint.b, 0.0)], [0.12, Color(tint.r, tint.g, tint.b, alpha)], [0.55, Color(tint.r, tint.g, tint.b, alpha * 0.62)], [1.0, Color(tint.r, tint.g, tint.b, 0.0)]])
+	var g := GPUParticles3D.new()
+	g.name = nm
+	g.amount = amount
+	g.lifetime = lifetime
+	g.one_shot = one_shot
+	g.explosiveness = 0.9 if one_shot else 0.0
+	g.randomness = 0.85
+	g.fixed_fps = 30
+	g.interpolate = true
+	g.local_coords = false
+	g.emitting = false
+	g.process_material = ppm
+	g.draw_pass_1 = _puff_quad
+	g.position = pos
+	g.visibility_aabb = AABB(Vector3(-18.0, -20.0, -18.0), Vector3(36.0, 34.0, 36.0))
+	add_child(g)
+	return g
+
+
+func _setup_gpu_particles() -> void:
+	# ---- 9a) Floating golden dust motes drifting across the warehouse air
+	var mote_quad := QuadMesh.new()
+	mote_quad.size = Vector2(0.06, 0.06)
+	mote_quad.material = _make_dust_mote_material()
+	var ppm := ParticleProcessMaterial.new()
+	ppm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	ppm.emission_box_extents = Vector3(24.0, 9.0, 24.0)
+	ppm.direction = Vector3(0.4, 0.15, 0.3)
+	ppm.spread = 80.0
+	ppm.initial_velocity_min = 0.06
+	ppm.initial_velocity_max = 0.4
+	ppm.gravity = Vector3(0.015, 0.01, 0.0)
+	ppm.turbulence_enabled = true
+	ppm.turbulence_noise_strength = 0.7
+	ppm.turbulence_noise_scale = 2.6
+	ppm.turbulence_noise_speed = Vector3(0.05, 0.035, 0.045)
+	ppm.turbulence_influence_min = 0.03
+	ppm.turbulence_influence_max = 0.13
+	ppm.scale_min = 0.6
+	ppm.scale_max = 1.9
+	ppm.color_ramp = _make_gradient([[0.0, Color(1.0, 0.84, 0.5, 0.0)], [0.16, Color(1.0, 0.86, 0.54, 0.62)], [0.7, Color(1.0, 0.88, 0.6, 0.46)], [1.0, Color(1.0, 0.82, 0.52, 0.0)]])
+	_gpu_motes = GPUParticles3D.new()
+	_gpu_motes.name = "DustMotes"
+	_gpu_motes.amount = 240
+	_gpu_motes.lifetime = 16.0
+	_gpu_motes.preprocess = 16.0
+	_gpu_motes.randomness = 0.9
+	_gpu_motes.fixed_fps = 30
+	_gpu_motes.interpolate = true
+	_gpu_motes.local_coords = false
+	_gpu_motes.visibility_aabb = AABB(Vector3(-64.0, -44.0, -64.0), Vector3(128.0, 96.0, 128.0))
+	_gpu_motes.process_material = ppm
+	_gpu_motes.draw_pass_1 = mote_quad
+	_gpu_motes.position = Vector3(player_pos.x, player_pos.y + 6.5, player_pos.z)
+	add_child(_gpu_motes)
+
+	# ---- 9b) dig impact bursts: woodchip flakes + sawdust puffs (pooled one-shot emitters)
+	var flake_quad := QuadMesh.new()
+	flake_quad.size = Vector2(0.09, 0.038)
+	flake_quad.material = _make_flake_material()
+	_gpu_dig_pool = []
+	for i in range(4):
+		var fppm := ParticleProcessMaterial.new()
+		fppm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+		fppm.emission_sphere_radius = 0.22
+		fppm.direction = Vector3(0.0, 1.0, 0.0)
+		fppm.spread = 78.0
+		fppm.initial_velocity_min = 1.6
+		fppm.initial_velocity_max = 5.8
+		fppm.gravity = Vector3(0.0, -13.5, 0.0)
+		fppm.damping_min = 0.5
+		fppm.damping_max = 1.6
+		fppm.angle_min = -180.0
+		fppm.angle_max = 180.0
+		fppm.angular_velocity_min = -420.0
+		fppm.angular_velocity_max = 420.0
+		fppm.scale_min = 0.55
+		fppm.scale_max = 1.55
+		fppm.color_ramp = _make_gradient([[0.0, Color(1.0, 0.97, 0.9, 1.0)], [0.7, Color(1.0, 0.95, 0.86, 0.95)], [1.0, Color(1.0, 0.88, 0.76, 0.0)]])
+		var fg := GPUParticles3D.new()
+		fg.name = "DigChipBurst%d" % i
+		fg.amount = 30
+		fg.lifetime = 0.8
+		fg.one_shot = true
+		fg.explosiveness = 0.94
+		fg.randomness = 0.6
+		fg.local_coords = false
+		fg.emitting = false
+		fg.visibility_aabb = AABB(Vector3(-9.0, -9.0, -9.0), Vector3(18.0, 16.0, 18.0))
+		fg.process_material = fppm
+		fg.draw_pass_1 = flake_quad
+		add_child(fg)
+		_gpu_dig_pool.append(fg)
+
+	_puff_quad = QuadMesh.new()
+	_puff_quad.size = Vector2(0.6, 0.6)
+	_puff_quad.material = _make_puff_material()
+	_gpu_dig_dust_pool = []
+	for i in range(4):
+		var dg := _make_puff_node("DigDustPuff%d" % i, 14, 1.1, Vector3(0.3, 0.18, 0.3), Vector3.ZERO, Vector3(0.0, 1.0, 0.0), 55.0, 0.35, 1.5, Vector3(0.0, 0.25, 0.0), 0.55, 1.3, Color(0.96, 0.86, 0.72), 0.42, true)
+		_gpu_dig_dust_pool.append(dg)
+
+	# ---- 9c) falling sawdust / dust puff at the U-chute intake (continuous)
+	_gpu_hopper_puff = _make_puff_node("HopperDustPuff", 40, 1.9, Vector3(0.9, 0.28, 0.85), Vector3(BELT_INTAKE.x - 0.35, BELT_INTAKE.y + 0.5, BELT_INTAKE.z), Vector3(0.0, 1.0, 0.0), 34.0, 0.25, 1.05, Vector3(0.0, 0.18, 0.0), 0.55, 1.7, Color(0.96, 0.86, 0.7), 0.32, false)
+
+	# ---- 9d) truck loading bed dust puffs when woodchips pour from each chute (continuous)
+	_gpu_lane_puffs = []
+	for li in range(3):
+		var lx: float = float(CONVEYOR_LANES[li]["x"])
+		var sx0: float = 53.2 if li == 0 else lx
+		var sy0: float = 9.45 if li == 0 else 8.15
+		var lp := _make_puff_node("LaneDustPuff%d" % li, 30, 1.3, Vector3(0.5, 0.2, 0.85), Vector3(sx0 + 0.25, sy0 - 0.5, DT_Z), Vector3(0.0, -0.35, 0.0), 26.0, 0.3, 1.1, Vector3(0.0, -1.6, 0.0), 0.7, 1.9, Color(0.95, 0.84, 0.68), 0.3, false)
+		_gpu_lane_puffs.append(lp)
+
+
+func _fire_gpu_dig_burst(x: float, y: float, z: float, _fiery: bool) -> void:
+	if _gpu_burst_cd > 0.0:
+		return
+	_gpu_burst_cd = 0.07
+	if _gpu_dig_pool.size() > 0:
+		var g: GPUParticles3D = _gpu_dig_pool[_gpu_dig_idx % _gpu_dig_pool.size()]
+		g.position = Vector3(x, y + 0.08, z)
+		g.emitting = true
+		g.restart()
+	if _gpu_dig_dust_pool.size() > 0:
+		var d: GPUParticles3D = _gpu_dig_dust_pool[_gpu_dig_idx % _gpu_dig_dust_pool.size()]
+		d.position = Vector3(x, y + 0.14, z)
+		d.emitting = true
+		d.restart()
+	_gpu_dig_idx += 1
+
+
+func _set_lane_puff(li: int, on: bool) -> void:
+	if li < 0 or li >= _gpu_lane_puffs.size():
+		return
+	var p: GPUParticles3D = _gpu_lane_puffs[li]
+	if p.emitting != on:
+		p.emitting = on
+
+
+func _update_atmosphere_fx(dt: float) -> void:
+	if _gpu_burst_cd > 0.0:
+		_gpu_burst_cd = maxf(0.0, _gpu_burst_cd - dt)
+	if _gpu_motes != null:
+		_gpu_motes.position = Vector3(player_pos.x, player_pos.y + 6.5, player_pos.z)
+	if _gpu_hopper_puff != null:
+		var pouring: bool = (pending_belt > 0.0 or belt_packets.size() > 0 or dig_belt_kick > 0.05 or haul_bot_remaining > 0.0) and _pick_target_lane() != null
+		if _gpu_hopper_puff.emitting != pouring:
+			_gpu_hopper_puff.emitting = pouring
+
+
+func _setup_motion_blur() -> void:
+	# 11) lightweight screen-space motion blur: CanvasLayer 1 sits above the 3D world + viewmodel
+	# (layer 0) but below the HUD (layer 2), so UI and a standing view stay razor sharp.
+	_mb_layer = CanvasLayer.new()
+	_mb_layer.name = "MotionBlurLayer"
+	_mb_layer.layer = 1
+	add_child(_mb_layer)
+	_mb_rect = ColorRect.new()
+	_mb_rect.name = "MotionBlurRect"
+	_mb_rect.color = Color(1.0, 1.0, 1.0, 1.0)
+	_mb_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mb_rect.material = ShaderMaterial.new()
+	_mb_layer.add_child(_mb_rect)
+	_mb_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_mb_mat = _mb_rect.material as ShaderMaterial
+	_mb_mat.shader = load("res://scripts/motion_blur.gdshader")
+	_mb_mat.set_shader_parameter("strength", 0.0)
+	_mb_mat.set_shader_parameter("dir", Vector2.ZERO)
+	_mb_mat.set_shader_parameter("radial", 0.0)
+	_mb_mat.set_shader_parameter("aspect", 1.777778)
+	_prev_yaw = yaw
+	_prev_pitch = pitch
+
+
+func _update_motion_blur(dt: float, moving: bool) -> void:
+	if _mb_mat == null:
+		return
+	var safe_dt: float = maxf(dt, 0.0005)
+	var dyaw: float = yaw - _prev_yaw
+	var dpitch: float = pitch - _prev_pitch
+	_prev_yaw = yaw
+	_prev_pitch = pitch
+	var ang: Vector2 = Vector2(dyaw, -dpitch) / safe_dt
+	var turn_mag: float = ang.length()
+	var target: float = 0.0
+	var t_dir: Vector2 = Vector2.ZERO
+	var t_radial: float = 0.0
+	# 1) camera turn blur (only on fast flicks, 0 when still)
+	if turn_mag > 0.5:
+		var ts: float = clampf((turn_mag - 0.5) / 8.5, 0.0, 1.0) * 0.5
+		target = maxf(target, ts)
+		t_radial = maxf(t_radial, 0.45)
+		t_dir += ang / maxf(turn_mag, 0.001) * clampf(turn_mag / 9.0, 0.25, 1.0)
+	# 2) bulldozer dash burst (radial speed blur) + light walking sway
+	if charge_timer > 0.0:
+		target = maxf(target, 0.95)
+		t_radial = 1.0
+	elif moving:
+		target = maxf(target, 0.15)
+		t_radial = maxf(t_radial, 0.32)
+	# 3) dig-swing directional pulse
+	var sw: float = sin(clampf(swing_anim, 0.0, 1.0) * PI)
+	if swing_anim > 0.02:
+		target = maxf(target, sw * 0.3)
+		t_dir += Vector2(1.0, 0.3) * (sw * 0.75)
+	_mb_strength += (target - _mb_strength) * (1.0 - exp(-(20.0 if target > _mb_strength else 8.0) * safe_dt))
+	if _mb_strength < 0.004 and target <= 0.0:
+		_mb_strength = 0.0
+	if t_dir.length() > 0.001:
+		t_dir = t_dir.normalized() * minf(1.6, t_dir.length())
+		_mb_dir = _mb_dir.lerp(t_dir, 1.0 - exp(-16.0 * safe_dt))
+	else:
+		_mb_dir = _mb_dir.lerp(Vector2.ZERO, 1.0 - exp(-9.0 * safe_dt))
+	var rad_target: float = t_radial if target > 0.0 else 0.0
+	_mb_radial += (rad_target - _mb_radial) * (1.0 - exp(-14.0 * safe_dt))
+	var vsz: Vector2 = get_viewport().get_visible_rect().size
+	var asp: float = vsz.x / maxf(vsz.y, 1.0)
+	_mb_mat.set_shader_parameter("strength", _mb_strength)
+	_mb_mat.set_shader_parameter("dir", _mb_dir)
+	_mb_mat.set_shader_parameter("radial", _mb_radial)
+	_mb_mat.set_shader_parameter("aspect", asp)
+
+
+func _build_grade_lut(lut_size: int) -> ImageTexture3D:
+	# 12) procedural 32^3 filmic color-correction LUT (warm amber highlights, cool industrial shadows)
+	var images: Array[Image] = []
+	var last: float = float(lut_size - 1)
+	for bi in range(lut_size):
+		var img := Image.create_empty(lut_size, lut_size, false, Image.FORMAT_RGBA8)
+		for gi in range(lut_size):
+			for ri in range(lut_size):
+				img.set_pixel(ri, gi, _grade_lut_color(Color(float(ri) / last, float(gi) / last, float(bi) / last)))
+		images.append(img)
+	var tex := ImageTexture3D.new()
+	tex.create(Image.FORMAT_RGBA8, lut_size, lut_size, lut_size, false, images)
+	return tex
+
+
+func _grade_lut_color(c: Color) -> Color:
+	var l: float = clampf(c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722, 0.0, 1.0)
+	var hi: float = smoothstep(0.52, 1.0, l)
+	var sh: float = 1.0 - smoothstep(0.0, 0.42, l)
+	# warm amber highlights, cool steel-blue shadows
+	var r: float = c.r + hi * 0.04 - sh * 0.022
+	var g: float = c.g + hi * 0.022 + sh * 0.006
+	var b: float = c.b - hi * 0.03 + sh * 0.04
+	# gentle filmic S-curve (slightly lifted blacks, softly rolled highlights) around a 0.5 pivot
+	r = (r - 0.5) * 1.032 + 0.5 + 0.004
+	g = (g - 0.5) * 1.032 + 0.5 + 0.004
+	b = (b - 0.5) * 1.032 + 0.5 + 0.006
+	return Color(clampf(r, 0.0, 1.0), clampf(g, 0.0, 1.0), clampf(b, 0.0, 1.0), 1.0)
