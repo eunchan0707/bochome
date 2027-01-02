@@ -29,7 +29,7 @@ jobs:
           touch _site/.nojekyll
           test -f _site/index.html
           test -f _site/admin/send-reward.html
-          ls -la _site ls -la _site
+          ls -la _site
           ls -la _site/admin
       - uses: actions/upload-pages-artifact@v3
         with:
