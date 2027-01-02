@@ -1449,31 +1449,40 @@
   const chuteHood = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.95, 1.15), frameSteelMat);
   chuteHood.position.set(0, -0.45, convLen / 2 + 0.35); chuteHood.rotation.x = 0.42; convGroup.add(chuteHood);
 
-  // Continuous scrolling opaque woodchip carpet sheet clipped physically by [uHead, uTail] along the belt!
-  // NO global opacity fade — the actual tail edge of the last woodchips rides all the way up into the chute!
+  // Continuous scrolling opaque woodchip carpet sheet clipped physically by up to 8 disjoint [tail, head] segments!
+  // NO global opacity fade and NO phantom gap filling when pouring while an older batch is near the chute!
   const beltChipTex = sandMap.clone();
   beltChipTex.needsUpdate = true;
   beltChipTex.wrapS = beltChipTex.wrapT = THREE.RepeatWrapping;
   beltChipTex.repeat.set(1.65, 11.5);
+  const MAX_BELT_SEGS = 8;
   const beltChipUniforms = {
-    uHead: { value: 0.0 },
-    uTail: { value: 0.0 }
+    uSegCount: { value: 0 },
+    uSegs: { value: Array.from({ length: MAX_BELT_SEGS }, () => new THREE.Vector2(0, 0)) }
   };
   const beltChipSheetMat = new THREE.MeshStandardMaterial({
     map: beltChipTex, normalMap: sandNormal, normalScale: new THREE.Vector2(1.4, 1.4),
     roughnessMap: sandRough, color: 0xaa7c49, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.12
   });
-  beltChipSheetMat.customProgramCacheKey = () => 'belt-chip-clip-v1';
+  beltChipSheetMat.customProgramCacheKey = () => 'belt-chip-clip-v2';
   beltChipSheetMat.onBeforeCompile = (shader) => {
-    shader.uniforms.uHead = beltChipUniforms.uHead;
-    shader.uniforms.uTail = beltChipUniforms.uTail;
+    shader.uniforms.uSegCount = beltChipUniforms.uSegCount;
+    shader.uniforms.uSegs = beltChipUniforms.uSegs;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying float vBeltPos;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n          vBeltPos = 1.0 - uv.y;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vBeltPos;\nuniform float uHead;\nuniform float uTail;')
+      .replace('#include <common>', `#include <common>
+varying float vBeltPos;
+uniform int uSegCount;
+uniform vec2 uSegs[${MAX_BELT_SEGS}];`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-          if ( vBeltPos < uTail || vBeltPos > uHead ) discard;`);
+          bool inBeltChip = false;
+          for ( int bi = 0; bi < ${MAX_BELT_SEGS}; bi++ ) {
+            if ( bi >= uSegCount ) break;
+            if ( vBeltPos >= uSegs[bi].x && vBeltPos <= uSegs[bi].y ) { inBeltChip = true; break; }
+          }
+          if ( !inBeltChip ) discard;`);
   };
   const beltChipSheet = new THREE.Mesh(new THREE.PlaneGeometry(1.74, convLen - 0.55), beltChipSheetMat);
   beltChipSheet.rotation.x = -Math.PI / 2;
@@ -3617,23 +3626,33 @@
       beltTex.offset.y += dt * beltSpeed * 3.8; // Stop belt visually when full!
       beltChipTex.offset.y += dt * beltSpeed * 5.0; // Woodchip carpet scrolls seamlessly up the belt
     }
-    // Exact physical [tail, head] span along belt (0 = hopper intake, 1 = top discharge chute!)
+    // Build disjoint [tail, head] woodchip segments so pouring never phantom-fills empty gaps in the middle!
     if (beltPackets.length > 0 || pendingBeltGrains > 0) {
-      let maxU = 0.0, minU = 1.0;
+      const spans = [];
       for (let i = 0; i < beltPackets.length; i++) {
-        if (beltPackets[i].u > maxU) maxU = beltPackets[i].u;
-        if (beltPackets[i].u < minU) minU = beltPackets[i].u;
+        const u = beltPackets[i].u;
+        spans.push([Math.max(0.0, u - 0.03), Math.min(1.0, u + 0.06)]);
       }
-      if (pendingBeltGrains > 0) minU = 0.0;
-      if (beltPackets.length === 0 && pendingBeltGrains > 0) maxU = 0.08;
-      // PlaneGeometry UV.y: 0 = top (+Z? Wait: after rotateX(-PI/2), uv.y=0 is +Z top exit, uv.y=1 is -Z hopper intake? Check below!)
-      beltChipUniforms.uHead.value = Math.min(1.0, maxU + 0.06);
-      beltChipUniforms.uTail.value = Math.max(0.0, minU - 0.02);
-      beltChipSheet.visible = beltChipUniforms.uHead.value > beltChipUniforms.uTail.value + 0.005;
+      if (pendingBeltGrains > 0) spans.push([0.0, 0.08]);
+      spans.sort((a, b) => a[0] - b[0]);
+      const merged = [];
+      for (let i = 0; i < spans.length; i++) {
+        const s = spans[i];
+        if (!merged.length || s[0] > merged[merged.length - 1][1] + 0.035) {
+          merged.push([s[0], s[1]]);
+        } else {
+          merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], s[1]);
+        }
+      }
+      const segs = beltChipUniforms.uSegs.value;
+      const count = Math.min(MAX_BELT_SEGS, merged.length);
+      for (let i = 0; i < count; i++) segs[i].set(merged[i][0], merged[i][1]);
+      for (let i = count; i < MAX_BELT_SEGS; i++) segs[i].set(0, 0);
+      beltChipUniforms.uSegCount.value = count;
+      beltChipSheet.visible = count > 0;
     } else {
       beltChipSheet.visible = false;
-      beltChipUniforms.uHead.value = 0.0;
-      beltChipUniforms.uTail.value = 0.0;
+      beltChipUniforms.uSegCount.value = 0;
     }
     for (let i = beltPackets.length - 1; i >= 0; i--) {
       const bp = beltPackets[i];
