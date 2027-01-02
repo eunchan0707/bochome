@@ -163,6 +163,10 @@ const CHUTE_START_Y: float = 10.95
 const CYCLONE_POS := Vector3(20.0, 0.0, 1.8)
 const CYCLONE_INTAKE := Vector3(16.8, 6.6, 1.8)
 const CYCLONE_SPOUT_Y: float = 2.5
+# Fixed cyclone tank INTERNAL BUFFER: the vacuum keeps sucking into the tank up to 1,000 kg even when
+# no empty carrier is parked under the spout; the instant a carrier parks under the spout the buffer
+# discharges into it automatically (1:1 kg). Suction pauses only when this buffer is full.
+const CYCLONE_BUF_MAX: float = 1000.0
 const HOSE_MAX_LEN: float = 80.0
 # --- Motorized steel hose reel (전동 호스 감개) standing on the flat concrete right beside the cyclone
 #     tank. Drum axle runs along X; the flexible hose leaves the drum bottom and passes the pile-side
@@ -587,6 +591,10 @@ var _spout_chips: Array = []
 var _hose_warn_cd: float = 0.0
 var _vac_sucking: bool = false
 var _hose_path_full_len: float = 0.0
+# --- fixed cyclone tank internal buffer (kg, max CYCLONE_BUF_MAX = 1,000 kg) + vacuum carrier rotation
+var cyclone_buf: float = 0.0
+var _vac_turn: int = 0          # carrier index currently owning the cyclone spout spot (round-robin)
+var _vac_transfer_amt: float = 0.0   # kg moved cyclone buffer -> parked carrier this frame (spout FX)
 # --- motorized steel hose reel state (drum rotation + coiled hose radius follow the deployed length)
 var _hose_reel_root: Node3D
 var _hose_reel_drum: Node3D
@@ -1885,9 +1893,9 @@ func _build_props() -> void:
 	var collar_mat := _std(Color(0.92, 0.94, 0.96), 0.0, 0.38)
 	var dark_steel: Material = _mat_painted_dark
 	# 6 safety cones ring the cyclone + hose reel footprint (relative to CYCLONE_POS; all on flat
-	# concrete, clear of hopper 3, the conveyor legs, the reel pads and the pile skirt):
-	#   (12.0, 0.3) (25.0, -1.7) (12.0, 5.0) (25.0, 5.4) (12.8, 2.6) (24.0, 1.6)
-	var cone_pos: Array = [Vector2(CYCLONE_POS.x - 8.0, CYCLONE_POS.z - 1.5), Vector2(CYCLONE_POS.x + 5.0, CYCLONE_POS.z - 3.5), Vector2(CYCLONE_POS.x - 8.0, CYCLONE_POS.z + 3.2), Vector2(CYCLONE_POS.x + 5.0, CYCLONE_POS.z + 3.6), Vector2(CYCLONE_POS.x - 7.2, CYCLONE_POS.z + 0.8), Vector2(CYCLONE_POS.x + 4.0, CYCLONE_POS.z - 0.2)]
+	# concrete, clear of hopper 3, the reel pads, the carrier street z 5.6 / drop column x 12.8 / the pile):
+	#   (11.6, 0.2) (25.0, -1.7) (11.6, 4.4) (25.0, 5.4) (26.0, 4.0) (24.0, 1.6)
+	var cone_pos: Array = [Vector2(CYCLONE_POS.x - 8.4, CYCLONE_POS.z - 1.6), Vector2(CYCLONE_POS.x + 5.0, CYCLONE_POS.z - 3.5), Vector2(CYCLONE_POS.x - 8.4, CYCLONE_POS.z + 2.6), Vector2(CYCLONE_POS.x + 5.0, CYCLONE_POS.z + 3.6), Vector2(CYCLONE_POS.x + 6.0, CYCLONE_POS.z + 2.2), Vector2(CYCLONE_POS.x + 4.0, CYCLONE_POS.z - 0.2)]
 	for cp in cone_pos:
 		var cn := _node(self, "Cone", Vector3(cp.x, 0.0, cp.y))
 		_add_box(cn, Vector3(0.52, 0.08, 0.52), Vector3(0.0, 0.04, 0.0), dark_steel)
@@ -4536,11 +4544,9 @@ func _first_parked_carrier() -> int:
 	#  - otherwise: the parked carrier NEAREST to the player (natural "walk up to the carrier beside you").
 	var n: int = mini(_carrier_count(), shuttles.size())
 	if _manual_weapon_index() == 2:
-		for si in range(n):
-			if str(shuttles[si]["state"]) == "parked":
-				var sn_v: Node3D = shuttles[si]["node"]
-				if Vector2(sn_v.position.x - CYCLONE_POS.x, sn_v.position.z - CYCLONE_POS.z).length() < 0.9:
-					return si
+		var at_c: int = _carrier_at_cyclone()
+		if at_c >= 0:
+			return at_c
 		for si in range(n):
 			if str(shuttles[si]["state"]) == "parked":
 				return si
@@ -4558,6 +4564,21 @@ func _first_parked_carrier() -> int:
 	return best
 
 
+func _carrier_at_cyclone() -> int:
+	# Index of the parked carrier currently standing under the fixed cyclone spout (within 0.9 m), or -1.
+	var n: int = mini(_carrier_count(), shuttles.size())
+	for si in range(n):
+		var sh: Dictionary = shuttles[si]
+		if str(sh["state"]) != "parked":
+			continue
+		var sn_v: Node3D = sh["node"]
+		if sn_v == null or not is_instance_valid(sn_v) or not sn_v.visible:
+			continue
+		if Vector2(sn_v.position.x - CYCLONE_POS.x, sn_v.position.z - CYCLONE_POS.z).length() < 0.9:
+			return si
+	return -1
+
+
 func _carrier_hauling() -> bool:
 	var n: int = mini(_carrier_count(), shuttles.size())
 	for si in range(n):
@@ -4573,9 +4594,10 @@ func _shuttle_home_side(si: int, _fwd: Vector3, _right: Vector3) -> Vector3:
 
 func _carrier_slot(si: int) -> Vector3:
 	# Dedicated flat-concrete waiting slot per carrier, >= 2.6 m apart around the pile foot.
-	# Carrier 0 moves under the fixed cyclone vacuum spout while the air vacuum is equipped so the
-	# spout can drop woodchips straight into its tipping bed.
-	if si == 0 and _manual_weapon_index() == 2 and _carrier_count() >= 1:
+	# While the air vacuum is equipped the carriers take turns (round-robin `_vac_turn`): the carrier
+	# whose turn it is parks under the fixed cyclone spout to be filled, hauls the load to ITS OWN
+	# hopper (`si`), and then the next carrier takes the spout spot.
+	if si == _vac_turn and _manual_weapon_index() == 2 and _carrier_count() >= 1:
 		return CYCLONE_POS
 	if si < CARRIER_SLOTS.size():
 		return CARRIER_SLOTS[si]
@@ -4771,6 +4793,13 @@ func _launch_shuttle(si: int) -> void:
 	sh["dump_t"] = 0.0
 	sh["feeding"] = false
 	sh["drop_target"] = _hopper_drop_point(si)
+	# vacuum fleet rotation: once the carrier under the cyclone spout leaves with its load, the NEXT
+	# carrier takes the spout spot; the launched carrier goes back to its own waiting slot after dumping
+	if _vac_mode() and si == _vac_turn:
+		var n_v: int = maxi(1, _carrier_count())
+		_vac_turn = (si + 1) % n_v
+		if si < CARRIER_SLOTS.size():
+			sh["home"] = CARRIER_SLOTS[si]
 	_show_toast(_t("🚚 캐리어 %d가 %s을 싣고 %d호기 투입구로 출발!" % [si + 1, _fmt_mass(float(sh["load"])), si + 1], "🚚 Carrier #%d hauling %s to Hopper #%d!" % [si + 1, _fmt_mass(float(sh["load"])), si + 1]), "")
 	_mark_meta_dirty()
 	_refresh_hud()
@@ -4884,9 +4913,10 @@ func _drive_carrier(sh: Dictionary, tx: float, tz: float, speed: float, dt: floa
 	# Natural tracked-carrier driving (NO sideways crab-sliding): the carrier FIRST turns smoothly on
 	# its tracks toward the target heading (bounded turn rate), and only then drives FORWARD along its
 	# own local +Z heading. While the heading error is large it pivots in place instead of sliding.
-	# PILE AVOIDANCE: a straight line that would cut through the 44 m woodchip pile is replaced by a
-	# tangent orbit around the pile's flat-concrete base (radius PILE_RADIUS + 2.2 + 1.5 m), so a
-	# carrier driving between its slot / the cyclone and a hopper never clips into the pile.
+	# APRON ROUTING: carriers follow the fixed flat-concrete L-lanes (`_carrier_waypoint`) — a main
+	# street at z = 5.6 across the whole apron, straight drop columns west of each hopper, the slot
+	# columns, and the south cyclone waypoint (20, 5.9) — so they never cut through a hopper body, the
+	# low belt intakes, the hose reel, the cyclone tank or the woodchip pile.
 	var sn: Node3D = sh["node"]
 	var px: float = sn.position.x
 	var pz: float = sn.position.z
@@ -4895,24 +4925,9 @@ func _drive_carrier(sh: Dictionary, tx: float, tz: float, speed: float, dt: floa
 	var d: float = sqrt(dx * dx + dz * dz)
 	if d <= stop_r:
 		return true
-	var steer_x: float = tx
-	var steer_z: float = tz
-	var avoid_r: float = PILE_RADIUS + 2.2
-	var cur_r: float = Vector2(px - PILE_CENTER.x, pz - PILE_CENTER.y).length()
-	var goal_r: float = Vector2(tx - PILE_CENTER.x, tz - PILE_CENTER.y).length()
-	if cur_r > avoid_r and goal_r > avoid_r and d > 0.001:
-		var seg_l2: float = d * d
-		var tc: float = clampf(((PILE_CENTER.x - px) * dx + (PILE_CENTER.y - pz) * dz) / seg_l2, 0.0, 1.0)
-		var dmin: float = Vector2(px + dx * tc - PILE_CENTER.x, pz + dz * tc - PILE_CENTER.y).length()
-		if tc > 0.015 and tc < 0.985 and dmin < avoid_r:
-			var a_cur: float = atan2(pz - PILE_CENTER.y, px - PILE_CENTER.x)
-			var a_goal: float = atan2(tz - PILE_CENTER.y, tx - PILE_CENTER.x)
-			var arc_ccw: float = wrapf(a_goal - a_cur, 0.0, TAU)
-			var dir_a: float = 1.0 if arc_ccw <= PI else -1.0
-			var sweep: float = minf(0.30, arc_ccw if dir_a > 0.0 else (TAU - arc_ccw))
-			var wa: float = a_cur + dir_a * maxf(0.12, sweep)
-			steer_x = PILE_CENTER.x + cos(wa) * (avoid_r + 1.5)
-			steer_z = PILE_CENTER.y + sin(wa) * (avoid_r + 1.5)
+	var wp_c: Vector2 = _carrier_waypoint(px, pz, tx, tz)
+	var steer_x: float = wp_c.x
+	var steer_z: float = wp_c.y
 	var want: float = atan2(steer_x - px, steer_z - pz)
 	var yaw_c: float = float(sh.get("yaw", 0.0))
 	var err: float = wrapf(want - yaw_c, -PI, PI)
@@ -4922,8 +4937,9 @@ func _drive_carrier(sh: Dictionary, tx: float, tz: float, speed: float, dt: floa
 	sh["yaw"] = yaw_c
 	err = wrapf(want - yaw_c, -PI, PI)
 	var align: float = cos(err)
-	if align < 0.35:
-		# still turning around: pivot on the tracks, zero forward displacement
+	if align < 0.85:
+		# tracked carrier: pivot in place on its tracks until it faces the lane (error > ~32 deg),
+		# then drive straight forward — it never sweeps a wide arc into a hopper while turning
 		return false
 	var step: float = minf(speed * dt * align, d)
 	var fwd := Vector3(sin(yaw_c), 0.0, cos(yaw_c))
@@ -4940,9 +4956,39 @@ func _drive_carrier(sh: Dictionary, tx: float, tz: float, speed: float, dt: floa
 	return arrived
 
 
+func _carrier_waypoint(px: float, pz: float, gx: float, gz: float) -> Vector2:
+	# Fixed flat-apron road graph for the tracked carriers:
+	#   - main street: z = 5.6 from x = -50 to x = 20 (clear of every hopper, belt, reel and the pile)
+	#   - carrier slots (-42/-17/5, -9) and hopper drop points (lx-3.2, -2.55) sit on their own straight
+	#     columns -> off-street carriers first return to the street in their current column
+	#   - the cyclone spout pocket (reel west, hopper 3 north-west) is entered / left ONLY along
+	#     x = 20 (south waypoint 20, 5.9 <-> spout 20, 1.8)
+	var st_z: float = 5.6
+	var cyc_wp := Vector2(CYCLONE_POS.x, 5.9)
+	var goal_is_cyc: bool = Vector2(gx - CYCLONE_POS.x, gz - CYCLONE_POS.z).length() < 1.2
+	var col_x: float = gx
+	if goal_is_cyc:
+		col_x = CYCLONE_POS.x
+	else:
+		var d_cyc: float = Vector2(px - CYCLONE_POS.x, pz - CYCLONE_POS.z).length()
+		if pz < 5.3 and d_cyc < 5.2:
+			# inside the cyclone pocket: exit south through the waypoint first
+			if Vector2(px - cyc_wp.x, pz - cyc_wp.y).length() > 0.8:
+				return cyc_wp
+	# off-street (slot column / drop column): return to the main street in this column
+	if absf(pz - st_z) > 0.9 and absf(px - col_x) > 0.9:
+		return Vector2(px, st_z)
+	# on the street: travel along it to the goal column
+	if absf(px - col_x) > 0.8:
+		return Vector2(col_x, st_z)
+	# aligned with the goal column: straight in to the goal
+	return Vector2(gx, gz)
+
+
 func _update_shuttle(dt: float) -> void:
 	if shuttles.is_empty():
 		return
+	_vac_transfer_amt = 0.0
 	var cap: float = maxf(1.0, _carry_cap())
 	var fwd: Vector3 = Vector3(-sin(yaw), 0.0, -cos(yaw))
 	var right: Vector3 = Vector3(cos(yaw), 0.0, -sin(yaw))
@@ -4995,7 +5041,9 @@ func _update_shuttle(dt: float) -> void:
 				sh["home"] = home_v
 				var node_flat := Vector2(sn.position.x, sn.position.z)
 				if node_flat.distance_to(Vector2(home_v.x, home_v.z)) > 0.30:
-					_drive_carrier(sh, home_v.x, home_v.z, 3.2, dt, 0.28)
+					# the carrier whose turn it is to take the cyclone spout spot hurries over a bit faster
+					var appr_spd: float = 4.6 if (_vac_mode() and si == _vac_turn) else 3.2
+					_drive_carrier(sh, home_v.x, home_v.z, appr_spd, dt, 0.28)
 				else:
 					# resting carrier: face the woodchip pile calmly (pivot in place only)
 					sh["yaw"] = lerp_angle(float(sh["yaw"]), atan2(PILE_CENTER.x - sn.position.x, PILE_CENTER.y - sn.position.z), 1.0 - exp(-1.5 * dt))
@@ -5069,6 +5117,19 @@ func _update_shuttle(dt: float) -> void:
 				var lp: Vector3 = lm.position
 				lp.y = 0.05 + 0.17 * sy
 				lm.position = lp
+	# --- fixed cyclone tank buffer (1,000 kg) -> carrier parked under the spout: AUTOMATIC discharge.
+	#     The instant a carrier stands under the spout (state parked, within 0.9 m) every kg currently
+	#     held in the cyclone buffer flows into its tipping bed (1:1 kg, limited by its free space).
+	if _vac_mode() and cyclone_buf > 0.0:
+		var psi_b: int = _carrier_at_cyclone()
+		if psi_b >= 0:
+			var room_b: float = maxf(0.0, cap - carried)
+			var mv_b: float = minf(cyclone_buf, room_b)
+			if mv_b > 0.0:
+				cyclone_buf = maxf(0.0, cyclone_buf - mv_b)
+				carried = minf(cap, carried + mv_b)
+				_vac_transfer_amt = mv_b
+				_mark_meta_dirty()
 	# auto-launch: when the player's carry is full, the first parked carrier takes it to its own hopper
 	if carried >= cap - 0.01 and carried > 0.0:
 		var psi: int = _first_parked_carrier()
@@ -5077,19 +5138,19 @@ func _update_shuttle(dt: float) -> void:
 
 
 func _autonomous_dig_blocked() -> bool:
-	# With an autonomous carrier fleet (container_idx >= 2) the player's chips sit in the parked carrier:
-	# while EVERY active carrier is away hauling/dumping/returning there is nothing at the dig site to
-	# hold a load, so digging is blocked (no pile change, no hidden carried mass). With the fixed
-	# cyclone air vacuum equipped, suction only works while the parked carrier sits under the spout.
+	# With an autonomous carrier fleet (container_idx >= 2) the hand tools load the nearest parked
+	# carrier: while EVERY active carrier is away hauling/dumping/returning there is nothing at the dig
+	# site to hold a load, so digging is blocked (no pile change, no hidden carried mass).
+	# With the fixed cyclone air vacuum equipped the tank's own 1,000 kg buffer decouples suction from
+	# the carrier fleet: suction keeps working even with every carrier away and pauses ONLY when the
+	# cyclone buffer itself is full (1,000 kg).
 	if container_idx < 2:
 		return false
+	if _manual_weapon_index() == 2:
+		return cyclone_buf >= CYCLONE_BUF_MAX - 0.01
 	var psi: int = _first_parked_carrier()
 	if psi < 0:
 		return true
-	if _manual_weapon_index() == 2:
-		var psn: Node3D = shuttles[psi]["node"]
-		if Vector2(psn.position.x - CYCLONE_POS.x, psn.position.z - CYCLONE_POS.z).length() > 0.9:
-			return true
 	return false
 
 
@@ -6613,6 +6674,9 @@ func _refresh_hud() -> void:
 		parts.append("🤖 " + _t("자동 운반기 ", "Loader ") + _fmt_mass(haul_bot_remaining) + _t(" 남음", " left"))
 	if container_idx >= 2 and _carrier_hauling():
 		parts.append("🚚 " + _t("캐리어 투입 중...", "Carrier hauling..."))
+	if container_idx >= 2 and _manual_weapon_index() == 2 and not won:
+		var cbuf_full: bool = cyclone_buf >= CYCLONE_BUF_MAX - 0.01
+		parts.append("🌀 " + _t("싸이클론 저장 ", "Cyclone tank ") + "%s/%skg" % [_fmt_int(roundi(cyclone_buf)), _fmt_int(int(CYCLONE_BUF_MAX))] + (_t(" (가득!)", " (FULL!)") if cbuf_full else ""))
 	if buff_stream > 0.0:
 		parts.append("🔥 5갈래 %ds" % int(ceil(buff_stream)))
 	if buff_dual > 0.0:
@@ -6894,6 +6958,43 @@ func _slow_slump_step(wx: float, wz: float, rad: float) -> bool:
 	return changed
 
 
+func _vac_mode() -> bool:
+	# Fixed cyclone air vacuum + autonomous carrier fleet: sucked kg go through the cyclone tank buffer.
+	return _manual_weapon_index() == 2 and container_idx >= 2 and not won
+
+
+func _add_vacuum_grains(n: float) -> int:
+	# Cyclone-vacuum fleet mode: sucked kg are stored inside the FIXED CYCLONE tank buffer (max 1,000 kg)
+	# instead of the hand container. 1:1 kg — adds only what fits; returns the integer kg added.
+	var space: float = maxf(0.0, CYCLONE_BUF_MAX - cyclone_buf)
+	var add: float = minf(roundf(n), space)
+	if add <= 0.0:
+		return 0
+	cyclone_buf = minf(CYCLONE_BUF_MAX, cyclone_buf + add)
+	grains_removed = minf(TOTAL_GRAINS, grains_removed + add)
+	_mark_meta_dirty()
+	if grains_removed >= TOTAL_GRAINS and not nail_exposed:
+		nail_exposed = true
+		_check_nail_exposed()
+		_show_toast("📎 10억 톤 우드칩을 모두 빼고 마지막 클립을 찾았어요!!", "rare")
+	return int(add)
+
+
+func _add_sucked(n: float) -> int:
+	# Single entry point for kg removed by the player's held tool (hold-dig, click dig, dash, aura):
+	# cyclone-vacuum fleet mode -> cyclone tank buffer; every other case -> the carried container.
+	if _vac_mode():
+		return _add_vacuum_grains(n)
+	return _add_grains_removed(n)
+
+
+func _notify_cyclone_full() -> void:
+	if _full_toast_cd > 0.0:
+		return
+	_full_toast_cd = 1.5
+	_show_toast(_t("🌀 싸이클론 저장 가득! (%s/%skg) — 캐리어가 비우면 자동으로 이어서 흡입!" % [_fmt_int(roundi(cyclone_buf)), _fmt_int(int(CYCLONE_BUF_MAX))], "🌀 Cyclone tank FULL! (%s/%skg) — resumes as soon as a carrier empties it!" % [_fmt_int(roundi(cyclone_buf)), _fmt_int(int(CYCLONE_BUF_MAX))]), "rare")
+
+
 func _add_grains_removed(n: float, bypass_cap: bool = false, to_carried: bool = true) -> int:
 	# Single kg accounting entry point for everything taken out of the pile by the player.
 	# `to_carried = false` is used by belt-direct sources (auto loader bot): the same kg is credited
@@ -6956,14 +7057,18 @@ func _perform_dig(wx: float, wz: float, wy: float, mult: float, show_pop: bool) 
 	if _hand_tool_dig_blocked():
 		_notify_carrier_too_far()
 		return
-	if _is_carry_full():
+	var vac_buf: bool = _vac_mode()
+	if (not vac_buf) and _is_carry_full():
 		_notify_carry_full()
 		return
-	# 1:1 mass: only bite as deep as the remaining carry space can accept (so a near-full container
-	# never tears a full-size hole out of the pile while crediting only the last few kg).
-	var space: float = maxf(0.0, float(roundi(_carry_cap() - carried)))
+	# 1:1 mass: only bite as deep as the remaining space can accept (so a near-full container / full
+	# cyclone buffer never tears a full-size hole out of the pile while crediting only a few kg).
+	var space: float = maxf(0.0, float(roundi((CYCLONE_BUF_MAX - cyclone_buf) if vac_buf else (_carry_cap() - carried))))
 	if space <= 0.0:
-		_notify_carry_full()
+		if vac_buf:
+			_notify_cyclone_full()
+		else:
+			_notify_carry_full()
 		return
 	var expected: float = maxf(1.0, _single_tap() * mult)
 	var bite_scale: float = clampf(space / expected, 0.0, 1.0)
@@ -6973,7 +7078,7 @@ func _perform_dig(wx: float, wz: float, wy: float, mult: float, show_pop: bool) 
 	dig_count += 1
 	var ratio: float = maxf(0.02, last_deform_ratio)
 	var g: float = clampf(maxf(1.0, roundf(_single_tap() * mult * ratio)), 1.0, space)
-	_add_grains_removed(g)
+	_add_sucked(g)
 	if show_pop:
 		_spawn_grain_pop(g, "", Color(1.0, 0.96, 0.82))
 	_spawn_burst(wx, wy, wz, 12 if buff_stream > 0.0 else 7, buff_stream > 0.0)
@@ -7696,6 +7801,9 @@ func _start_round_keeping_dex() -> void:
 	won = false
 	start_ms = Time.get_unix_time_from_system() * 1000.0
 	carried = 0.0
+	cyclone_buf = 0.0
+	_vac_turn = 0
+	_vac_transfer_amt = 0.0
 	# full reset: parked carriers drop any leftover load / haul state (no phantom kg after reset)
 	for sh in shuttles:
 		sh["load"] = 0.0
@@ -8008,6 +8116,10 @@ func _apply_loaded_state(save: Dictionary) -> void:
 				collected_clips.append(int(v))
 		lang_en = str(save.get("lang", "ko")) == "en"
 		carried = float(save.get("carriedSand", 0.0))
+		cyclone_buf = clampf(float(save.get("cycloneBuf", 0.0)), 0.0, CYCLONE_BUF_MAX)
+		if not is_finite(cyclone_buf):
+			cyclone_buf = 0.0
+		_vac_turn = maxi(0, int(save.get("vacTurn", 0)))
 		poured_total = float(save.get("pouredTotal", 0.0))
 		pit_arrived = float(save.get("pitArrivedGrains", 0.0))
 		for ln in lanes:
@@ -8074,6 +8186,8 @@ func _apply_loaded_state(save: Dictionary) -> void:
 			lanes[i]["visual_load_kg"] = lv
 	if carried > _carry_cap():
 		carried = _carry_cap()
+	if _vac_turn >= maxi(1, _carrier_count()):
+		_vac_turn = 0
 	# rebuild parked trucks with the loaded tier's cab/axle/paint configuration
 	_rebuild_truck_queue()
 	_sync_clip_material()
@@ -8134,6 +8248,8 @@ func _collect_save_dict(with_terrain: bool) -> Dictionary:
 		"collectedClips": collected_clips,
 		"lang": "en" if lang_en else "ko",
 		"carriedSand": roundi(carried),
+		"cycloneBuf": roundi(cyclone_buf),
+		"vacTurn": _vac_turn,
 		"pouredTotal": roundi(poured_total),
 		"pitArrivedGrains": roundi(pit_arrived),
 		"pendingBeltGrains": roundi(pend_sum),
@@ -8341,7 +8457,7 @@ func _process(delta: float) -> void:
 		_move_with_cliff_barrier(-sin(yaw) * spd_c, -cos(yaw) * spd_c, PLAYER_MIN_X, PLAYER_MAX_X, PLAYER_MIN_Z, PLAYER_MAX_Z)
 		var ch_rad: float = 2.0 + float(upg.get("charge_cd", 0)) * 0.25
 		if not _is_carry_full() and not _autonomous_dig_blocked() and not _hand_tool_dig_blocked() and _deform_at(player_pos.x, player_pos.z, ch_rad, 0.42) > 0.0:
-			_add_grains_removed(roundf(500000.0 * dt / 0.48))
+			_add_sucked(roundf(500000.0 * dt / 0.48))
 			_spawn_burst(player_pos.x, _get_height_at(player_pos.x, player_pos.z) + 0.5, player_pos.z, 3, true)
 			_check_crates_hit(player_pos.x, player_pos.z, ch_rad)
 		elif _hand_tool_dig_blocked():
@@ -8394,7 +8510,10 @@ func _process(delta: float) -> void:
 	if last_hit_valid:
 		var holding: bool = (hold_dig and (int(upg.get("holdPick", 0)) > 0 or _cur_weapon() != null)) or (auto_on and int(upg.get("autoToggle", 0)) > 0)
 		if holding and _autonomous_dig_blocked():
-			_notify_wait_carrier()
+			if _vac_mode():
+				_notify_cyclone_full()
+			else:
+				_notify_wait_carrier()
 			dig_accum = 0.0
 		elif holding and _hand_tool_dig_blocked():
 			_notify_carrier_too_far()
@@ -8406,26 +8525,32 @@ func _process(delta: float) -> void:
 			if dig_accum >= hold_iv and gps > 0.0:
 				var steps: int = maxi(1, int(floor(dig_accum / hold_iv)))
 				dig_accum -= float(steps) * hold_iv
-				if _is_carry_full():
-					_notify_carry_full()
+				var vac_buf: bool = _vac_mode()
+				# space for the next sucked kg: fixed cyclone tank buffer (1,000 kg) in vacuum fleet mode,
+				# otherwise the hand container
+				var space_raw: float = (CYCLONE_BUF_MAX - cyclone_buf) if vac_buf else (_carry_cap() - carried)
+				var space_h: float = maxf(0.0, float(roundi(space_raw)))
+				if space_h <= 0.0:
+					if vac_buf:
+						_notify_cyclone_full()
+					else:
+						_notify_carry_full()
 				else:
 					var steps_n: int = mini(3, steps)
-					var space_h: float = maxf(0.0, float(roundi(_carry_cap() - carried)))
-					if space_h > 0.0:
-						var expected_h: float = maxf(1.0, _single_tap() * float(steps_n))
-						var bite_h: float = clampf(space_h / expected_h, 0.0, 1.0)
-						var rem: float = _deform_at(last_hit.x, last_hit.z, _radius(), _depth() * float(steps_n) * bite_h)
-						if rem > 0.0:
-							dig_count += 1
-							var ratio: float = maxf(0.02, last_deform_ratio)
-							var yield_amt: float = clampf(maxf(1.0, roundf(_single_tap() * float(steps_n) * ratio)), 1.0, space_h)
-							_add_grains_removed(yield_amt)
-							_spawn_burst(last_hit.x, last_hit.y, last_hit.z, 7 if buff_stream > 0.0 else 3, buff_stream > 0.0)
-							swing_anim = 0.7
-							_play_dig_sfx()
-							_check_crates_hit(last_hit.x, last_hit.z, _radius())
-							_mark_meta_dirty()
-							_refresh_hud()
+					var expected_h: float = maxf(1.0, _single_tap() * float(steps_n))
+					var bite_h: float = clampf(space_h / expected_h, 0.0, 1.0)
+					var rem: float = _deform_at(last_hit.x, last_hit.z, _radius(), _depth() * float(steps_n) * bite_h)
+					if rem > 0.0:
+						dig_count += 1
+						var ratio: float = maxf(0.02, last_deform_ratio)
+						var yield_amt: float = clampf(maxf(1.0, roundf(_single_tap() * float(steps_n) * ratio)), 1.0, space_h)
+						_add_sucked(yield_amt)
+						_spawn_burst(last_hit.x, last_hit.y, last_hit.z, 7 if buff_stream > 0.0 else 3, buff_stream > 0.0)
+						swing_anim = 0.7
+						_play_dig_sfx()
+						_check_crates_hit(last_hit.x, last_hit.z, _radius())
+						_mark_meta_dirty()
+						_refresh_hud()
 
 	# --- Electric dust vacuum aura (every 5s)
 	if int(upg.get("aura", 0)) > 0 and not won:
@@ -8436,7 +8561,7 @@ func _process(delta: float) -> void:
 			var rad_a: float = 2.6 + float(lv_a) * 0.55
 			if not _is_carry_full() and not _autonomous_dig_blocked() and not _hand_tool_dig_blocked() and _deform_at(player_pos.x, player_pos.z, rad_a, 0.16 + float(lv_a) * 0.04) > 0.0:
 				var g_a: float = roundf((4500.0 + float(lv_a) * 5000.0) * (1.0 + float(upg.get("biggerArea", 0)) * 0.2))
-				_add_grains_removed(g_a)
+				_add_sucked(g_a)
 				_spawn_grain_pop(g_a, "⚡", Color(0.49, 0.83, 0.99))
 				_spawn_burst(player_pos.x, _get_height_at(player_pos.x, player_pos.z) + 0.3, player_pos.z, 6, false)
 				_refresh_hud()
@@ -9726,13 +9851,12 @@ func _update_vacuum_system(dt: float) -> void:
 	# motorized reel: drum rotation + coiled hose radius follow the deployed length
 	_update_hose_reel()
 	# --- spout drop: chips fall from the cyclone spout into the carrier bed parked beneath it
+	#     (or while the cyclone tank buffer is automatically discharging into the carrier under it)
 	var parked_under: bool = false
 	if container_idx >= 2:
-		var psi: int = _first_parked_carrier()
-		if psi >= 0:
-			var psn: Node3D = shuttles[psi]["node"]
-			parked_under = Vector2(psn.position.x - CYCLONE_POS.x, psn.position.z - CYCLONE_POS.z).length() < 0.9
-	_vac_sucking = parked_under and (hold_dig or auto_on) and not _autonomous_dig_blocked() and not _hose_over
+		parked_under = _carrier_at_cyclone() >= 0
+	var suction_on: bool = (hold_dig or auto_on) and not _autonomous_dig_blocked() and not _hose_over
+	_vac_sucking = (parked_under and suction_on) or _vac_transfer_amt > 0.0
 	for ci in range(_spout_chips.size()):
 		var sc2: Dictionary = _spout_chips[ci]
 		var cm: MeshInstance3D = sc2["mesh"]
