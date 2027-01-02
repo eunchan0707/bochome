@@ -3302,8 +3302,9 @@
     let mx = joyX, mz = joyY;
     if (keys.KeyW || keys.ArrowUp) mz -= 1; if (keys.KeyS || keys.ArrowDown) mz += 1; if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
     const moving = Math.hypot(mx, mz) > 0.05;
-    // Human-height cliff barrier: cannot walk/dash up cliffs steeper than ~49° or taller than 1.65m!
-    const HUMAN_MAX_STEP_UP = 1.65, HUMAN_MAX_SLOPE = 1.15;
+    // Human-height cliff barrier: shallow woodchip pits/lips (<=0.85m) and carved slopes (<=1.65m) are walkable;
+    // sheer cliffs taller than human height (>1.65m) stay blocked until carved down.
+    const HUMAN_MAX_STEP_UP = 1.65, FREE_STEP_H = 0.85, HUMAN_MAX_SLOPE = 1.85;
     function canStepTo(fromX, fromZ, toX, toZ) {
       const curH = getHeightAt(fromX, fromZ);
       const nextH = getHeightAt(toX, toZ);
@@ -3311,10 +3312,10 @@
       if (dist < 1e-5) return true;
       const dh = nextH - curH;
       if (dh > HUMAN_MAX_STEP_UP) return false;
-      if (dh > 0.02 && (dh / dist) > HUMAN_MAX_SLOPE) return false;
+      if (dh > FREE_STEP_H && (dh / dist) > HUMAN_MAX_SLOPE) return false;
       const dirX = (toX - fromX) / dist, dirZ = (toZ - fromZ) / dist;
-      const probeH = getHeightAt(toX + dirX * 0.65, toZ + dirZ * 0.65);
-      if (probeH - curH > HUMAN_MAX_STEP_UP && probeH > nextH + 0.08) return false;
+      const probeH = getHeightAt(toX + dirX * 0.55, toZ + dirZ * 0.55);
+      if (probeH - curH > HUMAN_MAX_STEP_UP && probeH > nextH + 0.12) return false;
       return true;
     }
     function moveWithCliffBarrier(dx, dz, minX, maxX, minZ, maxZ) {
