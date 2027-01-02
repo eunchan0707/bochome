@@ -108,10 +108,10 @@ const BED_CZ: float = -1.375
 const TRUCK_MODEL_LEN: float = 8.7
 const TRUCK_SLOT_MARGIN: float = 2.8
 # Random per-truck dump bed paint: industrial deep construction green (#3b5d3e) or slate gray (#5b6268).
-const BED_GREEN := Color(0.23, 0.36, 0.24)
-const BED_GREEN_TRIM := Color(0.145, 0.23, 0.155)
-const BED_GRAY := Color(0.36, 0.39, 0.41)
-const BED_GRAY_TRIM := Color(0.23, 0.255, 0.275)
+const BED_GREEN := Color(0.18, 0.34, 0.22)
+const BED_GREEN_TRIM := Color(0.145, 0.27, 0.18)
+const BED_GRAY := Color(0.32, 0.35, 0.38)
+const BED_GRAY_TRIM := Color(0.26, 0.285, 0.31)
 # 3D woodchip mound riding on the trough belt (metres): cross width & peak height at 1.0 fill.
 const MOUND_W: float = 1.16
 const MOUND_H: float = 0.44
@@ -370,6 +370,7 @@ var _mat_painted_steel: StandardMaterial3D
 var _mat_painted_blue: StandardMaterial3D
 var _mat_painted_yellow: StandardMaterial3D
 var _mat_painted_dark: StandardMaterial3D
+var _mat_gunmetal: StandardMaterial3D
 var _mat_corrugated: StandardMaterial3D
 var _mat_corrugated_roof: StandardMaterial3D
 var _mat_wood_grain: StandardMaterial3D
@@ -404,6 +405,8 @@ var shuttle_idx_built: int = -99
 var shuttle_yaw: float = 0.0
 var shuttle_feeding: bool = false
 var shuttle_spawned: bool = false
+var shuttle_home := Vector3.ZERO
+var shuttle_home_ready: bool = false
 var _shuttle_target_mi: int = 0
 var _shuttle_drop_target := Vector3.ZERO
 var _terrain_b64: String = ""
@@ -615,12 +618,12 @@ func _unshaded_alpha(color: Color) -> StandardMaterial3D:
 	return m
 
 
-func _pbr_tex(alb_path: String, nrm_path: String, rgh_path: String, sc: Vector3, world: bool, tint: Color, metallic: float, nrm_scale: float, ao_path: String = "") -> StandardMaterial3D:
+func _pbr_tex(alb_path: String, nrm_path: String, rgh_path: String, sc: Vector3, world: bool, tint: Color, metallic: float, nrm_scale: float, ao_path: String = "", rough_mul: float = 1.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = load(alb_path)
 	m.albedo_color = tint
 	m.metallic = metallic
-	m.roughness = 1.0 if rgh_path != "" else 0.85
+	m.roughness = rough_mul if rgh_path != "" else 0.85
 	m.metallic_specular = 0.45
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = world
@@ -646,34 +649,61 @@ func _pbr(alb_path: String, nrm_path: String, rgh_path: String, tri: float, worl
 	return _pbr_tex(alb_path, nrm_path, rgh_path, Vector3(tri, tri, tri), world, tint, metallic, nrm_scale, ao_path)
 
 
+func _painted(tint: Color, metallic: float, rough: float, tri: float, world: bool, nrm_scale: float = 0.55) -> StandardMaterial3D:
+	# Clean, ZERO-RUST industrial painted metal: neutral near-white procedural paint albedo
+	# tinted to the exact target colour, fine-grain roughness multiplier and a very subtle
+	# micro-scratch / orange-peel normal only.
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load(TEX_PAINT_A)
+	m.albedo_color = tint
+	m.metallic = metallic
+	m.roughness = rough
+	m.metallic_specular = 0.5
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = world
+	m.uv1_triplanar_sharpness = 6.0
+	m.uv1_scale = Vector3(tri, tri, tri)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	m.normal_enabled = true
+	m.normal_texture = load(TEX_PAINT_N)
+	m.normal_scale = nrm_scale
+	m.roughness_texture = load(TEX_PAINT_R)
+	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	return m
+
+
 func _init_prop_materials() -> void:
-	# 1) Scratched / weathered bare steel (ambientCG Metal038): shovel blades, hopper rails,
-	#    conveyor steel truss, pulley drums and tool metallic parts.
-	_mat_steel_bare = _pbr_tex(TEX_STEEL_A, TEX_STEEL_N, TEX_STEEL_R, Vector3(0.85, 0.85, 0.85), true, Color(0.66, 0.73, 0.82), 0.86, 1.2)
-	_mat_steel_light = _pbr_tex(TEX_STEEL_A, TEX_STEEL_N, TEX_STEEL_R, Vector3(1.7, 1.7, 1.7), true, Color(1.0, 1.03, 1.08), 0.94, 0.9)
-	# 2) Painted weathered industrial steel (ambientCG PaintedMetal014 grey+rust / PaintedMetal009 yellow+rust):
-	#    factory shutters, hopper walls, conveyor guards, carrier frames, truck trim & cab accents.
-	_mat_painted_steel = _pbr_tex(TEX_PAINT_A, TEX_PAINT_N, TEX_PAINT_R, Vector3(0.55, 0.55, 0.55), true, Color(0.86, 0.9, 0.96), 0.42, 1.25)
-	_mat_painted_blue = _pbr_tex(TEX_PAINT_A, TEX_PAINT_N, TEX_PAINT_R, Vector3(0.55, 0.55, 0.55), true, Color(0.5, 0.66, 0.9), 0.45, 1.25)
-	_mat_painted_yellow = _pbr_tex(TEX_YEL_A, TEX_YEL_N, TEX_YEL_R, Vector3(0.55, 0.55, 0.55), true, Color(0.86, 0.82, 0.72), 0.42, 1.2)
-	_mat_painted_dark = _pbr_tex(TEX_PAINT_A, TEX_PAINT_N, TEX_PAINT_R, Vector3(0.6, 0.6, 0.6), true, Color(0.36, 0.4, 0.46), 0.5, 1.2)
-	# 3) Painted corrugated steel (ambientCG CorrugatedSteel003): factory walls, gate headers & roof.
-	_mat_corrugated = _pbr_tex(TEX_CORR_A, TEX_CORR_N, TEX_CORR_R, Vector3(0.16, 0.16, 0.16), true, Color(0.58, 0.65, 0.7), 0.34, 1.1)
-	_mat_corrugated_roof = _pbr_tex(TEX_CORR_A, TEX_CORR_N, TEX_CORR_R, Vector3(0.14, 0.14, 0.14), true, Color(0.34, 0.39, 0.46), 0.36, 1.15)
+	# 1) Scratched bare steel (ambientCG Metal038, albedo brightened to ~0.76): shovel blades,
+	#    hopper rails, conveyor steel trusses, pulley drums and tool metallic parts. Moderate
+	#    metallic keeps trusses & blades reading as crisp industrial steel, never pure black.
+	_mat_steel_bare = _pbr_tex(TEX_STEEL_A, TEX_STEEL_N, TEX_STEEL_R, Vector3(0.85, 0.85, 0.85), true, Color(0.94, 0.97, 1.02), 0.60, 1.0)
+	_mat_steel_light = _pbr_tex(TEX_STEEL_A, TEX_STEEL_N, TEX_STEEL_R, Vector3(1.7, 1.7, 1.7), true, Color(1.0, 1.03, 1.07), 0.66, 0.9)
+	# 2) Clean zero-rust factory paint (procedural clean paint maps, tinted to the exact colours):
+	#    shutters & hopper accents, conveyor guards, carrier frames, truck cabs & trim.
+	_mat_painted_steel = _painted(Color(0.90, 0.91, 0.92), 0.15, 0.34, 0.55, true)      # industrial white
+	_mat_painted_blue = _painted(Color(0.18, 0.40, 0.66), 0.20, 0.40, 0.55, true)       # industrial blue
+	_mat_painted_yellow = _painted(Color(0.86, 0.68, 0.14), 0.18, 0.42, 0.55, true)     # safety yellow
+	_mat_painted_dark = _painted(Color(0.30, 0.33, 0.36), 0.45, 0.48, 0.60, true)       # dark gunmetal
+	# Hopper body / heavy chassis steel: clean dark industrial gunmetal (0.30, 0.33, 0.36) using the
+	# subtle bare-steel roughness + normal only (Metal038), metallic 0.45, roughness ~0.48.
+	_mat_gunmetal = _pbr_tex(TEX_STEEL_A, TEX_STEEL_N, TEX_STEEL_R, Vector3(0.60, 0.60, 0.60), true, Color(0.39, 0.43, 0.47), 0.45, 0.8, "", 1.31)
+	# 3) Clean light-gray corrugated warehouse panels (procedural corr_steel_*: vertical ribs,
+	#    ZERO dark mottled rust streaks): factory walls, gate headers & roof.
+	_mat_corrugated = _pbr_tex(TEX_CORR_A, TEX_CORR_N, TEX_CORR_R, Vector3(0.30, 0.30, 0.30), true, Color(0.88, 0.90, 0.93), 0.08, 0.55)
+	_mat_corrugated_roof = _pbr_tex(TEX_CORR_A, TEX_CORR_N, TEX_CORR_R, Vector3(0.28, 0.28, 0.28), true, Color(0.58, 0.62, 0.67), 0.10, 0.55)
 	# 4) Real wood grain (ambientCG Wood049): shovel handles, workbench, log stack.
 	_mat_wood_grain = _pbr_tex(TEX_WOOD_A, TEX_WOOD_N, TEX_WOOD_R, Vector3(1.5, 1.5, 1.5), true, Color(1.0, 0.88, 0.74), 0.0, 1.3)
 	_mat_wood_grain_dark = _pbr_tex(TEX_WOOD_A, TEX_WOOD_N, TEX_WOOD_R, Vector3(0.9, 0.9, 0.9), true, Color(0.5, 0.4, 0.33), 0.0, 1.7)
 	_mat_concrete_prop = _pbr_tex("res://textures/concrete_albedo.png", "res://textures/concrete_normal.png", "res://textures/concrete_roughness.png", Vector3(0.4, 0.4, 0.4), true, Color(0.92, 0.94, 0.98), 0.0, 1.2)
 	# --- Viewmodel (object-space triplanar, ~0.12 m tile so real grain/scratches read up close)
-	_vm_mat_steel = _pbr_tex(TEX_STEEL_A, TEX_STEEL_N, TEX_STEEL_R, Vector3(8.0, 8.0, 8.0), false, Color(0.6, 0.67, 0.76), 0.86, 1.25)
-	_vm_mat_steel_light = _pbr_tex(TEX_STEEL_A, TEX_STEEL_N, TEX_STEEL_R, Vector3(10.0, 10.0, 10.0), false, Color(0.98, 1.02, 1.08), 0.94, 0.95)
+	_vm_mat_steel = _pbr_tex(TEX_STEEL_A, TEX_STEEL_N, TEX_STEEL_R, Vector3(8.0, 8.0, 8.0), false, Color(0.72, 0.77, 0.84), 0.60, 1.0)
+	_vm_mat_steel_light = _pbr_tex(TEX_STEEL_A, TEX_STEEL_N, TEX_STEEL_R, Vector3(10.0, 10.0, 10.0), false, Color(1.03, 1.06, 1.10), 0.66, 0.9)
 	_vm_mat_wood = _pbr_tex(TEX_WOOD_A, TEX_WOOD_N, TEX_WOOD_R, Vector3(8.0, 1.9, 8.0), false, Color(1.0, 0.88, 0.72), 0.0, 1.2)
-	_vm_mat_painted_blue = _pbr_tex(TEX_PAINT_A, TEX_PAINT_N, TEX_PAINT_R, Vector3(7.0, 7.0, 7.0), false, Color(0.5, 0.64, 0.88), 0.45, 1.25)
-	_vm_mat_painted_yellow = _pbr_tex(TEX_YEL_A, TEX_YEL_N, TEX_YEL_R, Vector3(7.0, 7.0, 7.0), false, Color(0.9, 0.85, 0.74), 0.42, 1.2)
-	_vm_mat_painted_steel = _pbr_tex(TEX_PAINT_A, TEX_PAINT_N, TEX_PAINT_R, Vector3(7.0, 7.0, 7.0), false, Color(0.72, 0.77, 0.82), 0.45, 1.25)
+	_vm_mat_painted_blue = _painted(Color(0.18, 0.40, 0.66), 0.20, 0.40, 7.0, false)
+	_vm_mat_painted_yellow = _painted(Color(0.86, 0.68, 0.14), 0.18, 0.42, 7.0, false)
+	_vm_mat_painted_steel = _painted(Color(0.90, 0.91, 0.92), 0.15, 0.34, 7.0, false)
 	_vm_mat_tire = _std(Color(0.045, 0.045, 0.05), 0.05, 0.92)
 	_vm_mat_grip = _std(Color(0.08, 0.09, 0.11), 0.0, 0.86)
-
 
 func _woodchip_mat(tri: float, world: bool, nrm_scale: float) -> StandardMaterial3D:
 	# Real photo-scanned CC0 woodchips (ambientCG WoodChips002, 2K PBR, NormalGL) with a
@@ -681,7 +711,7 @@ func _woodchip_mat(tri: float, world: bool, nrm_scale: float) -> StandardMateria
 	# No subsurface scattering / backlight / rim washout — matte dry wood only.
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = _woodchip_albedo
-	m.albedo_color = Color(0.44, 0.42, 0.40)
+	m.albedo_color = Color(0.42, 0.41, 0.40)
 	m.metallic = 0.0
 	m.metallic_specular = 0.30
 	m.roughness = 1.0
@@ -827,11 +857,11 @@ func _setup_environment() -> void:
 	sky.radiance_size = Sky.RADIANCE_SIZE_512
 	env.sky = sky
 	env.background_energy_multiplier = 1.0
-	# Cool industrial slate-blue ambient / shadow tone (kept low so the warm key light carves deep shadows)
+	# Neutral soft cool-white ambient so the warehouse reads as a bright, natural daytime factory
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_sky_contribution = 0.45
-	env.ambient_light_color = Color(0.34, 0.43, 0.60)
-	env.ambient_light_energy = 0.31
+	env.ambient_light_color = Color(0.76, 0.82, 0.90)
+	env.ambient_light_energy = 0.62
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.0
@@ -865,9 +895,9 @@ func _setup_environment() -> void:
 	env.ssr_fade_out = 2.4
 	env.ssr_depth_tolerance = 0.25
 	env.glow_enabled = true
-	env.glow_intensity = 0.28
+	env.glow_intensity = 0.14
 	env.glow_strength = 1.0
-	env.glow_bloom = 0.08
+	env.glow_bloom = 0.04
 	env.glow_hdr_threshold = 1.15
 	# --- 10) Subtle volumetric light shafts near the open shutter doors only (not a milky interior)
 	env.volumetric_fog_enabled = true
@@ -889,9 +919,9 @@ func _setup_environment() -> void:
 	env.fog_sky_affect = 0.0
 	# --- 12) Filmic color grade: adjustments + procedural 3D LUT (neutral highlights, cool shadows)
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.12
-	env.adjustment_saturation = 1.05
-	env.adjustment_brightness = 0.98
+	env.adjustment_contrast = 1.05
+	env.adjustment_saturation = 0.98
+	env.adjustment_brightness = 1.03
 	env.adjustment_color_correction = _build_grade_lut(32)
 	we.environment = env
 	add_child(we)
@@ -913,11 +943,11 @@ func _add_light_shaft(pos: Vector3, target: Vector3, col: Color, energy: float, 
 
 
 func _setup_lights() -> void:
-	# --- 6) Sun — crisp warm late-afternoon key light raking across the open shutters & pile
+	# --- 6) Sun — natural neutral daylight key light raking across the open shutters & pile
 	var sun := DirectionalLight3D.new()
 	sun.name = "SunKeyLight"
-	sun.light_color = Color(1.0, 0.84, 0.64)
-	sun.light_energy = 4.2
+	sun.light_color = Color(1.0, 0.96, 0.90)
+	sun.light_energy = 2.4
 	sun.light_angular_distance = 0.9
 	sun.light_volumetric_fog_energy = 1.35
 	sun.shadow_enabled = true
@@ -934,8 +964,7 @@ func _setup_lights() -> void:
 	add_child(sun)
 	sun.look_at_from_position(Vector3(70.0, 36.0, 64.0), Vector3(0.0, 6.0, 0.0), Vector3.UP)
 
-	# High-bay LED lighting — heavily cut down so the warehouse is NOT evenly washed out;
-	# small pockets of warm/cool down-light now contrast against deep SSAO shadows.
+	# High-bay LED lighting — bright, even daytime factory illumination with soft SSAO grounding.
 	var bay_x: Array = [-56.0, -14.0, 28.0, 60.0, 84.0]
 	var bay_z: Array = [-54.0, -18.0, 16.0, 50.0]
 	for bz in bay_z:
@@ -945,7 +974,7 @@ func _setup_lights() -> void:
 			sl.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 			var is_lane: bool = bx > 52.0
 			sl.light_color = Color(0.86, 0.92, 1.0) if is_lane else Color(1.0, 0.93, 0.84)
-			sl.light_energy = 46.0
+			sl.light_energy = 92.0
 			sl.light_specular = 0.32
 			sl.spot_range = 122.0
 			sl.spot_angle = 78.0
@@ -965,8 +994,8 @@ func _setup_lights() -> void:
 	for lx in [56.8, 71.0, 85.2]:
 		var ol := OmniLight3D.new()
 		ol.position = Vector3(lx, 12.5, DT_Z)
-		ol.light_color = Color(1.0, 0.86, 0.70)
-		ol.light_energy = 2.0
+		ol.light_color = Color(1.0, 0.93, 0.85)
+		ol.light_energy = 2.8
 		ol.omni_range = 28.0
 		ol.omni_attenuation = 1.3
 		ol.light_volumetric_fog_energy = 0.12
@@ -977,8 +1006,8 @@ func _setup_lights() -> void:
 		add_child(ol)
 	var intake_l := OmniLight3D.new()
 	intake_l.position = Vector3(BELT_INTAKE.x - 1.0, 6.0, BELT_INTAKE.z)
-	intake_l.light_color = Color(1.0, 0.88, 0.72)
-	intake_l.light_energy = 1.8
+	intake_l.light_color = Color(1.0, 0.94, 0.86)
+	intake_l.light_energy = 2.4
 	intake_l.omni_range = 20.0
 	intake_l.omni_attenuation = 1.3
 	intake_l.light_volumetric_fog_energy = 0.12
@@ -986,9 +1015,9 @@ func _setup_lights() -> void:
 
 	# --- 10) Subtle volumetric light shafts only at the open roll-up shutter gates
 	# Warm sunlight streaming in through the open south gates
-	_add_light_shaft(Vector3(56.8, 8.4, 75.5), Vector3(50.0, 0.8, 34.0), Color(1.0, 0.89, 0.72), 10.0, 19.0, 16.0, 72.0)
-	_add_light_shaft(Vector3(71.0, 8.4, 75.5), Vector3(64.0, 0.8, 36.0), Color(1.0, 0.89, 0.72), 9.0, 19.0, 15.0, 72.0)
-	_add_light_shaft(Vector3(85.2, 8.4, 75.5), Vector3(78.0, 0.8, 38.0), Color(1.0, 0.88, 0.70), 9.0, 19.0, 15.0, 72.0)
+	_add_light_shaft(Vector3(56.8, 8.4, 75.5), Vector3(50.0, 0.8, 34.0), Color(1.0, 0.94, 0.84), 10.0, 19.0, 16.0, 72.0)
+	_add_light_shaft(Vector3(71.0, 8.4, 75.5), Vector3(64.0, 0.8, 36.0), Color(1.0, 0.94, 0.84), 9.0, 19.0, 15.0, 72.0)
+	_add_light_shaft(Vector3(85.2, 8.4, 75.5), Vector3(78.0, 0.8, 38.0), Color(1.0, 0.93, 0.83), 9.0, 19.0, 15.0, 72.0)
 	# Cool sky-bounce shafts through the north shutters
 	_add_light_shaft(Vector3(56.8, 8.4, -75.5), Vector3(63.0, 0.8, -36.0), Color(0.84, 0.91, 1.0), 6.0, 19.0, 13.0, 72.0)
 	_add_light_shaft(Vector3(71.0, 8.4, -75.5), Vector3(77.0, 0.8, -38.0), Color(0.84, 0.91, 1.0), 5.5, 19.0, 13.0, 72.0)
@@ -1298,9 +1327,9 @@ func _build_props() -> void:
 		_add_box(self, Vector3(4.2, 0.95, 0.65), Vector3(bx, 0.475, 44.0), barrier)
 
 	# --- Orange construction safety cones with white reflective collars
-	var cone_mat: Material = _pbr_tex(TEX_YEL_A, TEX_YEL_N, TEX_YEL_R, Vector3(1.1, 1.1, 1.1), true, Color(1.35, 0.5, 0.14), 0.15, 0.9)
+	var cone_mat: Material = _painted(Color(0.92, 0.30, 0.08), 0.05, 0.40, 1.1, true)   # clean traffic orange
 	var collar_mat := _std(Color(0.92, 0.94, 0.96), 0.0, 0.38)
-	var dark_steel: Material = _mat_steel_bare
+	var dark_steel: Material = _mat_painted_dark
 	var cone_pos: Array = [Vector2(25.8, 14.2), Vector2(25.8, 19.8), Vector2(32.8, 12.8), Vector2(32.8, 20.2), Vector2(51.2, 4.8), Vector2(51.2, 27.2)]
 	for cp in cone_pos:
 		var cn := _node(self, "Cone", Vector3(cp.x, 0.0, cp.y))
@@ -1560,10 +1589,10 @@ func _build_ridge_mesh(length: float, width: float, height: float) -> ArrayMesh:
 
 func _build_hopper_at(nm: String, pos: Vector3, hs: float, hy: float, with_ring: bool) -> Node3D:
 	# Enlarged U-shaped open intake hopper with generous sloped funnel mouth, beefier steel walls,
-	# top rim rails, stiffener ribs and caution stripes — all real CC0 PBR painted metal / bare steel.
+	# top rim rails, stiffener ribs and caution stripes — clean gunmetal body, safety-yellow accents.
 	var hopper := _node(self, nm, pos)
 	hopper.scale = Vector3(hs, hy, hs)
-	var hopper_mat: Material = _mat_painted_yellow
+	var hopper_mat: Material = _mat_gunmetal
 	var slat: Material = _mat_steel_bare
 	var dark: Material = _mat_painted_dark
 	var rim_steel: Material = _mat_steel_light
@@ -1616,30 +1645,30 @@ func _init_truck_materials() -> void:
 	_truck_beacon_mat = _truck_mats["beacon"]
 	_truck_mats["glass"] = _std(Color(0.028, 0.05, 0.08), 0.55, 0.07)
 	_truck_mats["seal"] = _std(Color(0.022, 0.022, 0.025), 0.0, 0.86)
-	# Painted weathered industrial steel (ambientCG PaintedMetal014 albedo+NormalGL+roughness, object-space
-	# triplanar so it rides with each truck): dump bed paint, chassis, cab accents and trim.
-	_truck_mats["bed_dark"] = _pbr_tex(TEX_PAINT_A, TEX_PAINT_N, TEX_PAINT_R, Vector3(0.7, 0.7, 0.7), false, Color(0.3, 0.34, 0.42), 0.48, 1.15)
-	# Random per-truck dump bed paint: industrial deep construction green (#3b5d3e) or slate gray (#5b6268).
-	_truck_mats["bed_green"] = _pbr_tex(TEX_PAINT_A, TEX_PAINT_N, TEX_PAINT_R, Vector3(0.55, 0.55, 0.55), false, BED_GREEN * 2.25, 0.4, 1.2)
-	_truck_mats["bed_green_trim"] = _pbr_tex(TEX_PAINT_A, TEX_PAINT_N, TEX_PAINT_R, Vector3(0.7, 0.7, 0.7), false, BED_GREEN_TRIM * 2.25, 0.42, 1.2)
-	_truck_mats["bed_gray"] = _pbr_tex(TEX_PAINT_A, TEX_PAINT_N, TEX_PAINT_R, Vector3(0.55, 0.55, 0.55), false, BED_GRAY * 2.25, 0.42, 1.2)
-	_truck_mats["bed_gray_trim"] = _pbr_tex(TEX_PAINT_A, TEX_PAINT_N, TEX_PAINT_R, Vector3(0.7, 0.7, 0.7), false, BED_GRAY_TRIM * 2.25, 0.45, 1.2)
-	_truck_mats["chassis"] = _pbr_tex(TEX_PAINT_A, TEX_PAINT_N, TEX_PAINT_R, Vector3(0.8, 0.8, 0.8), false, Color(0.2, 0.23, 0.29), 0.5, 1.2)
+	# Clean zero-rust factory paint (procedural clean paint maps, object-space triplanar so it rides
+	# with each truck): dump bed paint, chassis, cab accents and trim. No blood-like rust splotches.
+	_truck_mats["bed_dark"] = _painted(Color(0.16, 0.19, 0.23), 0.30, 0.50, 0.7, false)
+	# Random per-truck dump bed paint: clean deep forest green or clean industrial slate gray.
+	_truck_mats["bed_green"] = _painted(BED_GREEN, 0.25, 0.48, 0.55, false)
+	_truck_mats["bed_green_trim"] = _painted(BED_GREEN_TRIM, 0.25, 0.48, 0.7, false)
+	_truck_mats["bed_gray"] = _painted(BED_GRAY, 0.25, 0.48, 0.55, false)
+	_truck_mats["bed_gray_trim"] = _painted(BED_GRAY_TRIM, 0.25, 0.48, 0.7, false)
+	_truck_mats["chassis"] = _painted(Color(0.13, 0.15, 0.175), 0.30, 0.50, 0.8, false)
 	_truck_mats["black"] = _std(Color(0.042, 0.045, 0.05), 0.05, 0.72)
 	_truck_mats["tire"] = _std(Color(0.03, 0.031, 0.034), 0.0, 0.93)
-	_truck_mats["rim"] = _pbr_tex(TEX_STEEL_A, TEX_STEEL_N, TEX_STEEL_R, Vector3(1.5, 1.5, 1.5), false, Color(1.15, 1.19, 1.24), 0.9, 0.9)
-	_truck_mats["hub"] = _pbr_tex(TEX_STEEL_A, TEX_STEEL_N, TEX_STEEL_R, Vector3(1.5, 1.5, 1.5), false, Color(0.62, 0.66, 0.72), 0.86, 0.9)
-	_truck_mats["chrome"] = _pbr_tex(TEX_STEEL_A, TEX_STEEL_N, TEX_STEEL_R, Vector3(1.8, 1.8, 1.8), false, Color(1.3, 1.34, 1.4), 0.95, 0.8)
-	_truck_mats["alu"] = _pbr_tex(TEX_STEEL_A, TEX_STEEL_N, TEX_STEEL_R, Vector3(1.4, 1.4, 1.4), false, Color(1.02, 1.06, 1.1), 0.88, 0.9)
+	_truck_mats["rim"] = _pbr_tex(TEX_STEEL_A, TEX_STEEL_N, TEX_STEEL_R, Vector3(1.5, 1.5, 1.5), false, Color(0.98, 1.0, 1.03), 0.70, 0.9)
+	_truck_mats["hub"] = _pbr_tex(TEX_STEEL_A, TEX_STEEL_N, TEX_STEEL_R, Vector3(1.5, 1.5, 1.5), false, Color(0.86, 0.89, 0.93), 0.65, 0.9)
+	_truck_mats["chrome"] = _pbr_tex(TEX_STEEL_A, TEX_STEEL_N, TEX_STEEL_R, Vector3(1.8, 1.8, 1.8), false, Color(1.12, 1.15, 1.20), 0.90, 0.8)
+	_truck_mats["alu"] = _pbr_tex(TEX_STEEL_A, TEX_STEEL_N, TEX_STEEL_R, Vector3(1.4, 1.4, 1.4), false, Color(1.0, 1.03, 1.07), 0.72, 0.9)
 	_truck_mats["plate"] = _std(Color(0.90, 0.90, 0.86), 0.1, 0.58)
 	_truck_mats["lamp_white"] = _emissive(Color(1.0, 0.97, 0.9), Color(1.0, 0.95, 0.85), 1.8)
 	_truck_mats["lamp_amber"] = _emissive(Color(1.0, 0.55, 0.08), Color(1.0, 0.48, 0.05), 1.5)
 	_truck_mats["lamp_red"] = _emissive(Color(0.85, 0.08, 0.06), Color(1.0, 0.08, 0.05), 1.4)
-	# Cab paints: weathered painted steel tinted to each truck tier colour (white / metallic silver / industrial blue / deep navy)
-	_truck_mats["paint_0"] = _pbr_tex(TEX_PAINT_A, TEX_PAINT_N, TEX_PAINT_R, Vector3(0.5, 0.5, 0.5), false, Color(2.3, 2.32, 2.36), 0.45, 1.1)
-	_truck_mats["paint_1"] = _pbr_tex(TEX_PAINT_A, TEX_PAINT_N, TEX_PAINT_R, Vector3(0.5, 0.5, 0.5), false, Color(1.95, 2.02, 2.12), 0.52, 1.1)
-	_truck_mats["paint_2"] = _pbr_tex(TEX_PAINT_A, TEX_PAINT_N, TEX_PAINT_R, Vector3(0.5, 0.5, 0.5), false, Color(0.3, 0.72, 1.2), 0.46, 1.1)
-	_truck_mats["paint_3"] = _pbr_tex(TEX_PAINT_A, TEX_PAINT_N, TEX_PAINT_R, Vector3(0.5, 0.5, 0.5), false, Color(0.22, 0.46, 0.92), 0.46, 1.1)
+	# Cab paints: clean factory paint per truck tier (industrial white / metallic silver / industrial blue / deep navy)
+	_truck_mats["paint_0"] = _painted(Color(0.90, 0.91, 0.92), 0.15, 0.34, 0.5, false)   # crisp industrial white
+	_truck_mats["paint_1"] = _painted(Color(0.74, 0.77, 0.81), 0.35, 0.34, 0.5, false)   # metallic silver
+	_truck_mats["paint_2"] = _painted(Color(0.16, 0.38, 0.62), 0.22, 0.36, 0.5, false)   # industrial blue
+	_truck_mats["paint_3"] = _painted(Color(0.10, 0.22, 0.44), 0.25, 0.34, 0.5, false)   # deep navy
 	_truck_mats["chip"] = _woodchip_mat(0.34, false, 1.75)
 	_chip_mat_a = _woodchip_mat(0.46, false, 1.75)
 	_chip_mat_b = _woodchip_mat(0.46, false, 1.75)
@@ -2504,11 +2533,11 @@ func _setup_vm() -> void:
 	var vm_we := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_CLEAR_COLOR
-	# Gritty industrial viewmodel lighting matching the warehouse: low cool ambient (~0.35),
-	# warm angled key light + cool fill/rim (no more washed-out toy look).
+	# Bright clean viewmodel lighting matching the daytime warehouse: neutral soft ambient,
+	# toned-down neutral key light + cool fill/rim so the shovel matches the factory naturally.
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.40, 0.50, 0.68)
-	env.ambient_light_energy = 0.35
+	env.ambient_light_color = Color(0.76, 0.82, 0.90)
+	env.ambient_light_energy = 0.62
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.0
 	env.tonemap_white = 6.0
@@ -2527,8 +2556,8 @@ func _setup_vm() -> void:
 	vm_root.add_child(vm_cam)
 	var key := DirectionalLight3D.new()
 	key.name = "VMKeyLight"
-	key.light_color = Color(1.0, 0.82, 0.60)
-	key.light_energy = 2.6
+	key.light_color = Color(1.0, 0.95, 0.88)
+	key.light_energy = 1.6
 	key.rotation_degrees = Vector3(-38.0, 32.0, 0.0)
 	vm_root.add_child(key)
 	var fill := DirectionalLight3D.new()
@@ -2586,7 +2615,7 @@ func _build_tool_model(w_idx: int) -> Node3D:
 	if w_idx == 2:
 		body_mat = _vm_mat_painted_blue
 	elif w_idx == 1:
-		body_mat = _pbr_tex(TEX_YEL_A, TEX_YEL_N, TEX_YEL_R, Vector3(7.0, 7.0, 7.0), false, Color(1.35, 0.68, 0.2), 0.42, 1.2)
+		body_mat = _vm_mat_painted_yellow
 	if w_idx == 0:
 		_add_cyl(g, 0.028, 0.03, 0.8, 10, Vector3(0.0, 0.0, 0.04), wood, Vector3(PI * 0.5, 0.0, 0.0))
 		_add_cyl(g, 0.034, 0.03, 0.16, 10, Vector3(0.0, 0.0, -0.34), dark_metal, Vector3(PI * 0.5, 0.0, 0.0))
@@ -2655,11 +2684,11 @@ func _build_container_model(c_idx: int) -> Node3D:
 	var tire: Material = _vm_mat_tire
 	var grip: Material = _vm_mat_grip
 	if c_idx == 0:
-		# orange painted construction bucket (left hand) — weathered painted metal PBR
-		var bucket_mat: Material = _pbr_tex(TEX_YEL_A, TEX_YEL_N, TEX_YEL_R, Vector3(7.0, 7.0, 7.0), false, Color(1.45, 0.58, 0.14), 0.22, 1.15)
+		# clean orange painted construction bucket (left hand) — zero-rust painted metal
+		var bucket_mat: Material = _painted(Color(0.90, 0.36, 0.08), 0.08, 0.40, 7.0, false)
 		_add_cyl(g, 0.19, 0.145, 0.32, 22, Vector3.ZERO, bucket_mat)
 		_add_torus(g, 0.175, 0.205, Vector3(0.0, 0.155, 0.0), bucket_mat, Vector3.ZERO, 24, 8)
-		_add_torus(g, 0.16, 0.18, Vector3(0.0, 0.06, 0.0), _pbr_tex(TEX_YEL_A, TEX_YEL_N, TEX_YEL_R, Vector3(7.0, 7.0, 7.0), false, Color(1.1, 0.42, 0.1), 0.2, 1.15), Vector3.ZERO, 22, 6)
+		_add_torus(g, 0.16, 0.18, Vector3(0.0, 0.06, 0.0), _painted(Color(0.76, 0.29, 0.06), 0.08, 0.42, 7.0, false), Vector3.ZERO, 22, 6)
 		_add_torus(g, 0.18, 0.2, Vector3(0.0, 0.15, 0.0), chrome, Vector3(0.55, 0.0, 0.0), 20, 6)
 		vm_fill_mesh = _add_cyl(g, 0.172, 0.138, 0.28, 20, Vector3(0.0, -0.14, 0.0), fill_mat)
 		vm_fill_base_y = -0.14
@@ -2668,7 +2697,7 @@ func _build_container_model(c_idx: int) -> Node3D:
 	elif c_idx == 1:
 		# first-person pushed wheelbarrow (hollow painted-steel tray, front tire, wooden handles)
 		var tray_mat: Material = _vm_mat_painted_blue
-		var inner_mat: Material = _pbr_tex(TEX_PAINT_A, TEX_PAINT_N, TEX_PAINT_R, Vector3(7.0, 7.0, 7.0), false, Color(0.3, 0.44, 0.68), 0.45, 1.25)
+		var inner_mat: Material = _painted(Color(0.18, 0.34, 0.55), 0.20, 0.42, 7.0, false)
 		var wood_mat: Material = _vm_mat_wood
 		var tray := _node(g, "Tray")
 		_add_box(tray, Vector3(0.56, 0.02, 0.68), Vector3(0.0, -0.12, 0.0), inner_mat)
@@ -2750,6 +2779,7 @@ func _rebuild_shuttle_entity() -> void:
 	shuttle_beacon = null
 	shuttle_idx_built = container_idx
 	shuttle_spawned = false
+	shuttle_home_ready = false
 	if container_idx < 2:
 		shuttle_node.visible = false
 		return
@@ -2759,7 +2789,7 @@ func _rebuild_shuttle_entity() -> void:
 	body.scale = Vector3(sc, sc, sc)
 	# Real CC0 PBR materials: painted weathered yellow/steel frame, scratched bare steel, rubber tires
 	var frame_m: Material = _mat_painted_yellow if not is_cart else _mat_painted_dark
-	var tray_m: Material = _mat_painted_yellow if not is_cart else _pbr_tex(TEX_YEL_A, TEX_YEL_N, TEX_YEL_R, Vector3(2.6, 2.6, 2.6), false, Color(1.25, 0.66, 0.24), 0.42, 1.2)
+	var tray_m: Material = _mat_painted_yellow if not is_cart else _painted(Color(0.20, 0.42, 0.68), 0.20, 0.40, 2.6, false)
 	var inner_m: Material = _mat_painted_dark
 	var steel_m: Material = _mat_steel_bare
 	var tire_m: Material = _vm_mat_tire
@@ -2925,7 +2955,8 @@ func _mover_toward(node: Node3D, target: Vector3, speed: float, dt: float, stop_
 	node.position = p
 	if dt > 0.0 and d > 0.05:
 		var want_yaw: float = atan2(dx, dz)
-		shuttle_yaw = lerp_angle(shuttle_yaw, want_yaw, 1.0 - exp(-7.0 * dt))
+		# slow, gentle rail-like steering (was 7.0 — snapped around and looked erratic)
+		shuttle_yaw = lerp_angle(shuttle_yaw, want_yaw, 1.0 - exp(-2.2 * dt))
 		node.rotation.y = shuttle_yaw
 	for wg in shuttle_wheels:
 		var wn: Node3D = wg
@@ -2959,17 +2990,35 @@ func _update_shuttle(dt: float) -> void:
 	var right: Vector3 = Vector3(cos(yaw), 0.0, -sin(yaw))
 	var side: Vector3 = player_pos + right * 2.6 - fwd * 1.1
 	if shuttle_state == "parked":
-		if not shuttle_spawned:
+		if not shuttle_spawned or not shuttle_home_ready:
+			# Park once at a fixed calm waiting spot beside the player (never chases every step).
 			shuttle_spawned = true
+			shuttle_home_ready = true
+			shuttle_home = Vector3(side.x, _shuttle_ground_y(side.x, side.z), side.z)
 			shuttle_yaw = yaw
 			shuttle_node.rotation.y = yaw
-			shuttle_node.position = Vector3(side.x, _shuttle_ground_y(side.x, side.z), side.z)
+			shuttle_node.position = shuttle_home
 		else:
-			_mover_toward(shuttle_node, side, 5.5, dt, 0.55)
+			# Only when the player has wandered far away (> 9 m) does the waiting spot drift
+			# slowly toward the current side position — a calm, predictable home base.
+			var home_flat := Vector2(shuttle_home.x, shuttle_home.z)
+			var want_flat := Vector2(side.x, side.z)
+			if home_flat.distance_to(want_flat) > 9.0:
+				var drift: Vector2 = home_flat.move_toward(want_flat, 1.6 * dt)
+				shuttle_home = Vector3(drift.x, _shuttle_ground_y(drift.x, drift.y), drift.y)
+			var node_flat := Vector2(shuttle_node.position.x, shuttle_node.position.z)
+			if node_flat.distance_to(Vector2(shuttle_home.x, shuttle_home.z)) > 0.30:
+				# calm slow roll back to the waiting spot (40% slower than before)
+				_mover_toward(shuttle_node, shuttle_home, 3.2, dt, 0.28)
+			else:
+				var pk: Vector3 = shuttle_node.position
+				pk.y += (_shuttle_ground_y(pk.x, pk.z) - pk.y) * (1.0 - exp(-6.0 * dt))
+				shuttle_node.position = pk
 		if carried >= cap - 0.01 and carried > 0.0:
 			_launch_shuttle()
 	elif shuttle_state == "to_hopper":
-		var arrived_t: bool = _mover_toward(shuttle_node, _shuttle_drop_target, 7.6, dt, 0.35)
+		# gentle straight run to the nearest open hopper's drop spot (7.6 -> 4.5 m/s)
+		var arrived_t: bool = _mover_toward(shuttle_node, _shuttle_drop_target, 4.5, dt, 0.35)
 		if arrived_t:
 			shuttle_state = "dumping"
 			shuttle_dump_t = 0.0
@@ -2979,9 +3028,10 @@ func _update_shuttle(dt: float) -> void:
 		var dxh: float = hp2.x - shuttle_node.position.x
 		var dzh: float = hp2.z - shuttle_node.position.z
 		if dxh * dxh + dzh * dzh > 0.01:
-			shuttle_yaw = lerp_angle(shuttle_yaw, atan2(dxh, dzh), 1.0 - exp(-8.0 * dt))
+			# slow gentle turn toward the hopper instead of snapping around
+			shuttle_yaw = lerp_angle(shuttle_yaw, atan2(dxh, dzh), 1.0 - exp(-2.2 * dt))
 			shuttle_node.rotation.y = shuttle_yaw
-		shuttle_dump_t = minf(1.0, shuttle_dump_t + dt * 0.85)
+		shuttle_dump_t = minf(1.0, shuttle_dump_t + dt * 0.65)
 		if shuttle_bed != null:
 			var tip: float = clampf((shuttle_dump_t - 0.16) / 0.38, 0.0, 1.0)
 			shuttle_bed.rotation.x = sin(tip * PI * 0.5) * 1.0
@@ -3002,8 +3052,9 @@ func _update_shuttle(dt: float) -> void:
 			shuttle_state = "returning"
 			shuttle_feeding = false
 	elif shuttle_state == "returning":
-		_mover_toward(shuttle_node, side, 8.0, dt, 0.35)
-		if Vector2(side.x - shuttle_node.position.x, side.z - shuttle_node.position.z).length() < 1.25:
+		# calmly rolls straight back to its fixed waiting spot (8.0 -> 4.6 m/s)
+		var arrived_r: bool = _mover_toward(shuttle_node, shuttle_home, 4.6, dt, 0.35)
+		if arrived_r:
 			shuttle_state = "parked"
 	# woodchip load mound on the tipping bed follows the active load
 	if shuttle_load_mesh != null:

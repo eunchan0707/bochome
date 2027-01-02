@@ -3,13 +3,39 @@
 웹판(`www/beach-500-3d/index.html`, 버전 `20270102-1434`, 커밋 `32a4244`)을 Godot 4.3
 `Forward+`로 1:1 이식한 스팀용 프로젝트입니다.
 
+## 2027-01-02 녹(피) 제거·공장 밝기 복구·셔틀 동선 진정 (사용자 PC 스크린샷 픽스)
+
+사용자가 실제 PC 화면 사진 2장(`21597`, `21598`)으로 지적한 4가지를 고쳤습니다.
+
+1. **붉은 녹 = 피/좀비 얼룩 제거 (ZERO-RUST 깨끗한 공업용 도장 금속)**
+   - 기존 ambientCG `PaintedMetal014`(회색+거대한 적갈색 녹 반점)·`PaintedMetal009`(노랑의 절반이 녹) 스캔을 버리고, `tools/gen_clean_metal.py`가 만드는 **깨끗한 절차 도장 텍스처**(`painted_steel_*`·`painted_yellow_*`: 중립 흰색 베이스, 미세 입자 러프니스, 아주 옅은 마이크로 스크래치 노멀만 — 알베도에 빨강/갈색/주황 0%)로 교체. 재질은 `_painted(tint, metallic, rough, scale, world)` 헬퍼로 색을 정확히 지정합니다.
+   - 트럭 캡: 깨끗한 **인더스트리얼 화이트** `Color(0.90, 0.91, 0.92)` · metallic 0.15 · roughness 0.34 (실버/블루/네이비 티어도 같은 깨끗한 도장).
+   - 트럭 적재함: 깨끗한 **딥 포레스트 그린** `Color(0.18, 0.34, 0.22)` 또는 **슬레이트 그레이** `Color(0.32, 0.35, 0.38)` · metallic 0.25 · roughness 0.48 (검게 뭉개지지 않음).
+   - 셔터·호퍼 위험 스트라이프·컨베이어 세이프티 옐로·스쿱/삽 노란 몸체·캐리어 프레임: 깨끗한 **세이프티 옐로** `Color(0.86, 0.68, 0.14)` · metallic 0.18 · roughness 0.42.
+   - 라바콘: 깨끗한 **트래픽 오렌지** `Color(0.92, 0.30, 0.08)` · metallic 0.05 · roughness 0.40. 왼손 양동이도 같은 오렌지.
+   - 호퍼 몸체: 깨끗한 **다크 건메탈** `Color(0.30, 0.33, 0.36)` · metallic 0.45 · roughness 0.48 (`_mat_gunmetal`, Metal038 러프니스·노멀만 사용).
+   - 창고 벽: `CorrugatedSteel003`의 검푸른 반점을 버리고 `corr_steel_*`를 **깨끗한 연회색 골판지 패널**(수직 골 14개·옅은 이음매, 알베도 평균 0.84)로 재생성, 스케일 0.30·틴트 (0.88, 0.90, 0.93)·metallic 0.08. 지붕은 (0.58, 0.62, 0.67).
+   - `steel_bare_albedo.png`(Metal038)는 평균 0.38 → **0.76**으로 밝혀 컨베이어 트러스·롤러·삽 날이 검정이 아닌 또렷한 강철로 보이게 하고 metallic을 0.86~0.94 → **0.60~0.66**으로 낮춤.
+2. **네온 치토스 오렌지 우드칩 산 → 자연 주광**
+   - `SunKeyLight` 색 (1.0, 0.84, 0.64)·에너지 4.2 → **`Color(1.0, 0.96, 0.90)` · 에너지 2.4**.
+   - 우드칩 알베도 틴트 (0.44, 0.42, 0.40) → (0.42, 0.41, 0.40)으로 살짝 덜 붉게(자연 호두·탄색 유지).
+3. **어두운 창고·검게 뭉갠 적재함/트러스 복구**
+   - 앰비언트 (0.34, 0.43, 0.60) @ 0.31 → **`Color(0.76, 0.82, 0.90)` @ 0.62**.
+   - 하이베이 스포트 46 → **92**(20개), 베이 옴니 2.0 → **2.8**(3개, 색 (1.0, 0.93, 0.85)), 입구 옴니 1.8 → **2.4**.
+   - 그레이드 contrast 1.12 → **1.05**, saturation 1.05 → **0.98**, brightness 0.98 → **1.03**, 글로우 `intensity 0.14 · bloom 0.04`, ACES 유지.
+   - 뷰모델: 앰비언트 (0.76, 0.82, 0.90) @ 0.62, 키 라이트 (1.0, 0.82, 0.60) @ 2.6 → **`Color(1.0, 0.95, 0.88)` @ 1.6**.
+4. **자율 셔틀 캐리어 동선 진정**
+   - 플레이어 발걸음마다 따라다니던 `side` 추적 제거 → **고정 대기 지점 `shuttle_home`**에 정차. 플레이어가 9 m 넘게 멀어질 때만 대기 지점이 **1.6 m/s**로 천천히 따라옴.
+   - 주행 속도 약 40% 감소: 호퍼행 7.6 → **4.5 m/s**, 복귀 8.0 → **4.6 m/s**, 대기 지점 이동 5.5 → **3.2 m/s**. 조향 `lerp_angle` 7.0 → **2.2**, 덤프 중 회전 8.0 → 2.2, 적재함 기울기 속도 0.85 → 0.65 — 직선 레일처럼 천천히 달려 호퍼에 붓고 곧장 대기 지점으로 복귀.
+5. **검증** — `python3 tools/check_gdscript.py` OK(6763줄·216함수·263변수), `gdparse` 통과, Godot 4.3.0 headless `--import` 오류 0, 스크립트 테스트 **40/40 PASS**(텍스처 픽셀 rust 0%·재질 색/금속/거칠기·조명 26개 스포트/옴니·뷰모델 조명·셔틀 고정 대기/원거리 완만 드리프트/4.5·4.6 m/s/부드러운 조향), 200프레임 라이브 루프 스크립트 오류 0.
+
+
 ## 2027-01-02 최종 실사 통합 업그레이드 (9항목)
 
 1. **모든 소품·벽면에 실제 CC0 PBR 텍스처 적용** — ambientCG 1K JPG를 PNG(알베도 1024 RGB · NormalGL 1024 RGB · 러프니스 512 L)로 변환해 추가:
    - **긁힌 노출 강철** `steel_bare_*` — ambientCG **Metal038** (https://ambientcg.com/view?id=Metal038, CC0 1.0): 삽 날·호퍼 레일·컨베이어 강철 트러스/채널·아이들러 롤러·풀리 드럼·공구 금속부.
-   - **도장 벗겨진 산업용 강철(회청+녹)** `painted_steel_*` — ambientCG **PaintedMetal014** (https://ambientcg.com/view?id=PaintedMetal014, CC0 1.0): 셔터·호퍼 외벽·컨베이어 가드·덤프트럭 적재함/섀시/캡 도색·트럭 트림·툴박스·캐리어 프레임.
-   - **도장 벗겨진 산업용 노랑 강철(+녹)** `painted_yellow_*` — ambientCG **PaintedMetal009** (https://ambientcg.com/view?id=PaintedMetal009, CC0 1.0): 호퍼 벽·위험 스트라이프·컨베이어 세이프티 옐로·자재 박스·셔틀 캐리어·노란 공구 본체.
-   - **도장 골판지 강철** `corr_steel_*` — ambientCG **CorrugatedSteel003** (https://ambientcg.com/view?id=CorrugatedSteel003, CC0 1.0): 창고 상부 벽·게이트 헤더·지붕.
+   - **깨끗한 도장 금속** `painted_steel_*`·`painted_yellow_*` — `tools/gen_clean_metal.py`의 절차 텍스처(중립 흰색 베이스, 녹 0%): 트럭 캡·적재함/섀시/트림·셔터·호퍼 액센트·컨베이어 가드·툴박스·캐리어 프레임·스쿱/양동이. (이전 `PaintedMetal014`/`PaintedMetal009` 스캔은 붉은 녹이 피 얼룩처럼 보여 교체됨.)
+   - **깨끗한 골판지 패널** `corr_steel_*` — `tools/gen_clean_metal.py`의 절차 텍스처(연회색 수직 골 14개): 창고 상부 벽·게이트 헤더·지붕. (이전 `CorrugatedSteel003`은 검푸른 반점 때문에 교체됨.)
    - **실제 나뭇결** `wood_grain_*` — ambientCG **Wood049** (https://ambientcg.com/view?id=Wood049, CC0 1.0): 막삽/각삽/스쿠프 자루, 작업대, 통나무 더미.
    - 1인칭 뷰모델(SubViewport)은 오브젝트 스페이스 삼면투영(`_vm_mat_*`)으로 같은 CC0 맵을 작은 타일(≈0.12 m)로 적용해 클로즈업에서도 진짜 강철 긁힘·나뭇결이 보입니다.
    - 뷰모델 조명을 공장 톤에 맞춤: `ambient_light_energy` 1.15 → **0.35**(쿨 슬레이트), 따뜻한 키 라이트(1.0, 0.82, 0.60 / 2.6) + 쿨 필(0.52, 0.66, 0.95 / 0.65) + 림 라이트 추가, `tonemap_exposure` 1.1 → 1.0.
@@ -41,8 +67,8 @@
 - `scenes/Main.tscn` → `scripts/Main.gd` (단일 진입 스크립트, 전부 코드로 월드·UI·효과 생성)
 - `scripts/motion_blur.gdshader` — 이동 속도·시점 회전·돌진·파기 스윙에 반응하는 화면공간 모션 블러 (`CanvasLayer 1`, HUD는 레이어 2라 선명)
 - `textures/` — PBR 텍스처 2K/1K 세트
-  - **실사 사진 스캔(CC0)**: `woodchip_albedo/normal/roughness/ao.png` (ambientCG **WoodChips002**, https://ambientcg.com/view?id=WoodChips002, CC0 1.0), `concrete_albedo/normal/roughness/ao.png` (ambientCG **Concrete031**, https://ambientcg.com/view?id=Concrete031, CC0 1.0), `steel_bare_*` (**Metal038**), `painted_steel_*` (**PaintedMetal014**), `painted_yellow_*` (**PaintedMetal009**), `corr_steel_*` (**CorrugatedSteel003**), `wood_grain_*` (**Wood049**) — 모두 ambientCG CC0 1.0, 1K JPG→PNG(알베도·NormalGL 1024 RGB, 러프니스 512 L). 노멀 맵은 OpenGL(NormalGL, Y+) 규격이며 러프니스·AO는 L8 그레이스케일입니다.
-  - **절차 생성**: `asphalt_*` 1024, `corrugated_*` 512, `belt_*` 512, `gravel_albedo.png` 512, `sky_airy.jpg`, `site-sky.jpg`
+  - **실사 사진 스캔(CC0)**: `woodchip_albedo/normal/roughness/ao.png` (ambientCG **WoodChips002**, https://ambientcg.com/view?id=WoodChips002, CC0 1.0), `concrete_albedo/normal/roughness/ao.png` (ambientCG **Concrete031**, https://ambientcg.com/view?id=Concrete031, CC0 1.0), `steel_bare_*` (**Metal038**, 알베도만 평균 0.76으로 밝힘), `wood_grain_*` (**Wood049**) — ambientCG CC0 1.0, 1K JPG→PNG(알베도·NormalGL 1024 RGB, 러프니스 512 L). 노멀 맵은 OpenGL(NormalGL, Y+) 규격이며 러프니스·AO는 L8 그레이스케일입니다.
+  - **절차 생성**: `painted_steel_*`·`painted_yellow_*`·`corr_steel_*` 1024(`tools/gen_clean_metal.py`), `asphalt_*` 1024, `corrugated_*` 512, `belt_*` 512, `gravel_albedo.png` 512, `sky_airy.jpg`, `site-sky.jpg`
 - `tools/gen_textures.py` — 절차 텍스처 생성기. 2027-01-02부터 `woodchip_*`·`concrete_*`는 실사 스캔으로 교체돼 기본 실행에서 **덮어쓰지 않습니다**(`--procedural-wood-concrete` 옵션을 줄 때만 재생성).
 - `tools/check_gdscript.py` — 엔진 없이 돌리는 정적 검증기 (탭 들여쓰기, 괄호 균형, `res://` 경로, Godot 3 문법, 헬퍼 참조)
 - `export_presets.cfg` — Windows Desktop 프리셋 (`build/OneBillionWoodchips.exe`, `embed_pck=true`)
