@@ -93,10 +93,21 @@ const SLUMP_INTERVAL: float = 0.125
 const HUMAN_MAX_STEP_UP: float = 1.65
 const FREE_STEP_H: float = 0.85
 const HUMAN_MAX_SLOPE: float = 1.85
-const BED_W: float = 4.2
-const BED_L: float = 9.4
-const BED_H: float = 2.6
-const BED_BASE_Y: float = 1.75
+# Korean cab-over dump truck (Hyundai Mighty / Mega / Pavise style) bed interior, measured on the
+# procedural model built in _build_korean_truck() at scale 1.0 (25t: 8.4 m long, 2.5 m wide).
+# The dynamic woodchip load + leveler bar are aligned to these numbers.
+const BED_W: float = 2.28
+const BED_L: float = 5.35
+const BED_H: float = 1.35
+const BED_BASE_Y: float = 1.38
+const BED_CZ: float = -1.375
+const TRUCK_MODEL_LEN: float = 8.4
+const TRUCK_PAINTS := [
+	Color(0.90, 0.91, 0.92),   # 1t  — white Porter-style
+	Color(0.78, 0.81, 0.85),   # 5t  — metallic silver Mighty-style
+	Color(0.10, 0.24, 0.42),   # 15t — industrial blue dump
+	Color(0.07, 0.15, 0.30),   # 25t — deep navy heavy dump
+]
 const MAX_BELT_SEGS: int = 8
 const SAVE_PATH: String = "user://save.json"
 
@@ -147,6 +158,7 @@ var _terrain_mat: StandardMaterial3D
 var _woodchip_albedo: Texture2D
 var _woodchip_normal: Texture2D
 var _woodchip_rough: Texture2D
+var _woodchip_ao: Texture2D
 var _terrain_dirty: bool = false
 var _terrain_save_timer: float = 0.0
 var _meta_save_timer: float = 0.0
@@ -193,6 +205,7 @@ var _belt_pool: Array = []
 var lanes: Array = []
 var departing_trucks: Array = []
 var _truck_mats: Dictionary = {}
+var _truck_beacon_mat: StandardMaterial3D
 
 # clip / coins / crates / projectiles / particles
 var nail_node: Node3D
@@ -295,6 +308,7 @@ var _audio_next: int = 0
 # misc
 var _box_mesh_cache: Dictionary = {}
 var _cyl_mesh_cache: Dictionary = {}
+var _torus_mesh_cache: Dictionary = {}
 var _white_tex: ImageTexture
 
 # world materials / runtime accumulators
@@ -320,7 +334,6 @@ var _crosshair_hit_prev: bool = false
 var _blob_tex: GradientTexture2D
 var _soft_dot_tex: GradientTexture2D
 var _blob_mats: Dictionary = {}
-var _puddle_mat: StandardMaterial3D
 var _refl_probe: ReflectionProbe
 var _gpu_motes: GPUParticles3D
 var _gpu_dig_pool: Array = []
@@ -509,7 +522,7 @@ func _unshaded_alpha(color: Color) -> StandardMaterial3D:
 	return m
 
 
-func _pbr(alb_path: String, nrm_path: String, rgh_path: String, tri: float, world: bool, tint: Color, metallic: float, nrm_scale: float) -> StandardMaterial3D:
+func _pbr(alb_path: String, nrm_path: String, rgh_path: String, tri: float, world: bool, tint: Color, metallic: float, nrm_scale: float, ao_path: String = "") -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = load(alb_path)
 	m.albedo_color = tint
@@ -528,15 +541,23 @@ func _pbr(alb_path: String, nrm_path: String, rgh_path: String, tri: float, worl
 	if rgh_path != "":
 		m.roughness_texture = load(rgh_path)
 		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	if ao_path != "":
+		m.ao_enabled = true
+		m.ao_texture = load(ao_path)
+		m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		m.ao_light_affect = 0.45
 	return m
 
 
 func _woodchip_mat(tri: float, world: bool, nrm_scale: float) -> StandardMaterial3D:
+	# Real photo-scanned CC0 woodchips (ambientCG WoodChips002, 2K PBR, NormalGL) with a
+	# deep natural walnut-brown tint so it never reads as bright orange powder.
+	# No subsurface scattering / backlight / rim washout — matte dry wood only.
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = _woodchip_albedo
-	m.albedo_color = Color(1.0, 0.98, 0.95)
+	m.albedo_color = Color(0.44, 0.42, 0.40)
 	m.metallic = 0.0
-	m.metallic_specular = 0.28
+	m.metallic_specular = 0.30
 	m.roughness = 1.0
 	m.roughness_texture = _woodchip_rough
 	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
@@ -548,18 +569,11 @@ func _woodchip_mat(tri: float, world: bool, nrm_scale: float) -> StandardMateria
 	m.uv1_triplanar_sharpness = 8.0
 	m.uv1_scale = Vector3(tri, tri, tri)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	# 8) Subtle subsurface scattering: thin edge chips catch warm sunlight
-	m.subsurf_scatter_enabled = true
-	m.subsurf_scatter_strength = 0.28
-	m.subsurf_scatter_transmittance_enabled = true
-	m.subsurf_scatter_transmittance_color = Color(1.0, 0.58, 0.24)
-	m.subsurf_scatter_transmittance_depth = 0.06
-	m.subsurf_scatter_transmittance_boost = 0.4
-	m.backlight_enabled = true
-	m.backlight = Color(1.0, 0.52, 0.2)
-	m.rim_enabled = true
-	m.rim = 0.1
-	m.rim_tint = 0.6
+	if _woodchip_ao != null:
+		m.ao_enabled = true
+		m.ao_texture = _woodchip_ao
+		m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		m.ao_light_affect = 0.55
 	return m
 
 
@@ -630,11 +644,17 @@ func _add_quad(parent: Node3D, w: float, h: float, pos: Vector3, mat: Material, 
 
 
 func _add_torus(parent: Node3D, inner_r: float, outer_r: float, pos: Vector3, mat: Material, rot: Vector3 = Vector3.ZERO, rings: int = 32, ring_segs: int = 12) -> MeshInstance3D:
-	var tm := TorusMesh.new()
-	tm.inner_radius = inner_r
-	tm.outer_radius = outer_r
-	tm.rings = rings
-	tm.ring_segments = ring_segs
+	var tk: String = "%.3f_%.3f_%d_%d" % [inner_r, outer_r, rings, ring_segs]
+	var tm: TorusMesh
+	if _torus_mesh_cache.has(tk):
+		tm = _torus_mesh_cache[tk]
+	else:
+		tm = TorusMesh.new()
+		tm.inner_radius = inner_r
+		tm.outer_radius = outer_r
+		tm.rings = rings
+		tm.ring_segments = ring_segs
+		_torus_mesh_cache[tk] = tm
 	var mi := MeshInstance3D.new()
 	mi.mesh = tm
 	mi.material_override = mat
@@ -676,30 +696,30 @@ func _setup_environment() -> void:
 	var sky := Sky.new()
 	var sm := PanoramaSkyMaterial.new()
 	sm.panorama = load("res://textures/sky_airy.jpg")
-	sm.energy_multiplier = 1.4
+	sm.energy_multiplier = 1.05
 	sky.sky_material = sm
 	sky.radiance_size = Sky.RADIANCE_SIZE_512
 	env.sky = sky
-	env.background_energy_multiplier = 1.25
+	env.background_energy_multiplier = 1.0
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_sky_contribution = 1.0
-	env.ambient_light_energy = 0.5
+	env.ambient_light_energy = 0.42
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.05
+	env.tonemap_exposure = 1.0
 	env.tonemap_white = 6.0
-	# --- 4) Stronger SSAO + SSIL so piles, trucks and pillars feel heavy and grounded
+	# --- 4) Clean SSAO + SSIL so piles, trucks and pillars feel heavy and grounded
 	env.ssao_enabled = true
-	env.ssao_radius = 3.0
-	env.ssao_intensity = 3.6
-	env.ssao_power = 2.1
+	env.ssao_radius = 2.4
+	env.ssao_intensity = 2.3
+	env.ssao_power = 1.9
 	env.ssao_detail = 0.9
 	env.ssao_horizon = 0.06
 	env.ssao_sharpness = 0.98
 	env.ssao_light_affect = 0.12
 	env.ssil_enabled = true
 	env.ssil_radius = 6.0
-	env.ssil_intensity = 1.4
+	env.ssil_intensity = 1.0
 	env.ssil_normal_rejection = 1.0
 	env.sdfgi_enabled = true
 	env.sdfgi_use_occlusion = true
@@ -708,8 +728,8 @@ func _setup_environment() -> void:
 	env.sdfgi_min_cell_size = 0.4
 	env.sdfgi_max_distance = 320.0
 	env.sdfgi_cascade0_distance = 26.0
-	env.sdfgi_energy = 1.05
-	env.sdfgi_bounce_feedback = 0.55
+	env.sdfgi_energy = 0.9
+	env.sdfgi_bounce_feedback = 0.4
 	# --- 7) Screen-space reflections (wet concrete puddles mirror lights & trucks)
 	env.ssr_enabled = true
 	env.ssr_max_steps = 64
@@ -717,33 +737,33 @@ func _setup_environment() -> void:
 	env.ssr_fade_out = 2.4
 	env.ssr_depth_tolerance = 0.25
 	env.glow_enabled = true
-	env.glow_intensity = 0.32
+	env.glow_intensity = 0.22
 	env.glow_strength = 1.0
-	env.glow_bloom = 0.04
-	env.glow_hdr_threshold = 1.15
-	# --- 10) Volumetric light / god rays through the dusty factory air
+	env.glow_bloom = 0.02
+	env.glow_hdr_threshold = 1.3
+	# --- 10) Subtle volumetric light shafts near the open shutter doors only (not a milky interior)
 	env.volumetric_fog_enabled = true
-	env.volumetric_fog_density = 0.0052
-	env.volumetric_fog_albedo = Color(0.94, 0.91, 0.85)
-	env.volumetric_fog_emission = Color(0.035, 0.03, 0.025)
-	env.volumetric_fog_emission_energy = 1.0
-	env.volumetric_fog_length = 190.0
+	env.volumetric_fog_density = 0.0009
+	env.volumetric_fog_albedo = Color(0.80, 0.85, 0.92)
+	env.volumetric_fog_emission = Color(0.0, 0.0, 0.0)
+	env.volumetric_fog_emission_energy = 0.0
+	env.volumetric_fog_length = 150.0
 	env.volumetric_fog_detail_spread = 1.25
-	env.volumetric_fog_gi_inject = 1.2
-	env.volumetric_fog_anisotropy = 0.68
-	env.volumetric_fog_ambient_inject = 0.32
+	env.volumetric_fog_gi_inject = 0.35
+	env.volumetric_fog_anisotropy = 0.55
+	env.volumetric_fog_ambient_inject = 0.08
 	env.volumetric_fog_sky_affect = 0.0
 	env.volumetric_fog_temporal_reprojection_enabled = true
 	env.volumetric_fog_temporal_reprojection_amount = 0.9
 	env.fog_enabled = true
-	env.fog_density = 0.0006
-	env.fog_light_color = Color(0.78, 0.84, 0.92)
+	env.fog_density = 0.00025
+	env.fog_light_color = Color(0.62, 0.70, 0.82)
 	env.fog_sky_affect = 0.0
-	# --- 12) Filmic color grade: adjustments + procedural 3D LUT (warm highlights, cool shadows)
+	# --- 12) Filmic color grade: adjustments + procedural 3D LUT (neutral highlights, cool shadows)
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.03
-	env.adjustment_saturation = 1.05
-	env.adjustment_brightness = 1.01
+	env.adjustment_contrast = 1.05
+	env.adjustment_saturation = 1.0
+	env.adjustment_brightness = 1.0
 	env.adjustment_color_correction = _build_grade_lut(32)
 	we.environment = env
 	add_child(we)
@@ -767,10 +787,10 @@ func _add_light_shaft(pos: Vector3, target: Vector3, col: Color, energy: float, 
 func _setup_lights() -> void:
 	# --- 6) Sun — warm afternoon key light with smooth PCF blended splits
 	var sun := DirectionalLight3D.new()
-	sun.light_color = Color(1.0, 0.92, 0.8)
-	sun.light_energy = 2.7
-	sun.light_angular_distance = 0.6
-	sun.light_volumetric_fog_energy = 1.9
+	sun.light_color = Color(1.0, 0.94, 0.86)
+	sun.light_energy = 2.4
+	sun.light_angular_distance = 0.5
+	sun.light_volumetric_fog_energy = 0.9
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_blend_splits = true
@@ -785,41 +805,42 @@ func _setup_lights() -> void:
 	add_child(sun)
 	sun.look_at_from_position(Vector3(36.0, 38.0, 28.0), Vector3.ZERO, Vector3.UP)
 
-	# High-bay ceiling lights (every LED fixture bay gets a real SpotLight3D)
-	var fix_x: Array = [-64.0, -32.0, 0.0, 28.0, 56.8, 71.0, 85.2]
-	var truss_z: Array = [-60.0, -36.0, -12.0, 12.0, 36.0, 60.0]
-	for z in truss_z:
-		for x in fix_x:
+	# High-bay LED lighting — a small set of broad, soft-edged cones that overlap smoothly.
+	# (Previously 42 tight 60° spots + 0.9 decay produced uniform bright/dark round pools.)
+	var bay_x: Array = [-56.0, -14.0, 28.0, 60.0, 84.0]
+	var bay_z: Array = [-54.0, -18.0, 16.0, 50.0]
+	for bz in bay_z:
+		for bx in bay_x:
 			var sl := SpotLight3D.new()
-			sl.position = Vector3(x, W_H - 2.2, z)
+			sl.position = Vector3(bx, W_H - 2.4, bz)
 			sl.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-			var is_lane: bool = x > 50.0
-			sl.light_color = Color(0.88, 0.94, 1.0) if is_lane else Color(1.0, 0.95, 0.87)
-			sl.light_energy = 30.0
-			sl.light_specular = 0.55
-			sl.spot_range = 85.0
-			sl.spot_angle = 60.0
-			sl.spot_angle_attenuation = 1.35
-			sl.spot_attenuation = 0.9
-			sl.light_volumetric_fog_energy = 0.4
-			var shadow_here: bool = (z == 12.0 and (x == -32.0 or x == 28.0 or x == 56.8))
+			var is_lane: bool = bx > 52.0
+			sl.light_color = Color(0.90, 0.95, 1.0) if is_lane else Color(1.0, 0.96, 0.90)
+			sl.light_energy = 118.0
+			sl.light_specular = 0.32
+			sl.spot_range = 122.0
+			sl.spot_angle = 82.0
+			sl.spot_angle_attenuation = 2.3
+			sl.spot_attenuation = 1.2
+			sl.light_volumetric_fog_energy = 0.08
+			var shadow_here: bool = (bz == 16.0 and (bx == -14.0 or bx == 60.0))
 			sl.shadow_enabled = shadow_here
 			if shadow_here:
 				sl.shadow_bias = 0.08
 				sl.shadow_normal_bias = 2.5
-				sl.shadow_blur = 1.5
-				sl.shadow_opacity = 0.85
+				sl.shadow_blur = 2.0
+				sl.shadow_opacity = 0.8
 			add_child(sl)
 
-	# Warm industrial fill lights over the loading bays and intake hopper
+	# Subtle warm fill over the loading bays and intake hopper
 	for lx in [56.8, 71.0, 85.2]:
 		var ol := OmniLight3D.new()
-		ol.position = Vector3(lx, 13.0, DT_Z)
-		ol.light_color = Color(1.0, 0.88, 0.72)
-		ol.light_energy = 6.0
-		ol.omni_range = 30.0
-		ol.omni_attenuation = 1.2
-		ol.light_volumetric_fog_energy = 0.5
+		ol.position = Vector3(lx, 12.5, DT_Z)
+		ol.light_color = Color(1.0, 0.9, 0.78)
+		ol.light_energy = 3.2
+		ol.omni_range = 28.0
+		ol.omni_attenuation = 1.3
+		ol.light_volumetric_fog_energy = 0.12
 		ol.shadow_enabled = (lx == 56.8)
 		if ol.shadow_enabled:
 			ol.shadow_bias = 0.08
@@ -827,29 +848,22 @@ func _setup_lights() -> void:
 		add_child(ol)
 	var intake_l := OmniLight3D.new()
 	intake_l.position = Vector3(BELT_INTAKE.x - 1.0, 6.0, BELT_INTAKE.z)
-	intake_l.light_color = Color(1.0, 0.9, 0.78)
-	intake_l.light_energy = 5.0
-	intake_l.omni_range = 22.0
-	intake_l.omni_attenuation = 1.2
-	intake_l.light_volumetric_fog_energy = 0.6
+	intake_l.light_color = Color(1.0, 0.93, 0.84)
+	intake_l.light_energy = 2.8
+	intake_l.omni_range = 20.0
+	intake_l.omni_attenuation = 1.3
+	intake_l.light_volumetric_fog_energy = 0.12
 	add_child(intake_l)
 
-	# --- 10) Volumetric god-ray shafts cutting through the dusty factory air
-	# Warm sunlight streaming in through the open south roll-up shutter gates
-	_add_light_shaft(Vector3(56.8, 8.4, 75.5), Vector3(50.0, 0.8, 34.0), Color(1.0, 0.87, 0.68), 14.0, 19.0, 3.8, 78.0)
-	_add_light_shaft(Vector3(71.0, 8.4, 75.5), Vector3(64.0, 0.8, 36.0), Color(1.0, 0.87, 0.68), 12.0, 19.0, 3.5, 78.0)
-	_add_light_shaft(Vector3(85.2, 8.4, 75.5), Vector3(78.0, 0.8, 38.0), Color(1.0, 0.86, 0.66), 12.0, 19.0, 3.5, 78.0)
+	# --- 10) Subtle volumetric light shafts only at the open roll-up shutter gates
+	# Warm sunlight streaming in through the open south gates
+	_add_light_shaft(Vector3(56.8, 8.4, 75.5), Vector3(50.0, 0.8, 34.0), Color(1.0, 0.89, 0.72), 10.0, 19.0, 16.0, 72.0)
+	_add_light_shaft(Vector3(71.0, 8.4, 75.5), Vector3(64.0, 0.8, 36.0), Color(1.0, 0.89, 0.72), 9.0, 19.0, 15.0, 72.0)
+	_add_light_shaft(Vector3(85.2, 8.4, 75.5), Vector3(78.0, 0.8, 38.0), Color(1.0, 0.88, 0.70), 9.0, 19.0, 15.0, 72.0)
 	# Cool sky-bounce shafts through the north shutters
-	_add_light_shaft(Vector3(56.8, 8.4, -75.5), Vector3(63.0, 0.8, -36.0), Color(0.84, 0.91, 1.0), 8.0, 19.0, 3.1, 78.0)
-	_add_light_shaft(Vector3(71.0, 8.4, -75.5), Vector3(77.0, 0.8, -38.0), Color(0.84, 0.91, 1.0), 7.0, 19.0, 3.0, 78.0)
-	_add_light_shaft(Vector3(85.2, 8.4, -75.5), Vector3(88.0, 0.8, -40.0), Color(0.84, 0.91, 1.0), 7.0, 19.0, 3.0, 78.0)
-	# Angled warm shafts from the high clerestory skylight line
-	_add_light_shaft(Vector3(-26.0, 49.5, -30.0), Vector3(-8.0, 12.0, 2.0), Color(1.0, 0.9, 0.72), 22.0, 15.0, 4.6, 110.0)
-	_add_light_shaft(Vector3(-40.0, 49.5, 6.0), Vector3(-16.0, 10.0, 32.0), Color(1.0, 0.89, 0.7), 20.0, 15.0, 4.2, 110.0)
-	_add_light_shaft(Vector3(14.0, 49.5, -34.0), Vector3(30.0, 3.0, 6.0), Color(1.0, 0.9, 0.74), 18.0, 14.0, 4.0, 110.0)
-	_add_light_shaft(Vector3(24.0, 49.5, 36.0), Vector3(40.0, 2.0, 22.0), Color(1.0, 0.9, 0.74), 16.0, 14.0, 3.8, 100.0)
-	_add_light_shaft(Vector3(0.0, 49.5, 48.0), Vector3(2.0, 1.0, 30.0), Color(1.0, 0.9, 0.76), 14.0, 16.0, 3.6, 95.0)
-	_add_light_shaft(Vector3(64.0, 49.5, 24.0), Vector3(60.0, 3.0, 16.0), Color(1.0, 0.9, 0.76), 14.0, 13.0, 3.6, 100.0)
+	_add_light_shaft(Vector3(56.8, 8.4, -75.5), Vector3(63.0, 0.8, -36.0), Color(0.84, 0.91, 1.0), 6.0, 19.0, 13.0, 72.0)
+	_add_light_shaft(Vector3(71.0, 8.4, -75.5), Vector3(77.0, 0.8, -38.0), Color(0.84, 0.91, 1.0), 5.5, 19.0, 13.0, 72.0)
+	_add_light_shaft(Vector3(85.2, 8.4, -75.5), Vector3(88.0, 0.8, -40.0), Color(0.84, 0.91, 1.0), 5.5, 19.0, 13.0, 72.0)
 
 
 # ---------------------------------------------------------------------------
@@ -864,15 +878,17 @@ func _wall_segment(width: float, cx: float, cz: float, ry: float) -> void:
 
 
 func _build_warehouse() -> void:
-	var concrete := _pbr("res://textures/concrete_albedo.png", "res://textures/concrete_normal.png", "res://textures/concrete_roughness.png", 0.22, true, Color(1.0, 1.0, 1.0), 0.0, 1.45)
+	# Real photo-scanned CC0 concrete (ambientCG Concrete031, 2K PBR, NormalGL + AO) — uniform
+	# natural matte gray slab with saw-cut joints, no repeating dark blotches.
+	var concrete := _pbr("res://textures/concrete_albedo.png", "res://textures/concrete_normal.png", "res://textures/concrete_roughness.png", 0.15, true, Color(0.96, 0.97, 1.0), 0.0, 1.35, "res://textures/concrete_ao.png")
 	_wall_low_mat = concrete
-	_wall_up_mat = _pbr("res://textures/corrugated_albedo.png", "res://textures/corrugated_normal.png", "", 0.24, true, Color(0.94, 1.0, 1.1), 0.32, 1.15)
+	_wall_up_mat = _pbr("res://textures/corrugated_albedo.png", "res://textures/corrugated_normal.png", "", 0.24, true, Color(0.86, 0.93, 1.04), 0.28, 1.15)
 	_roof_mat = _pbr("res://textures/corrugated_albedo.png", "res://textures/corrugated_normal.png", "", 0.18, true, Color(0.5, 0.55, 0.62), 0.3, 1.2)
 	# 3) brushed / oiled steel beams: metallic 0.85, roughness 0.25-0.40
 	_beam_mat = _std(Color(0.2, 0.25, 0.32), 0.85, 0.3)
-	_shutter_mat = _std(Color(0.96, 0.62, 0.05), 0.55, 0.38)
+	_shutter_mat = _std(Color(0.80, 0.56, 0.07), 0.5, 0.42)
 	_slat_mat = _std(Color(0.58, 0.64, 0.7), 0.85, 0.32)
-	_led_mat = _emissive(Color(1.0, 0.99, 0.96), Color(1.0, 0.97, 0.92), 4.0)
+	_led_mat = _emissive(Color(1.0, 0.98, 0.94), Color(1.0, 0.95, 0.88), 2.4)
 	_yellow_line_mat = _std(Color(0.98, 0.8, 0.08), 0.05, 0.72)
 	_white_line_mat = _std(Color(0.88, 0.9, 0.93), 0.0, 0.75)
 
@@ -990,7 +1006,10 @@ func _setup_terrain() -> void:
 	_woodchip_albedo = load("res://textures/woodchip_albedo.png")
 	_woodchip_normal = load("res://textures/woodchip_normal.png")
 	_woodchip_rough = load("res://textures/woodchip_roughness.png")
-	_terrain_mat = _woodchip_mat(0.85, true, 2.15)
+	_woodchip_ao = load("res://textures/woodchip_ao.png")
+	# 0.30 -> one 2K scan tile spans ~3.3 m: individual photo-scanned chips read ~3-5 cm
+	# (chunky woodchips up close and across the 44 m pile, never fine powder).
+	_terrain_mat = _woodchip_mat(0.30, true, 1.9)
 	_terrain_mi = MeshInstance3D.new()
 	_terrain_mi.name = "WoodchipPile"
 	_terrain_mi.material_override = _terrain_mat
@@ -1176,7 +1195,7 @@ func _build_conveyor() -> void:
 	var frame_steel := _std(Color(0.2, 0.25, 0.32), 0.85, 0.3)
 	var roller := _std(Color(0.58, 0.64, 0.7), 0.88, 0.24)
 	_roller_mat = roller
-	var safety_yellow := _std(Color(0.92, 0.7, 0.03), 0.55, 0.36)
+	var safety_yellow := _std(Color(0.80, 0.60, 0.05), 0.45, 0.44)
 	var motor := _std(Color(0.12, 0.23, 0.37), 0.85, 0.32)
 	_motor_mat = motor
 	var leg_mat := _std(Color(0.28, 0.33, 0.4), 0.85, 0.3)
@@ -1221,7 +1240,7 @@ func _build_conveyor() -> void:
 		_add_box(self, Vector3(0.11, diag_len, 0.11), Vector3(p.x, p.y * 0.72, p.z), safety_yellow, Vector3(atan2(1.72, p.y * 0.46), 0.0, 0.0))
 
 	# Moving woodchip carpet segments on the belt (up to MAX_BELT_SEGS disjoint [tail, head] spans)
-	var belt_chip_mat := _woodchip_mat(1.35, false, 2.05)
+	var belt_chip_mat := _woodchip_mat(0.50, false, 1.85)
 	_belt_segs.clear()
 	_belt_pool.clear()
 	for i in range(MAX_BELT_SEGS):
@@ -1237,7 +1256,7 @@ func _build_conveyor() -> void:
 
 func _build_hopper() -> void:
 	var hopper := _node(self, "IntakeHopper", Vector3(BELT_INTAKE.x - 0.15, 0.0, BELT_INTAKE.z))
-	var hopper_mat := _std(Color(0.85, 0.47, 0.02), 0.85, 0.34)
+	var hopper_mat := _std(Color(0.58, 0.39, 0.07), 0.7, 0.42)
 	var slat := _std(Color(0.2, 0.25, 0.32), 0.85, 0.3)
 	var dark := _std(Color(0.09, 0.12, 0.18), 0.82, 0.36)
 	# Open-mouth U-shaped intake chute: back/left/right flared walls, NO blocking crossbar
@@ -1250,7 +1269,7 @@ func _build_hopper() -> void:
 	for hz in [-1.06, 1.06]:
 		for hx in [-1.1, -0.5, 0.1, 0.7]:
 			_add_box(hopper, Vector3(0.34, 0.12, 0.05), Vector3(hx, 1.08, hz + (0.085 if hz > 0.0 else -0.085)), _shutter_mat)
-	_hopper_ring_mat = _unshaded_alpha(Color(0.98, 0.75, 0.14, 0.66))
+	_hopper_ring_mat = _unshaded_alpha(Color(0.82, 0.62, 0.18, 0.32))
 	_add_torus(hopper, 2.15, 2.48, Vector3(-0.25, 0.05, 0.0), _hopper_ring_mat, Vector3.ZERO, 40, 8)
 	_add_blob(Vector2(5.2, 4.4), Vector3(BELT_INTAKE.x - 0.4, 0.024, BELT_INTAKE.z), 0.55)
 
@@ -1259,68 +1278,249 @@ func _build_hopper() -> void:
 #  TRUCKS, 3-LANE CONVOY QUEUES, GANTRIES, FALLING CHUTE CHIPS
 # ---------------------------------------------------------------------------
 func _init_truck_materials() -> void:
-	_truck_mats["chassis"] = _std(Color(0.12, 0.16, 0.23), 0.6, 0.45)
-	_truck_mats["cab"] = _std(Color(0.97, 0.98, 0.99), 0.35, 0.32)
-	_truck_mats["bed"] = _std(Color(0.07, 0.09, 0.13), 0.32, 0.72)
-	_truck_mats["bed_in"] = _std(Color(0.04, 0.06, 0.09), 0.2, 0.88)
-	_truck_mats["tire"] = _std(Color(0.07, 0.07, 0.08), 0.0, 0.95)
-	_truck_mats["rim"] = _std(Color(0.8, 0.84, 0.89), 0.85, 0.25)
-	_truck_mats["glass"] = _std(Color(0.06, 0.09, 0.15), 0.8, 0.12)
-	_truck_mats["beacon"] = _emissive(Color(1.0, 0.62, 0.05), Color(1.0, 0.55, 0.05), 2.2)
-	_truck_mats["chip"] = _woodchip_mat(1.0, false, 2.1)
-	_chip_mat_a = _woodchip_mat(1.35, false, 2.05)
-	_chip_mat_b = _woodchip_mat(1.35, false, 2.05)
-	_chip_mat_b.albedo_color = Color(0.78, 0.72, 0.64)
+	# High-detail Korean flat-front cab-over dump truck (Hyundai Mighty / Mega / Pavise style),
+	# built procedurally in _build_korean_truck() — no external model/license dependencies.
+	_truck_mats.clear()
+	_truck_mats["beacon"] = _emissive(Color(1.0, 0.62, 0.08), Color(1.0, 0.52, 0.06), 2.2)
+	_truck_beacon_mat = _truck_mats["beacon"]
+	_truck_mats["glass"] = _std(Color(0.028, 0.05, 0.08), 0.55, 0.07)
+	_truck_mats["seal"] = _std(Color(0.022, 0.022, 0.025), 0.0, 0.86)
+	_truck_mats["bed"] = _std(Color(0.21, 0.24, 0.28), 0.5, 0.46)
+	_truck_mats["bed_dark"] = _std(Color(0.11, 0.13, 0.16), 0.45, 0.55)
+	_truck_mats["chassis"] = _std(Color(0.072, 0.08, 0.095), 0.55, 0.5)
+	_truck_mats["black"] = _std(Color(0.042, 0.045, 0.05), 0.05, 0.72)
+	_truck_mats["tire"] = _std(Color(0.03, 0.031, 0.034), 0.0, 0.93)
+	_truck_mats["rim"] = _std(Color(0.74, 0.76, 0.79), 0.88, 0.28)
+	_truck_mats["hub"] = _std(Color(0.30, 0.32, 0.35), 0.8, 0.35)
+	_truck_mats["chrome"] = _std(Color(0.82, 0.84, 0.87), 0.92, 0.14)
+	_truck_mats["alu"] = _std(Color(0.70, 0.72, 0.75), 0.88, 0.24)
+	_truck_mats["plate"] = _std(Color(0.90, 0.90, 0.86), 0.1, 0.58)
+	_truck_mats["lamp_white"] = _emissive(Color(1.0, 0.97, 0.9), Color(1.0, 0.95, 0.85), 1.8)
+	_truck_mats["lamp_amber"] = _emissive(Color(1.0, 0.55, 0.08), Color(1.0, 0.48, 0.05), 1.5)
+	_truck_mats["lamp_red"] = _emissive(Color(0.85, 0.08, 0.06), Color(1.0, 0.08, 0.05), 1.4)
+	_truck_mats["paint_0"] = _std(TRUCK_PAINTS[0], 0.38, 0.26)
+	_truck_mats["paint_1"] = _std(TRUCK_PAINTS[1], 0.42, 0.26)
+	_truck_mats["paint_2"] = _std(TRUCK_PAINTS[2], 0.38, 0.28)
+	_truck_mats["paint_3"] = _std(TRUCK_PAINTS[3], 0.38, 0.28)
+	_truck_mats["chip"] = _woodchip_mat(0.34, false, 1.75)
+	_chip_mat_a = _woodchip_mat(0.46, false, 1.75)
+	_chip_mat_b = _woodchip_mat(0.46, false, 1.75)
+	_chip_mat_b.albedo_color = Color(0.54, 0.51, 0.48)
+
+
+func _add_truck_wheel(g: Node3D, wheels: Array, x: float, z: float, dual: bool, side: float) -> void:
+	var tire: Material = _truck_mats["tire"]
+	var rim: Material = _truck_mats["rim"]
+	var hub: Material = _truck_mats["hub"]
+	var blk: Material = _truck_mats["black"]
+	var wg := _node(g, "Wheel", Vector3(x, 0.55, z))
+	var face_x: float = side * 0.215
+	if dual:
+		for ox in [-0.165, 0.165]:
+			_add_cyl(wg, 0.50, 0.50, 0.30, 20, Vector3(ox, 0.0, 0.0), tire, Vector3(0.0, 0.0, PI * 0.5))
+			_add_torus(wg, 0.40, 0.55, Vector3(ox, 0.0, 0.0), tire, Vector3(0.0, 0.0, PI * 0.5), 24, 6)
+		face_x = side * 0.34
+	else:
+		_add_cyl(wg, 0.50, 0.50, 0.30, 20, Vector3.ZERO, tire, Vector3(0.0, 0.0, PI * 0.5))
+		_add_torus(wg, 0.40, 0.55, Vector3.ZERO, tire, Vector3(0.0, 0.0, PI * 0.5), 24, 6)
+	# deep-dish steel rim + hub + lug bolts on the outer face
+	_add_cyl(wg, 0.31, 0.31, 0.06, 18, Vector3(face_x, 0.0, 0.0), rim, Vector3(0.0, 0.0, PI * 0.5))
+	_add_cyl(wg, 0.155, 0.19, 0.11, 16, Vector3(face_x + side * 0.03, 0.0, 0.0), hub, Vector3(0.0, 0.0, PI * 0.5))
+	_add_cyl(wg, 0.085, 0.10, 0.14, 12, Vector3(face_x + side * 0.05, 0.0, 0.0), blk, Vector3(0.0, 0.0, PI * 0.5))
+	for bi in range(6):
+		var ang: float = float(bi) * TAU / 6.0
+		_add_cyl(wg, 0.022, 0.022, 0.035, 6, Vector3(face_x + side * 0.035, sin(ang) * 0.225, cos(ang) * 0.225), hub, Vector3(0.0, 0.0, PI * 0.5))
+	wheels.append(wg)
+
+
+func _add_wheel_arch(g: Node3D, x: float, cz: float, width: float, mat: Material) -> void:
+	# curved wheel-arch eyebrow / fender flare over a wheel (radius 0.69 around axle y=0.55)
+	var rf: float = 0.69
+	for deg in [-74.0, -40.0, -6.0, 28.0, 62.0]:
+		var th: float = deg_to_rad(deg)
+		_add_box(g, Vector3(width, 0.06, 0.48), Vector3(x, 0.55 + rf * cos(th), cz + rf * sin(th)), mat, Vector3(th, 0.0, 0.0))
+
+
+func _build_korean_truck(g: Node3D, wheels: Array, tier: int) -> Node3D:
+	var paint: Material = _truck_mats["paint_%d" % clampi(tier, 0, 3)]
+	var glass: Material = _truck_mats["glass"]
+	var seal: Material = _truck_mats["seal"]
+	var bed: Material = _truck_mats["bed"]
+	var bed_dark: Material = _truck_mats["bed_dark"]
+	var chassis: Material = _truck_mats["chassis"]
+	var blk: Material = _truck_mats["black"]
+	var chrome: Material = _truck_mats["chrome"]
+	var alu: Material = _truck_mats["alu"]
+	var plate: Material = _truck_mats["plate"]
+	var lamp_w: Material = _truck_mats["lamp_white"]
+	var lamp_a: Material = _truck_mats["lamp_amber"]
+	var lamp_r: Material = _truck_mats["lamp_red"]
+	var heavy: bool = tier >= 2
+	# ------------------------------------------------------------------ wheels
+	for side in [-1.0, 1.0]:
+		_add_truck_wheel(g, wheels, side * 0.98, 2.85, false, side)
+		_add_wheel_arch(g, side * 1.19, 2.85, 0.07, paint)
+		if heavy:
+			_add_truck_wheel(g, wheels, side * 0.88, -1.55, true, side)
+			_add_truck_wheel(g, wheels, side * 0.88, -2.90, true, side)
+		else:
+			_add_truck_wheel(g, wheels, side * 0.88, -2.35, true, side)
+	# ------------------------------------------------------------------ chassis rails + axles
+	for side in [-1.0, 1.0]:
+		_add_box(g, Vector3(0.14, 0.30, 7.6), Vector3(side * 0.42, 0.95, -0.15), chassis)
+		# flat rear mudguard over the duals + hanging mudflap behind the last axle
+		_add_box(g, Vector3(0.70, 0.05, 1.62), Vector3(side * 0.88, 1.17, -2.22 if heavy else -2.35), blk)
+		_add_box(g, Vector3(0.62, 0.56, 0.035), Vector3(side * 0.88, 0.52, (-3.70 if heavy else -3.15)), blk)
+	for cz in [-3.95, -2.2, -0.6, 1.0, 3.35]:
+		_add_box(g, Vector3(0.92, 0.12, 0.16), Vector3(0.0, 0.95, cz), chassis)
+	_add_box(g, Vector3(1.55, 0.14, 0.18), Vector3(0.0, 0.55, 2.85), chassis)
+	for az in ([-1.55, -2.90] if heavy else [-2.35]):
+		_add_box(g, Vector3(1.42, 0.20, 0.22), Vector3(0.0, 0.55, az), chassis)
+		_add_sphere(g, 0.25, Vector3(0.0, 0.55, az), chassis, 12)
+	# front leaf-spring hangers / shock mounts
+	for side in [-1.0, 1.0]:
+		_add_box(g, Vector3(0.10, 0.16, 1.05), Vector3(side * 0.55, 0.63, 2.85), chassis)
+	# ------------------------------------------------------------------ front bumper + lights
+	_add_box(g, Vector3(2.50, 0.46, 0.30), Vector3(0.0, 0.66, 4.14), paint)
+	_add_box(g, Vector3(2.40, 0.13, 0.24), Vector3(0.0, 0.42, 4.10), blk)
+	_add_box(g, Vector3(0.52, 0.13, 0.025), Vector3(0.0, 0.62, 4.30), plate)
+	for side in [-1.0, 1.0]:
+		_add_cyl(g, 0.075, 0.075, 0.06, 12, Vector3(side * 0.74, 0.66, 4.30), lamp_w, Vector3(PI * 0.5, 0.0, 0.0))
+		_add_box(g, Vector3(0.10, 0.10, 0.14), Vector3(side * 0.42, 0.44, 4.27), chassis)
+	# ------------------------------------------------------------------ flat-front cab-over shell
+	# main cab shell (x ±1.18, z 2.27..3.89) + flat front panel (x ±1.06, z 3.89..4.01)
+	# joined by 45° beveled corner columns -> cab-over flat vertical face with soft corners
+	_add_box(g, Vector3(2.36, 1.88, 1.62), Vector3(0.0, 2.08, 3.08), paint)
+	_add_box(g, Vector3(2.12, 1.88, 0.12), Vector3(0.0, 2.08, 3.95), paint)
+	_add_box(g, Vector3(2.06, 0.30, 0.12), Vector3(0.0, 1.04, 3.99), paint)
+	for side in [-1.0, 1.0]:
+		_add_box(g, Vector3(0.10, 1.88, 0.22), Vector3(side * 1.086, 2.08, 3.906), paint, Vector3(0.0, -side * PI * 0.25, 0.0))
+		# roof drip rail + cab side lower skirt
+		_add_box(g, Vector3(0.05, 0.08, 1.62), Vector3(side * 1.19, 2.97, 3.08), seal)
+		_add_box(g, Vector3(0.06, 0.26, 1.52), Vector3(side * 1.185, 1.27, 3.08), chassis)
+		# door seams (front / rear / bottom)
+		_add_box(g, Vector3(0.02, 1.68, 0.03), Vector3(side * 1.192, 2.10, 3.70), seal)
+		_add_box(g, Vector3(0.02, 1.68, 0.03), Vector3(side * 1.192, 2.10, 2.56), seal)
+		_add_box(g, Vector3(0.02, 0.03, 1.16), Vector3(side * 1.192, 1.26, 3.13), seal)
+		# recessed door handle
+		_add_box(g, Vector3(0.035, 0.10, 0.26), Vector3(side * 1.198, 2.02, 2.72), blk)
+		_add_box(g, Vector3(0.045, 0.05, 0.18), Vector3(side * 1.212, 2.02, 2.72), chrome)
+		# side window + rubber frame
+		_add_quad(g, 0.90, 0.60, Vector3(side * 1.186, 2.48, 3.12), glass, Vector3(0.0, side * PI * 0.5, 0.0))
+		_add_box(g, Vector3(0.04, 0.06, 0.98), Vector3(side * 1.192, 2.81, 3.12), seal)
+		_add_box(g, Vector3(0.04, 0.06, 0.98), Vector3(side * 1.192, 2.15, 3.12), seal)
+		_add_box(g, Vector3(0.04, 0.70, 0.06), Vector3(side * 1.192, 2.48, 3.61), seal)
+		_add_box(g, Vector3(0.04, 0.70, 0.06), Vector3(side * 1.192, 2.48, 2.63), seal)
+		# entry steps + brackets
+		_add_box(g, Vector3(0.46, 0.045, 0.26), Vector3(side * 1.15, 1.00, 3.46), bed_dark)
+		_add_box(g, Vector3(0.46, 0.045, 0.26), Vector3(side * 1.15, 0.72, 3.46), bed_dark)
+		_add_box(g, Vector3(0.05, 0.44, 0.05), Vector3(side * 0.94, 0.83, 3.46), chassis)
+		# outrigger mirrors on black tubular arms
+		_add_cyl(g, 0.022, 0.022, 0.48, 8, Vector3(side * 1.33, 2.74, 3.90), blk, Vector3(0.0, 0.0, PI * 0.5))
+		_add_cyl(g, 0.022, 0.022, 0.48, 8, Vector3(side * 1.33, 2.36, 3.90), blk, Vector3(0.0, 0.0, PI * 0.5))
+		_add_cyl(g, 0.022, 0.022, 0.44, 8, Vector3(side * 1.55, 2.55, 3.90), blk)
+		_add_box(g, Vector3(0.11, 0.50, 0.24), Vector3(side * 1.55, 2.66, 3.88), blk)
+		_add_quad(g, 0.19, 0.42, Vector3(side * 1.608, 2.66, 3.88), chrome, Vector3(0.0, side * PI * 0.5, 0.0))
+		_add_box(g, Vector3(0.09, 0.24, 0.20), Vector3(side * 1.55, 2.18, 3.92), blk)
+		_add_quad(g, 0.15, 0.19, Vector3(side * 1.598, 2.18, 3.92), chrome, Vector3(0.0, side * PI * 0.5, 0.0))
+		# rectangular headlight cluster + amber turn signal
+		_add_box(g, Vector3(0.44, 0.27, 0.06), Vector3(side * 0.80, 1.48, 4.02), blk)
+		_add_quad(g, 0.34, 0.145, Vector3(side * 0.80, 1.52, 4.052), lamp_w)
+		_add_box(g, Vector3(0.34, 0.055, 0.03), Vector3(side * 0.80, 1.385, 4.05), lamp_a)
+		_add_box(g, Vector3(0.07, 0.05, 0.03), Vector3(side * 0.975, 1.60, 4.05), lamp_a)
+		# roof clearance marker lamps
+		_add_box(g, Vector3(0.16, 0.05, 0.07), Vector3(side * 0.88, 3.085, 3.95), lamp_a)
+		# fog-light reflector recess in bumper
+		_add_box(g, Vector3(0.24, 0.14, 0.04), Vector3(side * 0.74, 0.66, 4.28), blk)
+	# roof + brow visor + marker lamps
+	_add_box(g, Vector3(2.40, 0.10, 1.76), Vector3(0.0, 3.03, 3.08), paint)
+	_add_box(g, Vector3(2.26, 0.09, 0.34), Vector3(0.0, 2.985, 3.99), paint, Vector3(-0.18, 0.0, 0.0))
+	for rx in [-0.32, 0.0, 0.32]:
+		_add_box(g, Vector3(0.16, 0.05, 0.07), Vector3(rx, 3.085, 3.96), lamp_a)
+	# panoramic windshield + rubber seal + wipers
+	_add_quad(g, 1.86, 0.84, Vector3(0.0, 2.42, 4.022), glass, Vector3(-0.07, 0.0, 0.0))
+	_add_box(g, Vector3(1.98, 0.06, 0.05), Vector3(0.0, 2.90, 4.025), seal)
+	_add_box(g, Vector3(1.98, 0.06, 0.05), Vector3(0.0, 1.94, 4.025), seal)
+	for side in [-1.0, 1.0]:
+		_add_box(g, Vector3(0.06, 0.94, 0.05), Vector3(side * 0.97, 2.42, 4.025), seal)
+	_add_box(g, Vector3(0.025, 0.52, 0.025), Vector3(-0.36, 2.19, 4.058), blk, Vector3(0.0, 0.0, 0.95))
+	_add_box(g, Vector3(0.025, 0.52, 0.025), Vector3(0.30, 2.19, 4.058), blk, Vector3(0.0, 0.0, 0.95))
+	_add_box(g, Vector3(0.03, 0.03, 0.28), Vector3(-0.52, 2.01, 4.05), blk, Vector3(0.0, 0.0, 0.1))
+	_add_box(g, Vector3(0.03, 0.03, 0.28), Vector3(0.14, 2.01, 4.05), blk, Vector3(0.0, 0.0, 0.1))
+	# recessed black grille with horizontal slats + chrome bar
+	_add_box(g, Vector3(1.10, 0.40, 0.06), Vector3(0.0, 1.62, 4.02), blk)
+	for gy in [1.72, 1.62, 1.52]:
+		_add_box(g, Vector3(1.04, 0.03, 0.035), Vector3(0.0, gy, 4.055), bed_dark)
+	_add_box(g, Vector3(0.44, 0.06, 0.04), Vector3(0.0, 1.845, 4.04), chrome)
+	# roof beacon lamp (blinks with the game state)
+	var beacon := _add_cyl(g, 0.10, 0.13, 0.20, 12, Vector3(0.0, 3.18, 2.62), _truck_beacon_mat)
+	# ------------------------------------------------------------------ underbody: tank, box, guards, exhaust
+	_add_cyl(g, 0.30, 0.30, 1.25, 16, Vector3(-0.98, 0.82, 0.35), alu, Vector3(PI * 0.5, 0.0, 0.0))
+	_add_cyl(g, 0.315, 0.315, 0.06, 16, Vector3(-0.98, 0.82, 0.02), bed_dark, Vector3(PI * 0.5, 0.0, 0.0))
+	_add_cyl(g, 0.315, 0.315, 0.06, 16, Vector3(-0.98, 0.82, 0.70), bed_dark, Vector3(PI * 0.5, 0.0, 0.0))
+	_add_cyl(g, 0.06, 0.06, 0.08, 8, Vector3(-0.98, 1.13, 0.58), chrome)
+	_add_box(g, Vector3(0.52, 0.42, 0.72), Vector3(0.98, 0.80, 0.28), chassis)
+	_add_box(g, Vector3(0.56, 0.05, 0.76), Vector3(0.98, 1.03, 0.28), bed_dark)
+	_add_cyl(g, 0.17, 0.17, 0.62, 12, Vector3(0.98, 0.72, -0.62), alu, Vector3(PI * 0.5, 0.0, 0.0))
+	for side in [-1.0, 1.0]:
+		_add_box(g, Vector3(0.07, 0.17, 1.55), Vector3(side * 1.12, 0.62, 0.05), bed_dark)
+		_add_box(g, Vector3(0.06, 0.50, 0.07), Vector3(side * 1.08, 0.88, -0.55), chassis)
+		_add_box(g, Vector3(0.06, 0.50, 0.07), Vector3(side * 1.08, 0.88, 0.65), chassis)
+	_add_cyl(g, 0.065, 0.065, 1.75, 10, Vector3(1.00, 1.95, 2.10), chrome)
+	_add_cyl(g, 0.085, 0.085, 0.30, 10, Vector3(1.00, 2.83, 2.10), bed_dark)
+	# ------------------------------------------------------------------ heavy ribbed dump bed
+	_add_box(g, Vector3(2.44, 0.14, 5.55), Vector3(0.0, 1.31, BED_CZ), bed_dark)
+	_add_box(g, Vector3(2.44, 1.98, 0.14), Vector3(0.0, 2.37, 1.37), bed)
+	_add_box(g, Vector3(2.52, 0.09, 0.22), Vector3(0.0, 3.39, 1.37), bed_dark)
+	_add_box(g, Vector3(1.30, 0.46, 0.03), Vector3(0.0, 2.86, 1.295), bed_dark)
+	for side in [-1.0, 1.0]:
+		_add_box(g, Vector3(0.12, 1.35, 5.55), Vector3(side * 1.16, 2.055, BED_CZ), bed)
+		_add_box(g, Vector3(0.18, 0.10, 5.62), Vector3(side * 1.17, 2.78, BED_CZ), bed)
+		_add_box(g, Vector3(0.16, 0.12, 5.62), Vector3(side * 1.17, 1.42, BED_CZ), bed_dark)
+		for rz in [-3.95, -3.20, -2.45, -1.70, -0.95, -0.20, 0.55, 1.25]:
+			_add_box(g, Vector3(0.09, 1.27, 0.16), Vector3(side * 1.235, 2.05, rz), bed_dark)
+		# rear tail lights + mudflaps
+		_add_box(g, Vector3(0.46, 0.19, 0.06), Vector3(side * 0.92, 0.95, -4.14), blk)
+		_add_box(g, Vector3(0.18, 0.12, 0.025), Vector3(side * 1.00, 0.95, -4.175), lamp_r)
+		_add_box(g, Vector3(0.11, 0.12, 0.025), Vector3(side * 0.82, 0.95, -4.175), lamp_a)
+		_add_box(g, Vector3(0.08, 0.10, 0.025), Vector3(side * 0.71, 0.95, -4.175), lamp_w)
+	# tailgate with ribs, hinges and latches
+	_add_box(g, Vector3(2.30, 1.24, 0.10), Vector3(0.0, 2.00, -4.16), bed)
+	_add_box(g, Vector3(2.30, 0.10, 0.05), Vector3(0.0, 1.62, -4.215), bed_dark)
+	_add_box(g, Vector3(2.30, 0.10, 0.05), Vector3(0.0, 2.38, -4.215), bed_dark)
+	_add_box(g, Vector3(0.12, 1.20, 0.05), Vector3(0.0, 2.00, -4.215), bed_dark)
+	for hx in [-0.95, 0.0, 0.95]:
+		_add_cyl(g, 0.055, 0.055, 0.24, 10, Vector3(hx, 1.42, -4.235), chassis, Vector3(0.0, 0.0, PI * 0.5))
+	for side in [-1.0, 1.0]:
+		_add_box(g, Vector3(0.09, 0.26, 0.10), Vector3(side * 1.08, 2.45, -4.20), bed_dark)
+	# rear hinge beam + telescopic hydraulic lift ram under the bed
+	_add_box(g, Vector3(2.20, 0.16, 0.14), Vector3(0.0, 1.22, -4.05), chassis)
+	_add_cyl(g, 0.17, 0.17, 1.60, 14, Vector3(0.0, 1.10, 0.45), chassis, Vector3(PI * 0.5, 0.0, 0.0))
+	_add_cyl(g, 0.10, 0.10, 1.05, 12, Vector3(0.0, 1.10, 1.35), chrome, Vector3(PI * 0.5, 0.0, 0.0))
+	_add_box(g, Vector3(0.46, 0.34, 0.16), Vector3(0.0, 1.10, -0.30), bed_dark)
+	_add_box(g, Vector3(0.46, 0.34, 0.16), Vector3(0.0, 1.22, 1.64), bed_dark)
+	# rear underrun safety bar + plate
+	_add_box(g, Vector3(2.20, 0.14, 0.10), Vector3(0.0, 0.58, -4.30), bed_dark)
+	for bx in [-0.72, 0.72]:
+		_add_box(g, Vector3(0.08, 0.52, 0.08), Vector3(bx, 0.84, -4.28), chassis)
+	_add_box(g, Vector3(0.52, 0.13, 0.025), Vector3(0.0, 0.58, -4.36), plate)
+	return beacon
 
 
 func _build_truck_entity() -> Dictionary:
-	var chassis: Material = _truck_mats["chassis"]
-	var cab: Material = _truck_mats["cab"]
-	var bed: Material = _truck_mats["bed"]
-	var bed_in: Material = _truck_mats["bed_in"]
-	var tire: Material = _truck_mats["tire"]
-	var rim: Material = _truck_mats["rim"]
-	var glass: Material = _truck_mats["glass"]
 	var chip: Material = _truck_mats["chip"]
 	var g := Node3D.new()
 	g.name = "Truck"
 	add_child(g)
 	var wheels: Array = []
-	_add_box(g, Vector3(3.2, 0.7, 13.6), Vector3(0.0, 1.35, 1.6), chassis)
-	for wz in [6.6, -0.8, -3.1]:
-		for wx in [-1.65, 1.65]:
-			var wg := _node(g, "Wheel", Vector3(wx, 0.95, wz))
-			var tw: float = 1.05 if wz < 0.0 else 0.62
-			_add_cyl(wg, 0.95, 0.95, tw, 18, Vector3.ZERO, tire, Vector3(0.0, 0.0, PI * 0.5))
-			_add_cyl(wg, 0.48, 0.48, tw + 0.04, 14, Vector3.ZERO, rim, Vector3(0.0, 0.0, PI * 0.5))
-			wheels.append(wg)
-	_add_box(g, Vector3(3.5, 3.0, 2.9), Vector3(0.0, 3.2, 6.7), cab)
-	_add_quad(g, 3.1, 1.25, Vector3(0.0, 3.65, 8.17), glass)
-	_add_quad(g, 1.2, 0.8, Vector3(1.76, 3.6, 6.9), glass, Vector3(0.0, PI * 0.5, 0.0))
-	_add_quad(g, 1.2, 0.8, Vector3(-1.76, 3.6, 6.9), glass, Vector3(0.0, -PI * 0.5, 0.0))
-	_add_box(g, Vector3(2.4, 1.1, 0.15), Vector3(0.0, 2.35, 8.16), chassis)
-	_add_box(g, Vector3(3.9, 0.35, 0.4), Vector3(0.0, 1.45, 8.25), chassis)
-	_add_cyl(g, 0.09, 0.09, 2.2, 8, Vector3(-1.55, 3.6, 5.0), rim)
-	_add_cyl(g, 0.09, 0.09, 2.2, 8, Vector3(1.55, 3.6, 5.0), rim)
-	var beacon := _add_cyl(g, 0.18, 0.22, 0.28, 10, Vector3(0.0, 4.86, 6.6), _truck_mats["beacon"])
-	# bed
-	_add_box(g, Vector3(BED_W, 0.22, BED_L), Vector3(0.0, BED_BASE_Y, -0.2), bed_in)
-	_add_box(g, Vector3(0.22, BED_H, BED_L), Vector3(-BED_W * 0.5, BED_BASE_Y + BED_H * 0.5, -0.2), bed)
-	_add_box(g, Vector3(0.22, BED_H, BED_L), Vector3(BED_W * 0.5, BED_BASE_Y + BED_H * 0.5, -0.2), bed)
-	_add_box(g, Vector3(BED_W, BED_H + 0.5, 0.22), Vector3(0.0, BED_BASE_Y + (BED_H + 0.5) * 0.5, 4.5), bed)
-	_add_box(g, Vector3(BED_W, BED_H, 0.22), Vector3(0.0, BED_BASE_Y + BED_H * 0.5, -4.9), bed)
-	# reinforcing top lip rails + vertical ribs
-	for sx in [-1.0, 1.0]:
-		_add_box(g, Vector3(0.3, 0.16, BED_L + 0.12), Vector3(sx * BED_W * 0.5, BED_BASE_Y + BED_H + 0.06, -0.2), chassis)
-		for rz in [-3.6, -1.2, 1.2, 3.6]:
-			_add_box(g, Vector3(0.1, BED_H, 0.24), Vector3(sx * (BED_W * 0.5 + 0.12), BED_BASE_Y + BED_H * 0.5, rz), chassis)
-	_add_cyl(g, 0.16, 0.16, 2.6, 10, Vector3(0.0, 1.5, 2.4), rim, Vector3(PI * 0.32, 0.0, 0.0))
-	var fill := _add_box(g, Vector3(BED_W - 0.55, 1.0, BED_L - 0.55), Vector3(0.0, BED_BASE_Y + 0.15, -0.2), chip)
+	var beacon: Node3D = _build_korean_truck(g, wheels, truck_idx)
+	# Dynamic woodchip load inside the dump bed (aligned to the bed interior)
+	var fill := _add_box(g, Vector3(BED_W, 1.0, BED_L), Vector3(0.0, BED_BASE_Y + 0.15, BED_CZ), chip)
 	fill.visible = false
-	var peak := _add_cyl(g, 0.02, 2.05, 1.65, 18, Vector3(0.0, BED_BASE_Y + 0.85, -0.2), chip)
+	var peak := _add_cyl(g, 0.02, 1.0, 1.65, 18, Vector3(0.0, BED_BASE_Y + 0.85, BED_CZ), chip)
 	peak.visible = false
 	# 4) contact AO blob under each truck so the heavy chassis sits into the concrete
-	_add_blob_child(g, Vector2(5.2, 15.8), Vector3(0.0, 0.035, 1.4), 0.62)
+	_add_blob_child(g, Vector2(3.3, 9.0), Vector3(0.0, 0.035, -0.1), 0.5)
 	var sc: float = float(TRUCKS[clampi(truck_idx, 0, TRUCKS.size() - 1)]["scale"])
 	g.scale = Vector3(sc, sc, sc)
 	g.position = Vector3(float(CONVEYOR_LANES[0]["x"]), 0.0, DT_Z)
@@ -1352,7 +1552,7 @@ func _cur_animal() -> Variant:
 
 
 func _truck_slot_gap() -> float:
-	return roundf((13.6 * float(_cur_truck()["scale"]) + 4.8) * 10.0) / 10.0
+	return roundf((TRUCK_MODEL_LEN * float(_cur_truck()["scale"]) + 2.8) * 10.0) / 10.0
 
 
 func _build_lanes() -> void:
@@ -1389,7 +1589,7 @@ func _build_lanes() -> void:
 			_add_box(bridge, Vector3(span, 0.75, 2.2), Vector3((prev_x + lx) * 0.5, 9.85, DT_Z), bridge_mat)
 			_add_box(bridge, Vector3(2.2, 1.8, 2.2), Vector3(lx, 8.9, DT_Z), chute_mat)
 			_add_box(bridge, Vector3(0.65, 9.5, 0.65), Vector3(lx + 5.1, 4.75, DT_Z), bridge_mat)
-		# overhead one-shot leveling scraper gantry
+		# overhead one-shot leveling scraper gantry (rails clear the 3.63 m tall GLB truck + load)
 		var lg := _node(self, "Leveler%d" % l_idx, Vector3(lx, 0.0, DT_Z))
 		var r_len: float = 9.2
 		var r_y: float = 5.6
@@ -1398,13 +1598,13 @@ func _build_lanes() -> void:
 			_add_box(lg, Vector3(0.18, 0.22, r_len), Vector3(ox, r_y, 0.0), lev_steel)
 			for oz in [-r_len * 0.5 + 0.2, r_len * 0.5 - 0.2]:
 				_add_box(lg, Vector3(0.18, r_y, 0.18), Vector3(ox, r_y * 0.5, oz), lev_steel)
-		var carriage := _node(lg, "Carriage", Vector3(0.0, 0.0, -3.8))
+		var carriage := _node(lg, "Carriage", Vector3(0.0, 0.0, -4.30))
 		_add_box(carriage, Vector3(r_off * 2.0 + 0.3, 0.24, 0.32), Vector3(0.0, r_y + 0.18, 0.0), lev_yellow)
 		var blade_wrap := _node(carriage, "BladeWrap", Vector3(0.0, r_y - 1.6, 0.0))
-		for ax in [-1.4, 1.4]:
+		for ax in [-1.28, 1.28]:
 			_add_box(blade_wrap, Vector3(0.12, 2.2, 0.12), Vector3(ax, 1.1, 0.0), lev_steel)
-		_add_box(blade_wrap, Vector3(BED_W - 0.65, 0.42, 0.14), Vector3(0.0, 0.08, 0.0), lev_blade)
-		_add_box(blade_wrap, Vector3(BED_W - 0.62, 0.09, 0.17), Vector3(0.0, -0.10, 0.0), lev_yellow)
+		_add_box(blade_wrap, Vector3(BED_W + 0.16, 0.42, 0.14), Vector3(0.0, 0.08, 0.0), lev_blade)
+		_add_box(blade_wrap, Vector3(BED_W + 0.19, 0.09, 0.17), Vector3(0.0, -0.10, 0.0), lev_yellow)
 		# falling woodchip cascade chips (18 per lane)
 		var chips: Array = []
 		for ci in range(18):
@@ -1490,20 +1690,42 @@ func _sync_truck_scale() -> void:
 	_sync_dump_pile()
 
 
+func _rebuild_truck_queue() -> void:
+	# Replaces every parked convoy truck with a fresh model for the current truck tier
+	# (paint colour, single vs tandem rear axle) at its queue slot position.
+	var gap: float = _truck_slot_gap()
+	for ln in lanes:
+		var q: Array = ln["queue"]
+		for i in range(q.size()):
+			var old_g: Variant = q[i]["group"]
+			if old_g != null and is_instance_valid(old_g):
+				(old_g as Node).queue_free()
+			var tr: Dictionary = _build_truck_entity()
+			var tz: float = DT_Z
+			if i == 1:
+				tz = DT_Z - gap
+			elif i >= 2:
+				tz = minf(-68.0 - float(i - 2) * gap, DT_Z - float(i) * gap)
+			tr["group"].position = Vector3(float(ln["x"]), 0.0, tz)
+			q[i] = tr
+	_sync_truck_scale()
+	_sync_dump_pile()
+
+
 func _apply_truck_load_visual(tr: Dictionary, frac: float, flatness: float) -> void:
 	if frac <= 0.001:
 		tr["fill"].visible = false
 		tr["peak"].visible = false
 		return
-	var h: float = maxf(0.08, frac * (BED_H - 0.2))
+	var h: float = maxf(0.08, frac * (BED_H - 0.18))
 	tr["fill"].visible = true
 	tr["fill"].scale = Vector3(1.0, h, 1.0)
-	tr["fill"].position.y = BED_BASE_Y + 0.11 + h * 0.5
+	tr["fill"].position = Vector3(0.0, BED_BASE_Y + 0.11 + h * 0.5, BED_CZ)
 	tr["peak"].visible = frac > 0.06 and flatness < 0.99
 	var ps: float = clampf(frac * 1.15, 0.15, 1.05)
 	var peak_y: float = ps * (0.95 * (1.0 - flatness) + 0.06 * flatness)
-	tr["peak"].scale = Vector3(ps * (1.05 + flatness * 0.12), maxf(0.02, peak_y), ps * (1.65 + flatness * 0.35))
-	tr["peak"].position.y = BED_BASE_Y + 0.11 + h + (1.65 * maxf(0.02, peak_y)) * 0.32
+	tr["peak"].scale = Vector3(ps * (1.0 + flatness * 0.06), maxf(0.02, peak_y), ps * (2.25 + flatness * 0.20))
+	tr["peak"].position = Vector3(0.0, BED_BASE_Y + 0.11 + h + (1.65 * maxf(0.02, peak_y)) * 0.30, BED_CZ)
 
 
 func _sync_dump_pile() -> void:
@@ -1942,7 +2164,7 @@ func _setup_vm() -> void:
 	vm_root.add_child(fill)
 	vm_tool_pivot = _node(vm_cam, "ToolPivot", Vector3(0.46, -0.38, -0.74))
 	vm_cont_pivot = _node(vm_cam, "ContPivot", Vector3(-0.42, -0.42, -0.76))
-	_vm_tex_mat = _woodchip_mat(1.6, false, 1.6)
+	_vm_tex_mat = _woodchip_mat(0.55, false, 1.65)
 	_vm_rebuild_tool()
 	_vm_rebuild_container()
 
@@ -3774,8 +3996,7 @@ func _buy_truck(idx: int) -> void:
 		return
 	money -= cost
 	truck_idx = idx
-	_sync_truck_scale()
-	_sync_dump_pile()
+	_rebuild_truck_queue()
 	_play_sfx("horn", -3.0)
 	_show_toast(str(t["emo"]) + " " + _t(str(t["name"]) + " 업그레이드! (" + str(t["sub"]) + ")", str(t["en"]) + " unlocked! (" + str(t["sub_en"]) + ")"), "rare")
 	_mark_meta_dirty()
@@ -4078,8 +4299,8 @@ func _apply_loaded_state(save: Dictionary) -> void:
 			lanes[i]["visual_load_kg"] = lv
 	if carried > _carry_cap():
 		carried = _carry_cap()
-	_sync_truck_scale()
-	_sync_dump_pile()
+	# rebuild parked trucks with the loaded tier's cab/axle/paint configuration
+	_rebuild_truck_queue()
 	_sync_clip_material()
 	_place_nail(nail_seed_val)
 	_scatter_buried_coins(nail_seed_val)
@@ -4740,7 +4961,7 @@ func _process(delta: float) -> void:
 			ln["level_sweep"] = minf(1.0, float(ln["level_sweep"]) + dt * 0.58)
 			var sw: float = float(ln["level_sweep"])
 			var ease: float = (2.0 * sw * sw) if sw < 0.5 else (1.0 - pow(-2.0 * sw + 2.0, 2.0) / 2.0)
-			var lev_z: float = -3.7 + ease * 7.4
+			var lev_z: float = -4.22 + ease * 5.72
 			var cp: Vector3 = carriage.position
 			cp.z += (lev_z - cp.z) * (1.0 - exp(-12.0 * dt))
 			carriage.position = cp
@@ -4759,7 +4980,7 @@ func _process(delta: float) -> void:
 					_apply_truck_load_visual(q[0], load_frac, 1.0)
 		else:
 			var cp2: Vector3 = carriage.position
-			cp2.z += (-3.85 - cp2.z) * (1.0 - exp(-3.5 * dt))
+			cp2.z += (-4.30 - cp2.z) * (1.0 - exp(-3.5 * dt))
 			carriage.position = cp2
 			var park_y: float = maxf(rim_top_y + 0.65, (BED_BASE_Y + BED_H + 0.5) * sc_t)
 			var bp3: Vector3 = blade.position
@@ -4921,20 +5142,8 @@ func _make_gradient(stops: Array) -> GradientTexture1D:
 func _setup_fx_assets() -> void:
 	_blob_tex = _make_radial_tex(Color(1.0, 1.0, 1.0, 1.0), Color(1.0, 1.0, 1.0, 0.0), 128)
 	_soft_dot_tex = _make_radial_tex(Color(1.0, 1.0, 1.0, 1.0), Color(1.0, 1.0, 1.0, 0.0), 64)
-	# 3) + 7) wet mirror puddles: very low roughness, sharp specular, ripple normal from concrete map
-	_puddle_mat = StandardMaterial3D.new()
-	_puddle_mat.albedo_color = Color(0.032, 0.04, 0.052)
-	_puddle_mat.metallic = 0.18
-	_puddle_mat.metallic_specular = 0.95
-	_puddle_mat.roughness = 0.06
-	_puddle_mat.normal_enabled = true
-	_puddle_mat.normal_texture = load("res://textures/concrete_normal.png")
-	_puddle_mat.normal_scale = 0.28
-	_puddle_mat.uv1_triplanar = true
-	_puddle_mat.uv1_world_triplanar = true
-	_puddle_mat.uv1_triplanar_sharpness = 4.0
-	_puddle_mat.uv1_scale = Vector3(0.16, 0.16, 0.16)
-	_puddle_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	# NOTE: black oil-slick puddle discs were completely removed — the concrete slab is
+	# kept crisp with the real CC0 concrete scan (no dark ovals on the floor).
 
 
 func _blob_material(alpha: float) -> StandardMaterial3D:
@@ -4974,7 +5183,6 @@ func _add_blob_child(parent: Node3D, size: Vector2, pos: Vector3, alpha: float) 
 
 func _setup_photoreal_fx() -> void:
 	_setup_reflection_probe()
-	_build_puddles()
 	_build_grounding_ao()
 	_setup_gpu_particles()
 	_setup_motion_blur()
@@ -4997,43 +5205,9 @@ func _setup_reflection_probe() -> void:
 	add_child(_refl_probe)
 
 
-func _build_puddles() -> void:
-	var rng := Rng32.new(20270112)
-	# 7) subtle damp concrete puddle patches on the factory floor (outside the pile footprint)
-	var spots: Array = [
-		Vector2(34.0, 25.0), Vector2(44.0, 7.0), Vector2(50.0, 31.0), Vector2(62.0, 3.0),
-		Vector2(66.0, 28.0), Vector2(78.0, 7.0), Vector2(84.0, 31.0), Vector2(90.0, 17.0),
-		Vector2(60.0, 44.0), Vector2(40.0, 44.0), Vector2(74.0, -20.0), Vector2(60.0, -28.0),
-		Vector2(36.0, -42.0), Vector2(88.0, -30.0), Vector2(48.0, 56.0), Vector2(70.0, 56.0),
-		Vector2(30.0, 58.0), Vector2(44.0, -12.0), Vector2(66.0, -40.0), Vector2(90.0, 44.0),
-		Vector2(38.0, 33.0), Vector2(96.0, 4.0),
-	]
-	for sp in spots:
-		var n_disc: int = 2 + int(rng.next() * 2.4)
-		for _d in range(n_disc):
-			var ang: float = rng.next() * TAU
-			var off: float = rng.next() * 1.7
-			var rad: float = 0.8 + rng.next() * 1.9
-			var cm := CylinderMesh.new()
-			cm.top_radius = rad
-			cm.bottom_radius = rad
-			cm.height = 0.008
-			cm.radial_segments = 26
-			cm.rings = 1
-			var mi := MeshInstance3D.new()
-			mi.name = "Puddle"
-			mi.mesh = cm
-			mi.material_override = _puddle_mat
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.scale = Vector3(0.85 + rng.next() * 1.15, 1.0, 0.9 + rng.next() * 1.5)
-			mi.position = Vector3(sp.x + cos(ang) * off, 0.012, sp.y + sin(ang) * off)
-			mi.rotation.y = rng.next() * TAU
-			add_child(mi)
-
-
 func _build_grounding_ao() -> void:
 	# 4) big soft contact-AO halo under the 44 m woodchip pile (grounds it on the slab)
-	_add_blob(Vector2(164.0, 164.0), Vector3(-18.0, 0.019, 0.0), 0.62)
+	_add_blob(Vector2(142.0, 142.0), Vector3(-18.0, 0.019, 0.0), 0.38)
 
 
 func _make_dust_mote_material() -> StandardMaterial3D:
@@ -5045,7 +5219,7 @@ func _make_dust_mote_material() -> StandardMaterial3D:
 	m.billboard_keep_scale = true
 	m.vertex_color_use_as_albedo = true
 	m.albedo_texture = _soft_dot_tex
-	m.albedo_color = Color(1.0, 0.86, 0.55, 1.0)
+	m.albedo_color = Color(0.95, 0.88, 0.76, 1.0)
 	m.disable_receive_shadows = true
 	return m
 
@@ -5060,7 +5234,7 @@ func _make_puff_material() -> StandardMaterial3D:
 	m.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
 	m.roughness = 1.0
 	m.backlight_enabled = true
-	m.backlight = Color(1.0, 0.85, 0.62)
+	m.backlight = Color(0.80, 0.76, 0.70)
 	m.disable_receive_shadows = true
 	m.proximity_fade_enabled = true
 	m.proximity_fade_distance = 0.4
@@ -5074,12 +5248,10 @@ func _make_flake_material() -> StandardMaterial3D:
 	m.billboard_keep_scale = true
 	m.vertex_color_use_as_albedo = true
 	m.albedo_texture = _woodchip_albedo
-	m.albedo_color = Color(1.0, 0.9, 0.78, 1.0)
-	m.roughness = 0.88
+	m.albedo_color = Color(0.80, 0.74, 0.68, 1.0)
+	m.roughness = 0.9
 	m.metallic = 0.0
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.backlight_enabled = true
-	m.backlight = Color(1.0, 0.7, 0.4)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return m
 
@@ -5142,10 +5314,10 @@ func _setup_gpu_particles() -> void:
 	ppm.turbulence_influence_max = 0.13
 	ppm.scale_min = 0.6
 	ppm.scale_max = 1.9
-	ppm.color_ramp = _make_gradient([[0.0, Color(1.0, 0.84, 0.5, 0.0)], [0.16, Color(1.0, 0.86, 0.54, 0.62)], [0.7, Color(1.0, 0.88, 0.6, 0.46)], [1.0, Color(1.0, 0.82, 0.52, 0.0)]])
+	ppm.color_ramp = _make_gradient([[0.0, Color(0.95, 0.88, 0.72, 0.0)], [0.16, Color(0.95, 0.88, 0.72, 0.34)], [0.7, Color(0.95, 0.90, 0.78, 0.24)], [1.0, Color(0.95, 0.86, 0.70, 0.0)]])
 	_gpu_motes = GPUParticles3D.new()
 	_gpu_motes.name = "DustMotes"
-	_gpu_motes.amount = 240
+	_gpu_motes.amount = 150
 	_gpu_motes.lifetime = 16.0
 	_gpu_motes.preprocess = 16.0
 	_gpu_motes.randomness = 0.9
@@ -5180,7 +5352,7 @@ func _setup_gpu_particles() -> void:
 		fppm.angular_velocity_max = 420.0
 		fppm.scale_min = 0.55
 		fppm.scale_max = 1.55
-		fppm.color_ramp = _make_gradient([[0.0, Color(1.0, 0.97, 0.9, 1.0)], [0.7, Color(1.0, 0.95, 0.86, 0.95)], [1.0, Color(1.0, 0.88, 0.76, 0.0)]])
+		fppm.color_ramp = _make_gradient([[0.0, Color(0.86, 0.74, 0.60, 1.0)], [0.7, Color(0.80, 0.67, 0.52, 0.95)], [1.0, Color(0.70, 0.57, 0.43, 0.0)]])
 		var fg := GPUParticles3D.new()
 		fg.name = "DigChipBurst%d" % i
 		fg.amount = 30
@@ -5201,11 +5373,11 @@ func _setup_gpu_particles() -> void:
 	_puff_quad.material = _make_puff_material()
 	_gpu_dig_dust_pool = []
 	for i in range(4):
-		var dg := _make_puff_node("DigDustPuff%d" % i, 14, 1.1, Vector3(0.3, 0.18, 0.3), Vector3.ZERO, Vector3(0.0, 1.0, 0.0), 55.0, 0.35, 1.5, Vector3(0.0, 0.25, 0.0), 0.55, 1.3, Color(0.96, 0.86, 0.72), 0.42, true)
+		var dg := _make_puff_node("DigDustPuff%d" % i, 14, 1.1, Vector3(0.3, 0.18, 0.3), Vector3.ZERO, Vector3(0.0, 1.0, 0.0), 55.0, 0.35, 1.5, Vector3(0.0, 0.25, 0.0), 0.55, 1.3, Color(0.80, 0.72, 0.62), 0.30, true)
 		_gpu_dig_dust_pool.append(dg)
 
 	# ---- 9c) falling sawdust / dust puff at the U-chute intake (continuous)
-	_gpu_hopper_puff = _make_puff_node("HopperDustPuff", 40, 1.9, Vector3(0.9, 0.28, 0.85), Vector3(BELT_INTAKE.x - 0.35, BELT_INTAKE.y + 0.5, BELT_INTAKE.z), Vector3(0.0, 1.0, 0.0), 34.0, 0.25, 1.05, Vector3(0.0, 0.18, 0.0), 0.55, 1.7, Color(0.96, 0.86, 0.7), 0.32, false)
+	_gpu_hopper_puff = _make_puff_node("HopperDustPuff", 40, 1.9, Vector3(0.9, 0.28, 0.85), Vector3(BELT_INTAKE.x - 0.35, BELT_INTAKE.y + 0.5, BELT_INTAKE.z), Vector3(0.0, 1.0, 0.0), 34.0, 0.25, 1.05, Vector3(0.0, 0.18, 0.0), 0.55, 1.7, Color(0.82, 0.74, 0.64), 0.24, false)
 
 	# ---- 9d) truck loading bed dust puffs when woodchips pour from each chute (continuous)
 	_gpu_lane_puffs = []
@@ -5213,7 +5385,7 @@ func _setup_gpu_particles() -> void:
 		var lx: float = float(CONVEYOR_LANES[li]["x"])
 		var sx0: float = 53.2 if li == 0 else lx
 		var sy0: float = 9.45 if li == 0 else 8.15
-		var lp := _make_puff_node("LaneDustPuff%d" % li, 30, 1.3, Vector3(0.5, 0.2, 0.85), Vector3(sx0 + 0.25, sy0 - 0.5, DT_Z), Vector3(0.0, -0.35, 0.0), 26.0, 0.3, 1.1, Vector3(0.0, -1.6, 0.0), 0.7, 1.9, Color(0.95, 0.84, 0.68), 0.3, false)
+		var lp := _make_puff_node("LaneDustPuff%d" % li, 30, 1.3, Vector3(0.5, 0.2, 0.85), Vector3(sx0 + 0.25, sy0 - 0.5, DT_Z), Vector3(0.0, -0.35, 0.0), 26.0, 0.3, 1.1, Vector3(0.0, -1.6, 0.0), 0.7, 1.9, Color(0.82, 0.74, 0.64), 0.22, false)
 		_gpu_lane_puffs.append(lp)
 
 
@@ -5345,10 +5517,10 @@ func _grade_lut_color(c: Color) -> Color:
 	var l: float = clampf(c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722, 0.0, 1.0)
 	var hi: float = smoothstep(0.52, 1.0, l)
 	var sh: float = 1.0 - smoothstep(0.0, 0.42, l)
-	# warm amber highlights, cool steel-blue shadows
-	var r: float = c.r + hi * 0.04 - sh * 0.022
-	var g: float = c.g + hi * 0.022 + sh * 0.006
-	var b: float = c.b - hi * 0.03 + sh * 0.04
+	# warm-neutral highlights, cool steel-blue shadows (reduced colour cast)
+	var r: float = c.r + hi * 0.02 - sh * 0.012
+	var g: float = c.g + hi * 0.012 + sh * 0.003
+	var b: float = c.b - hi * 0.012 + sh * 0.022
 	# gentle filmic S-curve (slightly lifted blacks, softly rolled highlights) around a 0.5 pivot
 	r = (r - 0.5) * 1.032 + 0.5 + 0.004
 	g = (g - 0.5) * 1.032 + 0.5 + 0.004

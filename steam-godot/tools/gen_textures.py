@@ -490,9 +490,15 @@ def gen_gravel():
 
 
 if __name__ == "__main__":
+    # NOTE (2027-01-02): woodchip_* and concrete_* are now REAL photo-scanned CC0 PBR textures
+    # (ambientCG WoodChips002 / Concrete031, 2K + AO) shipped in textures/ — the old procedural
+    # generators below are kept for reference only and are NOT run so they cannot overwrite
+    # the photo scans. Use `--procedural-wood-concrete` to regenerate them intentionally.
+    import sys
+    if "--procedural-wood-concrete" in sys.argv:
+        gen_woodchip()
+        gen_concrete()
     random.seed(1)
-    gen_woodchip()
-    gen_concrete()
     gen_corrugated()
     gen_asphalt()
     gen_belt()
