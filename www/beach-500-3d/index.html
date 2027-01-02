@@ -1280,7 +1280,8 @@
 
   // Reusable triplanar woodchip shader: world-space for stationary mountain, object-local + live fill shift for moving containers/trucks!
   function applyTriplanarWoodchip(mat, triScale, cacheKey, useLocal = false) {
-    mat.customProgramCacheKey = () => cacheKey;
+    mat.customProgramCacheKey = () => cacheKey + '-fn1';
+    mat.extensions = Object.assign({}, mat.extensions, { derivatives: true });
     mat.userData.chipShift = new THREE.Vector3(0, 0, 0);
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uChipShift = { value: mat.userData.chipShift };
@@ -1307,11 +1308,15 @@
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform vec3 uChipShift;\n' + vDecl)
         .replace('#include <map_fragment>', `
-          // Ultra-sharp triplanar weights: ZERO semi-transparent 3-layer ghosting on 45° slopes!
-          vec3 triAn = abs( vTriNorm );
-          vec3 triW = pow( max( triAn - 0.32, vec3( 0.0 ) ), vec3( 6.0 ) );
-          float triSum = triW.x + triW.y + triW.z;
-          if ( triSum < 0.0001 ) { triW = pow( triAn, vec3( 24.0 ) ); triSum = max( triW.x + triW.y + triW.z, 0.0001 ); }
+          // Use TRUE geometric face normal via screen-space derivatives so steep cliffs NEVER get top-down Y streaks!
+          vec3 triDx = dFdx( vTriPos );
+          vec3 triDy = dFdy( vTriPos );
+          vec3 triGeoCross = cross( triDx, triDy );
+          vec3 triBaseN = length( triGeoCross ) > 0.000001 ? normalize( triGeoCross ) : normalize( vTriNorm );
+          if ( dot( triBaseN, vTriNorm ) < 0.0 ) triBaseN = -triBaseN;
+          vec3 triAn = abs( triBaseN );
+          vec3 triW = pow( triAn, vec3( 5.0 ) );
+          float triSum = max( triW.x + triW.y + triW.z, 0.0001 );
           triW /= triSum;
           const float triS = ${triScale.toFixed(3)};
           vec3 triP = vTriPos + uChipShift;
@@ -1325,7 +1330,7 @@
             vec4 triCol = tx * triW.x + ty * triW.y + tz * triW.z;
             // Macro non-repeating tone breakup + subtle steep-wall crevice AO
             float macroTone = 0.90 + 0.16 * sin( triP.x * 0.09 + triP.z * 0.07 ) * cos( triP.y * 0.11 - triP.x * 0.05 );
-            float wallAo = mix( 0.80, 1.0, smoothstep( 0.15, 0.88, abs( vTriNorm.y ) ) );
+            float wallAo = mix( 0.80, 1.0, smoothstep( 0.15, 0.88, abs( triBaseN.y ) ) );
             triCol.rgb *= macroTone * wallAo;
             diffuseColor *= triCol;
           #endif`)
@@ -1346,7 +1351,7 @@
             vec3 tNx = vec3( 0.0, nxS.y, nxS.x );
             vec3 tNy = vec3( nyS.x, 0.0, nyS.y );
             vec3 tNz = vec3( nzS.x, nzS.y, 0.0 );
-            vec3 wN = normalize( vTriNorm + tNx * triW.x + tNy * triW.y + tNz * triW.z );
+            vec3 wN = normalize( triBaseN + tNx * triW.x + tNy * triW.y + tNz * triW.z );
             ${normOut}
           #endif`);
     };
@@ -2715,6 +2720,57 @@
 
   const raycaster = new THREE.Raycaster(), centerNdc = new THREE.Vector2(0, 0);
   let lastDeformRatio = 1;
+  let slumpTimer = 0, slumpAccum = 0, slumpX = 0, slumpZ = 0, slumpRad = 12;
+  const SLUMP_MAX_ORTHO = 0.72; // ~36° angle of repose for woodchips (cell size = 1.0m)
+  const SLUMP_MAX_DIAG = SLUMP_MAX_ORTHO * 1.4142;
+
+  function relaxPileAround(wx, wz, rad, passes = 3) {
+    const stride = M_SEG + 1;
+    const cellSize = M_SIZE / M_SEG;
+    const cx = Math.round((wx + M_SIZE / 2) / cellSize);
+    const cz = Math.round((wz + M_SIZE / 2) / cellSize);
+    const rCells = Math.ceil(rad / cellSize) + 2;
+    const x0 = Math.max(1, cx - rCells), x1 = Math.min(M_SEG - 1, cx + rCells);
+    const z0 = Math.max(1, cz - rCells), z1 = Math.min(M_SEG - 1, cz + rCells);
+    let totalMoved = 0;
+    const dirs = [
+      [1, 0, SLUMP_MAX_ORTHO], [-1, 0, SLUMP_MAX_ORTHO],
+      [0, 1, SLUMP_MAX_ORTHO], [0, -1, SLUMP_MAX_ORTHO],
+      [1, 1, SLUMP_MAX_DIAG], [-1, 1, SLUMP_MAX_DIAG],
+      [1, -1, SLUMP_MAX_DIAG], [-1, -1, SLUMP_MAX_DIAG]
+    ];
+    for (let p = 0; p < passes; p++) {
+      let passMoved = 0;
+      for (let gz = z0; gz <= z1; gz++) {
+        for (let gx = x0; gx <= x1; gx++) {
+          const idx = gz * stride + gx;
+          let h = Math.max(0, posAttr.getY(idx));
+          if (h <= 0.01) continue;
+          for (let d = 0; d < 8; d++) {
+            const nx = gx + dirs[d][0], nz = gz + dirs[d][1];
+            const nIdx = nz * stride + nx;
+            const nh = Math.max(0, posAttr.getY(nIdx));
+            const maxDiff = dirs[d][2];
+            const diff = h - nh;
+            if (diff > maxDiff) {
+              const flow = (diff - maxDiff) * 0.28;
+              h -= flow;
+              const newNh = nh + flow;
+              posAttr.setY(idx, h <= 0.01 ? -0.02 : h);
+              posAttr.setY(nIdx, newNh);
+              colorByHeight(idx, Math.max(0, h));
+              colorByHeight(nIdx, newNh);
+              passMoved += flow;
+              totalMoved += flow;
+            }
+          }
+        }
+      }
+      if (passMoved < 0.005) break;
+    }
+    return totalMoved;
+  }
+
   function deformAt(wx, wz, rad, depth) {
     let removed = 0, weightedMass = 0, maxWeightedMass = 0; const rSq = rad * rad;
     for (let i = 0; i < posAttr.count; i++) {
@@ -2741,6 +2797,9 @@
     lastDeformRatio = Math.min(1, rawRatio / 0.45);
     if (removed > 0) {
       curVol = Math.max(0, curVol - removed);
+      // Immediately slump steep edges & keep cascading softly so cliffs collapse naturally!
+      relaxPileAround(wx, wz, Math.max(rad + 8, 12), 4);
+      slumpX = wx; slumpZ = wz; slumpRad = Math.max(rad + 12, 16); slumpTimer = 1.6;
       posAttr.needsUpdate = true; sandGeo.attributes.color.needsUpdate = true; sandGeo.computeVertexNormals();
       syncGrainDotsNear(wx, wz, rad);
       syncDumpPile();
@@ -3288,11 +3347,52 @@
     let mx = joyX, mz = joyY;
     if (keys.KeyW || keys.ArrowUp) mz -= 1; if (keys.KeyS || keys.ArrowDown) mz += 1; if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
     const moving = Math.hypot(mx, mz) > 0.05;
+    // Gentle ongoing slump/cascade after digging so tall cliffs flow down smoothly
+    if (slumpTimer > 0) {
+      slumpTimer = Math.max(0, slumpTimer - dt);
+      slumpAccum += dt;
+      if (slumpAccum >= 0.055) {
+        slumpAccum = 0;
+        const m = relaxPileAround(slumpX, slumpZ, slumpRad, 2);
+        if (m > 0.01) {
+          posAttr.needsUpdate = true; sandGeo.attributes.color.needsUpdate = true; sandGeo.computeVertexNormals();
+          if (m > 0.25 && Math.random() < 0.45) {
+            spawnBurst(slumpX + (Math.random() - 0.5) * 4, getHeightAt(slumpX, slumpZ) + 0.8, slumpZ + (Math.random() - 0.5) * 4, 2, false);
+          }
+        } else {
+          slumpTimer = 0;
+        }
+      }
+    }
+
+    // Human-height cliff barrier: cannot walk/dash up cliffs steeper than ~49° or taller than 1.65m!
+    const HUMAN_MAX_STEP_UP = 1.65, HUMAN_MAX_SLOPE = 1.15;
+    function canStepTo(fromX, fromZ, toX, toZ) {
+      const curH = getHeightAt(fromX, fromZ);
+      const nextH = getHeightAt(toX, toZ);
+      const dist = Math.hypot(toX - fromX, toZ - fromZ);
+      if (dist < 1e-5) return true;
+      const dh = nextH - curH;
+      if (dh > HUMAN_MAX_STEP_UP) return false;
+      if (dh > 0.02 && (dh / dist) > HUMAN_MAX_SLOPE) return false;
+      const dirX = (toX - fromX) / dist, dirZ = (toZ - fromZ) / dist;
+      const probeH = getHeightAt(toX + dirX * 0.65, toZ + dirZ * 0.65);
+      if (probeH - curH > HUMAN_MAX_STEP_UP && probeH > nextH + 0.08) return false;
+      return true;
+    }
+    function moveWithCliffBarrier(dx, dz, minX, maxX, minZ, maxZ) {
+      const cx = player.x, cz = player.z;
+      const nx = Math.max(minX, Math.min(maxX, cx + dx));
+      const nz = Math.max(minZ, Math.min(maxZ, cz + dz));
+      if (canStepTo(cx, cz, nx, nz)) { player.x = nx; player.z = nz; }
+      else if (canStepTo(cx, cz, nx, cz)) { player.x = nx; }
+      else if (canStepTo(cx, cz, cx, nz)) { player.z = nz; }
+    }
+
     if (chargeTimer > 0) {
       chargeTimer = Math.max(0, chargeTimer - dt);
       const spd = 38 * dt;
-      player.x = Math.max(-45, Math.min(94, player.x - Math.sin(player.yaw) * spd));
-      player.z = Math.max(-45, Math.min(45, player.z - Math.cos(player.yaw) * spd));
+      moveWithCliffBarrier(-Math.sin(player.yaw) * spd, -Math.cos(player.yaw) * spd, -45, 94, -45, 45);
       const chRad = 2.0 + (state.upg.charge_cd || 0) * 0.25;
       if (!isCarryFull() && deformAt(player.x, player.z, chRad, 0.42) > 0) {
         addGrainsRemoved(Math.round(500000 * dt / 0.48));
@@ -3301,18 +3401,18 @@
       } else if (isCarryFull()) { notifyCarryFull(); }
     } else if (moving) {
       const spd = 8.6 * dt, s = Math.sin(player.yaw), c = Math.cos(player.yaw);
-      player.x = Math.max(-92, Math.min(94, player.x + (mx * c + mz * s) * spd));
-      player.z = Math.max(-74, Math.min(74, player.z + (mz * c - mx * s) * spd));
+      moveWithCliffBarrier((mx * c + mz * s) * spd, (mz * c - mx * s) * spd, -92, 94, -74, 74);
     }
-    // Sample a ring around player so standing right beside a steep dug wall never clips inside the mountain!
-    const nearWallH = Math.max(
-      getHeightAt(player.x, player.z),
-      getHeightAt(player.x + 0.65, player.z),
-      getHeightAt(player.x - 0.65, player.z),
-      getHeightAt(player.x, player.z + 0.65),
-      getHeightAt(player.x, player.z - 0.65)
+    const groundY = getHeightAt(player.x, player.z);
+    // Keep camera firmly at human eye height (+2.3m), with tiny safety cushion only for low steps
+    const nearLowH = Math.max(
+      groundY,
+      getHeightAt(player.x + 0.45, player.z),
+      getHeightAt(player.x - 0.45, player.z),
+      getHeightAt(player.x, player.z + 0.45),
+      getHeightAt(player.x, player.z - 0.45)
     );
-    const targetY = Math.max(getHeightAt(player.x, player.z) + 2.3, nearWallH + 0.75);
+    const targetY = Math.min(groundY + 2.55, Math.max(groundY + 2.3, nearLowH + 0.65));
     player.y += (targetY - player.y) * (1 - Math.exp(-16 * dt));
     if (shakeAmt > 0.001) shakeAmt *= Math.pow(0.001, dt); else shakeAmt = 0;
     const sx = (Math.random() - 0.5) * shakeAmt, sy = (Math.random() - 0.5) * shakeAmt;
