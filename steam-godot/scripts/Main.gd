@@ -162,8 +162,8 @@ const CARRIER_SLOTS := [Vector3(16.0, 0.0, 36.0), Vector3(28.0, 0.0, 30.0), Vect
 # --- GIANT wall-mounted 2x2 4-channel CCTV Jumbotron (田) filling the empty upper EAST back wall
 #     above the 3 exit shutters: ~84 m x ~30 m total, 2x2 quadrants of 40.5 m x 13.5 m (3:1). Flush on the
 #     inner east wall face (x = 99.6), facing -X straight toward the woodchip mountain. Each quadrant
-#     shows a live 1152x384 SubViewport (1:1 with the 3:1 quad -> zero stretching, zero mirroring,
-#     4x the pixel count of the old 576x192 feed -> ultra-crisp HD on the 84 m wall monitor).
+#     shows a live 1536x512 SubViewport (1:1 with the 3:1 quad -> zero stretching, zero mirroring,
+#     512 px per channel -> razor sharp on the 84 m wall monitor).
 const CCTV_JUM_X: float = 99.26     # wall mount plane (front face ~x = 99.02, cabinet back flush at 99.6)
 const CCTV_JUM_Z: float = -30.0     # covers z = -71.9 .. +11.9 above the 3 shutters (z = -58 / -40 / -22)
 const CCTV_JUM_Y: float = 29.0      # covers y = 14.1 .. 43.9 (above gate tops 11.85, below roof truss 50.9)
@@ -171,14 +171,20 @@ const CCTV_QUAD_W: float = 40.5
 const CCTV_QUAD_H: float = 13.5
 const CCTV_QUAD_GAP: float = 0.6
 const CCTV_BEZEL: float = 1.1
-const CCTV_VP_SIZE := Vector2i(1152, 384)
+const CCTV_VP_SIZE := Vector2i(1536, 512)
 const CCTV_SPECS := [
-	# CH1 (top-left): 90° rotated overview matching the player's view orientation — top-down so the 3
-	# horizontal roads run left-right, the 3 parallel conveyors run vertically, the 3 trucks sit on their bays.
-	{"name": "CH1", "ko": "CH1 · 공장 전체 오버뷰 (90° 회전 완료!)", "en": "CH1 · Factory Overview (rotated 90°)",
-		"cap_ko": "내 시점과 동일 방향: 가로 도로 3줄 + 평행 3줄 벨트 + 트럭 3대 한눈에", "cap_en": "Player-aligned view: 3 horizontal roads + 3 parallel belts + 3 trucks at a glance",
-		"pos": Vector3(66.0, 45.0, -27.0), "look": Vector3(66.0, 0.0, -27.0), "up": Vector3(0.0, 0.0, -1.0),
-		"fov": 80.0, "ortho": 82.0, "rot": 90.0, "dyn": ""},
+	# CH1 (top-left): top-down factory layout plan (orthographic, -Z UP) matching the user's hand-drawn
+	# sketch: the 3 horizontal truck roads run left-right across the TOP (z = -58 / -40 / -22), the 3
+	# staggered vertical conveyors (`ㅣㅣㅣ`, x = 48 / 66 / 84) rise through the MIDDLE — #1 (left,
+	# longest) reaches the top road, #2 (middle) stops at the middle road, #3 (right, shortest) stops at
+	# the bottom road — and the 44 m woodchip mountain fills the BOTTOM. The ortho camera sits above the
+	# roof (y = 62; the CeilingRig roof/trusses/LEDs are on layer 4 so this channel alone never sees
+	# them) and ortho = 128.0 covers z = -69 .. +59, x = 40 +- 192 (aspect 3:1 -> 384 m wide): roads
+	# z = -58..-22, hoppers z = 34..38 and the pile south slope z = 44.3 all sit inside the frame.
+	{"name": "CH1", "ko": "CH1 · 공장 전체 배치도", "en": "CH1 · Factory Layout",
+		"cap_ko": "위: 가로 도로 3줄 · 가운데: 계단식 컨베이어 3줄 · 아래: 44m 우드칩 산", "cap_en": "Top: 3 horizontal roads · Middle: 3 staggered conveyors · Bottom: 44 m woodchip mountain",
+		"pos": Vector3(40.0, 62.0, -5.0), "look": Vector3(40.0, 0.0, -5.0), "up": Vector3(0.0, 0.0, -1.0),
+		"fov": 80.0, "ortho": 128.0, "rot": 90.0, "dyn": ""},
 	# CH2 (top-right): close-up side view of the truck bed loading under lane 1's 90° head chute.
 	{"name": "CH2", "ko": "CH2 · 트럭 적재함 클로즈업", "en": "CH2 · Truck Bed Close-up",
 		"cap_ko": "트럭 위 측면 — 벨트 배출구에서 우드칩 쏟아지며 차오르는 높이 확인", "cap_en": "Side view — watch woodchips pour in from the chute and fill the bed",
@@ -194,7 +200,7 @@ const CCTV_SPECS := [
 	{"name": "CH4", "ko": "CH4 · 우드칩 산 전체 뷰 (신규 확정!)", "en": "CH4 · Woodchip Mountain Overview",
 		"cap_ko": "높은 대각선 — 44m 산 전체 + 작업자 + 매끈한 80m 연속 호스 + 싸이클론", "cap_en": "High diagonal — 44 m pile + worker + smooth 80 m hose + cyclone",
 		"pos": Vector3(56.0, 30.0, 58.0), "look": Vector3(-12.0, 12.0, 6.0), "up": Vector3.UP,
-		"fov": 52.0, "ortho": 0.0, "rot": 0.0, "dyn": ""}
+		"fov": 52.0, "ortho": 0.0, "rot": 0.0, "dyn": "", "cull": 10}   # 2 | 8: also sees the ceiling rig (layer 4)
 ]
 const DT_Z: float = 4.5
 const TRUCK_BAY_Z: float = -58.0
@@ -1045,15 +1051,25 @@ func _shadow_wanted(mi: MeshInstance3D) -> bool:
 	return true
 
 
-func _apply_shadow_policy(root: Node, cctv_only: bool = false) -> void:
+func _apply_shadow_policy(root: Node, cctv_only: bool = false, no_cctv_top: bool = false) -> void:
 	# `cctv_only` nodes (third-person WorkerAvatar) render on layer 2 ONLY -> invisible to the
 	# first-person player camera (cull_mask 1) yet seen by every CCTV camera (cull_mask 2). All other
 	# world meshes go on layers 3 (1 | 2) so both the main view and the CCTV feeds see them.
+	# `no_cctv_top` nodes (CeilingRig: roof lid / overhead trusses / high-bay LEDs) go on layers 9
+	# (1 | 8): still visible to the player camera (layer 1) and to the interior CCTV cameras that opt in
+	# with `"cull": 10` (CH4, layer 2 | 4), but NOT on layer 2 -> the overhead CH1 ortho camera above
+	# the roof (cull_mask 2) sees straight down onto the factory floor, conveyors and woodchip pile.
 	var only: bool = cctv_only or root.has_meta("cctv_only")
+	var top_hide: bool = no_cctv_top or root.has_meta("no_cctv_top")
 	if root is VisualInstance3D and not (root is Light3D):
 		# meshes/particles: layer 1 = main view, layer 2 = CCTV monitor viewports (lights keep their
 		# own explicit layers: sun = 1, CCTV sun twin = 2, interior lights = 3)
-		(root as VisualInstance3D).layers = 2 if only else 3
+		if only:
+			(root as VisualInstance3D).layers = 2
+		elif top_hide:
+			(root as VisualInstance3D).layers = 9
+		else:
+			(root as VisualInstance3D).layers = 3
 	if root is MeshInstance3D:
 		var mi: MeshInstance3D = root
 		if mi.mesh != null:
@@ -1062,7 +1078,7 @@ func _apply_shadow_policy(root: Node, cctv_only: bool = false) -> void:
 			else:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _shadow_wanted(mi) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for c in root.get_children():
-		_apply_shadow_policy(c, only)
+		_apply_shadow_policy(c, only, top_hide)
 
 
 # ---------------------------------------------------------------------------
@@ -1573,17 +1589,22 @@ func _build_warehouse() -> void:
 		col_x += 18.0
 
 	# --- Roof ceiling + overhead steel trusses + glowing high-bay LED fixtures
-	_add_box(self, Vector3(len_x, 0.4, len_z), Vector3(mid_x, W_H + 0.2, mid_z), _roof_mat)
+	#     `no_cctv_top` rig: the CH1 orthographic camera now hovers ABOVE the roof (y = 62) to fit the
+	#     whole layout (3 roads + 3 staggered conveyors + 44 m pile). Roof/trusses/LEDs stay visible to
+	#     the player camera (layer 1) and CH4 (layer 4) but are hidden from the overhead CH1 feed.
+	var ceil_rig := _node(self, "CeilingRig")
+	ceil_rig.set_meta("no_cctv_top", true)
+	_add_box(ceil_rig, Vector3(len_x, 0.4, len_z), Vector3(mid_x, W_H + 0.2, mid_z), _roof_mat)
 	var fix_x: Array = [-64.0, -32.0, 0.0, 22.0, 48.0, 66.0, 84.0]
 	var tz: float = -60.0
 	while tz <= 60.0:
-		_add_box(self, Vector3(len_x, 1.5, 1.1), Vector3(mid_x, W_H - 1.1, tz), _beam_mat)
-		_add_box(self, Vector3(len_x, 0.22, 0.22), Vector3(mid_x, W_H - 2.6, tz), _beam_mat)
+		_add_box(ceil_rig, Vector3(len_x, 1.5, 1.1), Vector3(mid_x, W_H - 1.1, tz), _beam_mat)
+		_add_box(ceil_rig, Vector3(len_x, 0.22, 0.22), Vector3(mid_x, W_H - 2.6, tz), _beam_mat)
 		for fx in fix_x:
-			_add_box(self, Vector3(6.8, 0.3, 1.8), Vector3(fx, W_H - 1.8, tz), _led_mat)
+			_add_box(ceil_rig, Vector3(6.8, 0.3, 1.8), Vector3(fx, W_H - 1.8, tz), _led_mat)
 			# suspension rods
-			_add_box(self, Vector3(0.08, 0.8, 0.08), Vector3(fx - 2.6, W_H - 1.25, tz), _beam_mat)
-			_add_box(self, Vector3(0.08, 0.8, 0.08), Vector3(fx + 2.6, W_H - 1.25, tz), _beam_mat)
+			_add_box(ceil_rig, Vector3(0.08, 0.8, 0.08), Vector3(fx - 2.6, W_H - 1.25, tz), _beam_mat)
+			_add_box(ceil_rig, Vector3(0.08, 0.8, 0.08), Vector3(fx + 2.6, W_H - 1.25, tz), _beam_mat)
 		tz += 24.0
 	_build_retaining_walls()
 
@@ -8544,10 +8565,10 @@ func _setup_cctv() -> void:
 	# GIANT stadium-style 2x2 4-channel CCTV Jumbotron (田) mounted flush on the empty upper EAST back
 	# wall (x = 99.26, right above the 3 exit shutters), facing straight -X toward the woodchip
 	# mountain. Total screen ~82.2 m x ~28.2 m (outer bezel ~84.4 m x ~30.4 m). Every 40.5 m x 13.5 m
-	# quadrant (3:1) shows a live crisp 1152x384 SubViewport (1:1 aspect -> no stretching, no mirroring)
-	# with a lightweight environment and a camera on render layer 2: the shadow-casting sun is layer 1
-	# only, so CCTV renders cast ZERO shadows. Updates stay staggered (1 channel per frame while trucks
-	# move, every 2nd frame idle).
+	# quadrant (3:1) shows a live crisp 1536x512 SubViewport (1:1 aspect -> no stretching, no mirroring)
+	# with a lightweight environment and a camera on render layer 2 (CH4 also layer 4 = CeilingRig): the
+	# shadow-casting sun is layer 1 only, so CCTV renders cast ZERO shadows. Updates stay staggered
+	# (1 channel per frame while trucks move, every 2nd frame idle).
 	_cctv_env = Environment.new()
 	_cctv_env.background_mode = Environment.BG_COLOR
 	_cctv_env.background_color = Color(0.04, 0.05, 0.07)
@@ -8598,8 +8619,8 @@ func _setup_cctv() -> void:
 	theme_ui.default_font = _ui_font()
 	var vw: float = float(CCTV_VP_SIZE.x)
 	var vh: float = float(CCTV_VP_SIZE.y)
-	# HD feed scale: every embedded 2D overlay graphic grows with the viewport (576x192 -> 1152x384
-	# = x2) so titles, REC dot and captions stay razor sharp on the giant wall monitor.
+	# HD feed scale: every embedded 2D overlay graphic grows with the viewport (576x192 -> 1536x512
+	# = x2.667) so titles, REC dot and captions stay razor sharp on the giant wall monitor.
 	var ui_s: float = vw / 576.0
 	theme_ui.default_font_size = int(round(14.0 * ui_s))
 	for i in range(CCTV_SPECS.size()):
@@ -8617,7 +8638,9 @@ func _setup_cctv() -> void:
 		add_child(vp)
 		var cam := Camera3D.new()
 		cam.name = "CCTVCam%d" % (i + 1)
-		cam.cull_mask = 2
+		# CH1 (overhead, above the roof) stays on layer 2 only -> never sees the CeilingRig (layer 9);
+		# CH4 opts in with "cull": 10 (2 | 8) so its interior diagonal view still shows roof + trusses.
+		cam.cull_mask = int(spec.get("cull", 2))
 		cam.near = 0.4
 		cam.far = 190.0
 		cam.environment = _cctv_env
