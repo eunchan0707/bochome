@@ -163,11 +163,21 @@ const CHUTE_START_Y: float = 10.95
 const CYCLONE_POS := Vector3(20.0, 0.0, 1.8)
 const CYCLONE_INTAKE := Vector3(16.8, 6.6, 1.8)
 const CYCLONE_SPOUT_Y: float = 2.5
-# Fixed cyclone tank INTERNAL BUFFER: the vacuum keeps sucking into the tank up to 1,000 kg even when
-# no empty carrier is parked under the spout; the instant a carrier parks under the spout the buffer
-# discharges into it automatically (1:1 kg). Suction pauses only when this buffer is full.
-const CYCLONE_BUF_MAX: float = 1000.0
-const HOSE_MAX_LEN: float = 80.0
+# Fixed cyclone tank INTERNAL BUFFER: the vacuum keeps sucking into the tank up to 10,000 kg (10t) even
+# when no empty carrier is parked under the spout; the instant a carrier parks under the spout the
+# buffer discharges into it automatically (1:1 kg). Suction pauses only when this buffer is full.
+const CYCLONE_BUF_MAX: float = 10000.0
+const HOSE_MAX_LEN: float = 100.0
+# --- carrier fleet: 1..3 conveyor-lane carriers + purchasable extra carriers ($120 each, max 9 total;
+#     selling an extra carrier refunds 50% = $60).
+const MAX_CARRIERS: int = 9
+const EXTRA_CARRIER_COST: int = 120
+const EXTRA_CARRIER_SELL: int = 60
+# --- direct cyclone -> belt transfer pipes (직결 배관): $3,000 per lane, 300 kg/s each, 1:1 from tank
+const PIPE_COST: int = 3000
+const PIPE_FLOW_KG_S: float = 300.0
+# --- auto-ship (자동 출하): $1,000 one-time unlock — full trucks dispatch automatically
+const AUTO_SHIP_COST: int = 1000
 # --- Motorized steel hose reel (전동 호스 감개) standing on the flat concrete right beside the cyclone
 #     tank. Drum axle runs along X; the flexible hose leaves the drum bottom and passes the pile-side
 #     fairlead feed exit `HOSE_REEL_EXIT`; the rigid connector pipe rises from the +X hub end straight
@@ -178,7 +188,7 @@ const HOSE_REEL_CORE_R: float = 0.30      # bare drum core radius
 const HOSE_REEL_FULL_R: float = 0.93     # fully wound coil outer radius (inside the 1.14 flange discs)
 const HOSE_REEL_FLANGE_R: float = 1.14
 const HOSE_REEL_WIDTH: float = 1.20
-const HOSE_REEL_COIL_D: float = 0.20     # stored hose coil diameter used for the constant-volume winding
+const HOSE_REEL_COIL_D: float = 0.18     # stored hose coil diameter used for the constant-volume winding (100 m fits FULL_R 0.93)
 const HOSE_REEL_PACK: float = 0.86        # coil packing factor
 const HOSE_REEL_EXIT := Vector3(14.15, 0.56, 1.8)   # flexible hose feed exit (fairlead) on the pile side
 # Single continuous smooth extruded hose tube (ONE ArrayMesh, 1 draw call): 60 spline stations x 12
@@ -198,12 +208,19 @@ const HOSE_HAND_LOCAL := Vector3(0.17, -0.11, -0.145)
 const HAND_LOAD_MAX_DIST: float = 8.0
 # --- Fixed flat-concrete waiting slots for the autonomous tracked carriers around the pile foot
 #     (>= 2.6 m apart, dedicated non-overlapping direct lanes to each carrier's own hopper)
-const CARRIER_SLOTS := [Vector3(-42.0, 0.0, -9.0), Vector3(-17.0, 0.0, -9.0), Vector3(5.0, 0.0, -9.0)]
+const CARRIER_SLOTS := [
+	Vector3(-42.0, 0.0, -9.0), Vector3(-17.0, 0.0, -9.0), Vector3(5.0, 0.0, -9.0),
+	Vector3(-54.0, 0.0, -9.0), Vector3(-36.0, 0.0, -9.0), Vector3(-1.5, 0.0, -9.0),
+	Vector3(31.0, 0.0, -9.0), Vector3(38.0, 0.0, -9.0), Vector3(48.0, 0.0, -9.0),
+]
 # --- Cyclone continuous carrier flow: staging queue lined up behind the spout waypoint (20, 5.9) on
 #     the flat concrete apron south of the pocket, and the off-street hold point on each hopper drop
 #     column where a carrier that just dumped waits for its turn to run back to the spout/queue.
 const VAC_SPOUT_WAYPOINT_Z: float = 5.9
 const VAC_HOLD_Z: float = 2.0
+# Staging queue lane: runs EAST along z = VAC_QUEUE_Z from the spout waypoint (20, 5.9) over the open
+# apron (x = 20 + gap*k, k = 1..8) -> holds all 9 carriers on flat concrete clear of the pile/reel/tank.
+const VAC_QUEUE_Z: float = 9.0
 # --- NORTH-WALL 16:9 2x2 4-CHANNEL CCTV JUMBOTRON (田) — centered on the factory's centre axis
 #     x = -6.0 (same axis as the centre conveyor 2호기, the woodchip pile and the player spawn).
 #     Overall cabinet 62.756 m x 35.3 m = EXACT 16:9 (x = -37.38 .. +25.38, y = 13.35 .. 48.65),
@@ -337,6 +354,11 @@ var weapon_idx: int = -1
 var container_idx: int = 0
 var truck_idx: int = 0
 var conveyor_lanes: int = 1
+var extra_carriers: int = 0        # extra purchasable carriers ($120 each, total carriers <= 9)
+var pipe_unlocked: Array = [false, false, false]   # direct cyclone->belt pipes (직결 배관) per lane
+var auto_ship: bool = false        # 자동 출하 ($1,000): full trucks dispatch automatically
+var _pipe_turn: int = 0
+var _pipe_nodes: Array = []        # 3D pipe meshes per lane (DirectPipe1..3)
 var animal_idx: int = -1
 var auto_on: bool = false
 var sound_on: bool = true
@@ -604,7 +626,9 @@ var _vac_sucking: bool = false
 var _hose_path_full_len: float = 0.0
 # --- fixed cyclone tank internal buffer (kg, max CYCLONE_BUF_MAX = 1,000 kg) + vacuum carrier rotation
 var cyclone_buf: float = 0.0
-var _vac_turn: int = 0          # carrier index currently owning the cyclone spout spot (head of the queue)
+var _vac_turn: int = 0          # last launched carrier + 1 (compat hint only; dispatch is free-for-all)
+var _vac_ticket_n: int = 0      # stable FIFO ticket counter for the staging queue (no rank oscillation)
+var _launch_seq_n: int = 0      # launch order (older launch has bay priority when 2 carriers share one hopper)
 var _vac_transfer_amt: float = 0.0   # kg moved cyclone buffer -> parked carrier this frame (spout FX)
 var _vac_load_wait: float = 0.0      # s a spout carrier has held a partial load with an empty cyclone tank
 # --- motorized steel hose reel state (drum rotation + coiled hose radius follow the deployed length)
@@ -4514,10 +4538,11 @@ func _build_container_model(c_idx: int) -> Node3D:
 #  nearest open intake hopper, tips its woodchip load onto the belt, and drives back to you.
 # ---------------------------------------------------------------------------
 func _setup_shuttle() -> void:
-	# Up to 3 autonomous carriers, one per unlocked conveyor lane. Carrier `si` is permanently assigned
-	# to hopper `si`, so it only ever pours into its own conveyor / truck bay.
+	# Up to MAX_CARRIERS (9) autonomous carriers: 1..3 conveyor-lane carriers + purchasable extras
+	# ($120 each, sell refunds 50% = $60). Active carriers are always a contiguous prefix 0..total-1;
+	# carrier `si` works hopper `_carrier_lane(si)` = si % unlocked_lanes, so 3 carriers share each hopper.
 	shuttles.clear()
-	for si in range(CONVEYOR_LANES.size()):
+	for si in range(MAX_CARRIERS):
 		var node := Node3D.new()
 		node.name = "CarrierShuttle" if si == 0 else ("CarrierShuttle%d" % (si + 1))
 		node.visible = false
@@ -4527,7 +4552,7 @@ func _setup_shuttle() -> void:
 			"state": "parked", "load": 0.0, "dump_t": 0.0, "idx_built": -99, "feeding": false,
 			"spawned": false, "home": Vector3.ZERO, "home_ready": false, "drop_target": Vector3.ZERO, "active": false,
 			"yaw": 0.0, "ground_y": 0.0, "pitch": 0.0, "roll": 0.0, "tilt_ready": false,
-			"vac_claim": 0, "vac_in_band": false, "vac_go": false, "vac_dest": Vector3.ZERO,
+			"vac_claim": 0, "vac_in_band": false, "vac_go": false, "vac_dest": Vector3.ZERO, "lane": 0, "ticket": -1, "launch_seq": 0,
 		}
 		shuttles.append(sh)
 		_rebuild_shuttle_entity_for(si)
@@ -4545,10 +4570,50 @@ func _carrier_scale() -> float:
 
 
 func _carrier_count() -> int:
-	# One autonomous carrier per unlocked conveyor lane (only after the 500kg mini carrier is owned).
+	# Autonomous carriers = unlocked conveyor lanes + extra purchased carriers, capped at 9 total.
+	# None exist until the 500kg tracked mini carrier is owned (container tier 2).
 	if container_idx < 2:
 		return 0
-	return mini(_unlocked_lanes(), 3)
+	return mini(MAX_CARRIERS, _unlocked_lanes() + extra_carriers)
+
+
+func _carrier_lane(si: int) -> int:
+	# Hopper / conveyor lane served by carrier `si` (0..unlocked_lanes-1); extras rotate evenly.
+	var n: int = maxi(1, _unlocked_lanes())
+	return posmod(si, n)
+
+
+func _carrier_bay_busy(si: int) -> bool:
+	# True while another active carrier assigned to the SAME hopper bay has priority on it (dumping,
+	# an EARLIER launch still en route, or a returning carrier still in the bay area) -> the caller
+	# must wait before entering that bay (prevents carrier-carrier overlap when up to 3 carriers share
+	# one hopper; launch order breaks ties so two back-to-back launches never block each other).
+	var lane: int = _carrier_lane(si)
+	var n: int = mini(_carrier_count(), shuttles.size())
+	var my_seq: int = int(shuttles[si].get("launch_seq", 0)) if si >= 0 and si < shuttles.size() else 0
+	for j in range(n):
+		if j == si:
+			continue
+		var shj: Dictionary = shuttles[j]
+		if not bool(shj.get("active", false)):
+			continue
+		if _carrier_lane(j) != lane:
+			continue
+		var stj: String = str(shj["state"])
+		if stj == "dumping":
+			return true
+		if stj == "to_hopper":
+			var j_seq: int = int(shj.get("launch_seq", 0))
+			if j_seq < my_seq or (j_seq == my_seq and j < si):
+				return true
+			continue
+		if stj == "returning":
+			var snj: Node3D = shj["node"]
+			if snj != null and snj.visible:
+				var dp: Vector3 = _hopper_drop_point(j)
+				if absf(snj.position.x - dp.x) < 2.4 and snj.position.z < 4.4:
+					return true
+	return false
 
 
 func _first_parked_carrier() -> int:
@@ -4609,10 +4674,10 @@ func _shuttle_home_side(si: int, _fwd: Vector3, _right: Vector3) -> Vector3:
 
 
 func _carrier_park_slot(si: int) -> Vector3:
-	# Dedicated flat-concrete waiting slot per carrier, >= 2.6 m apart around the pile foot.
+	# Dedicated flat-concrete waiting slot per carrier (9 slots, >= 6 m apart on the z = -9 row).
 	if si < CARRIER_SLOTS.size():
 		return CARRIER_SLOTS[si]
-	return CARRIER_SLOTS[CARRIER_SLOTS.size() - 1] + Vector3(3.0 * float(si - 2), 0.0, 0.0)
+	return CARRIER_SLOTS[CARRIER_SLOTS.size() - 1] + Vector3(10.0 * float(si - CARRIER_SLOTS.size() + 1), 0.0, 0.0)
 
 
 func _carrier_slot(si: int) -> Vector3:
@@ -4654,22 +4719,25 @@ func _vac_queue_gap() -> float:
 
 
 func _vac_queue_pos(k: int) -> Vector3:
-	# k-th staging slot (k >= 1) lined up behind the spout waypoint (20, 5.9) along the flat concrete
-	# column x = 20; slot 0 is the cyclone spout itself (CYCLONE_POS).
+	# k-th staging slot (k >= 1) is on the EAST staging lane (z = VAC_QUEUE_Z = 9.0, x = 20 + gap*k),
+	# over open flat apron clear of the pile (pile skirt at z=16.1 even directly south of x=20 and
+	# further away to the east). k = 1..8 holds the whole 9-carrier fleet while the head loads.
+	# Slot 0 is the cyclone spout itself (CYCLONE_POS).
 	if k <= 0:
 		return CYCLONE_POS
-	return Vector3(CYCLONE_POS.x, 0.0, VAC_SPOUT_WAYPOINT_Z + _vac_queue_gap() * float(k))
+	return Vector3(CYCLONE_POS.x + _vac_queue_gap() * float(k), 0.0, VAC_QUEUE_Z)
 
 
 func _vac_hold_z() -> float:
-	# Off-street standby Z on a carrier's own column: far enough north of the shared street lane that
-	# a passing carrier on the street never comes within the anti-overlap guard distance.
-	return clampf(5.6 - (_vac_min_sep() + 0.7), -0.5, VAC_HOLD_Z)
+	# Off-street standby Z on a carrier's own column: at least one anti-overlap gap behind the hopper
+	# drop point (z = -2.55) and clear of the shared street lane (z = 5.6)
+	return clampf(5.6 - (_vac_min_sep() + 0.7), -2.55 + _vac_min_sep() + 0.4, 3.3)
 
 
 func _vac_hold_point(si: int) -> Vector3:
-	# Off-street hold point on carrier `si`'s own hopper drop column (north of the shared apron street):
-	# a carrier that finished dumping waits here until the street / pocket is free to make its run.
+	# Off-street hold point on carrier `si`'s own hopper drop column (behind the dump spot, north of
+	# the shared apron street): at most one carrier per bay sits here (the bay gate keeps the others
+	# at their own parking-slot columns).
 	return Vector3(_hopper_drop_point(si).x, 0.0, _vac_hold_z())
 
 
@@ -4679,8 +4747,8 @@ func _vac_min_sep() -> float:
 
 
 func _vac_carrier_in_street(p: Vector3) -> bool:
-	# Shared apron street band (z = 5.6 from the west columns to the cyclone junction).
-	return p.z > 2.9 and p.z < 8.1 and p.x > -56.0 and p.x < CYCLONE_POS.x + 2.6
+	# Shared apron street band (z = 5.6, from the west slots to the east queue columns).
+	return p.z > 2.9 and p.z < 8.1 and p.x > -58.0 and p.x < 84.0
 
 
 func _vac_flow_active() -> bool:
@@ -4694,20 +4762,30 @@ func _vac_flow_active() -> bool:
 
 
 func _vac_pick_head() -> int:
-	# Spout head selection:
-	#   1. a carrier already standing under the spout keeps the spot;
-	#   2. a carrier parked at the FRONT of the staging queue (column x = 20 south of the waypoint)
-	#      goes next — the conveyor keeps flowing without a gap while the head loads and leaves;
-	#   3. otherwise strict ROUND-ROBIN (`_vac_turn`) among the ready carriers (parked / returning),
-	#      so the far carriers get their turn too and nobody is ever starved.
+	# FREE-FOR-ALL spout dispatch (no round-robin turn order):
+	#   1. a carrier already standing under the spout keeps loading;
+	#   2. the spout pocket is reserved while a just-launched carrier is still sitting on the spout
+	#      (to_hopper, waiting for its bay / exit clearance) -> no new head until it has pulled away;
+	#   3. a carrier already cleared to run to the SPOUT (vac_go + dest CYCLONE_POS) stays the head;
+	#   4. otherwise whichever ready carrier (parked, staging-queue or returning after a dump) is
+	#      CLOSEST to the cyclone spout immediately claims it — zero waiting for a turn number.
 	var n: int = mini(_carrier_count(), shuttles.size())
 	if n <= 0:
 		return -1
 	var at_c: int = _carrier_at_cyclone()
 	if at_c >= 0:
 		return at_c
-	# a carrier that is already cleared to run to the SPOUT (vac_go + destination CYCLONE_POS) stays
-	# the head until it arrives and launches — never demote it to a queue slot mid-run
+	for si_o in range(n):
+		var sho: Dictionary = shuttles[si_o]
+		if not bool(sho.get("active", false)):
+			continue
+		if str(sho["state"]) != "to_hopper":
+			continue
+		var sno: Node3D = sho["node"]
+		if sno != null and sno.visible and Vector2(sno.position.x - CYCLONE_POS.x, sno.position.z - CYCLONE_POS.z).length() < 2.4:
+			# keep this carrier as the line head (the planner skips its step-3 moves) so the other
+			# ready carriers still get their queue slots / claims while the pocket clears
+			return si_o
 	for si_in in range(n):
 		var shi: Dictionary = shuttles[si_in]
 		var sti: String = str(shi["state"])
@@ -4718,42 +4796,28 @@ func _vac_pick_head() -> int:
 		var vdi: Vector3 = shi.get("vac_dest", Vector3.ZERO)
 		if Vector2(vdi.x - CYCLONE_POS.x, vdi.z - CYCLONE_POS.z).length() < 0.2:
 			return si_in
-	var best_q: int = -1
-	var best_qd: float = 1.0e18
-	for si_q in range(n):
-		var shq: Dictionary = shuttles[si_q]
-		if str(shq["state"]) != "parked":
+	var best: int = -1
+	var best_d: float = 1.0e18
+	for si in range(n):
+		var sh: Dictionary = shuttles[si]
+		var st: String = str(sh["state"])
+		if st != "parked" and st != "returning":
 			continue
-		if int(shq.get("vac_claim", 0)) != 0:
+		if not bool(sh.get("active", false)):
 			continue
-		var snq: Node3D = shq["node"]
-		if snq == null or not snq.visible or not bool(shq.get("active", false)):
+		var sn: Node3D = sh["node"]
+		if sn == null or not sn.visible:
 			continue
-		var pq: Vector3 = snq.position
-		if absf(pq.x - CYCLONE_POS.x) > 1.6 or pq.z < _vac_queue_pos(1).z - 0.75:
-			continue
-		# only a carrier that has actually ARRIVED on a staging queue slot counts (not one still
-		# driving south past the waypoint)
-		var qd: float = minf(Vector2(pq.x - _vac_queue_pos(1).x, pq.z - _vac_queue_pos(1).z).length(), Vector2(pq.x - _vac_queue_pos(2).x, pq.z - _vac_queue_pos(2).z).length())
-		if qd < 0.85:
-			var dq: float = Vector2(pq.x - CYCLONE_POS.x, pq.z - CYCLONE_POS.z).length()
-			if dq < best_qd:
-				best_qd = dq
-				best_q = si_q
-	if best_q >= 0:
-		return best_q
-	var turn: int = posmod(_vac_turn, n)
-	for want in ["parked", "returning"]:
-		for k in range(n):
-			var si: int = (turn + k) % n
-			var sh: Dictionary = shuttles[si]
-			if str(sh["state"]) != str(want):
-				continue
-			var sn: Node3D = sh["node"]
-			if sn == null or not sn.visible:
-				continue
-			return si
-	return turn
+		var p: Vector3 = sn.position
+		var dd: float = Vector2(p.x - CYCLONE_POS.x, p.z - CYCLONE_POS.z).length()
+		# returning carriers are slightly slower to give up their run, so a staged carrier at the
+		# same distance wins; distance itself is the only order.
+		if st == "returning":
+			dd += 0.3
+		if dd < best_d:
+			best_d = dd
+			best = si
+	return best
 
 
 func _vac_street_busy_other(si: int) -> bool:
@@ -4833,9 +4897,10 @@ func _vac_carrier_spot_blocked(si: int, nx: float, nz: float) -> bool:
 
 
 func _vac_line_order(head: int) -> Array:
-	# Ordered flow line: head (spout) first, then every other ready carrier (parked or returning)
-	# sorted by distance to the spout — the nearest one gets the first staging slot behind the
-	# spout waypoint (Q1), the next one Q2, and so on.
+	# Ordered flow line: head (spout) first, then every other ready carrier (parked or returning) in
+	# stable FIFO TICKET order. A ticket is handed out once when a carrier becomes ready (launch or
+	# after its dump) and kept until it leaves the queue -> queue slots never flip between frames
+	# (no oscillation), while the head itself is picked free-for-all by _vac_pick_head.
 	var out: Array = []
 	var n: int = mini(_carrier_count(), shuttles.size())
 	if head < 0 or head >= n:
@@ -4852,12 +4917,8 @@ func _vac_line_order(head: int) -> Array:
 		var sn: Node3D = sh["node"]
 		if sn == null or not sn.visible or not bool(sh.get("active", false)):
 			continue
-		var p: Vector3 = sn.position
-		var d: float = Vector2(p.x - CYCLONE_POS.x, p.z - CYCLONE_POS.z).length()
-		if st == "returning":
-			d += 0.5
-		cand.append([d, si])
-	cand.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+		cand.append([int(sh.get("ticket", 0)), si])
+	cand.sort_custom(func(a, b): return int(a[0]) < int(b[0]))
 	for it in cand:
 		out.append(int(it[1]))
 	return out
@@ -4874,7 +4935,6 @@ func _vac_plan(vac_line: Array, vac_head: int) -> void:
 	var n: int = mini(_carrier_count(), shuttles.size())
 	var gap: float = _vac_queue_gap()
 	var clear_x: float = maxf(2.6, 2.0 * _carrier_half_width() + 0.6)
-	var qmax_z: float = _vac_queue_pos(n).z + 2.5
 	var has_chips: bool = cyclone_buf > 0.01 or carried > 0.01
 	for si in range(n):
 		shuttles[si]["vac_go"] = false
@@ -4947,6 +5007,9 @@ func _vac_plan(vac_line: Array, vac_head: int) -> void:
 			continue
 		if int(sh.get("vac_claim", 0)) != 0:
 			continue
+		# bay gate: only one carrier per hopper bay at a time -> wait at the spout until the bay is free
+		if _carrier_bay_busy(si):
+			continue
 		var free_ok: bool = true
 		for j in range(n):
 			if j == si:
@@ -4983,6 +5046,9 @@ func _vac_plan(vac_line: Array, vac_head: int) -> void:
 		var sn: Node3D = sh["node"]
 		if sn == null or not sn.visible or not bool(sh.get("active", false)):
 			continue
+		var st3: String = str(sh["state"])
+		if st3 == "to_hopper" or st3 == "dumping":
+			continue  # outbound carrier is driven by the step-2 claim logic only
 		var p: Vector3 = sn.position
 		var dest: Vector3 = CYCLONE_POS if li == 0 else _vac_queue_pos(li)
 		sh["vac_dest"] = dest
@@ -5001,7 +5067,10 @@ func _vac_plan(vac_line: Array, vac_head: int) -> void:
 			continue
 		if cl == -1:
 			continue
-		var on_col: bool = absf(p.x - CYCLONE_POS.x) < 3.0 and p.z > 2.5 and p.z < qmax_z
+		# Column-bound zone: the spout corridor (x = 20 column, z 2.3..8.5) plus the east staging
+		# queue lane (z = VAC_QUEUE_Z, x east of the spout waypoint). Carriers there advance slot by
+		# slot with a +1 convoy claim; carriers elsewhere use a +2 street-inbound claim.
+		var on_col: bool = (absf(p.x - CYCLONE_POS.x) < 3.0 and p.z > 2.3 and p.z < VAC_QUEUE_Z - 0.5) or (p.z >= VAC_QUEUE_Z - 1.4 and p.z <= VAC_QUEUE_Z + 1.4 and p.x > CYCLONE_POS.x - 2.0)
 		if cl != 0 and not ((cl == 1 and on_col) or cl == 2):
 			continue
 		if cl == 2:
@@ -5089,18 +5158,11 @@ func _vac_plan(vac_line: Array, vac_head: int) -> void:
 							break
 					if ok_in and _vac_queue_slot_free(si, dest, gap):
 						granted = true
-			elif li == 1 and head_engaged:
-				# secondary convoy: the next carrier pulls up to the staging slot Q1 behind the spout
-				# waypoint while the head is already running to / loading at the spout
+			else:
+				# queue-bound street-inbound move (slot / hopper bay -> assigned staging slot Qk): one
+				# carrier at a time in line order (li) — no pairing with the head required, so a returning
+				# carrier always gets out to its queue slot even while the spout is busy.
 				var ok_q: bool = true
-				var merge_m: float = _carrier_footprint_len() + 2.0
-				if vac_head >= 0 and vac_head < n:
-					var snh_m: Node3D = shuttles[vac_head]["node"]
-					if snh_m != null:
-						var ph_m: Vector3 = snh_m.position
-						# never merge onto the street right beside the head (merge deadlock guard)
-						if _vac_carrier_in_street(ph_m) and absf(ph_m.x - p.x) < merge_m:
-							ok_q = false
 				for j in range(n):
 					if j == si:
 						continue
@@ -5108,24 +5170,20 @@ func _vac_plan(vac_line: Array, vac_head: int) -> void:
 					if not bool(shj.get("active", false)):
 						continue
 					var cj: int = int(shj.get("vac_claim", 0))
-					if j == vac_head:
-						continue
 					var snj: Node3D = shj["node"]
 					var pj: Vector3 = snj.position if (snj != null and snj.visible) else Vector3.ZERO
-					if cj == -1:
-						if not _vac_outbound_clears_for(p.x, pj):
+					if cj == 2:
+						ok_q = false
+						break
+					if cj != 0:
+						# head moving (claim 1) blocks; outbound (-1) only blocks until it has cleared my column
+						if not (cj == -1 and _vac_outbound_clears_for(p.x, pj)):
 							ok_q = false
 							break
 						continue
-					if cj == 1 or cj == 2:
-						ok_q = false
-						break
 					if snj == null or not snj.visible:
 						continue
 					if _vac_carrier_in_street(pj):
-						ok_q = false
-						break
-					if absf(pj.x - CYCLONE_POS.x) < 3.0 and pj.z > 2.3 and pj.z < dest.z + 0.8 + _carrier_footprint_len():
 						ok_q = false
 						break
 				if ok_q and _vac_queue_slot_free(si, dest, gap):
@@ -5135,11 +5193,8 @@ func _vac_plan(vac_line: Array, vac_head: int) -> void:
 				sh["vac_in_band"] = false
 				sh["vac_go"] = true
 			else:
-				# not cleared for the street yet: pull up to the off-street standby point on this carrier's
-				# own column — zero idling in the parking slots during active cyclone flow
-				var wh: Vector3 = _vac_wait_hold(si, p)
-				sh["vac_dest"] = wh
-				sh["vac_go"] = Vector2(p.x - wh.x, p.z - wh.z).length() > 0.32
+				# not cleared for the street yet: stay put (slot / bay) until it is this carrier's turn
+				sh["vac_go"] = false
 
 
 func _vac_outbound_clears_for(px: float, pj: Vector3) -> bool:
@@ -5152,9 +5207,9 @@ func _vac_outbound_clears_for(px: float, pj: Vector3) -> bool:
 
 
 func _vac_wait_hold(si: int, p: Vector3) -> Vector3:
-	# Off-street standby point on the carrier's own column (parking-slot column or hopper drop column),
-	# just north of the shared apron street: a carrier that is not cleared for the street yet pulls up
-	# here in motion instead of idling inside its parking slot while the cyclone flow is active.
+	# Off-street standby point (north of the shared apron street, no street crossing needed): a carrier
+	# leaving its hopper bay pulls into the pocket on its own bay column; a carrier at its parking slot
+	# pulls up on its OWN slot column (unique per carrier) instead of idling inside the slot.
 	var px: float = _carrier_park_slot(si).x
 	var dx: float = _hopper_drop_point(si).x
 	var col_x: float = dx if absf(p.x - dx) < absf(p.x - px) else px
@@ -5335,10 +5390,12 @@ func _active_hopper_machines() -> Array:
 	return out
 
 
-func _hopper_drop_point(mi: int) -> Vector3:
-	# Standing spot where carrier `mi` tips its load into hopper `mi` (just west of the hopper funnel,
-	# 3.2 m from the hopper centre -> the carrier's whole tipping bed stays clear of the hopper wall).
-	var hp: Vector3 = _machine_hopper_center(mi)
+func _hopper_drop_point(si: int) -> Vector3:
+	# Standing spot where carrier `si` tips its load into its assigned hopper `_carrier_lane(si)` (just
+	# west of the hopper funnel, 3.2 m from the hopper centre -> the tipping bed stays clear of the wall).
+	# Carriers 0/1/2 keep their original hoppers 1/2/3; extras 3..8 rotate over the same three bays
+	# (the _carrier_bay_busy gate lets only one of them enter a bay at a time).
+	var hp: Vector3 = _machine_hopper_center(_carrier_lane(si))
 	return hp + Vector3(-3.2, 0.0, 0.3)
 
 
@@ -5367,7 +5424,11 @@ func _launch_shuttle(si: int) -> void:
 	sh["state"] = "to_hopper"
 	sh["dump_t"] = 0.0
 	sh["feeding"] = false
+	sh["lane"] = _carrier_lane(si)
 	sh["drop_target"] = _hopper_drop_point(si)
+	sh["ticket"] = -1
+	_launch_seq_n += 1
+	sh["launch_seq"] = _launch_seq_n
 	# vacuum fleet rotation: once the carrier under the cyclone spout leaves with its load, the NEXT
 	# ready carrier takes the spout spot; the launched carrier goes back to its own parking slot after
 	# dumping (in active cyclone flow it skips the parking slot and re-joins the spout queue directly)
@@ -5378,7 +5439,8 @@ func _launch_shuttle(si: int) -> void:
 		sh["vac_claim"] = 0
 		sh["vac_in_band"] = false
 		sh["vac_go"] = false
-	_show_toast(_t("🚚 캐리어 %d가 %s을 싣고 %d호기 투입구로 출발!" % [si + 1, _fmt_mass(float(sh["load"])), si + 1], "🚚 Carrier #%d hauling %s to Hopper #%d!" % [si + 1, _fmt_mass(float(sh["load"])), si + 1]), "")
+	var lane_l: int = int(sh.get("lane", _carrier_lane(si)))
+	_show_toast(_t("🚚 캐리어 %d가 %s을 싣고 %d호기 투입구로 출발!" % [si + 1, _fmt_mass(float(sh["load"])), lane_l + 1], "🚚 Carrier #%d hauling %s to Hopper #%d!" % [si + 1, _fmt_mass(float(sh["load"])), lane_l + 1]), "")
 	_mark_meta_dirty()
 	_refresh_hud()
 
@@ -5542,17 +5604,26 @@ func _drive_carrier(sh: Dictionary, tx: float, tz: float, speed: float, dt: floa
 
 func _carrier_waypoint(px: float, pz: float, gx: float, gz: float) -> Vector2:
 	# Fixed flat-apron road graph for the tracked carriers:
-	#   - main street: z = 5.6 from x = -50 to x = 20 (clear of every hopper, belt, reel and the pile)
-	#   - carrier slots (-42/-17/5, -9) and hopper drop points (lx-3.2, -2.55) sit on their own straight
-	#     columns -> off-street carriers first return to the street in their current column
+	#   - main street: z = 5.6 spanning the whole apron (x -58..84; clear of hoppers, belts, reel, tank, pile)
+	#   - carrier slots (9 slots on z = -9, x -54..48) and hopper drop points (lx-3.2, -2.55) sit on their
+	#     own straight columns -> off-street carriers first return to the street in their current column
 	#   - the cyclone spout pocket (reel west, hopper 3 north-west) is entered / left ONLY along
 	#     x = 20 (south waypoint 20, 5.9 <-> spout 20, 1.8)
+	#   - the staging queue lane runs EAST along z = VAC_QUEUE_Z (9.0): queued carriers slide straight
+	#     along the lane, the head cuts from its slot straight to the spout waypoint (20, 5.9)
 	var st_z: float = 5.6
 	var cyc_wp := Vector2(CYCLONE_POS.x, 5.9)
 	var goal_is_cyc: bool = Vector2(gx - CYCLONE_POS.x, gz - CYCLONE_POS.z).length() < 1.2
 	var col_x: float = gx
 	if goal_is_cyc:
 		col_x = CYCLONE_POS.x
+		if pz > 8.2 and px >= CYCLONE_POS.x - 0.5:
+			# queue head: head straight for the spout waypoint, then down the pocket column
+			if Vector2(px - cyc_wp.x, pz - cyc_wp.y).length() > 0.9:
+				return cyc_wp
+	elif pz > VAC_QUEUE_Z - 0.8 and gz > VAC_QUEUE_Z - 0.8 and px > CYCLONE_POS.x - 0.5 and gx > CYCLONE_POS.x - 0.5:
+		# inside the staging queue lane: drive straight along the lane to the assigned slot
+		return Vector2(gx, gz)
 	else:
 		var d_cyc: float = Vector2(px - CYCLONE_POS.x, pz - CYCLONE_POS.z).length()
 		if pz < 5.3 and d_cyc < 5.2:
@@ -5584,6 +5655,16 @@ func _update_shuttle(dt: float) -> void:
 	var vac_head: int = -1
 	var vac_line: Array = []
 	if vac_flow:
+		# stable FIFO queue tickets: assigned once to every ready carrier, dropped when it hauls
+		for si_t in range(active_n):
+			var sh_t: Dictionary = shuttles[si_t]
+			var st_t: String = str(sh_t["state"])
+			if st_t == "parked" or st_t == "returning":
+				if int(sh_t.get("ticket", -1)) < 0:
+					_vac_ticket_n += 1
+					sh_t["ticket"] = _vac_ticket_n
+			else:
+				sh_t["ticket"] = -1
 		vac_head = _vac_pick_head()
 		if vac_head >= 0:
 			_vac_turn = vac_head
@@ -5665,7 +5746,10 @@ func _update_shuttle(dt: float) -> void:
 					sh["yaw"] = lerp_angle(float(sh["yaw"]), atan2(PILE_CENTER.x - sn.position.x, PILE_CENTER.y - sn.position.z), 1.0 - exp(-1.5 * dt))
 		elif state == "to_hopper":
 			# natural tracked drive: turn smoothly toward the hopper FIRST, then pull forward along heading
-			if (not vac_flow) or bool(sh.get("vac_go", true)):
+			# (vacuum flow: driven by the planner's vac_go; hand-tool mode: wait while another carrier is
+			# still using the same hopper bay so two carriers never overlap on a shared bay column)
+			var can_go_t: bool = bool(sh.get("vac_go", true)) if vac_flow else (not _carrier_bay_busy(si))
+			if can_go_t:
 				var dtgt: Vector3 = sh["drop_target"]
 				var arrived_t: bool = _drive_carrier(sh, dtgt.x, dtgt.z, 4.5, dt, 0.35)
 				if arrived_t:
@@ -5673,7 +5757,7 @@ func _update_shuttle(dt: float) -> void:
 					sh["dump_t"] = 0.0
 					sh["feeding"] = false
 		elif state == "dumping":
-			var mi: int = si
+			var mi: int = clampi(int(sh.get("lane", _carrier_lane(si))), 0, maxi(0, lanes.size() - 1))
 			var hp2: Vector3 = _machine_hopper_center(mi)
 			var dxh: float = hp2.x - sn.position.x
 			var dzh: float = hp2.z - sn.position.z
@@ -5821,7 +5905,7 @@ func _hand_tool_dig_blocked() -> bool:
 	# NO "bluetooth" loading: with an autonomous carrier fleet (container_idx >= 2) the hand tools
 	# (기본 막삽 / 각삽 / 와이드 푸셔 — NOT the cyclone 공기 흡입기) only accept a load when the
 	# player stands within HAND_LOAD_MAX_DIST (8.0 m horizontal) of a parked idle carrier.
-	# The 80 m air-vacuum hose keeps working from anywhere on the mountain (handled separately).
+	# The 100 m air-vacuum hose keeps working from anywhere on the mountain (handled separately).
 	if container_idx < 2:
 		return false
 	if _manual_weapon_index() == 2:
@@ -6868,8 +6952,9 @@ func _rebuild_skill_tree() -> void:
 		_t("누적 동전", "Earned"), _fmt_money(float(total_coins)),
 	]
 
-	# --- Column 1: Tools + hand upgrades
-	var c1 := _skill_column(_skill_grid, _t("🛠️ 도구", "🛠️ Tools"))
+	# ===== FINAL CLEAN 3-SECTION SKILL TREE (no 특수·유틸 tab, no loader drones / animal / special items) =====
+	# --- Column 1: ⛏️ 도구  (tools + 연속 작업 속도 + 금속탐지기)
+	var c1 := _skill_column(_skill_grid, _t("⛏️ 도구", "⛏️ Tools"))
 	for wi in range(WEAPONS.size()):
 		var w: Dictionary = WEAPONS[wi]
 		if wi > 0:
@@ -6882,72 +6967,136 @@ func _rebuild_skill_tree() -> void:
 		if wi >= 3:
 			w_sub_txt = _t("🤖 자동 · ", "🤖 Auto · ") + _fmt_mass(float(w["tap"])) + _t("/회", "/load")
 		_skill_card(c1, str(w["emo"]), _t(str(w["name"]), str(w["en"])), "", w_sub_txt, btn_text, state, _buy_weapon.bind(wi))
-	for u in HAND_UPG:
+	for uid_t in ["holdPick", "detector"]:
+		var ut: Dictionary = _upg_by_id(uid_t)
+		if ut.is_empty():
+			continue
 		_skill_arrow(c1)
-		var lv: int = int(upg.get(u["id"], 0))
-		var maxed: bool = lv >= int(u["max"])
-		var cost: int = _upg_cost(u)
-		var st2: String = "owned" if maxed else ("can" if money >= cost else "locked")
-		var lv_txt: String = ("Lv.%d/%d" % [lv, int(u["max"])]) if int(u["max"]) > 1 else ""
-		var bt: String = (("MAX" if int(u["max"]) > 1 else _t("보유", "Owned")) if maxed else _fmt_money(float(cost)))
-		_skill_card(c1, str(u["emo"]), _t(str(u["name"]), str(u["en"])), lv_txt, _upg_sub(u), bt, st2, _buy_upg.bind(str(u["id"])))
+		var lvt: int = int(upg.get(uid_t, 0))
+		var maxedt: bool = lvt >= int(ut["max"])
+		var costt: int = _upg_cost(ut)
+		var stt: String = "owned" if maxedt else ("can" if money >= costt else "locked")
+		var lv_txtt: String = ("Lv.%d/%d" % [lvt, int(ut["max"])]) if int(ut["max"]) > 1 else ""
+		var btt: String = (("MAX" if int(ut["max"]) > 1 else _t("보유", "Owned")) if maxedt else _fmt_money(float(costt)))
+		_skill_card(c1, str(ut["emo"]), _t(str(ut["name"]), str(ut["en"])), lv_txtt, _upg_sub(ut), btt, stt, _buy_upg.bind(uid_t))
 
-	# --- Column 2: Conveyors, trucks, containers, loader equipment
-	var c2 := _skill_column(_skill_grid, _t("🚚 출하·투입 장비", "🚚 Trucks & Equip"))
-	var cur_l: int = _unlocked_lanes()
-	for li in range(1, CONVEYOR_LANES.size()):
-		var cl: Dictionary = CONVEYOR_LANES[li]
-		var owned2: bool = li + 1 <= cur_l
-		var next2: bool = li == cur_l
-		var st3: String = "owned" if owned2 else ("can" if (next2 and money >= int(cl["cost"])) else "locked")
-		var bt2: String = _t("가동 중", "Running") if owned2 else _fmt_money(float(cl["cost"]))
-		_skill_card(c2, str(cl["emo"]), _t(str(cl["name"]), str(cl["en"])), "", _t(str(cl["sub"]), str(cl["sub_en"])), bt2, st3, _buy_conveyor.bind(li))
-	for ti in range(TRUCKS.size()):
-		_skill_arrow(c2)
-		var t: Dictionary = TRUCKS[ti]
-		var owned3: bool = ti <= truck_idx
-		var next3: bool = ti == truck_idx + 1
-		var st4: String = "owned" if owned3 else ("can" if (next3 and money >= int(t["cost"])) else "locked")
-		var bt3: String = (_t("운행 중", "Active") if ti == truck_idx else _t("보유", "Owned")) if owned3 else _fmt_money(float(t["cost"]))
-		_skill_card(c2, str(t["emo"]), _t(str(t["name"]), str(t["en"])), "", _t(str(t["sub"]), str(t["sub_en"])), bt3, st4, _buy_truck.bind(ti))
+	# --- Column 2: 🚜 운반기 · 캐리어  (containers + extra carrier buy $120 / sell +$60)
+	var c2 := _skill_column(_skill_grid, _t("🚜 운반기 · 캐리어", "🚜 Carrier"))
 	for ci in range(CONTAINERS.size()):
-		_skill_arrow(c2)
+		if ci > 0:
+			_skill_arrow(c2)
 		var cdef: Dictionary = CONTAINERS[ci]
 		var owned4: bool = ci <= container_idx
 		var next4: bool = ci == container_idx + 1
 		var st5: String = "owned" if owned4 else ("can" if (next4 and money >= int(cdef["cost"])) else "locked")
 		var bt4: String = (_t("장착 중", "Equipped") if ci == container_idx else _t("보유", "Owned")) if owned4 else _fmt_money(float(cdef["cost"]))
 		_skill_card(c2, str(cdef["emo"]), _t(str(cdef["name"]), str(cdef["en"])), "", _t(str(cdef["sub"]), str(cdef["sub_en"])), bt4, st5, _buy_container.bind(ci))
-	for ai in range(ANIMALS.size()):
-		_skill_arrow(c2)
-		var a: Dictionary = ANIMALS[ai]
-		var owned5: bool = ai <= animal_idx
-		var next5: bool = ai == animal_idx + 1
-		var st6: String = "owned" if owned5 else ("can" if (next5 and money >= int(a["cost"])) else "locked")
-		var bt5: String = _t("보유", "Owned") if owned5 else _fmt_money(float(a["cost"]))
-		_skill_card(c2, str(a["emo"]), _t(str(a["name"]), str(a["en"])), "", _t("폭발 ", "Boom ") + str(roundi(float(a["boom"]) / 1000.0)) + "k", bt5, st6, _buy_animal.bind(ai))
-	for u2 in ANIMAL_UPG:
-		_skill_arrow(c2)
-		var lv2: int = int(upg.get(u2["id"], 0))
-		var maxed2: bool = lv2 >= int(u2["max"])
-		var cost2: int = _upg_cost(u2)
-		var st7: String = "owned" if maxed2 else ("can" if money >= cost2 else "locked")
-		var bt6: String = "MAX" if maxed2 else _fmt_money(float(cost2))
-		_skill_card(c2, str(u2["emo"]), _t(str(u2["name"]), str(u2["en"])), "Lv.%d/%d" % [lv2, int(u2["max"])], _upg_sub(u2), bt6, st7, _buy_upg.bind(str(u2["id"])))
+	_skill_arrow(c2)
+	_skill_carrier_shop(c2)
 
-	# --- Column 3: Special utilities
-	var c3 := _skill_column(_skill_grid, _t("⚡ 특수·유틸", "⚡ Special"))
-	for idx2 in range(SPECIAL_UPG.size()):
-		var u3: Dictionary = SPECIAL_UPG[idx2]
-		if idx2 > 0:
+	# --- Column 3: 🏗️ 설비 · 자동화  (conveyors + 직결 배관 + trucks + 자동 출하)
+	var c3 := _skill_column(_skill_grid, _t("🏗️ 설비 · 자동화", "🏗️ Plant & Automation"))
+	var cur_l: int = _unlocked_lanes()
+	for li in range(CONVEYOR_LANES.size()):
+		if li > 0:
 			_skill_arrow(c3)
-		var lv3: int = int(upg.get(u3["id"], 0))
-		var maxed3: bool = lv3 >= int(u3["max"])
-		var cost3: int = _upg_cost(u3)
-		var st8: String = "owned" if maxed3 else ("can" if money >= cost3 else "locked")
-		var lv_txt3: String = ("Lv.%d/%d" % [lv3, int(u3["max"])]) if int(u3["max"]) > 1 else ""
-		var bt7: String = (("MAX" if int(u3["max"]) > 1 else _t("보유", "Owned")) if maxed3 else _fmt_money(float(cost3)))
-		_skill_card(c3, str(u3["emo"]), _t(str(u3["name"]), str(u3["en"])), lv_txt3, _upg_sub(u3), bt7, st8, _buy_upg.bind(str(u3["id"])))
+		var cl: Dictionary = CONVEYOR_LANES[li]
+		var owned2: bool = li + 1 <= cur_l
+		var next2: bool = li == cur_l
+		var st3: String = "owned" if owned2 else ("can" if (next2 and money >= int(cl["cost"])) else "locked")
+		var bt2: String = _t("가동 중", "Running") if owned2 else _fmt_money(float(cl["cost"]))
+		_skill_card(c3, str(cl["emo"]), _t(str(cl["name"]), str(cl["en"])), "", _t(str(cl["sub"]), str(cl["sub_en"])), bt2, st3, _buy_conveyor.bind(li))
+	for pi in range(CONVEYOR_LANES.size()):
+		_skill_arrow(c3)
+		var lane_ok: bool = pi + 1 <= cur_l
+		var pipe_owned: bool = bool(pipe_unlocked[pi])
+		var pst: String = "owned" if pipe_owned else ("can" if (lane_ok and money >= PIPE_COST) else "locked")
+		var pbtn: String = _t("가동 중", "Running") if pipe_owned else (_fmt_money(float(PIPE_COST)) if lane_ok else _t("잠금", "Locked"))
+		var psub: String = _t("싸이클론 → %d호기 벨트 직결 · %dkg/s" % [pi + 1, int(PIPE_FLOW_KG_S)], "Cyclone → Belt #%d · %dkg/s" % [pi + 1, int(PIPE_FLOW_KG_S)]) if lane_ok else _t("%d호기 컨베이어 먼저 해금" % (pi + 1), "Unlock Conveyor #%d first" % (pi + 1))
+		_skill_card(c3, "🔗", _t("%d호기 직결 배관" % (pi + 1), "Direct Pipe #%d" % (pi + 1)), "", psub, pbtn, pst, _buy_pipe.bind(pi))
+	for ti in range(TRUCKS.size()):
+		_skill_arrow(c3)
+		var t: Dictionary = TRUCKS[ti]
+		var owned3: bool = ti <= truck_idx
+		var next3: bool = ti == truck_idx + 1
+		var st4: String = "owned" if owned3 else ("can" if (next3 and money >= int(t["cost"])) else "locked")
+		var bt3: String = (_t("운행 중", "Active") if ti == truck_idx else _t("보유", "Owned")) if owned3 else _fmt_money(float(t["cost"]))
+		_skill_card(c3, str(t["emo"]), _t(str(t["name"]), str(t["en"])), "", _t(str(t["sub"]), str(t["sub_en"])), bt3, st4, _buy_truck.bind(ti))
+	_skill_arrow(c3)
+	var ast: String = "owned" if auto_ship else ("can" if money >= AUTO_SHIP_COST else "locked")
+	var abtn: String = _t("가동 중", "Running") if auto_ship else _fmt_money(float(AUTO_SHIP_COST))
+	_skill_card(c3, "🚛", _t("자동 출하", "Auto-Ship"), "", _t("만차 트럭 자동 출하 ($1,000)", "Auto-dispatch full trucks ($1,000)"), abtn, ast, _buy_auto_ship)
+
+
+func _upg_by_id(uid: String) -> Dictionary:
+	for u in all_upgs:
+		if str(u["id"]) == uid:
+			return u
+	return {}
+
+
+func _skill_carrier_shop(parent: VBoxContainer) -> void:
+	# Extra carrier buy/sell card: buy $120 (max 9 total), sell +$60 (50% refund of an extra carrier).
+	var tot: int = _carrier_count()
+	var has_base: bool = container_idx >= 2
+	var can_buy: bool = has_base and tot < MAX_CARRIERS and money >= EXTRA_CARRIER_COST
+	var can_sell: bool = extra_carriers > 0
+	var pc := PanelContainer.new()
+	var sb := _sb(Color(0.06, 0.08, 0.12), Color(1.0, 1.0, 1.0, 0.12), 2, 11)
+	if can_buy or can_sell:
+		sb.bg_color = Color(0.28, 0.17, 0.03)
+		sb.border_color = Color(0.98, 0.75, 0.14)
+	sb.content_margin_left = 8.0
+	sb.content_margin_right = 8.0
+	sb.content_margin_top = 6.0
+	sb.content_margin_bottom = 7.0
+	pc.add_theme_stylebox_override("panel", sb)
+	parent.add_child(pc)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 2)
+	pc.add_child(vb)
+	var e_lbl := _mk_label(vb, "🚜", 26, Color.WHITE)
+	e_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var n_lbl := _mk_label(vb, _t("캐리어 추가 구매 · 판매", "Extra Carrier Buy · Sell"), 17, Color(0.97, 0.98, 0.99))
+	n_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	n_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var lv_txt: String = _t("보유 %d / %d대 · 추가 %d대" % [tot, MAX_CARRIERS, extra_carriers], "%d / %d carriers · %d extra" % [tot, MAX_CARRIERS, extra_carriers]) if has_base else _t("미니 캐리어 보유 후 구매 가능", "Own the mini carrier first")
+	var lv := _mk_label(vb, lv_txt, 15, Color(0.49, 0.83, 0.99))
+	lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var s_lbl := _mk_label(vb, _t("구매 $120 고정 · 최대 9대 · 판매 50%% ($%d) 환급" % EXTRA_CARRIER_SELL, "Buy $120 fixed · max 9 · sell 50%% ($%d) refund" % EXTRA_CARRIER_SELL), 14, Color(0.62, 0.68, 0.76))
+	s_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	s_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	vb.add_child(row)
+	var b_buy := Button.new()
+	b_buy.focus_mode = Control.FOCUS_NONE
+	b_buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_buy.text = _t("구매 $%d" % EXTRA_CARRIER_COST, "Buy $%d" % EXTRA_CARRIER_COST)
+	if has_base and tot >= MAX_CARRIERS:
+		b_buy.text = _t("MAX %d대" % MAX_CARRIERS, "MAX %d" % MAX_CARRIERS)
+	b_buy.disabled = not can_buy
+	if can_buy:
+		_style_btn(b_buy, Color(0.95, 0.6, 0.06), Color(0.08, 0.1, 0.14), Color(1.0, 0.86, 0.5), 17)
+	elif has_base and tot >= MAX_CARRIERS:
+		_style_btn(b_buy, Color(0.08, 0.42, 0.2), Color(0.78, 0.97, 0.85), Color(0.2, 0.65, 0.35, 0.6), 17)
+	else:
+		_style_btn(b_buy, Color(0.2, 0.24, 0.3), Color(0.62, 0.68, 0.76), Color(0.3, 0.34, 0.4), 17)
+	if can_buy:
+		b_buy.pressed.connect(_buy_extra_carrier)
+	row.add_child(b_buy)
+	var b_sell := Button.new()
+	b_sell.focus_mode = Control.FOCUS_NONE
+	b_sell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b_sell.text = _t("판매 +$%d" % EXTRA_CARRIER_SELL, "Sell +$%d" % EXTRA_CARRIER_SELL) if can_sell else _t("판매 불가", "No extras")
+	b_sell.disabled = not can_sell
+	if can_sell:
+		_style_btn(b_sell, Color(0.2, 0.3, 0.5), Color(0.9, 0.95, 1.0), Color(0.6, 0.75, 1.0, 0.6), 17)
+	else:
+		_style_btn(b_sell, Color(0.2, 0.24, 0.3), Color(0.62, 0.68, 0.76), Color(0.3, 0.34, 0.4), 17)
+	if can_sell:
+		b_sell.pressed.connect(_sell_extra_carrier)
+	row.add_child(b_sell)
 
 
 func _build_dex_modal() -> void:
@@ -8287,6 +8436,112 @@ func _buy_container(idx: int) -> void:
 	_rebuild_skill_tree()
 
 
+func _buy_extra_carrier() -> void:
+	# Extra autonomous carrier: fixed $120 each, total carriers capped at 9 (base + extras).
+	if container_idx < 2:
+		return
+	if _carrier_count() >= MAX_CARRIERS:
+		return
+	if money < EXTRA_CARRIER_COST:
+		return
+	money -= EXTRA_CARRIER_COST
+	extra_carriers += 1
+	_play_sfx("coin_big", -4.0)
+	var tot: int = _carrier_count()
+	_show_toast(_t("🚜 캐리어 추가 구매 완료! 보유 %d/%d대" % [tot, MAX_CARRIERS], "🚜 Extra carrier purchased! %d/%d carriers" % [tot, MAX_CARRIERS]), "rare")
+	_mark_meta_dirty()
+	_refresh_hud()
+	_rebuild_skill_tree()
+
+
+func _sell_extra_carrier() -> void:
+	# Sell the most recently added extra carrier for 50% = $60 back. Conveyor-unlocked base carriers
+	# (1 per unlocked lane) can never be sold. Mass safety: any load on the sold carrier is moved
+	# 1:1 into the cyclone tank (clamped to CYCLONE_BUF_MAX), then the player's carry, then straight
+	# onto its lane's belt -> no kg is ever lost or duplicated.
+	if extra_carriers <= 0:
+		return
+	var base: int = _unlocked_lanes()
+	if _carrier_count() <= base:
+		return
+	var idx: int = _carrier_count() - 1
+	if idx < 0 or idx >= shuttles.size():
+		return
+	var sh: Dictionary = shuttles[idx]
+	var load_amt: float = maxf(0.0, float(sh["load"]))
+	if load_amt > 0.0001:
+		var to_tank: float = minf(maxf(0.0, CYCLONE_BUF_MAX - cyclone_buf), load_amt)
+		cyclone_buf = minf(CYCLONE_BUF_MAX, cyclone_buf + to_tank)
+		load_amt -= to_tank
+		var to_carry: float = minf(maxf(0.0, _carry_cap() - carried), load_amt)
+		carried = minf(_carry_cap(), carried + to_carry)
+		load_amt -= to_carry
+		if load_amt > 0.0001:
+			_feed_belt(clampi(int(sh.get("lane", _carrier_lane(idx))), 0, maxi(0, lanes.size() - 1)), load_amt)
+			load_amt = 0.0
+	sh["load"] = 0.0
+	sh["state"] = "parked"
+	sh["dump_t"] = 0.0
+	sh["feeding"] = false
+	sh["spawned"] = false
+	sh["home_ready"] = false
+	sh["tilt_ready"] = false
+	sh["vac_claim"] = 0
+	sh["vac_in_band"] = false
+	sh["vac_go"] = false
+	sh["vac_dest"] = Vector3.ZERO
+	sh["ticket"] = -1
+	sh["launch_seq"] = 0
+	sh["active"] = false
+	var sn: Node3D = sh["node"]
+	if sn != null:
+		sn.visible = false
+	extra_carriers = maxi(0, mini(extra_carriers - 1, maxi(0, MAX_CARRIERS - base)))
+	money += EXTRA_CARRIER_SELL
+	if _vac_turn >= maxi(1, _carrier_count()):
+		_vac_turn = 0
+	_play_sfx("coin_big", -4.0)
+	_show_toast(_t("🚜 캐리어 판매 완료! +$%d 환급 (보유 %d/%d대)" % [EXTRA_CARRIER_SELL, _carrier_count(), MAX_CARRIERS], "🚜 Carrier sold! +$%d refund (%d/%d carriers)" % [EXTRA_CARRIER_SELL, _carrier_count(), MAX_CARRIERS]), "rare")
+	_mark_meta_dirty()
+	_refresh_hud()
+	_rebuild_skill_tree()
+
+
+func _buy_pipe(idx: int) -> void:
+	# Direct cyclone -> belt transfer pipe for conveyor lane `idx` ($3,000). Needs that conveyor unlocked.
+	if idx < 0 or idx >= 3:
+		return
+	if idx >= _unlocked_lanes():
+		return
+	if bool(pipe_unlocked[idx]):
+		return
+	if money < PIPE_COST:
+		return
+	money -= PIPE_COST
+	pipe_unlocked[idx] = true
+	_sync_pipe_visuals()
+	_play_sfx("horn", -3.0)
+	_show_toast(_t("🔗 %d호기 직결 배관 연결 완료! 싸이클론 → %d호기 벨트 자동 이송 (%dkg/s)" % [idx + 1, idx + 1, int(PIPE_FLOW_KG_S)], "🔗 Pipe #%d linked! Cyclone → Conveyor #%d auto transfer (%dkg/s)" % [idx + 1, idx + 1, int(PIPE_FLOW_KG_S)]), "rare")
+	_mark_meta_dirty()
+	_refresh_hud()
+	_rebuild_skill_tree()
+
+
+func _buy_auto_ship() -> void:
+	# Auto-ship ($1,000 one-time): every full truck dispatches automatically.
+	if auto_ship:
+		return
+	if money < AUTO_SHIP_COST:
+		return
+	money -= AUTO_SHIP_COST
+	auto_ship = true
+	_play_sfx("horn", -3.0)
+	_show_toast(_t("🚛 자동 출하 가동 시작! 만차 트럭이 자동으로 출하됩니다.", "🚛 Auto-Ship online! Full trucks dispatch automatically."), "rare")
+	_mark_meta_dirty()
+	_refresh_hud()
+	_rebuild_skill_tree()
+
+
 func _buy_conveyor(idx: int) -> void:
 	if idx != _unlocked_lanes() or idx < 1 or idx >= CONVEYOR_LANES.size():
 		return
@@ -8296,6 +8551,9 @@ func _buy_conveyor(idx: int) -> void:
 		return
 	money -= cost
 	conveyor_lanes = idx + 1
+	# total carriers stay capped at 9: if base + extras now exceeds 9, the new lane carrier replaces
+	# one extra purchase slot so the fleet count never exceeds MAX_CARRIERS
+	extra_carriers = mini(extra_carriers, maxi(0, MAX_CARRIERS - _unlocked_lanes()))
 	_sync_truck_scale()
 	_sync_dump_pile()
 	_sync_machines()
@@ -8444,7 +8702,14 @@ func _start_round_keeping_dex() -> void:
 	start_ms = Time.get_unix_time_from_system() * 1000.0
 	carried = 0.0
 	cyclone_buf = 0.0
+	extra_carriers = 0
+	pipe_unlocked = [false, false, false]
+	auto_ship = false
+	_pipe_turn = 0
+	_sync_pipe_visuals()
 	_vac_turn = 0
+	_vac_ticket_n = 0
+	_launch_seq_n = 0
 	_vac_transfer_amt = 0.0
 	_vac_load_wait = 0.0
 	# full reset: parked carriers drop any leftover load / haul state (no phantom kg after reset)
@@ -8459,6 +8724,8 @@ func _start_round_keeping_dex() -> void:
 		sh["vac_claim"] = 0
 		sh["vac_in_band"] = false
 		sh["vac_go"] = false
+		sh["ticket"] = -1
+		sh["launch_seq"] = 0
 		if sh["node"] != null:
 			(sh["node"] as Node3D).visible = false
 	for ln in lanes:
@@ -8569,6 +8836,9 @@ func _convert_mobile_save(src: Dictionary) -> Dictionary:
 	d["containerIdx"] = clampi(mci_local, 0, CONTAINERS.size() - 1)
 	d["truckIdx"] = clampi(int(float(src.get("truckIdx", 0))), 0, TRUCKS.size() - 1)
 	d["conveyorLanes"] = clampi(int(float(src.get("conveyorLanes", 1))), 1, 3)
+	d["extraCarriers"] = 0
+	d["pipeUnlocked"] = [false, false, false]
+	d["autoShip"] = false
 	d["animalIdx"] = clampi(int(float(src.get("animalIdx", -1))), -1, ANIMALS.size() - 1)
 	d["autoOn"] = bool(src.get("autoOn", false))
 	d["sound"] = bool(src.get("sound", true))
@@ -8743,6 +9013,18 @@ func _apply_loaded_state(save: Dictionary) -> void:
 		container_idx = clampi(sci_local, 0, CONTAINERS.size() - 1)
 		truck_idx = clampi(int(save.get("truckIdx", 0)), 0, TRUCKS.size() - 1)
 		conveyor_lanes = clampi(int(save.get("conveyorLanes", 1)), 1, 3)
+		extra_carriers = clampi(int(save.get("extraCarriers", 0)), 0, MAX_CARRIERS - 1)
+		extra_carriers = mini(extra_carriers, maxi(0, MAX_CARRIERS - _unlocked_lanes()))
+		var pu_v: Variant = save.get("pipeUnlocked", [])
+		pipe_unlocked = [false, false, false]
+		if pu_v is Array:
+			for pi in range(3):
+				pipe_unlocked[pi] = bool((pu_v as Array)[pi]) if pi < (pu_v as Array).size() else false
+		# a direct pipe can only exist on a lane whose conveyor is unlocked
+		for pi in range(3):
+			if pi >= _unlocked_lanes():
+				pipe_unlocked[pi] = false
+		auto_ship = bool(save.get("autoShip", false))
 		animal_idx = clampi(int(save.get("animalIdx", -1)), -1, ANIMALS.size() - 1)
 		auto_on = bool(save.get("autoOn", false))
 		sound_on = bool(save.get("sound", true))
@@ -8835,10 +9117,16 @@ func _apply_loaded_state(save: Dictionary) -> void:
 	if _vac_turn >= maxi(1, _carrier_count()):
 		_vac_turn = 0
 	_vac_load_wait = 0.0
+	_vac_ticket_n = 0
+	_launch_seq_n = 0
+	_pipe_turn = 0
+	_sync_pipe_visuals()
 	for sh_l in shuttles:
 		sh_l["vac_claim"] = 0
 		sh_l["vac_in_band"] = false
 		sh_l["vac_go"] = false
+		sh_l["ticket"] = -1
+		sh_l["launch_seq"] = 0
 	# rebuild parked trucks with the loaded tier's cab/axle/paint configuration
 	_rebuild_truck_queue()
 	_sync_clip_material()
@@ -8888,6 +9176,9 @@ func _collect_save_dict(with_terrain: bool) -> Dictionary:
 		"contVer": 2,
 		"truckIdx": truck_idx,
 		"conveyorLanes": conveyor_lanes,
+		"extraCarriers": extra_carriers,
+		"pipeUnlocked": [bool(pipe_unlocked[0]), bool(pipe_unlocked[1]), bool(pipe_unlocked[2])],
+		"autoShip": auto_ship,
 		"animalIdx": animal_idx,
 		"autoOn": auto_on,
 		"sound": sound_on,
@@ -9075,6 +9366,12 @@ func _process(delta: float) -> void:
 
 	# --- Autonomous carrier shuttle (container_idx >= 2): auto dispatch at 100% full, dump, return
 	_update_shuttle(dt)
+	# --- Direct cyclone -> belt pipes ($3,000 each): tank buffer streams 1:1 onto linked belts
+	_update_direct_pipes(dt)
+	# --- Auto-ship ($1,000): every truck that reaches 100% dispatches automatically
+	if auto_ship and not _modal_any_open:
+		if (_full_ready_lanes() as Array).size() > 0:
+			_dispatch_truck()
 	# --- Autonomous heavy equipment (weapon_idx >= 3): excavators + wheel loader work the pile on their own
 	_update_machines(dt)
 	# --- Live 4-channel wall Jumbotron CCTV feeds (staggered 1 channel/frame)
@@ -10015,7 +10312,7 @@ func _update_cctv(_dt: float) -> void:
 
 
 # ---------------------------------------------------------------------------
-#  FIXED CYCLONE VACUUM SYSTEM (고정 진공흡입기) + SINGLE CONTINUOUS 80 m HOSE TUBE
+#  FIXED CYCLONE VACUUM SYSTEM (고정 진공흡입기) + SINGLE CONTINUOUS 100 m HOSE TUBE
 # ---------------------------------------------------------------------------
 func _build_cyclone_vacuum() -> void:
 	# Clean zero-rust industrial cyclone vacuum tank on steel gantry legs on the flat concrete between
@@ -10085,6 +10382,84 @@ func _build_cyclone_vacuum() -> void:
 	_add_torus(base, 0.16, 0.245, Vector3(-3.40, 6.6, 0.0), yellow, Vector3(0.0, 0.0, PI * 0.5), 20, 10)
 	# --- motorized steel hose reel (전동 호스 감개) beside the tank + rigid connector pipe to the flange
 	_build_hose_reel()
+	# --- direct cyclone -> belt transfer pipes (직결 배관): 1 per lane, visible only when purchased
+	_build_direct_pipes()
+
+
+func _build_direct_pipes() -> void:
+	# Clean overhead steel transfer pipes from the cyclone barrel to each lane's intake hopper.
+	# Each pipe is its own Node3D (DirectPipe1..3) and stays hidden until that lane's pipe is bought.
+	_pipe_nodes = []
+	var body_m: Material = _mat_painted_blue
+	var ring_m: Material = _mat_painted_yellow
+	var steel_m: Material = _mat_steel_bare
+	var top_y: float = 7.6
+	var drop_y: float = 2.35
+	for li in range(CONVEYOR_LANES.size()):
+		var root := Node3D.new()
+		root.name = "DirectPipe%d" % (li + 1)
+		add_child(root)
+		var ha: Vector3 = Vector3(float(CONVEYOR_LANES[li]["x"]), 0.0, HOPPER_CENTER_Z)
+		var a := Vector3(CYCLONE_POS.x, top_y, CYCLONE_POS.z)
+		var c := Vector3(ha.x, top_y, ha.z)
+		var mid: Vector3 = (a + c) * 0.5
+		var dx: float = c.x - a.x
+		var dz: float = c.z - a.z
+		var run_len: float = sqrt(dx * dx + dz * dz)
+		var yaw_p: float = atan2(dx, dz)
+		# horizontal run (box aligned along local Z, rotated to the lane direction)
+		_add_box(root, Vector3(0.56, 0.56, run_len), mid, body_m, Vector3(0.0, yaw_p, 0.0))
+		# elbow at the cyclone barrel + start flange
+		_add_cyl(root, 0.40, 0.40, 0.5, 18, a + Vector3(0.0, -0.25, 0.0), body_m)
+		_add_cyl(root, 0.38, 0.38, 0.14, 18, a + Vector3(0.0, -0.02, 0.0), ring_m)
+		# vertical drop into the hopper funnel
+		var drop_h: float = top_y - drop_y
+		_add_cyl(root, 0.34, 0.34, drop_h, 18, Vector3(ha.x, drop_y + drop_h * 0.5, ha.z), body_m)
+		_add_cyl(root, 0.42, 0.42, 0.16, 18, Vector3(ha.x, top_y - 0.05, ha.z), ring_m)
+		_add_cyl(root, 0.40, 0.40, 0.14, 18, Vector3(ha.x, drop_y + 0.05, ha.z), ring_m)
+		_add_cyl(root, 0.30, 0.42, 0.35, 18, Vector3(ha.x, drop_y - 0.16, ha.z), steel_m)
+		# support collars along the run
+		for frac in [0.33, 0.68]:
+			var cp: Vector3 = a.lerp(c, frac)
+			_add_cyl(root, 0.38, 0.38, 0.12, 18, cp, ring_m, Vector3(0.0, 0.0, PI * 0.5))
+		root.visible = false
+		_pipe_nodes.append(root)
+
+
+func _sync_pipe_visuals() -> void:
+	# Show only the direct pipes that are actually purchased (and whose conveyor lane is unlocked).
+	for li in range(_pipe_nodes.size()):
+		var pn: Node = _pipe_nodes[li]
+		if pn == null or not is_instance_valid(pn):
+			continue
+		var on: bool = li < pipe_unlocked.size() and bool(pipe_unlocked[li]) and li < _unlocked_lanes()
+		(pn as Node3D).visible = on
+
+
+func _update_direct_pipes(dt: float) -> void:
+	# Direct cyclone -> belt transfer: every purchased pipe moves up to PIPE_FLOW_KG_S (300 kg/s)
+	# straight from the cyclone tank buffer onto its linked lane's belt (1:1 kg via _feed_belt).
+	# Round-robin order so multiple pipes share the tank evenly and conserve mass exactly.
+	if dt <= 0.0 or cyclone_buf <= 0.0:
+		return
+	var n_lanes: int = _unlocked_lanes()
+	var moved_any: bool = false
+	for off in range(3):
+		if cyclone_buf <= 0.0:
+			break
+		var li: int = (int(_pipe_turn) + off) % 3
+		if li >= n_lanes or not bool(pipe_unlocked[li]):
+			continue
+		var want: float = PIPE_FLOW_KG_S * dt
+		var take: float = minf(cyclone_buf, want)
+		if take <= 0.0:
+			continue
+		cyclone_buf = maxf(0.0, cyclone_buf - take)
+		_feed_belt(li, take)
+		moved_any = true
+	if moved_any:
+		_pipe_turn = (int(_pipe_turn) + 1) % 3
+		_mark_meta_dirty()
 
 
 func _hose_floor_y(x: float, z: float) -> float:
@@ -10317,7 +10692,7 @@ func _hose_curve_points(a: Vector3, b: Vector3, n: int) -> Array:
 	# (quadratic ease-in that lands tangent to the floor) and then hugs the real terrain along the
 	# ground (`_get_height_at + HOSE_DRAPE_CLEAR` = 0.14 m) all the way to the reel — NO upward
 	# rainbow arch in front of the player's face. The real arc length is capped at HOSE_MAX_LEN
-	# (80 m): when the drape path is longer, the hose simply ends on the ground at 80 m from the
+	# (100 m): when the drape path is longer, the hose simply ends on the ground at 100 m from the
 	# reel (no rubber-band stretching; suction is cut off by _hose_over).
 	if not (is_finite(a.x) and is_finite(a.y) and is_finite(a.z)):
 		a = Vector3(player_pos.x, player_pos.y, player_pos.z)
@@ -10371,7 +10746,7 @@ func _hose_curve_points(a: Vector3, b: Vector3, n: int) -> Array:
 	_hose_path_full_len = full_len
 	var pts_src: Array = dense
 	if full_len > HOSE_MAX_LEN + 0.0001:
-		# hose cannot stretch past its real 80 m: cut the free end off on the ground, measured from
+		# hose cannot stretch past its real 100 m: cut the free end off on the ground, measured from
 		# the reel end `b` (the reel stops unspooling; the player's hand is no longer connected).
 		var cut_from_end: float = full_len - HOSE_MAX_LEN
 		var kept: Array = []
