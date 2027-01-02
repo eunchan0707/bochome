@@ -99,6 +99,15 @@ const PLAYER_MIN_X: float = -92.0
 const PLAYER_MAX_X: float = 94.0
 const PLAYER_MIN_Z: float = -74.0
 const PLAYER_MAX_Z: float = 104.0
+# --- solid structure collision: the player is a vertical cylinder of this radius in the XZ plane.
+#     Structures (hoppers, low conveyor intakes, cyclone tank, hose reel, trucks, carriers) push the
+#     player circle out along the shortest normal — pure math, no physics engine, zero lag, and the
+#     tangential motion is kept so you slide along walls instead of getting stuck.
+const PLAYER_COL_R: float = 0.42
+# A conveyor belt may be walked UNDER once its centreline is at least this high (truss underside
+# clears the player). Below this height the intake run is a solid collider.
+const BELT_WALK_UNDER_H: float = 3.9
+const DBG_LOG_PATH: String = "user://crash_debug.log"
 # 리스폰: directly behind the middle hopper (2호기 투입구, z = -5.0 / back edge ~-3.4), facing straight
 # NORTH (yaw 0) with a slight upward tilt (+0.08) -> 3 staggered conveyors, the 3 horizontal roads and
 # the giant 188 m x 35.3 m north-wall 田 CCTV monitor all straight ahead.
@@ -143,17 +152,22 @@ const CHUTE_START_DX: float = 1.05
 const CHUTE_LEN: float = 2.1
 const CHUTE_TILT: float = 0.17453293
 const CHUTE_START_Y: float = 10.95
-# --- Fixed Cyclone Vacuum System (고정 진공흡입기) on the RIGHT (east) side of the pile — clear flat
-#     concrete apron in front-right of 투입구 3 (16, -5): cyclone at (34, 6), hose reel at (29.3, 6).
-const CYCLONE_POS := Vector3(34.0, 0.0, 6.0)
-const CYCLONE_INTAKE := Vector3(30.8, 6.6, 6.0)
+# --- Fixed Cyclone Vacuum System (고정 진공흡입기) — DEAD CENTRE between 투입구 3 (16, -5) and the
+#     woodchip pile's north edge (z = +7.7), on the clean flat concrete apron south of the pile:
+#     cyclone at (20, 1.8), motorized hose reel 4.7 m to its west at (15.3, 1.8). Measured world bounds:
+#     reel x 14.04..16.89 / z 0.52..2.97, tank x 17.04..22.96 / z -0.76..4.36, hopper 3 body ends at
+#     z = -1.086 -> 0.33 m clear of the tank leg pads and 1.60 m clear of the reel; pile concrete skirt
+#     starts z = 7.04 (height > 0.25) -> 2.68 m clear; carrier slot 3 (5, -9) is 18.5 m away. All flat
+#     concrete h = 0.000. The z midpoint of 투입구 3 (z = -5) and the pile north edge (z = +7.7) is 1.35.
+const CYCLONE_POS := Vector3(20.0, 0.0, 1.8)
+const CYCLONE_INTAKE := Vector3(16.8, 6.6, 1.8)
 const CYCLONE_SPOUT_Y: float = 2.5
 const HOSE_MAX_LEN: float = 80.0
 # --- Motorized steel hose reel (전동 호스 감개) standing on the flat concrete right beside the cyclone
 #     tank. Drum axle runs along X; the flexible hose leaves the drum bottom and passes the pile-side
 #     fairlead feed exit `HOSE_REEL_EXIT`; the rigid connector pipe rises from the +X hub end straight
-#     into the cyclone's raw-chip intake flange (CYCLONE_INTAKE at 30.8, 6.6, 6.0).
-const HOSE_REEL_POS := Vector3(29.3, 0.0, 6.0)
+#     into the cyclone's raw-chip intake flange (CYCLONE_INTAKE at 16.8, 6.6, 1.8).
+const HOSE_REEL_POS := Vector3(15.3, 0.0, 1.8)
 const HOSE_REEL_AXLE_H: float = 1.55
 const HOSE_REEL_CORE_R: float = 0.30      # bare drum core radius
 const HOSE_REEL_FULL_R: float = 0.93     # fully wound coil outer radius (inside the 1.14 flange discs)
@@ -161,7 +175,7 @@ const HOSE_REEL_FLANGE_R: float = 1.14
 const HOSE_REEL_WIDTH: float = 1.20
 const HOSE_REEL_COIL_D: float = 0.20     # stored hose coil diameter used for the constant-volume winding
 const HOSE_REEL_PACK: float = 0.86        # coil packing factor
-const HOSE_REEL_EXIT := Vector3(28.15, 0.56, 6.0)   # flexible hose feed exit (fairlead) on the pile side
+const HOSE_REEL_EXIT := Vector3(14.15, 0.56, 1.8)   # flexible hose feed exit (fairlead) on the pile side
 # Single continuous smooth extruded hose tube (ONE ArrayMesh, 1 draw call): 60 spline stations x 12
 # radial sides, built with a parallel-transport (Bishop) frame along the tangent -> zero twists,
 # zero gaps, zero floating domino cylinders. The hose leaves the hand, droops straight down to the
@@ -591,6 +605,17 @@ var _wa_fore_l: Node3D
 var _wa_fore_r: Node3D
 var _wa_tool: Node3D
 var _wa_walk_phase: float = 0.0
+# --- player XZ push-out colliders (built once after the world exists; dynamic ones added per frame)
+var _static_col_boxes: Array = []     # [minx, minz, maxx, maxz]
+var _static_col_circles: Array = []   # [cx, cz, r]
+var _dyn_col_boxes: Array = []
+var _dyn_col_circles: Array = []
+# --- startup crash trace (user://crash_debug.log) — flushed line by line so a hard GPU/driver crash
+#     still leaves the exact last completed stage on disk
+var _dbg_file: FileAccess = null
+var _dbg_t0: int = 0
+var _dbg_frame: int = 0
+var _dbg_stage: String = "boot"
 
 # Photoreal 12-stage FX pipeline state
 var _blob_tex: GradientTexture2D
@@ -671,7 +696,38 @@ class Rng32:
 # ---------------------------------------------------------------------------
 #  LIFECYCLE
 # ---------------------------------------------------------------------------
+func _dbg_open() -> void:
+	_dbg_t0 = Time.get_ticks_msec()
+	_dbg_file = FileAccess.open(DBG_LOG_PATH, FileAccess.WRITE)
+	if _dbg_file == null:
+		return
+	_dbg("=== START === " + Time.get_datetime_string_from_system(true))
+	_dbg("engine=" + str(Engine.get_version_info().get("string", "")) + " | os=" + OS.get_name() + " " + OS.get_version() + " | cpu=" + OS.get_processor_name())
+	_dbg("gpu_vendor=" + str(RenderingServer.get_video_adapter_vendor()) + " | gpu=" + str(RenderingServer.get_video_adapter_name()) + " | gpu_api=" + str(RenderingServer.get_video_adapter_api_version()))
+	_dbg("renderer_setting=" + str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "?")) + " | msaa3d=" + str(ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d", "?")))
+	_dbg("screen=" + str(DisplayServer.screen_get_size()) + " | window=" + str(DisplayServer.window_get_size()) + " | visible_rect=" + str(get_viewport().get_visible_rect().size))
+	_dbg("user_dir=" + OS.get_user_data_dir() + " | exe=" + OS.get_executable_path())
+
+
+func _dbg(msg: String) -> void:
+	_dbg_stage = msg
+	if _dbg_file == null:
+		return
+	var ms: int = Time.get_ticks_msec() - _dbg_t0
+	_dbg_file.store_line("[%d.%03d] %s" % [ms / 1000, ms % 1000, msg])
+	_dbg_file.flush()
+
+
+func _dbg_close() -> void:
+	_dbg("=== EXIT_TREE === stage=" + _dbg_stage)
+	if _dbg_file != null:
+		_dbg_file.flush()
+		_dbg_file.close()
+		_dbg_file = null
+
+
 func _ready() -> void:
+	_dbg_open()
 	all_upgs = []
 	all_upgs.append_array(HAND_UPG)
 	all_upgs.append_array(ANIMAL_UPG)
@@ -681,54 +737,91 @@ func _ready() -> void:
 	start_ms = Time.get_unix_time_from_system() * 1000.0
 	# One-time mobile (web) save transfer: a mobile_save.json placed next to the .exe is converted to
 	# user://save.json and renamed to mobile_save.imported.json so it is imported exactly once.
+	_dbg("stage 01: mobile import")
 	_mobile_imported = _import_mobile_save_if_present()
+	_dbg("stage 02: load save")
 	var save: Dictionary = _load_save()
+	_dbg("stage 03: heights (has_terrain=" + str(save.has("terrain")) + ", terrainVer=" + str(save.get("terrainVer", "")) + ", saved_keys=" + str(save.size()) + ")")
 	_init_or_load_heights(save)
+	_dbg("stage 04: prop materials")
 	_init_prop_materials()
+	_dbg("stage 05: environment")
 	_setup_environment()
+	_dbg("stage 06: lights")
 	_setup_lights()
+	_dbg("stage 07: fx assets")
 	_setup_fx_assets()
+	_dbg("stage 08: warehouse")
 	_build_warehouse()
+	_dbg("stage 09: terrain mesh")
 	_setup_terrain()
+	_dbg("stage 10: props")
 	_build_props()
+	_dbg("stage 11: conveyor")
 	_build_conveyor()
+	_dbg("stage 12: hopper")
 	_build_hopper()
+	_dbg("stage 13: lanes")
 	_build_lanes()
+	_dbg("stage 14: clip & coins")
 	_setup_clip_and_coins(save)
+	_dbg("stage 15: haul bot")
 	_setup_haul_bot()
+	_dbg("stage 16: particle assets")
 	_setup_particle_assets()
+	_dbg("stage 17: player")
 	_setup_player()
+	_dbg("stage 18: photoreal fx")
 	_setup_photoreal_fx()
+	_dbg("stage 19: viewmodel")
 	_setup_vm()
+	_dbg("stage 20: shuttles")
 	_setup_shuttle()
+	_dbg("stage 21: machines")
 	_setup_machines()
+	_dbg("stage 22: cyclone vacuum")
 	_build_cyclone_vacuum()
+	_dbg("stage 23: worker avatar")
 	_build_worker_avatar()
+	_dbg("stage 24: cctv")
 	_setup_cctv()
+	_dbg("stage 25: audio")
 	_setup_audio()
+	_dbg("stage 26: ui")
 	_build_ui()
+	_dbg("stage 27: apply loaded state")
 	_apply_loaded_state(save)
+	_dbg("stage 28: player colliders")
+	_setup_player_colliders()
 	get_viewport().size_changed.connect(_on_viewport_resized)
+	_dbg("stage 29: viewport resize")
 	_on_viewport_resized()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_dbg("stage 30: shadow policy")
 	_apply_shadow_policy(self)
 	_refresh_hud()
 	if _mobile_imported:
 		_show_toast(_t("📤 모바일 저장 데이터 불러오기 완료!", "📤 Mobile save imported!"), "rare")
 	elif grains_removed > 0.0 or money > 0 or trucks_shipped > 0:
 		_show_toast(_t("💾 저장 기록 불러옴! ($%s · %s 제거)" % [_fmt_int(money), _fmt_mass(grains_removed)], "💾 Progress restored ($%s · %s removed)" % [_fmt_int(money), _fmt_mass(grains_removed)]), "")
+	_dbg("READY_OK children=" + str(get_child_count()) + " player=" + str(player_pos) + " weapon=" + str(weapon_idx) + " container=" + str(container_idx))
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_dbg("notification: WM_CLOSE_REQUEST")
 		_save_all_now()
 		get_tree().quit()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_dbg("notification: FOCUS_OUT (autosave)")
 		_save_all_now()
 
 
 func _exit_tree() -> void:
+	_dbg("exit_tree: saving")
 	_save_all_now()
+	_dbg_close()
+
 
 # ---------------------------------------------------------------------------
 #  FORMAT HELPERS
@@ -1790,7 +1883,10 @@ func _build_props() -> void:
 	var cone_mat: Material = _painted(Color(0.92, 0.30, 0.08), 0.05, 0.40, 1.1, true)   # clean traffic orange
 	var collar_mat := _std(Color(0.92, 0.94, 0.96), 0.0, 0.38)
 	var dark_steel: Material = _mat_painted_dark
-	var cone_pos: Array = [Vector2(CYCLONE_POS.x - 3.0, CYCLONE_POS.z - 6.0), Vector2(CYCLONE_POS.x + 5.5, CYCLONE_POS.z - 6.0), Vector2(CYCLONE_POS.x - 3.0, CYCLONE_POS.z + 6.0), Vector2(CYCLONE_POS.x + 5.5, CYCLONE_POS.z + 6.0), Vector2(CYCLONE_POS.x - 7.6, CYCLONE_POS.z - 4.4), Vector2(CYCLONE_POS.x + 6.0, CYCLONE_POS.z)]
+	# 6 safety cones ring the cyclone + hose reel footprint (relative to CYCLONE_POS; all on flat
+	# concrete, clear of hopper 3, the conveyor legs, the reel pads and the pile skirt):
+	#   (12.0, 0.3) (25.0, -1.7) (12.0, 5.0) (25.0, 5.4) (12.8, 2.6) (24.0, 1.6)
+	var cone_pos: Array = [Vector2(CYCLONE_POS.x - 8.0, CYCLONE_POS.z - 1.5), Vector2(CYCLONE_POS.x + 5.0, CYCLONE_POS.z - 3.5), Vector2(CYCLONE_POS.x - 8.0, CYCLONE_POS.z + 3.2), Vector2(CYCLONE_POS.x + 5.0, CYCLONE_POS.z + 3.6), Vector2(CYCLONE_POS.x - 7.2, CYCLONE_POS.z + 0.8), Vector2(CYCLONE_POS.x + 4.0, CYCLONE_POS.z - 0.2)]
 	for cp in cone_pos:
 		var cn := _node(self, "Cone", Vector3(cp.x, 0.0, cp.y))
 		_add_box(cn, Vector3(0.52, 0.08, 0.52), Vector3(0.0, 0.04, 0.0), dark_steel)
@@ -6940,6 +7036,201 @@ func _can_step_to(from_x: float, from_z: float, to_x: float, to_z: float) -> boo
 	return true
 
 
+# ---------------------------------------------------------------------------
+#  PLAYER SOLID-STRUCTURE COLLISION (XZ circle vs AABB / circle push-out)
+# ---------------------------------------------------------------------------
+func _setup_player_colliders() -> void:
+	# Static colliders derived from the real construction geometry (world metres):
+	#  - every intake hopper body (scaled 1.6x, rotated 90 deg): x = lx +- 2.128, z = -5.246 .. -1.086
+	#  - every conveyor's LOW intake run (belt centreline below BELT_WALK_UNDER_H = 3.9 m): x = lx +- 1.18,
+	#    from the intake z = -5.0 toward the exit until the belt is high enough to walk under; the
+	#    elevated part of every conveyor stays open so the player passes cleanly beneath it
+	#  - fixed cyclone tank leg footprint:   x = CYCLONE_POS.x +- 2.96, z = CYCLONE_POS.z +- 2.56
+	#  - motorized hose reel (legs / motor / fairlead): x = HOSE_REEL_POS.x - 1.26 .. + 1.32,
+	#    z = HOSE_REEL_POS.z - 1.30 .. + 1.20
+	_static_col_boxes.clear()
+	_static_col_circles.clear()
+	var hb_x: float = 2.13
+	for li in range(conv_machines.size()):
+		var lx: float = float(CONVEYOR_LANES[clampi(li, 0, CONVEYOR_LANES.size() - 1)]["x"])
+		# hopper body
+		_static_col_boxes.append([lx - hb_x, -5.25, lx + hb_x, -1.09])
+		# low belt intake run: belt centreline y(d) = CONV_INTAKE_Y + (CONV_EXIT_Y - CONV_INTAKE_Y) * d / blen
+		var blen: float = maxf(0.01, float((conv_machines[li] as Dictionary)["length"]))
+		var exit_v: Vector3 = (conv_machines[li] as Dictionary)["exit"]
+		var dz_full: float = -(exit_v.z - CONV_INTAKE_Z)
+		var d_low: float = clampf((BELT_WALK_UNDER_H - CONV_INTAKE_Y) * blen / maxf(0.01, CONV_EXIT_Y - CONV_INTAKE_Y), 0.5, blen)
+		var low_z: float = CONV_INTAKE_Z - d_low * (dz_full / blen)
+		_static_col_boxes.append([lx - 1.18, low_z, lx + 1.18, CONV_INTAKE_Z])
+	# cyclone tank + hose reel
+	_static_col_boxes.append([CYCLONE_POS.x - 2.96, CYCLONE_POS.z - 2.56, CYCLONE_POS.x + 2.96, CYCLONE_POS.z + 2.56])
+	_static_col_boxes.append([HOSE_REEL_POS.x - 1.26, HOSE_REEL_POS.z - 1.30, HOSE_REEL_POS.x + 1.32, HOSE_REEL_POS.z + 1.20])
+
+
+func _truck_half_width_world() -> float:
+	# Half width of the active truck tier model in world metres (trucks sit rotated +90 deg on the
+	# horizontal roads, so the model width is the world Z half-extent).
+	var sc: float = float(_cur_truck()["scale"])
+	if truck_idx >= 5:
+		return 2.55 * sc   # 450t BelAZ mega haul truck (8 m wide body)
+	return 1.42 * sc       # 1t..50t cab-over trucks / articulated trailer
+
+
+func _carrier_col_radius() -> float:
+	# World XZ radius of the active autonomous carrier tier (track / bed footprint).
+	var base_r: float = 0.80
+	if container_idx == 3:
+		base_r = 1.22
+	elif container_idx == 4:
+		base_r = 1.04
+	elif container_idx >= 5:
+		base_r = 1.42
+	return base_r * _carrier_scale() + 0.08
+
+
+func _collect_dynamic_colliders() -> void:
+	_dyn_col_boxes.clear()
+	_dyn_col_circles.clear()
+	# trucks: parked bay trucks + departing trucks driving straight out east
+	var re: float = _truck_rear_extent()
+	var fe: float = _truck_front_extent()
+	var hw: float = _truck_half_width_world()
+	for ln in lanes:
+		if int(ln["idx"]) >= _unlocked_lanes():
+			continue
+		for tr in (ln["queue"] as Array):
+			var g: Node3D = (tr as Dictionary)["group"]
+			if g == null or not is_instance_valid(g) or not g.visible:
+				continue
+			_dyn_col_boxes.append([g.position.x - re, g.position.z - hw, g.position.x + fe, g.position.z + hw])
+	for d in departing_trucks:
+		var dg: Node3D = (d as Dictionary)["group"]
+		if dg == null or not is_instance_valid(dg):
+			continue
+		_dyn_col_boxes.append([dg.position.x - re, dg.position.z - hw, dg.position.x + fe, dg.position.z + hw])
+	# autonomous carriers
+	var cr: float = _carrier_col_radius()
+	var n: int = mini(_carrier_count(), shuttles.size())
+	for si in range(n):
+		var sh: Dictionary = shuttles[si]
+		var sn: Node3D = sh["node"]
+		if sn == null or not is_instance_valid(sn) or not sn.visible:
+			continue
+		_dyn_col_circles.append([sn.position.x, sn.position.z, cr])
+
+
+func _circle_box_push(px: float, pz: float, r: float, minx: float, minz: float, maxx: float, maxz: float) -> Array:
+	# Push-out vector [dx, dz] for a circle at (px, pz) overlapping an XZ box; empty = no contact.
+	var cx: float = clampf(px, minx, maxx)
+	var cz: float = clampf(pz, minz, maxz)
+	var dx: float = px - cx
+	var dz: float = pz - cz
+	var d2: float = dx * dx + dz * dz
+	if d2 >= r * r:
+		return []
+	if d2 > 0.0000001:
+		var d: float = sqrt(d2)
+		var push: float = r - d
+		return [dx / d * push, dz / d * push]
+	# circle centre is INSIDE the box -> leave through the nearest face
+	var ex_l: float = px - minx
+	var ex_r: float = maxx - px
+	var ez_t: float = pz - minz
+	var ez_b: float = maxz - pz
+	var m: float = minf(minf(ex_l, ex_r), minf(ez_t, ez_b))
+	if m == ex_l:
+		return [-(ex_l + r), 0.0]
+	if m == ex_r:
+		return [ex_r + r, 0.0]
+	if m == ez_t:
+		return [0.0, -(ez_t + r)]
+	return [0.0, ez_b + r]
+
+
+func _circle_circle_push(px: float, pz: float, r: float, cx: float, cz: float, cr: float) -> Array:
+	var dx: float = px - cx
+	var dz: float = pz - cz
+	var rr: float = r + cr
+	var d2: float = dx * dx + dz * dz
+	if d2 >= rr * rr:
+		return []
+	if d2 > 0.0000001:
+		var d: float = sqrt(d2)
+		var push: float = rr - d
+		return [dx / d * push, dz / d * push]
+	return [0.0, rr]
+
+
+func _resolve_player_colliders() -> void:
+	# Iterative push-out (4 passes max) — after it the player circle is outside every collider and any
+	# remaining motion is purely tangential, so walking diagonally into a wall slides along smoothly.
+	if not (is_finite(player_pos.x) and is_finite(player_pos.z)):
+		player_pos = SPAWN_POS
+		return
+	_collect_dynamic_colliders()
+	var px: float = player_pos.x
+	var pz: float = player_pos.z
+	var rr: float = PLAYER_COL_R
+	for _iter in range(4):
+		var moved: bool = false
+		for bi in range(_static_col_boxes.size()):
+			var b: Array = _static_col_boxes[bi]
+			var res: Array = _circle_box_push(px, pz, rr, float(b[0]), float(b[1]), float(b[2]), float(b[3]))
+			if res.size() > 0:
+				px += float(res[0])
+				pz += float(res[1])
+				moved = true
+		for bi2 in range(_dyn_col_boxes.size()):
+			var b2: Array = _dyn_col_boxes[bi2]
+			var res2: Array = _circle_box_push(px, pz, rr, float(b2[0]), float(b2[1]), float(b2[2]), float(b2[3]))
+			if res2.size() > 0:
+				px += float(res2[0])
+				pz += float(res2[1])
+				moved = true
+		for ci in range(_static_col_circles.size()):
+			var c: Array = _static_col_circles[ci]
+			var res3: Array = _circle_circle_push(px, pz, rr, float(c[0]), float(c[1]), float(c[2]))
+			if res3.size() > 0:
+				px += float(res3[0])
+				pz += float(res3[1])
+				moved = true
+		for ci2 in range(_dyn_col_circles.size()):
+			var c2: Array = _dyn_col_circles[ci2]
+			var res4: Array = _circle_circle_push(px, pz, rr, float(c2[0]), float(c2[1]), float(c2[2]))
+			if res4.size() > 0:
+				px += float(res4[0])
+				pz += float(res4[1])
+				moved = true
+		if not moved:
+			break
+	player_pos.x = clampf(px, PLAYER_MIN_X, PLAYER_MAX_X)
+	player_pos.z = clampf(pz, PLAYER_MIN_Z, PLAYER_MAX_Z)
+
+
+func _player_collider_penetration() -> float:
+	# Worst penetration depth of the player circle into any static/dynamic collider (0.0 = fully clear).
+	_collect_dynamic_colliders()
+	var px: float = player_pos.x
+	var pz: float = player_pos.z
+	var rr: float = PLAYER_COL_R
+	var worst: float = 0.0
+	var all_b: Array = []
+	all_b.append_array(_static_col_boxes)
+	all_b.append_array(_dyn_col_boxes)
+	for b in all_b:
+		var cx: float = clampf(px, float(b[0]), float(b[2]))
+		var cz: float = clampf(pz, float(b[1]), float(b[3]))
+		var d: float = sqrt((px - cx) * (px - cx) + (pz - cz) * (pz - cz))
+		worst = maxf(worst, rr - d)
+	var all_c: Array = []
+	all_c.append_array(_static_col_circles)
+	all_c.append_array(_dyn_col_circles)
+	for c in all_c:
+		var d2: float = sqrt((px - float(c[0])) * (px - float(c[0])) + (pz - float(c[1])) * (pz - float(c[1])))
+		worst = maxf(worst, rr + float(c[2]) - d2)
+	return worst
+
+
 func _move_with_cliff_barrier(dx: float, dz: float, min_x: float, max_x: float, min_z: float, max_z: float) -> void:
 	var cx: float = player_pos.x
 	var cz: float = player_pos.z
@@ -7661,15 +7952,25 @@ func _init_or_load_heights(save: Dictionary) -> void:
 		var b64: String = str(save["terrain"])
 		var bytes: PackedByteArray = Marshalls.base64_to_raw(b64)
 		if bytes.size() == STRIDE * ROWS * 2:
+			var ok_h: bool = true
 			for i in range(STRIDE * ROWS):
-				heights[i] = H_MIN + (float(bytes.decode_u16(i * 2)) / 65535.0) * H_SPAN
-			loaded = true
-			_terrain_b64 = b64
+				var hv: float = H_MIN + (float(bytes.decode_u16(i * 2)) / 65535.0) * H_SPAN
+				if not is_finite(hv):
+					ok_h = false
+					break
+				heights[i] = hv
+			if ok_h:
+				loaded = true
+				_terrain_b64 = b64
 	if not loaded:
 		_init_mountain_heights()
 		_terrain_b64 = ""
+	# final safety net: every grid sample must be a finite number in range (a NaN height would poison
+	# the terrain normals and mesh buffers on the GPU)
 	var sum: float = 0.0
 	for i in range(STRIDE * ROWS):
+		if not is_finite(heights[i]):
+			heights[i] = -0.02
 		sum += maxf(0.0, heights[i])
 	cur_vol = maxf(1.0, sum)
 
@@ -7740,6 +8041,10 @@ func _apply_loaded_state(save: Dictionary) -> void:
 			# yaw 0 (straight NORTH), pitch +0.08.
 			var spx_raw: float = float(pp_v.get("x", SPAWN_POS.x))
 			var spz_raw: float = float(pp_v.get("z", SPAWN_POS.z))
+			if not is_finite(spx_raw):
+				spx_raw = SPAWN_POS.x
+			if not is_finite(spz_raw):
+				spz_raw = SPAWN_POS.z
 			var spx_c: float = clampf(spx_raw, PLAYER_MIN_X, PLAYER_MAX_X)
 			var spz_c: float = clampf(spz_raw, PLAYER_MIN_Z, PLAYER_MAX_Z)
 			var old_layout: bool = str(save.get("terrainVer", "")) != TERRAIN_VER
@@ -7750,7 +8055,11 @@ func _apply_loaded_state(save: Dictionary) -> void:
 			else:
 				player_pos = Vector3(spx_c, 2.3, spz_c)
 				yaw = float(pp_v.get("yaw", SPAWN_YAW))
+				if not is_finite(yaw):
+					yaw = SPAWN_YAW
 				pitch = clampf(float(pp_v.get("pitch", SPAWN_PITCH)), -1.3, 1.3)
+				if not is_finite(pitch):
+					pitch = SPAWN_PITCH
 		var saved_loads: Variant = save.get("laneLoads", [])
 		for i in range(lanes.size()):
 			var lv: float = 0.0
@@ -7881,7 +8190,14 @@ func _on_viewport_resized() -> void:
 	if vm_viewport == null:
 		return
 	var sz: Vector2 = get_viewport().get_visible_rect().size
-	vm_viewport.size = Vector2i(maxi(64, int(round(sz.x))), maxi(64, int(round(sz.y))))
+	if not (is_finite(sz.x) and is_finite(sz.y)):
+		return
+	# clamp the full-window viewmodel SubViewport to a sane range (never 0, never a runaway size) and
+	# only touch it when the size really changed (avoids redundant render-target reallocations)
+	var w: int = clampi(int(round(sz.x)), 64, 4096)
+	var h: int = clampi(int(round(sz.y)), 64, 4096)
+	if vm_viewport.size != Vector2i(w, h):
+		vm_viewport.size = Vector2i(w, h)
 
 
 func _input(event: InputEvent) -> void:
@@ -7948,6 +8264,10 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	var dt: float = minf(0.05, delta)
 	model_t += dt
+	if _dbg_file != null:
+		_dbg_frame += 1
+		if _dbg_frame <= 3 or _dbg_frame == 10 or _dbg_frame == 30 or _dbg_frame == 60 or (_dbg_frame % 600) == 0:
+			_dbg("frame=" + str(_dbg_frame) + " dt=" + str(snappedf(delta, 0.0001)) + " fps=" + str(Engine.get_frames_per_second()) + " pos=" + str(player_pos) + " lanes=" + str(_unlocked_lanes()) + " weapon=" + str(weapon_idx))
 
 	# toast fade
 	if _toast_timer > 0.0:
@@ -8032,6 +8352,8 @@ func _process(delta: float) -> void:
 		var sn: float = sin(yaw)
 		var cs: float = cos(yaw)
 		_move_with_cliff_barrier((mx * cs + mz * sn) * spd, (mz * cs - mx * sn) * spd, PLAYER_MIN_X, PLAYER_MAX_X, PLAYER_MIN_Z, PLAYER_MAX_Z)
+	# --- solid structures & vehicles: push the player circle out so nothing can be walked through
+	_resolve_player_colliders()
 
 	# --- Camera eye height + anti-clipping cushion against the woodchip slope
 	var ground_y: float = _get_height_at(player_pos.x, player_pos.z)
@@ -9169,6 +9491,10 @@ func _hose_curve_points(a: Vector3, b: Vector3, n: int) -> Array:
 	# rainbow arch in front of the player's face. The real arc length is capped at HOSE_MAX_LEN
 	# (80 m): when the drape path is longer, the hose simply ends on the ground at 80 m from the
 	# reel (no rubber-band stretching; suction is cut off by _hose_over).
+	if not (is_finite(a.x) and is_finite(a.y) and is_finite(a.z)):
+		a = Vector3(player_pos.x, player_pos.y, player_pos.z)
+	if not (is_finite(b.x) and is_finite(b.y) and is_finite(b.z)):
+		b = HOSE_REEL_EXIT
 	if n < 2:
 		return [a, b]
 	# --- 1) dense ground-profile polyline from the hand (a) to the reel feed exit (b)
@@ -9267,6 +9593,10 @@ func _rebuild_hose_tube(pts: Array) -> void:
 	var rings: int = pts.size()
 	if rings < 2:
 		return
+	for i_chk in range(rings):
+		var pp_chk: Vector3 = pts[i_chk]
+		if not (is_finite(pp_chk.x) and is_finite(pp_chk.y) and is_finite(pp_chk.z)):
+			return
 	var sides: int = HOSE_RADIAL
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
