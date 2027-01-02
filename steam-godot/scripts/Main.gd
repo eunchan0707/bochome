@@ -144,16 +144,16 @@ const CHUTE_LEN: float = 2.1
 const CHUTE_TILT: float = 0.17453293
 const CHUTE_START_Y: float = 10.95
 # --- Fixed Cyclone Vacuum System (고정 진공흡입기) on the RIGHT (east) side of the pile — clear flat
-#     concrete east of the pile skirt (x = 38.3): cyclone at (48, 32), hose reel at (43.3, 32).
-const CYCLONE_POS := Vector3(48.0, 0.0, 32.0)
-const CYCLONE_INTAKE := Vector3(44.8, 6.6, 32.0)
+#     concrete apron in front-right of 투입구 3 (16, -5): cyclone at (34, 6), hose reel at (29.3, 6).
+const CYCLONE_POS := Vector3(34.0, 0.0, 6.0)
+const CYCLONE_INTAKE := Vector3(30.8, 6.6, 6.0)
 const CYCLONE_SPOUT_Y: float = 2.5
 const HOSE_MAX_LEN: float = 80.0
 # --- Motorized steel hose reel (전동 호스 감개) standing on the flat concrete right beside the cyclone
 #     tank. Drum axle runs along X; the flexible hose leaves the drum bottom and passes the pile-side
 #     fairlead feed exit `HOSE_REEL_EXIT`; the rigid connector pipe rises from the +X hub end straight
-#     into the cyclone's raw-chip intake flange (CYCLONE_INTAKE at 44.8, 6.6, 32.0).
-const HOSE_REEL_POS := Vector3(43.3, 0.0, 32.0)
+#     into the cyclone's raw-chip intake flange (CYCLONE_INTAKE at 30.8, 6.6, 6.0).
+const HOSE_REEL_POS := Vector3(29.3, 0.0, 6.0)
 const HOSE_REEL_AXLE_H: float = 1.55
 const HOSE_REEL_CORE_R: float = 0.30      # bare drum core radius
 const HOSE_REEL_FULL_R: float = 0.93     # fully wound coil outer radius (inside the 1.14 flange discs)
@@ -161,7 +161,7 @@ const HOSE_REEL_FLANGE_R: float = 1.14
 const HOSE_REEL_WIDTH: float = 1.20
 const HOSE_REEL_COIL_D: float = 0.20     # stored hose coil diameter used for the constant-volume winding
 const HOSE_REEL_PACK: float = 0.86        # coil packing factor
-const HOSE_REEL_EXIT := Vector3(42.15, 0.56, 32.0)   # flexible hose feed exit (fairlead) on the pile side
+const HOSE_REEL_EXIT := Vector3(28.15, 0.56, 6.0)   # flexible hose feed exit (fairlead) on the pile side
 # Single continuous smooth extruded hose tube (ONE ArrayMesh, 1 draw call): 60 spline stations x 12
 # radial sides, built with a parallel-transport (Bishop) frame along the tangent -> zero twists,
 # zero gaps, zero floating domino cylinders. The hose leaves the hand, droops straight down to the
@@ -199,7 +199,7 @@ const CCTV_SPECS := [
 	# CH1 (top-left): top-down factory layout plan (orthographic, -Z UP): the 3 horizontal truck roads
 	# run left-right across the TOP (z = -58 / -40 / -22), the 3 SHORT staggered vertical conveyors
 	# (`ㅣㅣㅣ`, x = -28 / -6 / +16) stand in the MIDDLE directly in front of the pile (intake z = -5)
-	# together with the wide 23.2 m flat apron and the cyclone + hose reel on the RIGHT (48, 32), and
+	# together with the wide 23.2 m flat apron and the cyclone + hose reel on the RIGHT (34, 6), and
 	# the FULL round 44 m woodchip mountain (no cut, no wall!) fills the BOTTOM centered at (-6, 52).
 	# The ortho camera sits above the roof (y = 62; CeilingRig is on layer 9 so this channel never sees
 	# it) with ortho = 172 covering z = -71 .. +101 cleanly (x = 2 +- 493 = 986 m wide at 5.73:1).
@@ -1790,7 +1790,7 @@ func _build_props() -> void:
 	var cone_mat: Material = _painted(Color(0.92, 0.30, 0.08), 0.05, 0.40, 1.1, true)   # clean traffic orange
 	var collar_mat := _std(Color(0.92, 0.94, 0.96), 0.0, 0.38)
 	var dark_steel: Material = _mat_painted_dark
-	var cone_pos: Array = [Vector2(45.0, 26.0), Vector2(53.5, 26.0), Vector2(45.0, 38.0), Vector2(53.5, 38.0), Vector2(40.4, 27.6), Vector2(54.0, 32.0)]
+	var cone_pos: Array = [Vector2(CYCLONE_POS.x - 3.0, CYCLONE_POS.z - 6.0), Vector2(CYCLONE_POS.x + 5.5, CYCLONE_POS.z - 6.0), Vector2(CYCLONE_POS.x - 3.0, CYCLONE_POS.z + 6.0), Vector2(CYCLONE_POS.x + 5.5, CYCLONE_POS.z + 6.0), Vector2(CYCLONE_POS.x - 7.6, CYCLONE_POS.z - 4.4), Vector2(CYCLONE_POS.x + 6.0, CYCLONE_POS.z)]
 	for cp in cone_pos:
 		var cn := _node(self, "Cone", Vector3(cp.x, 0.0, cp.y))
 		_add_box(cn, Vector3(0.52, 0.08, 0.52), Vector3(0.0, 0.04, 0.0), dark_steel)
