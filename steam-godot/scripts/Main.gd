@@ -128,14 +128,30 @@ const CYCLONE_POS := Vector3(30.0, 0.0, 16.0)
 const CYCLONE_INTAKE := Vector3(26.8, 6.6, 16.0)
 const CYCLONE_SPOUT_Y: float = 2.5
 const HOSE_MAX_LEN: float = 80.0
-# Single continuous smooth extruded hose tube (ONE ArrayMesh, 1 draw call): 36 spline stations x 12
+# --- Motorized steel hose reel (전동 호스 감개) standing on the flat concrete right beside the cyclone
+#     tank. Drum axle runs along X; the flexible hose leaves the drum bottom and passes the pile-side
+#     fairlead feed exit `HOSE_REEL_EXIT`; the rigid connector pipe rises from the +X hub end straight
+#     into the cyclone's raw-chip intake flange (CYCLONE_INTAKE at 26.6, 6.6, 16.0).
+const HOSE_REEL_POS := Vector3(25.3, 0.0, 16.0)
+const HOSE_REEL_AXLE_H: float = 1.55
+const HOSE_REEL_CORE_R: float = 0.30      # bare drum core radius
+const HOSE_REEL_FULL_R: float = 0.93     # fully wound coil outer radius (inside the 1.14 flange discs)
+const HOSE_REEL_FLANGE_R: float = 1.14
+const HOSE_REEL_WIDTH: float = 1.20
+const HOSE_REEL_COIL_D: float = 0.20     # stored hose coil diameter used for the constant-volume winding
+const HOSE_REEL_PACK: float = 0.86        # coil packing factor
+const HOSE_REEL_EXIT := Vector3(24.15, 0.56, 16.0)   # flexible hose feed exit (fairlead) on the pile side
+# Single continuous smooth extruded hose tube (ONE ArrayMesh, 1 draw call): 60 spline stations x 12
 # radial sides, built with a parallel-transport (Bishop) frame along the tangent -> zero twists,
-# zero gaps, zero floating domino cylinders.
-const HOSE_STATIONS: int = 36
+# zero gaps, zero floating domino cylinders. The hose leaves the hand, droops straight down to the
+# woodchip surface and drapes along the actual terrain (centerline = _get_height_at + 0.14) to the reel.
+const HOSE_STATIONS: int = 60
 const HOSE_RADIAL: int = 12
 const HOSE_R_HAND: float = 0.070     # hose radius at the handheld vacuum nozzle coupling
-const HOSE_R_TANK: float = 0.150     # hose radius at the cyclone intake flange
-const HOSE_MIN_CLEAR: float = 0.16   # never slices into the woodchip pile (m above terrain)
+const HOSE_R_TANK: float = 0.150     # hose radius at the motorized hose reel fairlead
+const HOSE_DRAPE_CLEAR: float = 0.14  # gravity-draped hose centerline height above terrain (_get_height_at + 0.14)
+const HOSE_DROP_REACH: float = 0.55   # horizontal drift while the hose droops straight down from the hand
+const HOSE_REEL_RISE_RUN: float = 0.90  # horizontal run of the short final rise into the reel fairlead
 # Rear hose port of the handheld vacuum canister in viewmodel tool-model space (VacCanister front collar)
 const HOSE_HAND_LOCAL := Vector3(0.17, -0.11, -0.145)
 # Hand tools (막삽/각삽/푸셔) only load the carrier when the player stands within this horizontal range of it
@@ -146,7 +162,8 @@ const CARRIER_SLOTS := [Vector3(16.0, 0.0, 36.0), Vector3(28.0, 0.0, 30.0), Vect
 # --- GIANT wall-mounted 2x2 4-channel CCTV Jumbotron (田) filling the empty upper EAST back wall
 #     above the 3 exit shutters: ~84 m x ~30 m total, 2x2 quadrants of 40.5 m x 13.5 m (3:1). Flush on the
 #     inner east wall face (x = 99.6), facing -X straight toward the woodchip mountain. Each quadrant
-#     shows a live 576x192 SubViewport (1:1 with the 3:1 quad -> zero stretching, zero mirroring).
+#     shows a live 1152x384 SubViewport (1:1 with the 3:1 quad -> zero stretching, zero mirroring,
+#     4x the pixel count of the old 576x192 feed -> ultra-crisp HD on the 84 m wall monitor).
 const CCTV_JUM_X: float = 99.26     # wall mount plane (front face ~x = 99.02, cabinet back flush at 99.6)
 const CCTV_JUM_Z: float = -30.0     # covers z = -71.9 .. +11.9 above the 3 shutters (z = -58 / -40 / -22)
 const CCTV_JUM_Y: float = 29.0      # covers y = 14.1 .. 43.9 (above gate tops 11.85, below roof truss 50.9)
@@ -154,7 +171,7 @@ const CCTV_QUAD_W: float = 40.5
 const CCTV_QUAD_H: float = 13.5
 const CCTV_QUAD_GAP: float = 0.6
 const CCTV_BEZEL: float = 1.1
-const CCTV_VP_SIZE := Vector2i(576, 192)
+const CCTV_VP_SIZE := Vector2i(1152, 384)
 const CCTV_SPECS := [
 	# CH1 (top-left): 90° rotated overview matching the player's view orientation — top-down so the 3
 	# horizontal roads run left-right, the 3 parallel conveyors run vertically, the 3 trucks sit on their bays.
@@ -526,6 +543,26 @@ var _hose_over: bool = false
 var _spout_chips: Array = []
 var _hose_warn_cd: float = 0.0
 var _vac_sucking: bool = false
+var _hose_path_full_len: float = 0.0
+# --- motorized steel hose reel state (drum rotation + coiled hose radius follow the deployed length)
+var _hose_reel_root: Node3D
+var _hose_reel_drum: Node3D
+var _hose_reel_coil_mi: MeshInstance3D
+var _reel_angle: float = 0.0
+var _reel_coil_radius: float = HOSE_REEL_FULL_R
+var _reel_prev_len: float = 0.0
+var _reel_active: bool = false
+# --- third-person 3D industrial worker avatar (render layer 2 ONLY -> visible to CCTV, never to the
+#     first-person player camera)
+var worker_avatar: Node3D
+var _wa_leg_l: Node3D
+var _wa_leg_r: Node3D
+var _wa_arm_l: Node3D
+var _wa_arm_r: Node3D
+var _wa_fore_l: Node3D
+var _wa_fore_r: Node3D
+var _wa_tool: Node3D
+var _wa_walk_phase: float = 0.0
 
 # Photoreal 12-stage FX pipeline state
 var _blob_tex: GradientTexture2D
@@ -638,6 +675,7 @@ func _ready() -> void:
 	_setup_shuttle()
 	_setup_machines()
 	_build_cyclone_vacuum()
+	_build_worker_avatar()
 	_setup_cctv()
 	_setup_audio()
 	_build_ui()
@@ -1007,17 +1045,24 @@ func _shadow_wanted(mi: MeshInstance3D) -> bool:
 	return true
 
 
-func _apply_shadow_policy(root: Node) -> void:
+func _apply_shadow_policy(root: Node, cctv_only: bool = false) -> void:
+	# `cctv_only` nodes (third-person WorkerAvatar) render on layer 2 ONLY -> invisible to the
+	# first-person player camera (cull_mask 1) yet seen by every CCTV camera (cull_mask 2). All other
+	# world meshes go on layers 3 (1 | 2) so both the main view and the CCTV feeds see them.
+	var only: bool = cctv_only or root.has_meta("cctv_only")
 	if root is VisualInstance3D and not (root is Light3D):
 		# meshes/particles: layer 1 = main view, layer 2 = CCTV monitor viewports (lights keep their
 		# own explicit layers: sun = 1, CCTV sun twin = 2, interior lights = 3)
-		(root as VisualInstance3D).layers = 3
+		(root as VisualInstance3D).layers = 2 if only else 3
 	if root is MeshInstance3D:
 		var mi: MeshInstance3D = root
 		if mi.mesh != null:
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _shadow_wanted(mi) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if only:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			else:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _shadow_wanted(mi) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for c in root.get_children():
-		_apply_shadow_policy(c)
+		_apply_shadow_policy(c, only)
 
 
 # ---------------------------------------------------------------------------
@@ -3561,6 +3606,10 @@ func _setup_player() -> void:
 	cam.fov = 66.0
 	cam.near = 0.08
 	cam.far = 900.0
+	# First-person camera renders render layer 1 ONLY: world props live on layers 3 (1 | 2) so they
+	# show up in the first-person view AND on the CCTV feeds, while the third-person WorkerAvatar lives
+	# on layer 2 ONLY -> the player can never see inside their own avatar, every CCTV camera sees it.
+	cam.cull_mask = 1
 	add_child(cam)
 	cam.current = true
 	cam.position = player_pos
@@ -8452,8 +8501,11 @@ func _process(delta: float) -> void:
 			fp.y = vm_fill_base_y + (vm_fill_max_h * s_y) * 0.5
 			vm_fill_mesh.position = fp
 
-	# --- cyclone vacuum hose (single continuous tube) + spout: updated AFTER the camera + viewmodel
-	#     pose for this frame so the hose start stays welded to the handheld nozzle coupling
+	# --- third-person 3D worker avatar (layer 2 ONLY -> CCTV sees the player, 1st-person cam never)
+	_update_worker_avatar(dt, moving, ground_y)
+
+	# --- cyclone vacuum hose (single continuous tube) + motorized reel + spout: updated AFTER the
+	#     camera + viewmodel pose for this frame so the hose start stays welded to the nozzle coupling
 	_update_vacuum_system(dt)
 
 	# --- Photoreal atmosphere FX: dust motes follow player, hopper dust, motion blur
@@ -8492,7 +8544,7 @@ func _setup_cctv() -> void:
 	# GIANT stadium-style 2x2 4-channel CCTV Jumbotron (田) mounted flush on the empty upper EAST back
 	# wall (x = 99.26, right above the 3 exit shutters), facing straight -X toward the woodchip
 	# mountain. Total screen ~82.2 m x ~28.2 m (outer bezel ~84.4 m x ~30.4 m). Every 40.5 m x 13.5 m
-	# quadrant (3:1) shows a live crisp 576x192 SubViewport (1:1 aspect -> no stretching, no mirroring)
+	# quadrant (3:1) shows a live crisp 1152x384 SubViewport (1:1 aspect -> no stretching, no mirroring)
 	# with a lightweight environment and a camera on render layer 2: the shadow-casting sun is layer 1
 	# only, so CCTV renders cast ZERO shadows. Updates stay staggered (1 channel per frame while trucks
 	# move, every 2nd frame idle).
@@ -8544,9 +8596,12 @@ func _setup_cctv() -> void:
 	_cctv_cap_labels.clear()
 	var theme_ui := Theme.new()
 	theme_ui.default_font = _ui_font()
-	theme_ui.default_font_size = 14
 	var vw: float = float(CCTV_VP_SIZE.x)
 	var vh: float = float(CCTV_VP_SIZE.y)
+	# HD feed scale: every embedded 2D overlay graphic grows with the viewport (576x192 -> 1152x384
+	# = x2) so titles, REC dot and captions stay razor sharp on the giant wall monitor.
+	var ui_s: float = vw / 576.0
+	theme_ui.default_font_size = int(round(14.0 * ui_s))
 	for i in range(CCTV_SPECS.size()):
 		var spec: Dictionary = CCTV_SPECS[i]
 		var vp := SubViewport.new()
@@ -8583,39 +8638,39 @@ func _setup_cctv() -> void:
 		var hdr := ColorRect.new()
 		hdr.color = Color(0.025, 0.04, 0.065, 0.84)
 		hdr.position = Vector2(0.0, 0.0)
-		hdr.size = Vector2(vw, 27.0)
+		hdr.size = Vector2(vw, 27.0 * ui_s)
 		hdr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ui_root.add_child(hdr)
 		var ttl := Label.new()
 		ttl.text = str(spec["ko"]) if not lang_en else str(spec["en"])
-		ttl.add_theme_font_size_override("font_size", 15)
+		ttl.add_theme_font_size_override("font_size", int(round(15.0 * ui_s)))
 		ttl.add_theme_color_override("font_color", Color(0.56, 0.94, 0.72))
-		ttl.position = Vector2(9.0, 2.0)
-		ttl.size = Vector2(470.0, 23.0)
+		ttl.position = Vector2(9.0 * ui_s, 2.0 * ui_s)
+		ttl.size = Vector2(470.0 * ui_s, 23.0 * ui_s)
 		ttl.clip_text = true
 		ttl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ui_root.add_child(ttl)
 		var rec := Label.new()
 		rec.text = "● REC"
-		rec.add_theme_font_size_override("font_size", 14)
+		rec.add_theme_font_size_override("font_size", int(round(14.0 * ui_s)))
 		rec.add_theme_color_override("font_color", Color(1.0, 0.25, 0.2))
 		rec.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		rec.position = Vector2(vw - 100.0, 2.0)
-		rec.size = Vector2(90.0, 23.0)
+		rec.position = Vector2(vw - 100.0 * ui_s, 2.0 * ui_s)
+		rec.size = Vector2(90.0 * ui_s, 23.0 * ui_s)
 		rec.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ui_root.add_child(rec)
 		var cbar := ColorRect.new()
 		cbar.color = Color(0.025, 0.04, 0.065, 0.86)
-		cbar.position = Vector2(0.0, vh - 27.0)
-		cbar.size = Vector2(vw, 27.0)
+		cbar.position = Vector2(0.0, vh - 27.0 * ui_s)
+		cbar.size = Vector2(vw, 27.0 * ui_s)
 		cbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ui_root.add_child(cbar)
 		var cap := Label.new()
 		cap.text = str(spec["cap_ko"]) if not lang_en else str(spec["cap_en"])
-		cap.add_theme_font_size_override("font_size", 12)
+		cap.add_theme_font_size_override("font_size", int(round(12.0 * ui_s)))
 		cap.add_theme_color_override("font_color", Color(0.86, 0.90, 0.95))
-		cap.position = Vector2(9.0, vh - 23.0)
-		cap.size = Vector2(vw - 18.0, 21.0)
+		cap.position = Vector2(9.0 * ui_s, vh - 23.0 * ui_s)
+		cap.size = Vector2(vw - 18.0 * ui_s, 21.0 * ui_s)
 		cap.clip_text = true
 		cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ui_root.add_child(cap)
@@ -8739,10 +8794,10 @@ func _build_cyclone_vacuum() -> void:
 		cm.visible = false
 		add_child(cm)
 		_spout_chips.append({"mesh": cm, "p": randf(), "ox": (randf() - 0.5) * 0.5, "oz": (randf() - 0.5) * 0.5, "spd": 1.4 + randf() * 0.6})
-	# --- ONE single continuous smooth vacuum hose tube (ONE ArrayMesh, 1 draw call). The 36-station
-	#     circular tube is rebuilt every frame from the handheld nozzle hose coupling to the cyclone
-	#     intake flange with a parallel-transport (Bishop) frame -> zero twists, zero gaps, zero
-	#     floating domino cylinders.
+	# --- ONE single continuous smooth vacuum hose tube (ONE ArrayMesh, 1 draw call). The 60-station
+	#     circular tube is rebuilt every frame from the handheld nozzle hose coupling, droops down
+	#     onto the woodchip surface and drapes along the terrain to the motorized hose reel fairlead
+	#     with a parallel-transport (Bishop) frame -> zero twists, zero gaps, zero loose cylinders.
 	_hose_root = _node(self, "VacuumHose")
 	_hose_am = ArrayMesh.new()
 	_hose_mi = MeshInstance3D.new()
@@ -8758,6 +8813,219 @@ func _build_cyclone_vacuum() -> void:
 	# intake flange collar the hose plugs into on the cyclone's -X raw-chip intake duct
 	_add_cyl(base, 0.19, 0.34, 0.34, 20, Vector3(-3.22, 6.6, 0.0), yellow, Vector3(0.0, 0.0, PI * 0.5))
 	_add_torus(base, 0.16, 0.245, Vector3(-3.40, 6.6, 0.0), yellow, Vector3(0.0, 0.0, PI * 0.5), 20, 10)
+	# --- motorized steel hose reel (전동 호스 감개) beside the tank + rigid connector pipe to the flange
+	_build_hose_reel()
+
+
+func _hose_floor_y(x: float, z: float) -> float:
+	# Gravity-drape surface: the hose centerline rests on the real terrain / concrete slab at
+	# _get_height_at + HOSE_DRAPE_CLEAR (0.14 m) — never above it, never floating in the air.
+	return _get_height_at(x, z) + HOSE_DRAPE_CLEAR
+
+
+func _build_hose_reel() -> void:
+	# Motorized steel hose reel (전동 호스 감개) on the flat concrete right beside the cyclone tank:
+	# heavy steel A-frame stand, flanged drum with a coiled dark rubber hose, electric drive box, hose
+	# guide tray + pile-side fairlead feed exit, and a rigid steel connector pipe that rises from the
+	# +X drum hub straight into the cyclone's raw-chip intake flange. In _update_vacuum_system the
+	# drum spins (reel_angle += delta_len / drum_radius) and the coiled hose radius shrinks/grows as
+	# the hose unspools / winds back in.
+	var steel: Material = _mat_steel_bare
+	var yellow: Material = _mat_painted_yellow
+	var dark: Material = _mat_painted_dark
+	var gun: Material = _mat_gunmetal
+	var blue: Material = _mat_painted_blue
+	var hose_m: Material = _hose_mat
+	_hose_reel_root = _node(self, "HoseReel", HOSE_REEL_POS)
+	var base: Node3D = _hose_reel_root
+	var ah: float = HOSE_REEL_AXLE_H
+	# --- heavy steel A-frame stand: two frames either side of the drum (legs spread along Z)
+	for sx in [-1.0, 1.0]:
+		var fx: float = sx * 0.72
+		for sz in [-1.0, 1.0]:
+			var leg: MeshInstance3D = _add_box(base, Vector3(0.18, 1.84, 0.15), Vector3(fx, 0.775, sz * 0.49), steel, Vector3(-sz * 0.564, 0.0, 0.0))
+			leg.name = "ReelLeg"
+			leg.set_meta("reel_leg", true)
+			_add_box(base, Vector3(0.36, 0.09, 0.36), Vector3(fx, 0.045, sz * 0.98), dark)
+			_add_box(base, Vector3(0.22, 0.10, 0.22), Vector3(fx, 0.12, sz * 0.94), yellow)
+		_add_box(base, Vector3(0.16, 0.14, 1.74), Vector3(fx, 0.62, 0.0), steel)
+		_add_box(base, Vector3(0.14, 0.12, 1.02), Vector3(fx, 1.06, 0.0), steel)
+		# pillow-block bearing + retaining brackets at the apex
+		_add_cyl(base, 0.17, 0.17, 0.20, 18, Vector3(fx, ah, 0.0), gun, Vector3(0.0, 0.0, PI * 0.5))
+		for bz in [-0.14, 0.14]:
+			_add_box(base, Vector3(0.10, 0.30, 0.08), Vector3(fx + sx * 0.14, ah, bz), dark)
+	# --- horizontal axle along X
+	_add_cyl(base, 0.085, 0.085, 2.0, 16, Vector3(0.0, ah, 0.0), steel, Vector3(0.0, 0.0, PI * 0.5))
+	# --- rotating drum: bare core + two flanged side discs (steel with safety-yellow rim + radial ribs)
+	_hose_reel_drum = _node(base, "ReelDrum", Vector3(0.0, ah, 0.0))
+	var drum: Node3D = _hose_reel_drum
+	_add_cyl(drum, HOSE_REEL_CORE_R, HOSE_REEL_CORE_R, HOSE_REEL_WIDTH, 24, Vector3.ZERO, dark, Vector3(0.0, 0.0, PI * 0.5))
+	for sx2 in [-1.0, 1.0]:
+		_add_cyl(drum, HOSE_REEL_FLANGE_R, HOSE_REEL_FLANGE_R, 0.075, 40, Vector3(sx2 * 0.635, 0.0, 0.0), steel, Vector3(0.0, 0.0, PI * 0.5))
+		_add_torus(drum, HOSE_REEL_FLANGE_R - 0.06, HOSE_REEL_FLANGE_R + 0.03, Vector3(sx2 * 0.635, 0.0, 0.0), yellow, Vector3(0.0, 0.0, PI * 0.5), 36, 8)
+		_add_cyl(drum, 0.24, 0.24, 0.11, 18, Vector3(sx2 * 0.70, 0.0, 0.0), gun, Vector3(0.0, 0.0, PI * 0.5))
+		for bi in range(8):
+			var ba: float = TAU * float(bi) / 8.0 + 0.39
+			_add_cyl(drum, 0.045, 0.045, 0.06, 8, Vector3(sx2 * 0.70, cos(ba) * 0.86, sin(ba) * 0.86), dark, Vector3(0.0, 0.0, PI * 0.5))
+		for ri in range(4):
+			var ra: float = TAU * (float(ri) + 0.5) / 4.0 + 0.39
+			_add_box(drum, Vector3(0.05, 0.70, 0.11), Vector3(sx2 * 0.69, cos(ra) * 0.64, sin(ra) * 0.64), dark, Vector3(ra, 0.0, 0.0))
+	# --- coiled dark rubber hose wrapping the drum core (radius shrinks / grows dynamically)
+	var coil_mesh := CylinderMesh.new()
+	coil_mesh.top_radius = 1.0
+	coil_mesh.bottom_radius = 1.0
+	coil_mesh.height = 1.0
+	coil_mesh.radial_segments = 32
+	coil_mesh.rings = 1
+	_hose_reel_coil_mi = MeshInstance3D.new()
+	_hose_reel_coil_mi.name = "ReelHoseCoil"
+	_hose_reel_coil_mi.mesh = coil_mesh
+	_hose_reel_coil_mi.material_override = hose_m
+	_hose_reel_coil_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_hose_reel_coil_mi.set_meta("no_shadow", true)
+	_hose_reel_coil_mi.rotation = Vector3(0.0, 0.0, PI * 0.5)
+	_hose_reel_coil_mi.scale = Vector3(_reel_coil_radius, HOSE_REEL_WIDTH - 0.02, _reel_coil_radius)
+	drum.add_child(_hose_reel_coil_mi)
+	# --- electric motor drive box on the +X frame (gearbox + ribbed blue motor + yellow control panel)
+	_add_box(base, Vector3(0.42, 0.56, 0.66), Vector3(0.95, ah, -0.52), dark)
+	_add_cyl(base, 0.21, 0.21, 0.52, 18, Vector3(0.95, ah, -1.02), blue, Vector3(PI * 0.5, 0.0, 0.0))
+	for fi in range(5):
+		_add_box(base, Vector3(0.50, 0.045, 0.04), Vector3(0.95, ah - 0.16 + float(fi) * 0.08, -1.02), gun)
+	_add_box(base, Vector3(0.46, 0.14, 0.03), Vector3(0.95, ah + 0.16, -0.86), yellow)
+	_add_box(base, Vector3(0.30, 0.22, 0.30), Vector3(0.95, ah + 0.42, -0.52), gun)
+	_add_box(base, Vector3(0.34, 0.05, 0.34), Vector3(0.95, ah + 0.55, -0.52), yellow)
+	# --- hose guide tray from under the drum to the pile-side fairlead feed exit
+	_add_box(base, Vector3(1.34, 0.07, 0.60), Vector3(-0.52, 0.625, 0.0), gun, Vector3(0.0, 0.0, 0.06))
+	for sz2 in [-1.0, 1.0]:
+		_add_box(base, Vector3(1.34, 0.13, 0.06), Vector3(-0.52, 0.69, sz2 * 0.30), yellow, Vector3(0.0, 0.0, 0.06))
+	# fairlead: support arms + guide roller at the feed exit (pile side)
+	var ex_loc: Vector3 = HOSE_REEL_EXIT - HOSE_REEL_POS
+	for sz3 in [-1.0, 1.0]:
+		_add_box(base, Vector3(0.12, 0.10, 0.34), Vector3(ex_loc.x, ex_loc.y, sz3 * 0.26), steel)
+		_add_box(base, Vector3(0.12, 0.36, 0.06), Vector3(ex_loc.x, ex_loc.y + 0.02, sz3 * 0.40), yellow)
+		_add_box(base, Vector3(0.86, 0.10, 0.06), Vector3(ex_loc.x + 0.50, ex_loc.y - 0.04, sz3 * 0.36), gun, Vector3(0.0, 0.0, -0.16))
+	_add_cyl(base, 0.11, 0.11, 0.36, 16, Vector3(ex_loc.x, ex_loc.y + 0.17, 0.0), steel, Vector3(PI * 0.5, 0.0, 0.0))
+	# --- rigid steel connector pipe: +X drum hub -> straight up into the cyclone raw-chip intake flange
+	var hub_w: Vector3 = HOSE_REEL_POS + Vector3(1.04, ah, 0.0)
+	var top_w: Vector3 = Vector3(26.62, 6.6, CYCLONE_POS.z)
+	var pipe_h: float = hub_w.distance_to(top_w)
+	var pipe_mid: Vector3 = (hub_w + top_w) * 0.5 - HOSE_REEL_POS
+	var tilt_z: float = -atan2(top_w.x - hub_w.x, top_w.y - hub_w.y)
+	_add_cyl(base, 0.17, 0.17, pipe_h, 20, pipe_mid, steel, Vector3(0.0, 0.0, tilt_z))
+	_add_cyl(base, 0.25, 0.25, 0.30, 20, Vector3(0.98, ah, 0.0), gun, Vector3(0.0, 0.0, PI * 0.5))
+	_add_cyl(base, 0.215, 0.215, 0.07, 20, hub_w.lerp(top_w, 0.33) - HOSE_REEL_POS, gun, Vector3(0.0, 0.0, tilt_z))
+	_add_cyl(base, 0.215, 0.215, 0.07, 20, hub_w.lerp(top_w, 0.68) - HOSE_REEL_POS, gun, Vector3(0.0, 0.0, tilt_z))
+	_add_sphere(base, 0.215, top_w - HOSE_REEL_POS, gun, 14)
+	_add_cyl(base, 0.185, 0.185, 0.34, 18, top_w - HOSE_REEL_POS + Vector3(0.10, 0.0, 0.0), steel, Vector3(0.0, 0.0, PI * 0.5))
+
+
+func _build_worker_avatar() -> void:
+	# Third-person 3D industrial worker (`내 캐릭터 3D 작업자`): clean zero-rust hi-vis safety orange
+	# vest with silver reflective stripes, yellow hard hat, dark charcoal work pants & steel-toe
+	# boots, skin-toned head/neck and gloved arms holding the vacuum unit when 공기 흡입기 is equipped.
+	# Lives on render layer 2 ONLY (`cctv_only`): every CCTV camera (cull_mask 2) sees the player
+	# walking the 44 m woodchip mountain with the hose, while the first-person player camera
+	# (cull_mask 1) never sees inside the avatar's own head or chest.
+	var orange: Material = _painted(Color(0.96, 0.33, 0.04), 0.02, 0.52, 3.0, true, 0.6)
+	var refl: Material = _painted(Color(0.88, 0.90, 0.86), 0.28, 0.26, 3.0, true, 0.5)
+	var hat_y: Material = _painted(Color(0.96, 0.78, 0.08), 0.06, 0.30, 3.0, true, 0.5)
+	var pants: Material = _painted(Color(0.085, 0.095, 0.115), 0.02, 0.80, 3.0, true, 0.6)
+	var shirt: Material = _painted(Color(0.14, 0.17, 0.22), 0.02, 0.78, 3.0, true, 0.6)
+	var skin: Material = _painted(Color(0.80, 0.57, 0.44), 0.0, 0.62, 3.0, true, 0.45)
+	var glove: Material = _painted(Color(0.10, 0.11, 0.12), 0.0, 0.72, 3.0, true, 0.6)
+	var boot: Material = _painted(Color(0.045, 0.045, 0.05), 0.02, 0.74, 3.0, true, 0.6)
+	var toe: Material = _painted(Color(0.62, 0.65, 0.70), 0.72, 0.30, 3.0, true, 0.5)
+	var dark: Material = _mat_painted_dark
+	var darksteel: Material = _mat_steel_bare
+	worker_avatar = _node(self, "WorkerAvatar")
+	worker_avatar.set_meta("cctv_only", true)
+	var root: Node3D = worker_avatar
+	# --- pelvis + hi-vis safety orange vest torso with silver reflective stripes
+	_add_box(root, Vector3(0.60, 0.30, 0.38), Vector3(0.0, 1.63, 0.0), pants)
+	_add_box(root, Vector3(0.74, 0.90, 0.44), Vector3(0.0, 2.17, 0.0), orange)
+	_add_box(root, Vector3(0.05, 0.88, 0.03), Vector3(0.0, 2.17, -0.222), shirt)
+	_add_box(root, Vector3(0.05, 0.88, 0.03), Vector3(0.0, 2.17, 0.222), shirt)
+	for sy in [1.95, 2.42]:
+		_add_box(root, Vector3(0.755, 0.085, 0.455), Vector3(0.0, sy, 0.0), refl)
+	for sx in [-0.20, 0.20]:
+		_add_box(root, Vector3(0.095, 0.88, 0.455), Vector3(sx, 2.17, 0.0), refl)
+	# --- neck + head + yellow hard hat
+	_add_cyl(root, 0.105, 0.115, 0.16, 12, Vector3(0.0, 2.68, 0.0), skin)
+	_add_sphere(root, 0.205, Vector3(0.0, 2.86, 0.0), skin, 14)
+	var dome: MeshInstance3D = _add_sphere(root, 0.245, Vector3(0.0, 2.955, 0.0), hat_y, 16)
+	dome.scale = Vector3(1.0, 0.74, 1.02)
+	_add_cyl(root, 0.305, 0.31, 0.038, 20, Vector3(0.0, 2.935, 0.0), hat_y)
+	_add_box(root, Vector3(0.30, 0.038, 0.20), Vector3(0.0, 2.93, -0.235), hat_y)
+	_add_box(root, Vector3(0.07, 0.06, 0.36), Vector3(0.0, 3.14, 0.0), hat_y)
+	# --- legs (pivot at the hip so they swing while walking) + steel-toe boots
+	_wa_leg_l = _node(root, "WaLegL", Vector3(-0.20, 1.50, 0.0))
+	_wa_leg_r = _node(root, "WaLegR", Vector3(0.20, 1.50, 0.0))
+	for lg in [_wa_leg_l, _wa_leg_r]:
+		var legn: Node3D = lg
+		_add_box(legn, Vector3(0.30, 0.46, 0.32), Vector3(0.0, -0.22, 0.0), pants)
+		_add_box(legn, Vector3(0.26, 0.66, 0.27), Vector3(0.0, -0.76, 0.0), pants)
+		_add_box(legn, Vector3(0.27, 0.20, 0.29), Vector3(0.0, -0.52, -0.02), dark)
+		_add_box(legn, Vector3(0.29, 0.20, 0.48), Vector3(0.0, -1.40, -0.07), boot)
+		_add_box(legn, Vector3(0.29, 0.12, 0.16), Vector3(0.0, -1.44, -0.27), toe)
+		_add_box(legn, Vector3(0.33, 0.055, 0.54), Vector3(0.0, -1.475, -0.07), boot)
+	# --- arms: shoulder pivot -> elbow pivot -> forearm + gloved work hand (hi-vis short sleeve + skin)
+	_wa_arm_l = _node(root, "WaArmL", Vector3(-0.47, 2.56, 0.0))
+	_wa_arm_r = _node(root, "WaArmR", Vector3(0.47, 2.56, 0.0))
+	var arm_defs: Array = [[_wa_arm_l, -1.0], [_wa_arm_r, 1.0]]
+	for ad in arm_defs:
+		var armn: Node3D = ad[0]
+		var sgn: float = float(ad[1])
+		_add_sphere(armn, 0.155, Vector3(0.0, -0.02, 0.0), orange, 10)
+		_add_box(armn, Vector3(0.225, 0.32, 0.24), Vector3(0.0, -0.18, 0.0), orange)
+		_add_box(armn, Vector3(0.17, 0.26, 0.18), Vector3(0.0, -0.44, 0.0), skin)
+		var fore: Node3D = _node(armn, "Forearm", Vector3(0.0, -0.56, 0.0))
+		_add_box(fore, Vector3(0.155, 0.42, 0.165), Vector3(0.0, -0.21, 0.0), skin)
+		_add_box(fore, Vector3(0.20, 0.07, 0.215), Vector3(0.0, -0.42, 0.0), dark)
+		_add_box(fore, Vector3(0.185, 0.20, 0.22), Vector3(0.0, -0.55, -0.02), glove)
+		if sgn < 0.0:
+			_wa_fore_l = fore
+		else:
+			_wa_fore_r = fore
+	# --- handheld vacuum canister prop held in front when 공기 흡입기 (Air Vacuum) is equipped
+	_wa_tool = _node(root, "WaVacUnit", Vector3(0.30, 2.04, -0.80))
+	var vc: Node3D = _wa_tool
+	_add_box(vc, Vector3(0.34, 0.30, 0.50), Vector3(0.0, 0.0, 0.05), dark)
+	_add_cyl(vc, 0.145, 0.145, 0.46, 16, Vector3(0.0, 0.0, 0.05), dark, Vector3(PI * 0.5, 0.0, 0.0))
+	_add_cyl(vc, 0.155, 0.155, 0.07, 16, Vector3(0.0, 0.0, 0.10), hat_y, Vector3(PI * 0.5, 0.0, 0.0))
+	_add_cyl(vc, 0.085, 0.10, 0.42, 12, Vector3(0.0, -0.04, -0.42), darksteel, Vector3(PI * 0.5, 0.0, 0.0))
+	_add_cyl(vc, 0.125, 0.075, 0.16, 14, Vector3(0.0, -0.04, -0.68), darksteel, Vector3(PI * 0.5, 0.0, 0.0))
+	_wa_tool.visible = false
+
+
+func _update_worker_avatar(dt: float, moving: bool, ground_y: float) -> void:
+	if worker_avatar == null:
+		return
+	# position & heading follow the player exactly: (player.x, ground height, player.z) + yaw
+	worker_avatar.position = Vector3(player_pos.x, ground_y, player_pos.z)
+	worker_avatar.rotation.y = yaw
+	if moving:
+		_wa_walk_phase = fmod(_wa_walk_phase + dt * 8.4, TAU)
+	var sw: float = sin(_wa_walk_phase) * (0.52 if moving else 0.0)
+	if _wa_leg_l != null:
+		_wa_leg_l.rotation.x = sw
+	if _wa_leg_r != null:
+		_wa_leg_r.rotation.x = -sw
+	var vac_eq: bool = _manual_weapon_index() == 2 and not won
+	if _wa_arm_l != null and _wa_arm_r != null and _wa_fore_l != null and _wa_fore_r != null:
+		if vac_eq:
+			# both gloved hands hold the vacuum canister and hose in front of the chest
+			_wa_arm_l.rotation = Vector3(0.72, 0.0, 0.62)
+			_wa_fore_l.rotation = Vector3(0.62, 0.0, -0.15)
+			_wa_arm_r.rotation = Vector3(0.52, 0.0, -0.16)
+			_wa_fore_r.rotation = Vector3(0.95, 0.0, 0.10)
+		else:
+			# relaxed arms swinging opposite the legs
+			_wa_arm_l.rotation = Vector3(0.16 + sw * 0.45, 0.0, 0.08)
+			_wa_fore_l.rotation = Vector3(0.32, 0.0, 0.0)
+			_wa_arm_r.rotation = Vector3(0.16 - sw * 0.45, 0.0, -0.08)
+			_wa_fore_r.rotation = Vector3(0.32, 0.0, 0.0)
+	if _wa_tool != null:
+		_wa_tool.visible = vac_eq
 
 
 func _vac_hand_anchor_world() -> Vector3:
@@ -8774,55 +9042,100 @@ func _vac_hand_anchor_world() -> Vector3:
 
 
 func _hose_curve_points(a: Vector3, b: Vector3, n: int) -> Array:
-	# Natural flexible hanging/draping rubber hose from `a` (handheld nozzle coupling) to `b` (cyclone
-	# intake flange): gravity sag + ONE gentle slack bow (no forced zigzag / kinks), clamped above the
-	# woodchip mountain surface (`_get_height_at + HOSE_MIN_CLEAR`) and relaxed smooth at every station.
-	var pts: Array = []
-	var d_full: Vector3 = b - a
-	var dist: float = d_full.length()
-	var slack: float = clampf((HOSE_MAX_LEN - dist) / HOSE_MAX_LEN, 0.0, 1.0)
-	var perp: Vector3 = Vector3(-d_full.z, 0.0, d_full.x)
-	if perp.length() > 0.001:
-		perp = perp.normalized()
-	else:
-		perp = Vector3(1.0, 0.0, 0.0)
-	var bow_amp: float = clampf(dist * 0.055 + slack * 2.4, 0.0, 3.4)
-	var mid: Vector3 = a.lerp(b, 0.5)
-	var mid_floor: float = maxf(_get_height_at(mid.x, mid.z), 0.0) + HOSE_MIN_CLEAR
-	var sag_target: float = maxf(mid_floor + 0.15, minf(a.y, b.y) - 1.1 - slack * 8.0)
-	var sag: float = maxf(0.0, mid.y - sag_target)
-	for i in range(n + 1):
-		var t: float = float(i) / float(n)
-		var p: Vector3 = a.lerp(b, t)
-		p.y -= sag * 4.0 * t * (1.0 - t)
-		p += perp * (sin(t * PI) * bow_amp)
-		if i > 0 and i < n:
-			var floor_y: float = maxf(_get_height_at(p.x, p.z), 0.0) + HOSE_MIN_CLEAR
-			if p.y < floor_y:
-				p.y = floor_y
-		pts.append(p)
-	# relax interior joints so the hose drapes smoothly over the pile (never kinks): 15 hard-clamp
-	# passes above the terrain surface, then 10 smooth-clamp passes (rounded floor) so even a hose
-	# lying over the pointed 44 m summit curves smoothly instead of creasing.
-	for _it in range(15):
-		for i in range(1, n):
-			var pa: Vector3 = pts[i - 1]
-			var pb: Vector3 = pts[i + 1]
-			var p2: Vector3 = (pts[i] as Vector3).lerp((pa + pb) * 0.5, 0.5)
-			var fy2: float = maxf(_get_height_at(p2.x, p2.z), 0.0) + HOSE_MIN_CLEAR
-			if p2.y < fy2:
-				p2.y = fy2
-			pts[i] = p2
-	for _it2 in range(10):
-		for i in range(1, n):
-			var pa2: Vector3 = pts[i - 1]
-			var pb2: Vector3 = pts[i + 1]
-			var p3: Vector3 = (pts[i] as Vector3).lerp((pa2 + pb2) * 0.5, 0.5)
-			var fy3: float = maxf(_get_height_at(p3.x, p3.z), 0.0) + HOSE_MIN_CLEAR
-			var dy3: float = p3.y - fy3
-			p3.y = fy3 + 0.5 * (dy3 + sqrt(dy3 * dy3 + 0.81))   # smooth max(y, floor) with k = 0.9 m
-			pts[i] = p3
-	return pts
+	# Heavy gravity-draped rubber hose from `a` (handheld nozzle coupling) to `b` (motorized hose reel
+	# fairlead feed exit): the hose leaves the hand, droops straight DOWN to the woodchip surface
+	# (quadratic ease-in that lands tangent to the floor) and then hugs the real terrain along the
+	# ground (`_get_height_at + HOSE_DRAPE_CLEAR` = 0.14 m) all the way to the reel — NO upward
+	# rainbow arch in front of the player's face. The real arc length is capped at HOSE_MAX_LEN
+	# (80 m): when the drape path is longer, the hose simply ends on the ground at 80 m from the
+	# reel (no rubber-band stretching; suction is cut off by _hose_over).
+	if n < 2:
+		return [a, b]
+	# --- 1) dense ground-profile polyline from the hand (a) to the reel feed exit (b)
+	var dx: float = b.x - a.x
+	var dz: float = b.z - a.z
+	var dist_xz: float = sqrt(dx * dx + dz * dz)
+	var dirx: float = 0.0
+	var dirz: float = -1.0
+	if dist_xz > 0.001:
+		dirx = dx / dist_xz
+		dirz = dz / dist_xz
+	var drop_run: float = minf(HOSE_DROP_REACH, dist_xz * 0.35)
+	var rise_run: float = minf(HOSE_REEL_RISE_RUN, maxf(0.0, dist_xz - drop_run) * 0.5)
+	var drape_end_s: float = dist_xz - rise_run
+	var steps: int = maxi(24, int(ceil(dist_xz / 0.25)))
+	var dense: Array = []
+	for i in range(steps + 1):
+		var s: float = dist_xz * float(i) / float(steps)
+		var px: float = a.x + dirx * s
+		var pz: float = a.z + dirz * s
+		var fy: float = _hose_floor_y(px, pz)
+		var py: float = fy
+		if s < drop_run and drop_run > 0.0001:
+			# gravity droop: leaves the hand steeply and lands tangent to the surface (slope -> 0)
+			var u: float = s / drop_run
+			var k: float = 1.0 - u
+			py = fy + (a.y - fy) * k * k
+			if py < fy:
+				py = fy
+		elif s > drape_end_s and rise_run > 0.0001:
+			# short smooth rise into the reel fairlead
+			var u2: float = clampf((s - drape_end_s) / rise_run, 0.0, 1.0)
+			var e2: float = u2 * u2 * (3.0 - 2.0 * u2)
+			py = fy + (b.y - fy) * e2
+		if i == 0:
+			py = a.y
+		elif i == steps:
+			py = b.y
+		dense.append(Vector3(px, py, pz))
+	# --- 2) real arc length along the dense polyline (+ truncate to HOSE_MAX_LEN from the reel end)
+	var cum: Array = [0.0]
+	var full_len: float = 0.0
+	for i in range(1, dense.size()):
+		full_len += (dense[i] as Vector3).distance_to(dense[i - 1])
+		cum.append(full_len)
+	_hose_path_full_len = full_len
+	var pts_src: Array = dense
+	if full_len > HOSE_MAX_LEN + 0.0001:
+		# hose cannot stretch past its real 80 m: cut the free end off on the ground, measured from
+		# the reel end `b` (the reel stops unspooling; the player's hand is no longer connected).
+		var cut_from_end: float = full_len - HOSE_MAX_LEN
+		var kept: Array = []
+		for i in range(0, dense.size()):
+			if float(cum[i]) <= cut_from_end:
+				continue
+			if kept.is_empty():
+				var c0: float = float(cum[i - 1])
+				var c1: float = float(cum[i])
+				var tt: float = 0.0
+				if c1 > c0:
+					tt = clampf((cut_from_end - c0) / (c1 - c0), 0.0, 1.0)
+				kept.append((dense[i - 1] as Vector3).lerp(dense[i] as Vector3, tt))
+			kept.append(dense[i])
+		if kept.size() < 2:
+			kept = [dense[dense.size() - 2], dense[dense.size() - 1]]
+		pts_src = kept
+	# --- 3) resample the source polyline into exactly `n` evenly arc-length spaced stations
+	var scum: Array = [0.0]
+	var slen: float = 0.0
+	for i in range(1, pts_src.size()):
+		slen += (pts_src[i] as Vector3).distance_to(pts_src[i - 1])
+		scum.append(slen)
+	var out: Array = []
+	var seg: int = 0
+	for k in range(n):
+		var target: float = slen * float(k) / float(n - 1)
+		while seg < pts_src.size() - 2 and float(scum[seg + 1]) < target:
+			seg += 1
+		var s0: float = float(scum[seg])
+		var s1: float = float(scum[seg + 1])
+		var tt2: float = 0.0
+		if s1 > s0:
+			tt2 = clampf((target - s0) / (s1 - s0), 0.0, 1.0)
+		out.append((pts_src[seg] as Vector3).lerp(pts_src[seg + 1] as Vector3, tt2))
+	out[0] = pts_src[0]
+	out[n - 1] = pts_src[pts_src.size() - 1]
+	return out
 
 
 func _rebuild_hose_tube(pts: Array) -> void:
@@ -8909,6 +9222,29 @@ func _rebuild_hose_tube(pts: Array) -> void:
 	_hose_am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 
 
+func _update_hose_reel() -> void:
+	# Motorized hose reel winds / unwinds with the deployed hose length: walking farther away feeds
+	# hose off the drum (drum spins forward: reel_angle += delta_len / drum_radius, coiled hose radius
+	# shrinks) and walking closer winds it back in (drum spins backwards, coil grows thicker).
+	var used: float = clampf(_hose_len, 0.0, HOSE_MAX_LEN)
+	if not _reel_active:
+		_reel_active = true
+		_reel_prev_len = used
+	var delta_len: float = used - _reel_prev_len
+	if absf(delta_len) > 0.000001:
+		var drum_r: float = maxf(HOSE_REEL_CORE_R, _reel_coil_radius)
+		_reel_angle += delta_len / drum_r
+		_reel_prev_len = used
+	# constant-volume hose pack on the drum: remaining coiled length -> coil outer radius
+	var coil_len: float = clampf(HOSE_MAX_LEN - used, 0.0, HOSE_MAX_LEN)
+	var r2: float = HOSE_REEL_CORE_R * HOSE_REEL_CORE_R + coil_len * HOSE_REEL_COIL_D * HOSE_REEL_COIL_D / (4.0 * HOSE_REEL_WIDTH * HOSE_REEL_PACK)
+	_reel_coil_radius = clampf(sqrt(maxf(0.0, r2)), HOSE_REEL_CORE_R, HOSE_REEL_FULL_R)
+	if _hose_reel_drum != null:
+		_hose_reel_drum.rotation.x = _reel_angle
+	if _hose_reel_coil_mi != null:
+		_hose_reel_coil_mi.scale = Vector3(_reel_coil_radius, HOSE_REEL_WIDTH - 0.02, _reel_coil_radius)
+
+
 func _update_vacuum_system(dt: float) -> void:
 	if _hose_warn_cd > 0.0:
 		_hose_warn_cd -= dt
@@ -8917,24 +9253,27 @@ func _update_vacuum_system(dt: float) -> void:
 		_hose_root.visible = vac_on
 	if not vac_on:
 		_vac_sucking = false
+		_reel_active = false
 		for sc0 in _spout_chips:
 			(sc0["mesh"] as MeshInstance3D).visible = false
 		return
 	# start: hose coupling on the player's handheld vacuum nozzle (viewmodel mapped into world space)
-	# end:   the cyclone tank's raw-chip intake flange
+	# end:   the motorized hose reel's pile-side fairlead feed exit beside the cyclone tank
 	var a: Vector3 = _vac_hand_anchor_world()
-	var b: Vector3 = CYCLONE_INTAKE
+	var b: Vector3 = HOSE_REEL_EXIT
 	_hose_anchor_a = a
 	_hose_anchor_b = b
-	var total_len: float = a.distance_to(b)
-	_hose_len = total_len
-	_hose_over = total_len > HOSE_MAX_LEN
+	_hose_pts = _hose_curve_points(a, b, HOSE_STATIONS)
+	var full_len: float = _hose_path_full_len
+	_hose_over = full_len > HOSE_MAX_LEN + 0.0001
+	_hose_len = minf(full_len, HOSE_MAX_LEN)
 	if _hose_over and _hose_warn_cd <= 0.0:
 		_hose_warn_cd = 2.2
 		_show_toast(_t("⚠️ 호스 길이 초과! (최대 %.0fm)" % HOSE_MAX_LEN, "⚠️ Hose length exceeded! (max %.0fm)" % HOSE_MAX_LEN), "")
-	_hose_pts = _hose_curve_points(a, b, HOSE_STATIONS)
 	if _hose_am != null:
 		_rebuild_hose_tube(_hose_pts)
+	# motorized reel: drum rotation + coiled hose radius follow the deployed length
+	_update_hose_reel()
 	# --- spout drop: chips fall from the cyclone spout into the carrier bed parked beneath it
 	var parked_under: bool = false
 	if container_idx >= 2:
@@ -8942,7 +9281,7 @@ func _update_vacuum_system(dt: float) -> void:
 		if psi >= 0:
 			var psn: Node3D = shuttles[psi]["node"]
 			parked_under = Vector2(psn.position.x - CYCLONE_POS.x, psn.position.z - CYCLONE_POS.z).length() < 0.9
-	_vac_sucking = parked_under and (hold_dig or auto_on) and not _autonomous_dig_blocked() and total_len <= HOSE_MAX_LEN
+	_vac_sucking = parked_under and (hold_dig or auto_on) and not _autonomous_dig_blocked() and not _hose_over
 	for ci in range(_spout_chips.size()):
 		var sc2: Dictionary = _spout_chips[ci]
 		var cm: MeshInstance3D = sc2["mesh"]
