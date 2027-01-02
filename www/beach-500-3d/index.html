@@ -2727,6 +2727,56 @@
     }
   }
 
+  // Slow, realistic woodchip slumping: queues gentle creep after digging instead of instant flood-in.
+  const SLUMP_MAX_DIFF = 1.05; // ~46° angle of repose for interlocking loose woodchips
+  const SLUMP_RATE = 0.045, SLUMP_MAX_STEP = 0.055, SLUMP_INTERVAL = 0.125;
+  let slumpTimer = 0, slumpAcc = 0, slumpX = 0, slumpZ = 0, slumpR = 5;
+  function queueSlowSlump(wx, wz, rad) {
+    slumpX = wx; slumpZ = wz;
+    slumpR = Math.max(4, Math.min(10, rad + 3.2));
+    slumpTimer = 3.6;
+  }
+  function slowSlumpStep(wx, wz, rad) {
+    const stride = M_SEG + 1, half = M_SIZE / 2;
+    const gMinX = Math.max(1, Math.floor(wx + half - rad));
+    const gMaxX = Math.min(M_SEG - 1, Math.ceil(wx + half + rad));
+    const gMinZ = Math.max(1, Math.floor(wz + half - rad));
+    const gMaxZ = Math.min(M_SEG - 1, Math.ceil(wz + half + rad));
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    let changed = false;
+    for (let gz = gMinZ; gz <= gMaxZ; gz++) {
+      for (let gx = gMinX; gx <= gMaxX; gx++) {
+        const i = gz * stride + gx;
+        const h = posAttr.getY(i);
+        if (h <= 0.12) continue;
+        let maxExcess = 0, lowIdx = -1;
+        for (let k = 0; k < 4; k++) {
+          const j = (gz + dirs[k][1]) * stride + (gx + dirs[k][0]);
+          const nh = posAttr.getY(j);
+          const excess = (h - Math.max(0, nh)) - SLUMP_MAX_DIFF;
+          if (excess > maxExcess) { maxExcess = excess; lowIdx = j; }
+        }
+        if (lowIdx >= 0 && maxExcess > 0.02) {
+          const move = Math.min(SLUMP_MAX_STEP, maxExcess * SLUMP_RATE);
+          const nextHi = h - move;
+          const nextLo = Math.max(0, posAttr.getY(lowIdx)) + move;
+          posAttr.setY(i, nextHi <= 0.04 ? -0.02 : nextHi);
+          posAttr.setY(lowIdx, nextLo <= 0.04 ? -0.02 : nextLo);
+          colorByHeight(i, Math.max(0, nextHi));
+          colorByHeight(lowIdx, Math.max(0, nextLo));
+          changed = true;
+        }
+      }
+    }
+    if (changed) {
+      posAttr.needsUpdate = true;
+      sandGeo.attributes.color.needsUpdate = true;
+      sandGeo.computeVertexNormals();
+      scheduleTerrainSave();
+    }
+    return changed;
+  }
+
   const raycaster = new THREE.Raycaster(), centerNdc = new THREE.Vector2(0, 0);
   let lastDeformRatio = 1;
   function deformAt(wx, wz, rad, depth) {
@@ -2760,6 +2810,7 @@
       syncDumpPile();
       checkNailExposed();
       checkBuriedCoins(wx, wz, rad);
+      queueSlowSlump(wx, wz, rad);
       scheduleTerrainSave();
     }
     return removed;
@@ -3297,6 +3348,14 @@
     if (buffDual > 0) buffDual = Math.max(0, buffDual - dt);
     if (buffRage > 0) buffRage = Math.max(0, buffRage - dt);
     if (lastDualVis !== isDualActive()) { lastDualVis = isDualActive(); syncToolMeshes(); }
+    if (slumpTimer > 0) {
+      slumpTimer = Math.max(0, slumpTimer - dt);
+      slumpAcc += dt;
+      if (slumpAcc >= SLUMP_INTERVAL) {
+        slumpAcc = 0;
+        if (!slowSlumpStep(slumpX, slumpZ, slumpR)) slumpTimer = 0;
+      }
+    }
 
     // Movement
     let mx = joyX, mz = joyY;
